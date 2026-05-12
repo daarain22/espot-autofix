@@ -13,7 +13,7 @@ def create_fix_branch():
 
     new_branch.checkout()
 
-    print(f"Created branch: {branch_name}")
+    print(f"Created and switched to branch: {repo.active_branch}")
 
     return branch_name
 
