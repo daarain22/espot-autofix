@@ -1,6 +1,7 @@
 from validator import run_tests
 from llm_engine import analyze_error
 from fixer import apply_fix, install_requirements
+from git_manager import create_fix_branch, commit_changes
 
 print("Running tests...")
 
@@ -11,6 +12,10 @@ if code != 0:
     print("Build failed.\n")
 
     print(logs)
+
+    print("\nCreating autofix branch...\n")
+
+    branch_name = create_fix_branch()
 
     print("\nSending logs to Qwen...\n")
 
@@ -23,18 +28,27 @@ if code != 0:
 
     apply_fix(response)
 
-    print("\nInstalling dependencies...\n")
+    # Install requirements only for dependency fixes
+    if response["action"] == "append_dependency":
 
-    install_requirements()
+        print("\nInstalling dependencies...\n")
+
+        install_requirements()
 
     print("\nRe-running tests...\n")
 
     code, logs = run_tests()
 
     if code == 0:
+
         print("AUTOFIX SUCCESS")
 
+        commit_changes(
+            message=f"AutoFix applied on branch {branch_name}"
+        )
+
     else:
+
         print("Fix failed.")
         print(logs)
 
