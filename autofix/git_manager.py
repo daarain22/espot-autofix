@@ -3,6 +3,7 @@ from datetime import datetime
 
 REPO_PATH = "../"
 
+
 def create_fix_branch():
 
     repo = Repo(REPO_PATH)
@@ -13,7 +14,7 @@ def create_fix_branch():
 
     new_branch.checkout()
 
-    print(f"Created branch: {branch_name}")
+    print(f"Created and switched to branch: {repo.active_branch}")
 
     return branch_name
 
@@ -27,3 +28,14 @@ def commit_changes(message="AutoFix remediation applied"):
     repo.index.commit(message)
 
     print("Changes committed successfully.")
+
+
+def push_branch(branch_name):
+
+    repo = Repo(REPO_PATH)
+
+    origin = repo.remote(name="origin")
+
+    origin.push(branch_name)
+
+    print(f"Pushed branch: {branch_name}")
