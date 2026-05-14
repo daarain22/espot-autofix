@@ -15,15 +15,16 @@ You are given:
 
 Your job:
 - identify root cause
-- identify correct file to modify
+- identify correct source file
 - generate safe remediation
 
-IMPORTANT:
+CRITICAL RULES:
+- NEVER modify test files
+- NEVER modify files inside tests/
+- ALWAYS prefer fixing source code
 - Use ONLY files present in repository context
 - Use EXACT existing code snippets
 - NEVER hallucinate old code
-- Prefer source-code fixes over modifying tests
-- Modify tests ONLY if tests are clearly incorrect
 
 Allowed actions:
 - replace_code
@@ -94,5 +95,21 @@ REPOSITORY CONTEXT:
     print(cleaned)
 
     parsed = json.loads(cleaned)
+
+    # EXTRA SAFETY GUARD
+    forbidden_paths = [
+        "tests/",
+        "test_"
+    ]
+
+    file_path = parsed.get("file", "").replace("\\", "/")
+
+    for forbidden in forbidden_paths:
+
+        if forbidden in file_path:
+
+            raise Exception(
+                f"Unsafe remediation blocked: {file_path}"
+            )
 
     return parsed
