@@ -1,55 +1,161 @@
-from pathlib import Path
+import shutil
 import subprocess
 
-BASE_PATH = "../synthetic_app/app/"
+from pathlib import Path
+
+from config import REPO_PATH
+
+
+def create_backup(file_path):
+
+    backup_path = f"{file_path}.bak"
+
+    shutil.copy(file_path, backup_path)
+
+    print(f"Backup created: {backup_path}")
+
+    return backup_path
+
+
+def restore_backup(backup_path):
+
+    original_path = backup_path.replace(".bak", "")
+
+    shutil.copy(backup_path, original_path)
+
+    print(f"Rollback restored: {original_path}")
+
+
+def remove_backup(backup_path):
+
+    backup = Path(backup_path)
+
+    if backup.exists():
+
+        backup.unlink()
+
+        print(f"Backup removed: {backup_path}")
+
+
+def install_requirements():
+
+    requirements_files = list(
+        REPO_PATH.rglob("requirements.txt")
+    )
+
+    if not requirements_files:
+
+        print("No requirements.txt found")
+
+        return
+
+    requirements_path = requirements_files[0]
+
+    print(f"Installing from: {requirements_path}")
+
+    subprocess.run(
+        [
+            "pip",
+            "install",
+            "-r",
+            str(requirements_path)
+        ],
+        check=False
+    )
+
+
+def resolve_target_file(file_name):
+
+    file_name = file_name.replace("\\", "/")
+
+    candidate = REPO_PATH / file_name
+
+    if candidate.exists():
+
+        return candidate
+
+    # fallback filename-only search
+    matches = list(
+        REPO_PATH.rglob(Path(file_name).name)
+    )
+
+    if matches:
+
+        return matches[0]
+
+    return None
 
 
 def apply_fix(response):
 
     action = response["action"]
 
-    # -------------------------
-    # Dependency Fix
-    # -------------------------
+    file_name = response["file"]
 
-    if action == "append_dependency":
+    target_file = resolve_target_file(file_name)
 
-        content = response["content"]
+    if not target_file:
 
-        req_file = Path(BASE_PATH + "requirements.txt")
+        print(f"\nCould not resolve file: {file_name}")
 
-        existing = req_file.read_text()
+        return None
 
-        if content not in existing:
+    print(f"\nResolved target file: {target_file}")
 
-            with open(req_file, "a") as f:
-                f.write(f"\n{content}\n")
+    backup_path = create_backup(str(target_file))
 
-            print(f"Added {content} to requirements.txt")
+    content = target_file.read_text(
+        encoding="utf-8",
+        errors="ignore"
+    )
 
-    # -------------------------
-    # Code Replacement Fix
-    # -------------------------
+    if action == "replace_code":
 
-    elif action == "replace_code":
-
-        file_name = response["file"]
         old_code = response["old"]
+
         new_code = response["new"]
 
-        target_file = Path(BASE_PATH + file_name)
+        # STRICT SAFETY VALIDATION
+        if old_code not in content:
 
-        content = target_file.read_text()
+            print("\nPATCH MISMATCH DETECTED\n")
 
-        updated_content = content.replace(old_code, new_code)
+            print("Expected old code not found.")
 
-        target_file.write_text(updated_content)
+            print("\nEXPECTED:\n")
+            print(old_code)
 
-        print(f"Replaced code in {file_name}")
+            print("\nACTUAL FILE CONTENT:\n")
+            print(content)
 
+            return None
 
-def install_requirements():
+        updated_content = content.replace(
+            old_code,
+            new_code
+        )
 
-    subprocess.run(
-        ["pip", "install", "-r", "../synthetic_app/app/requirements.txt"]
-    )
+        target_file.write_text(
+            updated_content,
+            encoding="utf-8"
+        )
+
+        print(f"\nSuccessfully patched: {target_file.name}")
+
+    elif action == "append_dependency":
+
+        dependency = response["content"]
+
+        if dependency not in content:
+
+            with open(
+                target_file,
+                "a",
+                encoding="utf-8"
+            ) as f:
+
+                f.write(f"\n{dependency}")
+
+            print(f"\nAdded dependency: {dependency}")
+
+    return backup_path

@@ -1,78 +1,98 @@
 import json
-import re
+import ollama
 
-from langchain_ollama import OllamaLLM
+from context_builder import build_repository_context
 
-llm = OllamaLLM(
-    model="qwen2.5-coder:7b"
-)
+MODEL_NAME = "qwen2.5-coder:7b"
 
-def extract_json(text):
 
-    # Remove markdown wrappers
-    text = re.sub(r"```json", "", text)
-    text = re.sub(r"```", "", text)
+SYSTEM_PROMPT = """
+You are an autonomous CI/CD remediation engine.
 
-    # Remove extra spaces/newlines
+You are given:
+1. Build failure logs
+2. Repository file context
+
+Your job:
+- identify root cause
+- identify correct file to modify
+- generate safe remediation
+
+IMPORTANT:
+- Use ONLY files present in repository context
+- Use EXACT existing code snippets
+- NEVER hallucinate old code
+- Prefer source-code fixes over modifying tests
+- Modify tests ONLY if tests are clearly incorrect
+
+Allowed actions:
+- replace_code
+- append_dependency
+
+JSON FORMAT:
+
+{
+  "root_cause": "...",
+  "action": "replace_code",
+  "file": "relative/path/to/file.py",
+  "old": "exact old code",
+  "new": "replacement code"
+}
+"""
+
+
+def clean_json_response(text):
+
     text = text.strip()
 
-    return text
+    if text.startswith("```json"):
+        text = text.replace("```json", "")
+
+    if text.endswith("```"):
+        text = text[:-3]
+
+    return text.strip()
 
 
 def analyze_error(logs):
 
+    repo_context = build_repository_context(logs)
+
     prompt = f"""
-    You are an AI CI/CD remediation engineer.
+BUILD FAILURE LOGS:
 
-    Analyze the build logs.
+{logs}
 
-    Return ONLY valid JSON.
 
-    AVAILABLE ACTIONS:
-    1. append_dependency
-    2. replace_code
+REPOSITORY CONTEXT:
 
-    RULES:
-    - append_dependency:
-        file = requirements.txt
-        content = dependency name
+{repo_context}
+"""
 
-    - replace_code:
-        file = source file
-        old = old code
-        new = replacement code
+    response = ollama.chat(
+        model=MODEL_NAME,
+        messages=[
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ]
+    )
 
-    Build Logs:
-    {logs}
+    raw_response = response["message"]["content"]
 
-    JSON FORMAT:
+    print("\nRAW LLM RESPONSE:\n")
+    print(raw_response)
 
-    FOR DEPENDENCY FIX:
-    {{
-        "root_cause": "...",
-        "action": "append_dependency",
-        "file": "requirements.txt",
-        "content": "python-dotenv"
-    }}
+    cleaned = clean_json_response(raw_response)
 
-    FOR CODE FIX:
-    {{
-        "root_cause": "...",
-        "action": "replace_code",
-        "file": "main.py",
-        "old": "return hello",
-        "new": "return 'hello'"
-    }}
-    """
+    print("\nCLEANED JSON:\n")
+    print(cleaned)
 
-    response = llm.invoke(prompt)
+    parsed = json.loads(cleaned)
 
-    print("RAW LLM RESPONSE:")
-    print(response)
-
-    cleaned_response = extract_json(response)
-
-    print("\\nCLEANED JSON:")
-    print(cleaned_response)
-
-    return json.loads(cleaned_response)
+    return parsed
