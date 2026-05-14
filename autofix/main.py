@@ -1,6 +1,12 @@
 from validator import run_tests
 from llm_engine import analyze_error
-from fixer import apply_fix, install_requirements
+
+from fixer import (
+    apply_fix,
+    install_requirements,
+    restore_backup,
+    remove_backup
+)
 
 from git_manager import (
     create_fix_branch,
@@ -35,7 +41,10 @@ if code != 0:
 
     apply_fix(response)
 
-    # Install dependencies only for dependency fixes
+    # ---------------------------------
+    # Install dependencies if required
+    # ---------------------------------
+
     if response["action"] == "append_dependency":
 
         print("\nInstalling dependencies...\n")
@@ -46,9 +55,31 @@ if code != 0:
 
     code, logs = run_tests()
 
+    # ---------------------------------
+    # SUCCESS
+    # ---------------------------------
+
     if code == 0:
 
         print("AUTOFIX SUCCESS")
+
+        target_file = response["file"]
+
+        # Normalize path hallucinations
+        target_file = target_file.replace("app/", "")
+
+        # Remove backup after success
+        if target_file == "requirements.txt":
+
+            remove_backup(
+                "../synthetic_app/app/requirements.txt"
+            )
+
+        else:
+
+            remove_backup(
+                f"../synthetic_app/app/{target_file}"
+            )
 
         commit_changes(
             message=f"AutoFix applied on branch {branch_name}"
@@ -62,10 +93,37 @@ if code != 0:
 
         create_pull_request(branch_name)
 
+    # ---------------------------------
+    # FAILURE → ROLLBACK
+    # ---------------------------------
+
     else:
 
         print("Fix failed.")
+
+        print("\nRestoring backup...\n")
+
+        target_file = response["file"]
+
+        # Normalize path hallucinations
+        target_file = target_file.replace("app/", "")
+
+        if target_file == "requirements.txt":
+
+            restore_backup(
+                "../synthetic_app/app/requirements.txt"
+            )
+
+        else:
+
+            restore_backup(
+                f"../synthetic_app/app/{target_file}"
+            )
+
+        print("\nRollback completed.\n")
+
         print(logs)
 
 else:
+
     print("Build passed.")
