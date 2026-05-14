@@ -1,0 +1,868 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+
+
+import bsw;
+import bsw::rba_WdgSConfAdaptModule;
+
+
+/* enable the below extension during debug or development */
+//extension org::eclipse::xtend::util::stdlib::io;
+
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_CpuTypeCheck
+Description    : Returns TRUE or FALSE based on if the Cpu Type is supported by rba_WdgSConfAdapt or not
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_CpuTypeCheck(Autosar this):
+// Define a empty list to store the CPU type information
+let typeinfo = {}:
+
+// if MCU module is present && CPU type is configured then check for the supported CPU type for Adapter
+if ((this.mcu != null) && (this.mcu.mcuRbCpuConfiguration.mcuRbCpuType != null)) then
+(
+    
+    //Read the Machine type configured from MCU & split the name into list to extract the CPU type info
+    typeinfo.addAll(this.mcu.mcuRbCpuConfiguration.mcuRbCpuType.split("MCU_RB_").split("_").withoutFirst().withoutLast())->
+    
+    /* First value in the list stores the CPU type info.
+       Only IFX, JDP & ST Machine family are supported by Adapter */
+
+    switch (typeinfo.first())
+           {
+              case 'IFX' : ( (typeinfo.get(2)== "DEV1") ? false : true ) // IFX DEV1 is not supported
+              case 'JDP' : true
+              case 'ST' :  true         
+              default : false
+           }
+
+    
+) /* End of IF true condition */
+else
+(
+    false /*Reutrn FALSE if the condition is failed */
+)
+
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_ActiveOsCores
+Description    : Returns OsNumberOfCores if configured else returns 1
+********************************************************************************************************/
+Integer rba_WdgSConfAdapt_Prv_ActiveOsCores (Autosar this):
+   // If module Os is present then check for the number of cores
+   if(this.os != null) then
+   (
+      //If the number of cores are not configured in Os then a default value of 1 is assumed
+      this.os.osOS.osNumberOfCores != null ? (this.os.osOS.osNumberOfCores) : 1
+   )
+   else 0
+;
+
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_CoreTaskCombinationCheck
+Description    : It is used to check the repetition of the [Associated Core, Task period] configured
+RETURNS        : Returns TRUE if the [Associated Core, Task period] is not repeated
+                 or else FALSE
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_CoreTaskCombinationCheck(rba_WdgSConfAdapt_General this):
+let coreandtaskperiodlist = this.rba_WdgSConfAdapt_DeadlineSupContainer.collect(e|
+                {e.rba_WdgSConfAdapt_DeadlineAssociatedCore}.add(e.rba_WdgSConfAdapt_TaskPeriod)):
+
+    /* toSet() will remove repetitive items 'coreandtaskperiodlist'.
+    If the size of 'coreandtaskperiodlist' after applying toSet() is not the same as the actual size of 'coreandtaskperiodlist',
+    then it means that the list contains repetition. */
+    /*Due to Oaw Optimisation, a Boolean expression will always return "True" if the condition is pass
+    "Fail" if the condition is fail  */
+    (coreandtaskperiodlist.size == coreandtaskperiodlist.toSet().size)
+
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_CoreTaskCombinationMsg
+Description    : It is used to check the repetition of the [Associated Core, Task period] configured
+RETURNS        : Returns a string of the configured [Associated Core, Task period]
+
+********************************************************************************************************/
+List rba_WdgSConfAdapt_Prv_CoreTaskCombinationMsg(rba_WdgSConfAdapt_General this):
+let coreandtaskperiodlist = this.rba_WdgSConfAdapt_DeadlineSupContainer.collect(e|
+                {e.rba_WdgSConfAdapt_DeadlineAssociatedCore}.add(e.rba_WdgSConfAdapt_TaskPeriod)):
+
+     // Return the list containing the configured combination of [Associated core, Task period]
+     coreandtaskperiodlist
+
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_AssociatedCoreCheck
+Description    : Returns TRUE or FALSE based on if the Associated Core configured is supported for the
+                 number of active cores configured and also by the CPU type, or not
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_AssociatedCoreCheck (Autosar auto):
+   // Get the active cores from Os
+   let activeOsCores = rba_WdgSConfAdapt_Prv_ActiveOsCores(auto) :
+   /* read the Associated Cores configured in Adapter
+   toSet() will keep only one instance of the repeated associated cores in 'associatedCore' */
+   let associatedCore = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.rba_WdgSConfAdapt_DeadlineAssociatedCore.toSet():
+   // Store the boolean TRUE if IFX Machine family is configured in MCU else FALSE
+   let cputype = auto.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("IFX"):
+   // Store the boolean TRUE if ST Preliminary Centauri machine type is configured in MCU else FALSE.It supports 6 cores.
+   let isCpuTypeST = auto.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("ST_UCU"):
+   
+   
+   
+   
+   /*Based on the active number of cores, validate the tag "Associated Core" configured in the Deadline Supervision containers.
+   valid values of Associated Cores (as listed below):
+     |(invalidCoreX) X=        | Invalid Associated Core                                |
+     |      1                  | Locked, Performance, Core3, Core4, Core5               |
+     |      2                  | Performance, Core3, Core4, Core5                       |
+     |      3                  | Core3, Core4, Core5                                    |
+     |      4 (IFX only)       | Core4, Core5                                           |
+     |      5 (IFX only)       | Core5                                                  |
+     |      6 (IFX only)       | core 00,Core 01, Core 10, Core 11, Core 20, Core 21    |
+     
+
+ For  ST Preliminary Centauri machine family:
+     |(invalidCoreX) X=        | Invalid Associated Core                                |
+     |      1                  | Core 01, Core 10, Core 11, Core 20, Core 21            |
+     |      2                  | Core 10, Core 11, Core 20, Core 21                     |
+     |      3                  | Core 11, Core 20, Core 21                              |
+     |      4                  | Core 20, Core 21                                       |
+     |      5                  | Core 21                                                |
+     |      6                  | Peripheral, Locked, Performance, Core3, Core4, Core5   |
+      
+   For an IFX machine family, all the six cores are supported by Adapter.
+   For an JDP/ST machine family, Adapter supports only upto 3 cores and also ST Preliminary Centauri machine family supports 6 cores.*/
+   
+   
+   
+   // List of invalid core when the OsNumberOfCores are 5
+   let invalidCore5 = {"Core5"}:
+   // List of invalid core when the OsNumberOfCores are 4
+   let invalidCore4 = {"Core4"}.addAll(invalidCore5):
+   // List of invalid core when the OsNumberOfCores are 3
+   let invalidCore3 = {"Core3"}.addAll(invalidCore4):
+   // List of invalid core when the OsNumberOfCores are 2
+   let invalidCore2 = {"Performance"}.addAll(invalidCore3):
+   // List of invalid core when the OsNumberOfCores are 1
+   let invalidCore1 = {"Locked"}.addAll(invalidCore2):
+   
+   // For  ST Preliminary Centauri machine family:
+   // List of invalid core when the OsNumberOfCores are 6
+   let invalidSTCore6  ={"Peripheral"}.addAll(invalidCore1):
+   // List of invalid core when the OsNumberOfCores are 5
+   let invalidSTCore5 = {"Core21"}:
+   // List of invalid core when the OsNumberOfCores are 4
+   let invalidSTCore4 = {"Core20"}.addAll(invalidSTCore5):
+   // List of invalid core when the OsNumberOfCores are 3
+   let invalidSTCore3 = {"Core11"}.addAll(invalidSTCore4):
+   // List of invalid core when the OsNumberOfCores are 2
+   let invalidSTCore2 = {"Core10"}.addAll(invalidSTCore3):
+   // List of invalid core when the OsNumberOfCores are 1
+   let invalidSTCore1 = {"Core01"}.addAll(invalidSTCore2):
+   //List of invalid core for other than ST5 when the OsNumberOfCores are 6
+   let invalidCore6 ={"Core00"}.addAll(invalidSTCore1):
+   
+
+   switch (activeOsCores)
+   {
+   
+       case 1 : (
+                   /* If the cpu type is ST Preliminary Centauri machine type then only Core00  can be configured as associated core.*/ 
+                  if (isCpuTypeST) then 
+                   (
+                    (associatedCore.size == 1)? ((associatedCore.without(invalidSTCore1)== associatedCore)&& (associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                   )
+                  else
+                   (
+                   /* Only Peripheral core can be configured as associated core. Hence check the size of the associated core
+                   after converting it to set. associatedCore - invalidCore1 = (values without invalidCore1) in associatedCore
+                   ex: If associatedCore = [Peripheral, Locked, Core5] then (values without invalidCore1) is [Peripheral]
+                   */
+                     (associatedCore.size == 1)? ((associatedCore.without(invalidCore1)== associatedCore) && (associatedCore.without(invalidCore6)== associatedCore)) : false
+   
+                   /*Due to Oaw Optimisation, a Boolean expression will always return "True" if the condition is passed and
+                   "Fail" if the condition is failed  */
+                   )
+                )
+   
+       case 2 : (
+                   /* If the cpu type is ST Preliminary Centauri machine type then Core00,core01 can be configured as associated core.*/ 
+                   if (isCpuTypeST) then 
+                    (
+                     (associatedCore.size <= 2)? ((associatedCore.without(invalidSTCore2)== associatedCore) && (associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                    )
+                    /* Only Peripheral and Locked cores can be configured as associated core. Hence check the size of the associated core
+                   after converting it to set. associatedCore - invalidCore2 = (values without invalidCore2) in associatedCore
+                   ex: If associatedCore = [Peripheral, Locked, Core5] then (values without invalidCore2) is [Peripheral,Locked]
+                   */
+                   else
+                     (
+                      (associatedCore.size <= 2)? ((associatedCore.without(invalidCore2)== associatedCore) && (associatedCore.without(invalidCore6)== associatedCore)) : false
+                     )
+                )
+   
+       case 3 : (
+                    /* If the cpu type is ST Preliminary Centauri machine type then Core00,core01 and Core10 can be configured as associated core.*/ 
+                    if (isCpuTypeST) then 
+                     (
+                      (associatedCore.size <= 3)? ((associatedCore.without(invalidSTCore3)== associatedCore) && (associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                     )
+                    // Only Peripheral, Locked and Performance cores can be configured as associated core.
+                    else
+                     (
+                      (associatedCore.size <= 3)? ((associatedCore.without(invalidCore3)== associatedCore) && (associatedCore.without(invalidCore6)== associatedCore)) : false
+                     )
+                )
+   
+       case 4 : (
+                   if (cputype) then
+                     (
+                         /* When OsNumofCores = 4, the IFX machine type should have at most four variants of Associated core
+                         configured, as per the table mentioned above */
+                         (associatedCore.size <= 4)? ((associatedCore.without(invalidCore4)== associatedCore) && (associatedCore.without(invalidCore6)== associatedCore)) : false
+                      )
+                      /* When OsNumofCores = 4, the ST Preliminary Centauri machine type machine type should have at most four variants of Associated core
+                         configured, as per the table mentioned above */
+                   else if (isCpuTypeST) then 
+                   (
+                   (associatedCore.size <= 4)? ((associatedCore.without(invalidSTCore4)== associatedCore) && (associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                   )
+                      
+                    else
+                    (
+                       // Maximum number of cores supported in JDP Machine types are 3
+                       false
+                    )
+                 )
+   
+         case 5 : (
+                     if (cputype) then
+                       (
+                          /* When OsNumofCores = 5, the IFX/ST (Preliminary Centauri) machine types should have at most five variants of Associated core configured,
+                            as per the table mentioned above */
+
+                         (associatedCore.size <= 5)? ((associatedCore.without(invalidCore5)== associatedCore) && (associatedCore.without(invalidCore6)== associatedCore)) : false
+                       )
+                       /* When OsNumofCores = 5, the ST Preliminary Centauri machine type machine type should have at most five variants of Associated core
+                         configured, as per the table mentioned above */
+                   else if (isCpuTypeST) then 
+                   (
+                   (associatedCore.size <= 5)? ((associatedCore.without(invalidSTCore5)== associatedCore) && (associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                   )
+                     else
+                       (
+                           // Maximum number of cores supported in JDP Machine types are 3
+                           false
+                       )
+                  )
+   
+         case 6 : (
+                     if (cputype) then
+                       (
+                          /* When OsNumofCores = 6, the IFX/ST (Preliminary Centauri) machine types should have at most six variants of Associated core configured,
+                            as per the table mentioned above */
+                          
+                        (associatedCore.size <= 6)? ((associatedCore.without(invalidCore6)== associatedCore)) : false
+   
+                       )
+                       /* When OsNumofCores = 6, the ST Preliminary Centauri machine type machine type should have at most six variants of Associated core
+                         configured, as per the table mentioned above */
+                   else if (isCpuTypeST) then 
+                   (
+                   (associatedCore.size <= 6)? ((associatedCore.without(invalidSTCore6)== associatedCore)) : false
+                   )
+                            
+                     else
+                       (
+                           // Maximum number of cores supported in JDP Machine types are 3
+                           false
+                       )
+                  )
+   
+        default : false // Adapter will support upto 6 cores for IFX/ST (Preliminary Centauri) device types and upto 3 cores for JDP device types.
+}
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_ErrorMsgInvalidAssociatedCore
+Description    : Returns corresponding error message when incorrect associated cores are configured
+                 (based on OsNumofCores activated)
+********************************************************************************************************/
+String rba_WdgSConfAdapt_Prv_ErrorMsgInvalidAssociatedCore(rba_WdgSConfAdapt_General this):
+   // Read the active cores from Os
+   let activeCore = rba_WdgSConfAdapt_Prv_ActiveOsCores(this.parent.parent):
+   // Store the boolean TRUE if IFX Machine family is configured in MCU else FALSE
+   let cputype = this.parent.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("IFX"):
+   //Prototype changes to support 6 cores for Preliminary Centauri ST device type
+   let isCpuTypeST = this.parent.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("ST_UCU"):
+   
+   /*Based on the active number of cores, validate the tag "Associated Core" configured in the Deadline Supervision containers.
+   valid values of Associated Cores (as listed below):
+     |Active Number of Cores   | Allowed values of Associated Core                      |
+     |      1                  | Peripheral                                             |
+     |      2                  | Peripheral, Locked                                     |
+     |      3                  | Peripheral, Locked, Performance                        |
+     |      4 (IFX only)       | Peripheral, Locked, Performance, Core3                 |
+     |      5 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4          |
+     |      6 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4, Core5   |
+   
+   For ST Preliminary Centauri machine family:
+     |Active Number of Cores   | Allowed values of Associated Core                      |
+     |      1                  | Core00                                                 |
+     |      2                  | Core00, Core01                                         |
+     |      3                  | Core00, Core01, Core10                                 |
+     |      4                  | Core00, Core01, Core10, Core11                         |
+     |      5                  | Core00, Core01, Core10, Core11, Core20                 |
+     |      6                  | Core00, Core01, Core10, Core11, Core20, Core21         |
+   
+   For an IFX machine family, all the six cores are supported by Adapter.
+   For an JDP/ST machine family, Adapter supports only upto 3 cores and also ST Preliminary Centauri machine family supports 6 cores.*/
+   
+   // core1 = [Core0]
+   let core1 = {}.add("Core0"):
+   // core2 = [Core0, Core1]
+   let core2 = {}.addAll(core1).add("Core1"):
+   // core3 = [Core0, Core1, Core2]
+   let core3 = {}.addAll(core2).add("Core2"):
+   // core4 = [Core0, Core1, Core2, Core3]
+   let core4 = {}.addAll(core3).add("Core3"):
+   // core5 = [Core0, Core1, Core2, Core3, Core4]
+   let core5 = {}.addAll(core4).add("Core4"):
+   // core6 = [Core0, Core1, Core2, Core3, Core4,Core5]
+   let core6 = {}.addAll(core5).add("Core5"):   
+   
+   //For ST Preliminary Centauri machine family:
+   // STcore1 = [Core00]
+   let STcore1 = {}.add("Core00"):
+   // STcore2 = [Core00, Core01]
+   let STcore2 = {}.addAll(STcore1).add("Core01"):
+   // core3 = [Core00, Core01, Core10]
+   let STcore3 = {}.addAll(STcore2).add("Core10"):
+   // core4 = [Core00, Core01, Core10, Core11]
+   let STcore4 = {}.addAll(STcore3).add("Core11"):
+   // core5 = [Core00, Core01, Core10, Core11,Core20]
+   let STcore5 = {}.addAll(STcore4).add("Core20"):
+   // core6 = [Core00, Core01, Core10, Core11,Core20,Core21]
+   let STcore6 = {}.addAll(STcore5).add("Core21"):
+   
+   
+   switch (activeCore)
+   {
+     case 1 :(    ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure only "+STcore1+" , since the OsNumberOfCores is 1 and each core has 2 internal watchdogs"):
+                                ("Configured Associated Cores are wrong. Please configure only "+core1+" , since the OsNumberOfCores is 1"))
+              )
+   
+     case 2 :(    ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure only "+STcore2+" , since the OsNumberOfCores is 2 and each core has 2 internal watchdogs"):
+                                ("Configured Associated Cores are wrong. Please configure any of "+core2+" , since the OsNumberOfCores is 2"))
+              )
+   
+     case 3 :(    ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure only "+STcore3+" , since the OsNumberOfCores is 3 and each core has 2 internal watchdogs"):
+                                ("Configured Associated Cores are wrong. Please configure any of "+core3+" , since the OsNumberOfCores is 3"))
+              )
+   
+     case 4 : (    (cputype) ?  ("Configured Associated Cores are wrong. Please configure any of "+core4+" , since the OsNumberOfCores is 4") :
+                               ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure any of "+STcore4+" , since the OsNumberOfCores is 4 and each core has 2 internal watchdogs"):
+                                ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for ST Preliminary Centauri machine family"))
+              )
+              
+    
+     case 5 : (    (cputype) ?  ("Configured Associated Cores are wrong. Please configure any of "+core5+" , since the OsNumberOfCores is 5") :
+                                ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure any of "+STcore5+" , since the OsNumberOfCores is 5 and each core has 2 internal watchdogs"):
+                                ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for ST Preliminary Centauri machine family"))
+              )
+     case 6 : (    (cputype) ?  ("Configured Associated Cores are wrong. Please configure any of "+core6+" , since the OsNumberOfCores is 6") :
+                                ((isCpuTypeST) ? ("Configured Associated Cores are wrong. Please configure any of "+STcore6+" , since the OsNumberOfCores is 6 and each core has 2 internal watchdogs"):
+                                ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for ST Preliminary Centauri machine family"))
+              )         
+
+     default : ("rba_WdgSConfAdapt supports upto 3 cores for JDP machine type and upto 6 cores for IFX/Preliminary Centauri ST machine type")
+}
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_InternalWdgCheck
+Description    : Returns TRUE or FALSE based on if the Internal Watchdog configured is supported by
+                 configured Cpu Type or not
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_InternalWdgCheck (Autosar auto):
+   // Get the active cores from Os
+   let activeOsCores = rba_WdgSConfAdapt_Prv_ActiveOsCores(auto) :
+   // read the watchdogs configured in Adapter
+   let intWdg = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgContainer.rba_WdgSConfAdapt_InternalWdg.toSet():
+   // Store the boolean TRUE if IFX Machine family is configured in MCU else FALSE
+   let cputype = auto.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("IFX"):
+   
+   // prototype: support 6 cores for ST Preliminary Centauri machine type
+   let isCpuTypeST = auto.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("ST_UCU"):
+   
+   /*Based on the number of cores, validate Wdg container:
+     | Active Cores                      | Allowed valid internal Wdg                                                     |
+     |      activecore1 = 1              | Peripheral_Wdg                                                                 |
+     |      activecore2 = 2              | Peripheral_Wdg, Locked_Wdg                                                     |
+     |      activecore3 = 3              | Peripheral_Wdg, Locked_Wdg, Performance_Wdg                                    |
+     |      activecore4 (IFX only) = 4   | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg                         |
+     |      activecore5 (IFX only) = 5   | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg              |
+     |      activecore6 (IFX only) = 6   | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg, Core5_Wdg   |
+     
+  For a ST Preliminary Centauri machine family:
+     | Active Cores                      | Allowed valid internal Wdg                                                                       |
+     |      activecore1 = 1              | Cl0_Core0_Swt1                                                                                   |
+     |      activecore2 = 2              | Cl0_Core0_Swt1, Cl0_Core1_Swt1                                                                   |
+     |      activecore3 = 3              | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1                                                   |
+     |      activecore4 = 4              | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1                                   |
+     |      activecore5 = 5              | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1                   |
+     |      activecore6 = 6              | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1, Cl2_Core1_Swt1   |
+     
+   
+   For an IFX machine family, Peripheral_Safety_Wdg must be added irrespective of number of cores in the above table. IFX supports upto 6 cores.
+   For a JDP/ST machine family, internal watchdog should not contain Peripheral_Safety_Wdg. JDP/ST machine types also should not be configured with more than 3 watchdogs.
+   For a ST Preliminary Centauri machine family, internal watchdog should not contain Safety_Wdg. ST Preliminary Centauri machine supports upto six core. Each core can supports two internal watchdogs. So It should not be configured more than 12 watchdogs.*/
+   
+   // activecore1 = [Peripheral_Wdg]
+   let activecore1= {}.add("Peripheral_Wdg"):
+   // activecore2 = [Peripheral_Wdg, Locked_Wdg]
+   let activecore2 = {}.addAll(activecore1).add("Locked_Wdg"):
+   // activecore3 = [Peripheral_Wdg, Locked_Wdg, Performance_Wdg]
+   let activecore3 = {}.addAll(activecore2).add("Performance_Wdg"):
+   // activecore4 = [Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg]
+   let activecore4 = {}.addAll(activecore3).add("Core3_Wdg"):
+   // activecore5 = [Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg]
+   let activecore5 = {}.addAll(activecore4).add("Core4_Wdg"):
+   // activecore6 = [Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg, Core5_Wdg]
+   let activecore6 = {}.addAll(activecore5).add("Core5_Wdg"):
+
+   switch (activeOsCores)
+   {
+   
+       case 1 : (
+                   if (cputype) then
+                   (
+                       // IFX devices have an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 2 when active cores are 1
+                       (intWdg.size == 2)?
+                           ((intWdg.containsAll(activecore1) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                   )
+                   else if (isCpuTypeST) then
+                   (
+                       //Allowed Internal watchdogs for ST DEV 5 when active cores are 1: [Cl0_Core0_Swt1]
+                       (intWdg.size == 1)? ((intWdg.contains("Cl0_Core0_Swt1"))? true:false) :false
+                   )
+                  else if (intWdg.size == 1) then 
+                  (
+                       // JDP/ST devices has only one core "Peripheral_Wdg" when active core is 1
+                           (intWdg.containsAll(activecore1)) 
+                  )
+                  else
+                  (
+                    false
+                  )
+                )
+   
+       case 2 : (  
+                   if (cputype) then
+                   (
+                       // IFX devices has an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 3 when active cores are 2
+                       (intWdg.size == 3)?
+                           ((intWdg.containsAll(activecore2) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                   )
+                   else if (isCpuTypeST) then
+                   (
+                       //Allowed Internal watchdogs for ST DEV 5 when active cores are 2:[Cl0_Core0_Swt1,Cl0_Core1_Swt1] 
+                       (intWdg.size == 2)? (((intWdg.contains("Cl0_Core0_Swt1")) && (intWdg.contains("Cl0_Core1_Swt1"))) ? true:false) :false
+                   )
+                   else if ( intWdg.size == 2) then 
+                  (
+                       // JDP/ST devices have number of watchdogs same as active cores
+                       (intWdg.containsAll(activecore2))
+                  )
+                   else
+                   (
+                    false
+                   )
+                )
+   
+        case 3 : (  
+                   if (cputype) then
+                   (
+                       // IFX devices has an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 4 when active cores are 3
+                       (intWdg.size == 4)?
+                           ((intWdg.containsAll(activecore3) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                    )
+                    else if (isCpuTypeST) then
+                    ( 
+                       //Allowed Internal watchdogs for ST DEV 5 when active cores are 3:[Cl0_Core0_Swt1,Cl0_Core1_Swt1,Cl1_Core0_Swt1] 
+                       (intWdg.size == 3)? (((intWdg.contains("Cl0_Core0_Swt1")) && (intWdg.contains("Cl0_Core1_Swt1")) && (intWdg.contains("Cl1_Core0_Swt1"))) ? true:false) :false
+                    )
+                   else if ( intWdg.size == 3) then 
+                   (
+                       // JDP/ST devices have number of watchdogs same as active cores
+                           (intWdg.containsAll(activecore3))
+                    )
+                    else
+                    (
+                    false
+                    )
+                 )
+   
+        case 4 : (  
+                    if (cputype) then
+                    (
+                       // IFX devices has an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 5 when active cores are 4
+                       (intWdg.size == 5)?
+                           ((intWdg.containsAll(activecore4) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                    )
+                    else if(isCpuTypeST) then
+                    (
+                        //Allowed Internal watchdogs for ST DEV 5 when active cores are 4:[Cl0_Core0_Swt1,Cl0_Core1_Swt1,Cl1_Core0_Swt1,Cl1_Core1_Swt1] 
+                        (intWdg.size == 4)? (((intWdg.contains("Cl0_Core0_Swt1")) && (intWdg.contains("Cl0_Core1_Swt1")) && (intWdg.contains("Cl1_Core0_Swt1")) && (intWdg.contains("Cl1_Core1_Swt1"))) ? true:false) :false
+                    
+                    )
+                    else
+                    (
+                       // Maximum number of cores supported in JDP Machine types are 3
+                       false
+                    )
+                 )
+   
+         case 5 : ( 
+                    if (cputype) then
+                    (
+                       // IFX devices has an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 6 when active cores are 5
+                       (intWdg.size == 6)?
+                           ((intWdg.containsAll(activecore5) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                    )
+                    else if(isCpuTypeST) then
+                    (
+                    //Allowed Internal watchdogs for ST DEV 5 when active cores are 5:[Cl0_Core0_Swt1,Cl0_Core1_Swt1,Cl1_Core0_Swt1,Cl1_Core1_Swt1,Cl2_Core0_Swt1] 
+                       (intWdg.size == 5)? (((intWdg.contains("Cl0_Core0_Swt1")) && (intWdg.contains("Cl0_Core1_Swt1")) && (intWdg.contains("Cl1_Core0_Swt1")) && (intWdg.contains("Cl1_Core1_Swt1")) && (intWdg.contains("Cl2_Core0_Swt1"))) ? true:false) :false
+                    )
+                    else
+                    (
+                       // Maximum number of cores supported in JDP Machine types are 3
+                       false
+                    )
+                 )
+   
+         case 6 : (  
+                    if (cputype) then
+                    (
+                       // IFX devices has an extra watchdog 'Peripheral_Safety_Wdg', thus the size is 7 when active cores are 6
+                       (intWdg.size == 7)?
+                           ((intWdg.containsAll(activecore6) && intWdg.contains("Peripheral_Safety_Wdg"))) : false
+                    )
+                    else if(isCpuTypeST) then
+                    (
+                        //Allowed Internal watchdogs for ST DEV 5 when active cores are 6:[Cl0_Core0_Swt1,Cl0_Core1_Swt1,Cl1_Core0_Swt1,Cl1_Core1_Swt1,Cl2_Core0_Swt1,Cl2_Core1_Swt1] 
+                        (intWdg.size == 6)? (((intWdg.contains("Cl0_Core0_Swt1")) && (intWdg.contains("Cl0_Core1_Swt1")) && (intWdg.contains("Cl1_Core0_Swt1")) && (intWdg.contains("Cl1_Core1_Swt1")) && (intWdg.contains("Cl2_Core0_Swt1")) && (intWdg.contains("Cl2_Core1_Swt1"))) ? true:false) :false
+                    )                   
+                    else
+                    (
+                       // Maximum number of cores supported in JDP Machine types are 3
+                       false
+                    )
+                 )
+   
+        default : false // Adapter will support upto 6 cores for IFX and Preliminary Centauri ST device types and upto 3 cores for JDP device types.
+}
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_SafetyWdgCheck
+Description    : Returns FALSE if 'Peripheral_Safety_Wdg' is configured for JDP device
+                         TRUE  if 'Peripheral_Safety_Wdg' is not configured for JDP device
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_SafetyWdgCheck(rba_WdgSConfAdapt_General this):
+   let cputype = this.parent.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType:
+   //Read all the cores configured in the WDG container
+   let corevalue = this.rba_WdgSConfAdapt_WdgContainer.rba_WdgSConfAdapt_InternalWdg:
+   (((cputype.contains("JDP"))|| (cputype.contains("ST"))) ? (corevalue.contains("Peripheral_Safety_Wdg") ? false : true ) : true )
+;
+
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_ErrorMsgInvalidWatchDog
+Description    : Returns corresponding error message
+********************************************************************************************************/
+String rba_WdgSConfAdapt_Prv_ErrorMsgInvalidWatchDog(rba_WdgSConfAdapt_General this):
+   // Read the active cores from Os
+   let activeCore = rba_WdgSConfAdapt_Prv_ActiveOsCores(this.parent.parent):
+   // Store the boolean TRUE if IFX Machine family is configured in MCU else FALSE
+   let cputype = this.parent.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("IFX"):
+   // prototype: support 6 cores for ST Preliminary Centauri machine type
+   let iscputypeST = this.parent.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType.contains("ST_UCU"):
+   /*Based on the number of cores, validate Wdg container:
+     |Number of cores          | Allowed valid internal Wdg                                                     |
+     |      1                  | Peripheral_Wdg                                                                 |
+     |      2                  | Peripheral_Wdg, Locked_Wdg                                                     |
+     |      3                  | Peripheral_Wdg, Locked_Wdg, Performance_Wdg                                    |
+     |      4 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg                         |
+     |      5 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg              |
+     |      6 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg, Core5_Wdg   |
+     
+  For a ST Preliminary Centauri machine family:
+     | Number of cores         | Allowed valid internal Wdg                                                                       |
+     |       1                 | Cl0_Core0_Swt1                                                                                   |
+     |       2                 | Cl0_Core0_Swt1, Cl0_Core1_Swt1                                                                   |
+     |       3                 | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1                                                   |
+     |       4                 | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1                                   |
+     |       5                 | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1                   |
+     |       6                 | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1, Cl2_Core1_Swt1   |
+     
+   For an IFX machine family, Peripheral_Safety_Wdg must be added irrespective of number of cores in the above table. Only IFX supports upto 6 cores.
+   For a JDP/ST machine family, internal watchdog should not contain Peripheral_Safety_Wdg. JDP/ST machine types also should not be configured with more than 3 watchdogs.
+   For a ST Preliminary Centauri machine family, internal watchdog should not contain Safety_Wdg. ST Preliminary Centauri machine supports upto six core. Each core supports two internal watchdogs. So It should not be configured more than 12 watchdogs.*/
+   
+   // activecore1 = [Core0 Wdg]
+   let activecore1 = {}.add("Core0 Wdg"):
+   // activecore2 = [Core0 Wdg, Core1 Wdg]
+   let activecore2 = {}.addAll(activecore1).add("Core1 Wdg"):
+   // activecore3 = [Core0 Wdg, Core1 Wdg, Core2 Wdg]
+   let activecore3 = {}.addAll(activecore2).add("Core2 Wdg"):
+   // activecore4 = [Core0 Wdg, Core1 Wdg, Core2 Wdg, Core3 Wdg]
+   let activecore4 = {}.addAll(activecore3).add("Core3 Wdg"):
+   // activecore5 = [Core0 Wdg, Core1 Wdg, Core2 Wdg, Core3 Wdg, Core4 Wdg]
+   let activecore5 = {}.addAll(activecore4).add("Core4 Wdg"):
+   // activecore6 = [Core0 Wdg, Core1 Wdg, Core2 Wdg, Core3 Wdg, Core4 Wdg, Core5 Wdg]
+   let activecore6 = {}.addAll(activecore5).add("Core5 Wdg"):
+   
+   /*For a ST Preliminary Centauri machine family:*/
+   //  activecluster0core0swt1 = [Cl0_Core0_Swt1]
+   let activecluster0core0swt1 = {}.add("Cl0_Core0_Swt1"):
+   //  activecluster0core1swt1 = [Cl0_Core0_Swt1,Cl0_Core1_Swt1]
+   let activecluster0core1swt1 = {}.addAll(activecluster0core0swt1).add("Cl0_Core1_Swt1"):
+   //  activecluster1core0swt1 = [Cl0_Core0_Swt1,Cl0_Core1_Swt1, Cl1_Core0_Swt1]
+   let activecluster1core0swt1 = {}.addAll(activecluster0core1swt1).add("Cl1_Core0_Swt1"):
+   //  activecluster1core1swt1 = [Cl0_Core0_Swt1,Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1]
+   let activecluster1core1swt1 = {}.addAll(activecluster1core0swt1).add("Cl1_Core1_Swt1"):
+   //  activecluster2core0swt1 = [Cl0_Core0_Swt1,Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1]
+   let activecluster2core0swt1 = {}.addAll(activecluster1core1swt1).add("Cl2_Core0_Swt1"):
+   //  activecluster2core1swt1 = [Cl0_Core0_Swt1,Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1, Cl2_Core1_Swt1]
+   let activecluster2core1swt1 = {}.addAll(activecluster2core0swt1).add("Cl2_Core1_Swt1"):
+  
+   switch (activeCore)
+   {
+     case 1 : (    (cputype) ? ("Please configure only "+activecore1.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 1 and each core has 1 internal watchdog") :
+                        ((iscputypeST) ? ("Please configure only "+activecluster0core0swt1+" , since the OsNumberOfCores is 1 and each core support 1 internal watchdog in Supervisor/User mode"):
+                               ("Please configure only "+activecore1+" for IFX/JDP/ST and "+activecluster0core0swt1+" for ST Preliminary Centauri Machine  , since the OsNumberOfCores is 1"))
+              )
+   
+     case 2 : (    (cputype) ?  ("Please configure only "+activecore2.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 2 and each core has 1 internal watchdog") :
+                                ((iscputypeST) ? ("Please configure only "+activecluster0core1swt1+" , since the OsNumberOfCores is 2 and each core support 1 internal watchdog in Supervisor/User mode"):
+                                ("Please configure only "+activecore2+" for IFX/JDP/ST and "+activecluster0core1swt1+" for ST Preliminary Centauri Machine , since the OsNumberOfCores is 2"))
+              )
+   
+     case 3 : (     (cputype) ?  ("Please configure only "+activecore3.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 3 and each core has 1 internal watchdog") :
+                                 ((iscputypeST) ? ("Please configure only "+activecluster1core0swt1+" , since the OsNumberOfCores is 3 and each core support 1 internal watchdog in Supervisor/User mode"):
+                                 ("Please configure only "+activecore3+" for IFX/JDP/ST and "+activecluster1core0swt1+" for ST Preliminary Centauri Machine , since the OsNumberOfCores is 3"))
+              )
+   
+     case 4 : (     (cputype) ?  ("Please configure only "+activecore4.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 4 and each core has 1 internal watchdog") :
+                                 ((iscputypeST) ? ("Please configure only "+activecluster1core1swt1+" , since the OsNumberOfCores is 4 and each core support 1 internal watchdog in Supervisor/User mode"):
+                                 ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for IFX/ST (Preliminary Centauri) machine family"))
+              )
+   
+     case 5 : (     (cputype) ?  ("Please configure only "+activecore5.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 5 and each core has 1 internal watchdog") :
+                                 ((iscputypeST) ? ("Please configure only "+activecluster2core0swt1+" , since the OsNumberOfCores is 5 and each core support 1 internal watchdog in Supervisor/User mode"):
+                                 ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for IFX/ST (Preliminary Centauri) machine family"))
+              )
+   
+     case 6 : (     (cputype) ?  ("Please configure "+activecore6.add("Core0 Safety Wdg")+" , since the OsNumberOfCores is 6 and each core has 1 internal watchdog") :
+                                 ((iscputypeST) ? ("Please configure "+activecluster2core1swt1+" , since the OsNumberOfCores is 6 and each core support 1 internal watchdog in Supervisor/User mode"):
+                                 ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine and also upto 6 cores for IFX/ST (Preliminary Centauri) machine family"))
+              )
+     default : ("rba_WdgSConfAdapt supports upto 3 cores for JDP/ST machine type and upto 6 cores for IFX and ST (Preliminary Centauri) machine type")
+   }
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_ErrorMsgRepeatedWatchDog
+Description    : Returns the list of configured watchdogs
+********************************************************************************************************/
+List rba_WdgSConfAdapt_Prv_ErrorMsgRepeatedWatchDog(rba_WdgSConfAdapt_General this):
+   // Read the internal watchdogs configured in the Adapter
+   let internal_wdg = this.rba_WdgSConfAdapt_WdgContainer.rba_WdgSConfAdapt_InternalWdg:
+   
+   /* 'arraywdg' will contain the list of all the configured watchdogs in the form of their long names.
+       For e.g., if the configured watchdogs in the Internal Wdg container are as mentioned below :
+           Container 0 : Core0 Wdg
+           Container 1 : Core1 Wdg
+           Container 2 : Core0 Safety Wdg
+           Container 3 : Core1 Wdg
+           Container 4 : Core2 Wdg
+           Container 5 : Core3 Wdg (IFX only)
+       then,
+       arraywdg = [Core0 Wdg, Core1 Wdg, Core0 Safety Wdg, Core1 Wdg, Core2 Wdg, Core3 Wdg]. Thee watchdogs configured will
+       be read with their shortnames and not the long names.
+       Displaying the long names in the error messgae will be more informative to the users. 
+       For a ST Preliminary Centauri machine family:
+           Container 1 : Cl0_Core0_Swt1 
+           Container 2 : Cl0_Core1_Swt1
+           Container 3 : Cl1_Core0_Swt1
+           Container 4 : Cl1_Core1_Swt1
+           Container 5 : Cl2_Core0_Swt1
+           Container 6 : Cl2_Core1_Swt1 
+ */
+
+   let arraywdg = {}:
+   
+   // Add the long names of all the configured internal watchdogs to 'arraywdg'
+   internal_wdg.select(e|
+   switch (e)
+   {
+       case "Peripheral_Wdg"           :  arraywdg.add("Core0 Wdg")
+   
+       case "Peripheral_Safety_Wdg"    :  arraywdg.add("Core0 Safety Wdg")
+   
+       case "Locked_Wdg"               :  arraywdg.add("Core1 Wdg")
+   
+       case "Performance_Wdg"          :  arraywdg.add("Core2 Wdg")
+   
+       case "Core3_Wdg"                :  arraywdg.add("Core3 Wdg")
+   
+       case "Core4_Wdg"                :  arraywdg.add("Core4 Wdg")
+   
+       case "Core5_Wdg"                :  arraywdg.add("Core5 Wdg")
+       
+       case "Cl0_Core0_Swt1"           :  arraywdg.add("Cl0_Core0_Swt1")
+       
+       case "Cl0_Core1_Swt1"           :  arraywdg.add("Cl0_Core1_Swt1")
+       
+       case "Cl1_Core0_Swt1"           :  arraywdg.add("Cl1_Core0_Swt1")
+
+       case "Cl1_Core1_Swt1"           :  arraywdg.add("Cl1_Core1_Swt1")
+       
+       case "Cl2_Core0_Swt1"           :  arraywdg.add("Cl2_Core0_Swt1")
+       
+       case "Cl2_Core1_Swt1"           :  arraywdg.add("Cl2_Core1_Swt1")
+       
+                                                                                     
+   
+       default : (arraywdg.add(""))
+   }
+)->
+
+// Return the list of long names of the configured watchdogs
+arraywdg
+;
+
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_CoreLongNameList
+Description    : Returns the long-names of the following Associated Cores (if configured):
+                 1. Peripheral Core as "Core0"
+                 2. Locked Core as "Core1"
+                 3. Performance Core as "Core2"
+********************************************************************************************************/
+/* The function rba_WdgSConfAdapt_Prv_CoreLongNameList() is currently used in rba_WdgSConfAdapt_GenerateReport.xpt
+for generating the logical names of the Cores (only for Peripheral, Locked and Performance Cores) in which the
+RTE processes/procs generated by Deadline module need to be scheduled for deadline monitoring of the configured task periods */
+
+String rba_WdgSConfAdapt_Prv_CoreLongNameList (String corename):
+
+   switch (corename)
+    {
+        case "Peripheral"           :  "Core0"
+
+        case "Locked"               :  "Core1"
+
+        case "Performance"          :  "Core2"
+
+        default : ("")
+    }
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_TaskConfigured
+Description    : Returns the Boolean
+                 True : if task is configured in Alive or Deadline 
+                 False: if task is neither configured in Alive nor Deadline
+********************************************************************************************************/
+Boolean rba_WdgSConfAdapt_Prv_TaskConfigured (rba_WdgSConfAdapt_General this,String task):
+    //Read the Alive & Deadline task periods
+    let wdgsAlive = this.rba_WdgSConfAdapt_AliveSupContainer.rba_WdgSConfAdapt_AlivePeriod:
+    let wdgsDead = this.rba_WdgSConfAdapt_DeadlineSupContainer.rba_WdgSConfAdapt_TaskPeriod:
+    /*returns the boolean if task based on the existence of it in Alive & Deadline container. 
+      A union of list 'wdgsAlive' and 'wdgsDead' will return true if the task exists in the combined list */
+    wdgsAlive.union(wdgsDead).contains(task)
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_WdgMAlivesupRefCylce
+Description    : Calculates the supervioion reference cycle using the input arguments
+Input          : supPerid : configured Alive montioring period (10,20,50,100,300)
+                 mainFunc : period of the Main function (10,5)
+Output         : Returns the supervision cycle period           
+********************************************************************************************************/
+cached Integer rba_WdgSConfAdapt_Prv_WdgMAlivesupRefCylce(String supPeriod, String mainFunc):
+/* convert the string to Integer */
+    if ( mainFunc.asInteger() != 0) then
+        /* Divide the Alive supervision period from Main function period to 
+           get the supervision reference cycle. */
+        (supPeriod.asInteger() / mainFunc.asInteger())
+    else
+        /* Control can never execute this part of IF condition. */
+        error("An attempt to divide by zero in the calculation of Alive supervision cycle count")
+;
+
+/********************************************************************************************************
+Function Name  : rba_WdgSConfAdapt_Prv_WdgMAliveExpectedCount
+Description    : Calculates the expected alive count using the input arguments
+Input          : supPerid : configured Alive montioring period (10,20,50,100,300)
+                 taskPeriod : configured alive task period (1ms,10ms & Bg)
+Output         : Returns the Integer number which the expecetd alive count           
+********************************************************************************************************/
+cached Integer rba_WdgSConfAdapt_Prv_WdgMAliveExpectedCount(String supPeriod, String taskPeriod):
+/* split the taskPeriod using string "ms"*/
+let period = taskPeriod.split("ms").first():
+        /* If the task is not Background then expecetd count is calculated */
+        if (period != "Bg") then
+             (supPeriod.asInteger() / period.asInteger())
+        else
+        /* If the task is not Background then a value of 255 is returned */
+             255
+;

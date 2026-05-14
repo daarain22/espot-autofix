@@ -1,0 +1,96 @@
+/*
+<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>
+*/
+
+import bsw;
+import bsw::rba_WdgAlvModule;
+extension rba_WdgAlv_Genutils;
+/* enable the below extension during debug or development */
+/* extension org::eclipse::xtend::util::stdlib::io; */
+
+/* The tag 'Mode Reference from WdgM' should be configured if 'Enable SetMode functionality' is configured as 'True' */
+context rba_WdgAlv_General if(this.rba_WdgAlv_EnableSetMode == true)
+ERROR "ERROR: The tag 'Mode Reference from WdgM' is not configured. It is required to configure this tag if 'Enable SetMode functionality' is configured as 'True'":
+(this.rba_WdgAlv_WdgMModeRef != null )
+;
+
+/* Check for the repetition of the configured [Task Period, Checkpoint Reference from WdgM].
+   For Alive supervision, every task period should have a unique Supervised Entity configured in WdgM.
+   Hence, the actual check is for [Task Period, Referred Supervised entity from WdgM].
+   Using the configured "Checkpoint Reference from WdgM", the corresponding Supervised Entity name (SE) is
+   obtained. */
+context rba_WdgAlv
+/* If the combination of [Task Period, Referred Supervised entity from WdgM] is found to be repeated, the validation
+   will break with the following error message. 
+   NOTE: The error message doesn't mention about the Supervised Entity, instead it mentions that 
+   [Task Period, Checkpoint Reference from WdgM] is repeated. This is to avoid any confusions to the user */
+ERROR "ERROR: The combination of Task Period and Checkpoint Reference configured under Task Monitoring container 
+are repeated("+rba_WdgAlv_Prv_CheckTaskContainerRepetition(this)+").Please configure unique [Task Period, Checkpoint Reference from WdgM]":
+
+(rba_WdgAlv_Prv_CheckTaskContainerRepetition(this).size == rba_WdgAlv_Prv_CheckTaskContainerRepetition(this).toSet().size)
+;
+
+/* -> Check if two different task periods configured in the Task monitoring containers refer to the CP 
+      of the same SE in WdgM. This is because, as per the limitation provided in the Autosar spec,
+      for Alive supervision, only one CP is allowed per SE.
+   -> Hence, two different task periods should not use the CP from the same SE.
+   -> This check is performed only for the list of non-repetitive task monitoring containers.
+      If all the task monitoring containers are repeated (all the configured
+      [Task Period, Referred Supervised entity from WdgM] are repeated), this check is not performed */
+context rba_WdgAlv
+ERROR "ERROR: Two or more task periods configured in the Task Monitoring containers are referring to Checkpoint of
+the same supervised entity in WdgM("+rba_WdgAlv_Prv_CheckSERepetition(this)+"). Please provide the checkpoint references from unique supervised entities if the task periods are
+different":
+/* TaskPeriodwithSEList = List of configured [Task Period, Referred Supervised entity from WdgM] */
+let TaskPeriodwithSEList = this.rba_WdgAlv_MonitoringTask.collect(e|{e.rba_WdgAlv_TaskPeriod}.
+                add(e.rba_WdgAlv_WdgMCPIdRef.parent.wdgMSupervisedEntity__KEY)):
+/* Check if the task monitoring containers are repeated */                
+if (TaskPeriodwithSEList.toSet().size > 1) then
+(         
+    /* If the task monitoring containers are not repeated, check for the repetition of SE for different task periods */
+    (rba_WdgAlv_Prv_CheckSERepetition(this).size== rba_WdgAlv_Prv_CheckSERepetition(this).toSet().size)
+)
+;

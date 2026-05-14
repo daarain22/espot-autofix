@@ -1,0 +1,89 @@
+name: RT Automation Fail-Over workflow
+
+on:
+  workflow_dispatch:
+   inputs:
+      remote_name:
+        required: true
+        default: snapshot-cloud
+        type: string
+      cx-automation-ref:
+        description: Optionally provide a different version of CX Automation Conan Package reference
+        required: false
+        default: CxAutomation/2.2.15@SW-PMT-ToolsDevelopment/kafka_direct_call
+        type: string
+      publish_pkg:
+        required: false
+        default: false
+        type: boolean
+
+env:
+  # secrets are stored in env to be usable from python scripts
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  CX_VENV_PYTHON: python
+  CX_VENV_PIP: pip
+  CX_BDC_ARTIFACTORY_TOKEN_CXB1SI: ${{ secrets.CX_BDC_ARTIFACTORY_TOKEN_CXB1SI }}
+  CX_ON_PREM_ARTIFACTORY_TOKEN_CXB1SI: ${{ secrets.CX_ON_PREM_ARTIFACTORY_TOKEN_CXB1SI }}
+  GITHUB_REPOSITORY: ${{ github.repository }}
+  GITHUB_REF_NAME: ${{ github.ref_name }}
+  COMMIT_REF: ${{ github.sha }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  PULL_REQUEST_COMMIT_ID: ${{github.event.pull_request.head.sha}}
+  test_guide_prod_auth: ${{ secrets.CX_TEST_GUIDE_PROD_AUTH }}
+  CONFIG_FILE_PATH: SW-PMT-ToolsDevelopment/CxWorkflows/blob/main/config/config_latest.ini
+  # ci-event-grid-send-spn - publish Data to EventGrid (AZURE_CLIENT_ID and AZURE_TENANT_ID available via config.ini)
+  AZURE_CLIENT_SECRET: ${{ secrets.CX_EVENT_GRID_SPN_AUTH }}
+  check_run: Build / initialize
+  CX_GITHUB_USER: CXB1SI
+  CX_GITHUB_PAT: ${{ secrets.CX_GITHUB_PAT}}
+  DWH_DB_PASSWORD: ${{ secrets.CX_DWH_DB_PASSWORD }}
+  GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+  CX_KAFKA_CLOUD_SECRET: ${{ secrets.CX_KAFKA_CLOUD_SECRET }}
+  CX_KAFKA_CLOUD_KEY: ${{ secrets.CX_KAFKA_CLOUD_KEY }}
+  CX_DOCSASCODE_KAFKA_BOOTSTRAP_SERVER: ${{ secrets.CX_DOCSASCODE_KAFKA_BOOTSTRAP_SERVER }}
+  JRS_TOKEN: ${{ secrets.CX_SCM_JRS_TOKEN_TOC1COB }}
+  REMOTE_NAME: ${{ inputs.remote_name }}
+
+jobs:
+  quality_delivery:
+    runs-on: [privatecloud]
+    steps:
+    - name: Install Package
+      run: |
+        ${{ env.CX_VENV_PYTHON }} -m cx.services.packagecreationandupload --command install_pkg --conan_package "${{steps.find_predecessor.outputs.predecessor_quality_pkg}}"
+
+    - name: RT Automation Evidences Genration
+      id: rt-automation-evidences
+      if: steps.check_files.outputs.quality_file_exists == 'True' && !cancelled()
+      uses: SW-PMT-ToolsDevelopment/BoschActionsMarket/.github/actions/py-action-rt-automation@developement_RT_Automation
+      with: 
+        status_reports_path: "${{ github.workspace }}/quality_container/status_and_reports"
+        rt_evidence_path: "${{ github.workspace }}/quality_container/rt_evidences"
+
+    - name: Create Package
+      id: pkg_creation
+      run: ${{ env.CX_VENV_PYTHON }} -m cx.services.packagecreationandupload --command create_pkg --conan_file_path ${{env.conan_file_path}}
+
+    - name: Upload Package
+      run: |
+        ${{ env.CX_VENV_PYTHON }} -m cx.services.packagecreationandupload --command upload_pkg --remote_name ${{env.REMOTE_NAME }} --github_repo ${{env.GITHUB_REPOSITORY}} --github_ref ${{env.GITHUB_REF_NAME}} --conan_file_path ${{env.conan_file_path}}
+
+    - name: Conan2 Package Create and Upload
+      continue-on-error: true
+      working-directory: ${{ env.work_dir }}
+      run: |
+        special_character='/'
+        replacement_string='_'
+        github_ref="${{github.ref_name}}"
+          ref_without_slash="${github_ref//$special_character/$replacement_string}"
+          source ${{env.CONAN2_CX_PY_VENV_PATH}}/activate
+          conan config install https://github.boschdevcloud.com/SW-PMT-ToolsDevelopment/ConanConfig --type "git" --args "-b cloud_only"
+          python -m cx.services.package_manager --command conan2_authenticate_remotes --conan_user ${{secrets.CX_BDC_ARTIFACTORY_USER }} --conan_password ${{ secrets.CX_BDC_ARTIFACTORY_TOKEN_CXB1SI }}
+          python -m cx.services.packagecreationandupload --command conan2_create_pkg --remote_name cx-exchange-cloud --conan_file_path ${{ env.conan_file_path }} --user ${{github.event.repository.owner.login}} --channel $ref_without_slash        
+
+    - name: Publish Conan Package Information
+      run: ${{ env.CX_VENV_PYTHON }} -m cx.services.collect_package_info --conanfile ${{env.conan_file_path}} --type component
+
+    - name: Publish quality package details
+      run: |
+          ${{ env.CX_VENV_PYTHON }} -m cx.services.packagecreationandupload --command publish_pkg --github_repo ${{env.GITHUB_REPOSITORY}} --github_ref ${{env.GITHUB_REF_NAME}} --conan_pkg_rev ${{steps.pkg_creation.outputs.conanQualityPackageRevision}} --github_token ${{ env.GITHUB_TOKEN }} --pr_number ${{ env.PR_NUMBER }} --conan_file_path ${{env.conan_file_path}} --jrs_token ${{ env.JRS_TOKEN }}

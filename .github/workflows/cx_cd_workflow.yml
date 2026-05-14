@@ -1,0 +1,63 @@
+# packages component and uploads to snapshot repo
+name: CD Workflow
+   
+run-name: ${{ github.event.head_commit.message || inputs.ref_build_payload!= '' && format('New package created for{0} {1}', ':', fromJson(inputs.ref_build_payload || '{}').pkg) || github.workflow.name }}
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      ref_build_payload:
+        description: Ref Build payload
+        required: false
+        type: string
+
+ 
+jobs:
+  Init:
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/initialize_workflow.yml@v10
+    with:
+      ref_build_payload: ${{ inputs.ref_build_payload }}
+      workflow-type: 'CD'
+    secrets: inherit
+
+  SWBuild:
+    needs: Init
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/build_deploy_workflow.yml@v10
+    secrets: inherit
+    with:
+      workflow-type: 'CD'
+      trigger-pmb: false
+      initialize_payload: '${{ toJSON(needs.Init.outputs) }}'
+      skip_quality_delivery: true
+      
+  DaC_Build:
+    concurrency:
+      group: sequential-build-${{ github.ref }}
+      cancel-in-progress: false 
+    needs: [Init]
+    if: needs.Init.outputs.run_dac_build == 'true'
+    uses: SW-PMT-ToolsDevelopment/Docs-As-Code-Workflows/.github/workflows/DocsAsCode_workflows.yml@v6
+    secrets: inherit
+
+  Process_Ladb_details:
+    name: Send Details to Ladb
+    needs: [Init]
+    uses: SW-PMT-ToolsDevelopment/LADBWorkflows/.github/workflows/ladb_initalize.yml@v1
+    secrets: inherit
+    
+  Quality_Package_Delivery:
+    name: Quality Package Delivery
+    needs: [Init, SWBuild, DaC_Build]
+    if: ${{ !cancelled() && needs.Init.outputs.quality_file_exists == 'True' }}
+    uses: 
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/quality_package_delivery.yml@v10
+    with:
+      remote_name: fcde-snapshot-cloud
+      publish_pkg: true
+      dac_status: ${{ needs.DaC_Build.result }}
+    secrets: inherit  
+    

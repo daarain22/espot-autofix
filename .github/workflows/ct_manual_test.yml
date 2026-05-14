@@ -1,0 +1,49 @@
+name: Manual Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      override_sel:
+        description: 'Override closed PR selection and enable automated tests'
+        default: false
+        required: false
+        type: boolean
+      dac_ids:
+        description: 'Tested-with'
+        default: ''
+        required: false
+        type: string
+
+
+jobs:
+  Init_CT:
+    name: 'Init'
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/init_tests.yml@v2
+    secrets: inherit
+    with:
+      caller_inputs: ${{ toJSON(inputs) }}
+
+  CT_On_Dispatch:
+    needs: [ Init_CT ]
+    name: ${{ fromJSON(needs.Init_CT.outputs.pr_context).state == 'open' && 'Manual Testing in PR' || 'Testing outside PR' }}
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/tests_after_cx_build.yml@v2
+    secrets: inherit
+    with:
+      pr_context: ${{ needs.Init_CT.outputs.pr_context }}
+      test_matrix: ${{ fromJSON(needs.Init_CT.outputs.pr_context).state == 'open' && toJSON(fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_manual) || toJSON(fromJSON(needs.Init_CT.outputs.event_to_matrices).main_manual) }}
+      cx_build_details: '{"DaC":[{"workflow":"cx_ci_workflow.yml","event":"pull_request","job":"DaC_Build / build"},{"workflow":"cx_cd_workflow.yml","event":"push","job":"DaC_Build / html_build / build"}],"CI":[{"workflow":"cx_ci_workflow.yml","event":"pull_request","job":"SWBuild / trigger_ref_project"},{"status":"CI Workflow link"}]}'
+
+  Quality_Package_Delivery:
+    name: Quality Package Delivery
+    needs: [ Init_CT, CT_On_Dispatch ]
+    if: ${{ fromJSON(needs.Init_CT.outputs.pr_context).state == 'closed' }}
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/quality_package_delivery.yml@v10
+    with:
+      remote_name: fcde-snapshot-cloud
+      publish_pkg: true
+      dac_status: skipped
+      skip_version_check: true
+    secrets: inherit

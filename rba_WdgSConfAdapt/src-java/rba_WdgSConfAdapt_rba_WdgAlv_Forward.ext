@@ -1,0 +1,202 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_WdgSConfAdaptModule;
+
+/* Enable the below extension only for development/debugging purpose */
+//extension org::eclipse::xtend::util::stdlib::io;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgAlv_Forward
+Description: This is the main function for forwarding configuration to rba_WdgAlv
+Arguments : Autosar auto
+***********************************************************************************************/
+Void rba_WdgSConfAdapt_rba_WdgAlv_Forward(Autosar auto):
+    
+        /* Forward General parameters to rba_WdgAlv */
+        rba_WdgSConfAdapt_rba_WdgAlv_General_Forward(auto)->
+        /* Forward Monitroing task container parameters to rba_WdgAlv */
+        rba_WdgSConfAdapt_rba_WdgAlv_TaskContainer_Forward(auto)
+        
+        
+;
+
+/*****************************  General Container Implementation *************************************/
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgAlv_General_Forward
+Description: This is the main function for forwarding General configuration to rba_WdgAlv
+Arguments : Autosar auto
+***********************************************************************************************/
+ rba_WdgSConfAdapt_rba_WdgAlv_General_Forward(Autosar auto):
+   /* Read the WdgM main function period and store it in 'mainfunc' */
+   let mainfunc = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgMMainFunctionPeriod:
+   
+   /* Read the number of tasks configured for Deadline monitoring and store it in 'deadline_task_cnt' */
+   let deadline_task_cnt = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.size:
+   
+   /* Read the number of 1ms tasks configured for Deadline monitoring and store it in 'deadline_1ms_count' */
+   let deadline_1ms_count = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.select(e|e.rba_WdgSConfAdapt_TaskPeriod == "Task_1ms").size:
+   
+   /* Read the number of tasks configured for Alive monitoring and store it in 'alive_task_cnt' */
+   let alive_task_cnt = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_AliveSupContainer.size:
+      
+    /*Configure the module rba_WdgAlv by forwarding the shortName of the module */
+    auto.fwdRba_WdgAlv(rba_WdgSConfAdapt_createRba_WdgAlive())->
+    /*Push the general container parameters to rba_Alv */
+    auto.rba_WdgAlv.fwdRba_WdgAlv_General(rba_WdgSConfAdapt_createRba_WdgAlvGeneral(auto)) ->
+   auto.rba_WdgAlv.rba_WdgAlv_General.fwdRba_WdgAlv_WdgMMainFunctionPeriod((mainfunc.split("main_").last().asInteger())* 0.001 ) ->
+    
+    /* rba_WdgAlv module should not perform the mode switching of WdgM in either of the following cases :
+      1. If WdgM_MainFunction() period >= 10ms and at least one task is configured for Deadline monitoring
+                                            OR
+      2. If WdgM_MainFunction() period < 10ms and 1ms task is configured for Deadline monitoring   */
+    
+   if( (mainfunc.split("main_").last().asInteger() >= 10 && deadline_task_cnt > 0) || 
+       (mainfunc.split("main_").last().asInteger() < 10 && deadline_1ms_count > 0) ) then
+       
+     {
+        /* If the condition is true then forward mode switch as FALSE */
+        auto.rba_WdgAlv.rba_WdgAlv_General.fwdRba_WdgAlv_EnableSetMode(false)
+     }
+     
+   /*  rba_WdgAlv module should perform the mode switching of WdgM if the above condition is false and at least
+       one task monitoring container is configured for Alive monitoring */
+   else if (alive_task_cnt > 0) then
+     {
+        /*Enable the mode switch in rba_WdgAlv */
+        auto.rba_WdgAlv.rba_WdgAlv_General.fwdRba_WdgAlv_EnableSetMode(true) ->
+        /*Provide reference to RUN mode of WdgM */
+        auto.rba_WdgAlv.rba_WdgAlv_General.fwdRba_WdgAlv_WdgMModeRef(auto.wdgM.wdgMConfigSet.wdgMMode.selectFirst(e|e.shortName == "Run"))
+     }
+     
+   /* If both the above mentioned conditions are false then rba_WdgAlv module should not perform mode switching */  
+   else
+     {
+        auto.rba_WdgAlv.rba_WdgAlv_General.fwdRba_WdgAlv_EnableSetMode(false)
+     }
+        
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgAlv
+Description: Create only rba_WdgAlv container
+Arguments : None
+***********************************************************************************************/
+create bsw::rba_WdgAlvModule::rba_WdgAlv this rba_WdgSConfAdapt_createRba_WdgAlive():
+    this.fwdShortName("rba_WdgAlv")    
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgAlv_General
+Description: Create rba_WdgAlv_General container with static value
+Arguments : Autosar auto
+***********************************************************************************************/
+create bsw::rba_WdgAlvModule::rba_WdgAlv_General this rba_WdgSConfAdapt_createRba_WdgAlvGeneral(Autosar auto):
+    this.fwdShortName("rba_WdgAlv_General")->
+    this.fwdRba_WdgAlv_VersionInfoApi(true)->
+    this.fwdRba_WdgAlv_DevErrorDetect(auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DevErrorDetect)       
+;
+
+/*****************************  Task container  Implementation *************************************/
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgAlv_TaskContainer_Forward
+Description : Read the configurations from rba_WdgSConfAdapt and forward Task monitoring containers
+              to rba_WdgAlv
+Arguments : Autosar auto
+***********************************************************************************************/
+Void rba_WdgSConfAdapt_rba_WdgAlv_TaskContainer_Forward(Autosar auto):
+    /*Read all the Alive tasks & its period into "AliveSupContainer" & "alltasks" respectvely */
+    let AliveSupContainer = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_AliveSupContainer.sortBy(e|e.shortName):
+    let alltasks = AliveSupContainer.collect(e|e.rba_WdgSConfAdapt_AlivePeriod):    
+   /* Create the task monitoring container 
+      auto.rba_WdgAlv.rba_WdgAlvMonitoringTask.fwd(rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring()) */
+    if(alltasks.size != 0) then
+    {
+    
+        alltasks.select(e|
+        if(e.contains("Bg")) then
+        {
+            auto.rba_WdgAlv.rba_WdgAlv_MonitoringTask.fwd(rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring(auto,"rba_WdgAlv_MonitoringTask"+alltasks.indexOf(e)+"_Bg","WdgMSupervisedEntity_Alive"+alltasks.indexOf(e)+"_Bg", "SE_WdgMCheckpoint_Alive"+alltasks.indexOf(e)+"_Bg", 0.0))
+        }
+    
+        else if(e.contains("1ms")) then
+        {
+            auto.rba_WdgAlv.rba_WdgAlv_MonitoringTask.fwd(rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring(auto,"rba_WdgAlv_MonitoringTask"+alltasks.indexOf(e)+"_1ms","WdgMSupervisedEntity_Alive"+alltasks.indexOf(e)+"_1ms","SE_WdgMCheckpoint_Alive"+alltasks.indexOf(e)+"_1ms",0.001))
+        }
+    
+        else if(e.contains("10ms")) then
+        {
+            auto.rba_WdgAlv.rba_WdgAlv_MonitoringTask.fwd(rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring(auto,"rba_WdgAlv_MonitoringTask"+alltasks.indexOf(e)+"_10ms","WdgMSupervisedEntity_Alive"+alltasks.indexOf(e)+"_10ms","SE_WdgMCheckpoint_Alive"+alltasks.indexOf(e)+"_10ms",0.01))
+        }
+        else
+        {
+            /* To be written */
+        }
+        )
+     }
+     else
+     {
+     /* Do nothing*/
+     }
+ 
+;
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring
+Description: Create rba_WdgAlive  Monitoring Task container with user defined arguments
+Arguments : Autosar auto,
+        String containerName - Short Name of the rba_WdgDeadline Task Monitoring container,
+        String seName - Name of the WdgM Supervised entity to match for selecting a Checkpoint Reference,
+        String checkpointName -  Name of WdgM checkpoint to match for Checkpoint Reference,
+        Real taskPeriod - The task period value to be assigned
+***********************************************************************************************/
+create bsw::rba_WdgAlvModule::rba_WdgAlv_MonitoringTask this
+    rba_WdgSConfAdapt_createRba_WdgAlv_TaskMonitoring(Autosar auto,String containerName,String seName, String checkpointName, Real taskPeriod):
+        let CPIDRef = auto.wdgM.wdgMGeneral.wdgMSupervisedEntity.selectFirst(e|e.shortName == seName).wdgMCheckpoint.selectFirst(e|e.shortName  == checkpointName):
+        this.fwdShortName(containerName)->
+        this.fwdRba_WdgAlv_TaskPeriod(taskPeriod)->
+        this.fwdRba_WdgAlv_WdgMCPIdRef(CPIDRef)
+;
