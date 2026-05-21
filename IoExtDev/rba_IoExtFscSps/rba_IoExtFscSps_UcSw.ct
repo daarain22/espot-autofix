@@ -1,0 +1,43 @@
+* ########################################################################################################## *
+*                                                                                                            *
+* Software Interrupt - used for PWM                                                                          *
+*                                                                                                            *
+*                      this interrupt will be called in case the master PWM change his level.                *
+*                      This can only be done if the PWM is controlled via a START-Pin                        *
+*                      The routine set the new level by clear or set a flag                                  *
+*                      and also set the PWM-toggle bit in the control register                               *
+*                      With this flag we shorten the execution of the normal execution to reduce the         *
+*                      the jitter on the master PWM.                                                         *
+*                      The master PWM is the fastest PWM and always triggered by a START-pin                 *
+* ---------------------------------------------------------------------------------------------------------- *
+* uC Style:
+*
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              * Re-enable the possibility to generate automatic diagnosis interrupts
+FscSps_ISR_SoftW:             rstreg    halt;
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getStages )
+    {
+        if($stg_obj->getType eq "PWM_PRIOHIGH")
+        {
+            # if there is a PWM which is controlled by a START pin we automatically enable
+            # the interrupt to handle the signal
+
+            my $flag_s  = 'flag_' . $stg_obj->getSpsName();
+
+            $self_ph->uT('set pwm level for: '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getPin.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+            $self_ph->uC(qq(''                      jocr     FscSps_IrSw_high     start           ));
+
+            $self_ph->uT('start signal low -> clear flag to switch ON the stage'                   );
+            $self_ph->uC(qq(FscSps_IrSw_low         stf      low                  $flag_s         ));
+            $self_ph->uC(qq(''                      jmpr     FscSps_IrSw_toggle                   ));
+
+            $self_ph->uT('start signal high -> set flag to switch OFF the stage'                   );
+            $self_ph->uC(qq(FscSps_IrSw_high        stf      high                 $flag_s         ));
+
+            $self_ph->uT('set pwm toggle indication - used to cut the runtime during scheduling'   );
+            $self_ph->uC(qq(FscSps_IrSw_toggle      stcrb    high                 crb_stPwm       ));
+        }
+    }
+%]
+                              iret      continue                      rst;

@@ -1,0 +1,661 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+ </RBHead>*/
+
+#include "delib_elecactrvdsnsrlib_inf.h"
+#include "prfxxx_msg.h"
+#include "prfxxx_auto.h"
+#include "prfxxxvdsnsrbxxx_auto.h"
+#include "prfxxx_delib_elecactrvdsnsrbxxx_dat.h"
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_elecactrvdsnsrB1_dat.h"
+#endif //DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2
+
+#include "delib_elecactrvdsnsr.h"
+#include "delib_elecactrvdsnsrlib.h"
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables  */
+/*                                                                                                */
+/**************************************************************************************************/
+
+extern Eep_PrfXXXBXXX_t PrfXXX_DELibEEPBXXX;
+extern Eep_PrfXXXBXXX_t PrfXXX_DELibEEPAVSBXXX;
+extern DELib_DesValCntEEP_t PrfXXX_DesValCntEEPBXXX;
+#if ((COL_DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 0) && (COL_POSGOVCAL_FEAT == 1))
+uint8 PrfXXX_stNoiseChkBXXX;
+#endif
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Reset EEPROM learn values                                                                   */
+/*                                                                                                */
+/**************************************************************************************************/
+
+#if (POSGOVCAL_FEAT == 1)
+
+#if(ECU_GENR_SY != 6)
+uint8 PrfXXX_SetValueOfsBXXX(const uint8* const AdjVal_pu8);
+uint8 PrfXXX_GetValueOfsBXXX(uint8* const AdjVal_pu8);
+uint8 PrfXXX_SetSubsValueOfsBXXX(const uint8* const AdjVal_pu8);
+uint8 PrfXXX_GetSubsValueOfsBXXX(uint8* const AdjVal_pu8);
+#else
+AVS_SetReturn_t PrfXXX_SetValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason);
+AVS_GetReturn_t PrfXXX_GetValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason);
+AVS_SetReturn_t PrfXXX_SetSubsValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason);
+AVS_GetReturn_t PrfXXX_GetSubsValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason);
+#endif
+#if(ECU_GENR_SY != 6)
+uint8 PrfXXX_SetValueOfsBXXX(const uint8* const AdjVal_pu8)
+{
+    /* get input value from tester */
+    /* clear values if tester input is correct */
+    if (((sint16)(AdjVal_pu8[0] +( ((uint16)AdjVal_pu8[1])<<8))) == 0x01)
+    {
+        /* Set static for indicating reset */
+
+        ACTRLIB_OFSLRN_IMPL_SetValOfs(&PrfXXX_OfsLearnBXXX);
+
+        return (AVS_SET_I_SUCCEEDED_E);
+    }
+    else
+    {
+				return (AVS_SET_E_INVALIDDATA_E);
+    }	
+}
+uint8 PrfXXX_SetSubsValueOfsBXXX(const uint8* const AdjVal_pu8)
+{
+	Eep_PrfXXXBXXX_t PrfXXX_DELibEEPAVSLOCBXXX;
+	uint32 nrDesValCnt_u32;
+	uint8 validdata;
+	uint8 eep_rwstatus;
+	uint8 eep_rwstatus_desval;
+
+			/*data from Tester to local structure variable*/
+			PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 = (sint16)((sint16)(AdjVal_pu8[1] << 8) + AdjVal_pu8[0]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 = (sint16)((sint16)(AdjVal_pu8[3] << 8) + AdjVal_pu8[2]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 = (sint16)((sint16)(AdjVal_pu8[5] << 8) + AdjVal_pu8[4]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 = (sint16)((sint16)(AdjVal_pu8[7] << 8) + AdjVal_pu8[6]);
+            PrfXXX_DELibEEPAVSLOCBXXX.stActr_u8 = AdjVal_pu8[8];
+            PrfXXX_DELibEEPAVSLOCBXXX.ctrActrDst_u8 = AdjVal_pu8[9];
+            PrfXXX_DELibEEPAVSLOCBXXX.numReaMechBnd_u32 = (uint32)((uint32)(AdjVal_pu8[13] << 24) + (uint32)(AdjVal_pu8[12] <<16) + (uint32)(AdjVal_pu8[11] << 8) + AdjVal_pu8[10]);
+            PrfXXX_DELibEEPAVSLOCBXXX.numRlsAtmpt_u32 = (uint32)((uint32)(AdjVal_pu8[17] << 24) + (uint32)(AdjVal_pu8[16] <<16) + (uint32)(AdjVal_pu8[15] << 8) + AdjVal_pu8[14]);
+	    nrDesValCnt_u32 = (uint32)((uint32)(AdjVal_pu8[21] << 24) + (uint32)(AdjVal_pu8[20] <<16) + (uint32)(AdjVal_pu8[19] << 8) + AdjVal_pu8[18]);
+			validdata = (uint8)((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 >= PrfXXX_SensCal.uRawMinClsd_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 <= PrfXXX_SensCal.uRawMaxClsd_C));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 >= PrfXXX_SensCal.uRawMinClsd_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 <= PrfXXX_SensCal.uRawMaxClsd_C)));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 >= PrfXXX_SensCal.uRawMinOpn_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 <= PrfXXX_SensCal.uRawMaxOpn_C)));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 >= PrfXXX_SensCal.uRawMinOpn_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 <= PrfXXX_SensCal.uRawMaxOpn_C)));
+			if(validdata)
+            {
+				/*Move offset value AVS data from AVS local structure to AVS structure*/
+				PrfXXX_DELibEEPAVSBXXX = PrfXXX_DELibEEPAVSLOCBXXX;
+				PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 = nrDesValCnt_u32;
+				STD_SUSPEND_INTERRUPTS				
+				eep_rwstatus = Eep_WriteRam(EEP_PRFXXXBXXX, &PrfXXX_DELibEEPAVSBXXX);
+				eep_rwstatus_desval = Eep_WriteRam(EEP_DESVALCNTPRFXXXBXXX, &PrfXXX_DesValCntEEPBXXX);				
+				STD_RESUME_INTERRUPTS
+					if((eep_rwstatus == EEP_WRITERAM_I_SUCCEEDED) && (eep_rwstatus_desval == EEP_WRITERAM_I_SUCCEEDED))
+                    {
+						PrfXXX_stAVSDataRxBXXX = 1; 			
+                        return (AVS_SET_I_SUCCEEDED_E);
+                    }
+                    else
+                    {
+        return (AVS_SET_E_INVALIDDATA_E);
+                    }				
+			}
+			else
+			{
+				return (AVS_SET_E_INVALIDDATA_E);
+			}        
+}
+#else
+AVS_SetReturn_t PrfXXX_SetValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason)
+{
+	AVS_SetReturn_t retval;
+    /* get input value from tester */
+    /* clear values if tester input is correct */	
+	*ErrorReason = AVS_E_CONDITIONSNOTCORRECT; 
+    if (((sint16)(AdjVal_pu8[1] +( ((uint16)AdjVal_pu8[0])<<8))) == 0x01)
+    {
+        /* Set static for indicating reset */
+        ACTRLIB_OFSLRN_IMPL_SetValOfs(&PrfXXX_OfsLearnBXXX);
+        retval = AVS_SET_SUCCEEDED;
+    }
+    else
+    {
+		retval = AVS_SET_ERROR;
+    }
+	return(retval);	
+}
+AVS_SetReturn_t PrfXXX_SetSubsValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason)
+{
+	Eep_PrfXXXBXXX_t PrfXXX_DELibEEPAVSLOCBXXX;
+	uint32 nrDesValCnt_u32;
+	AVS_SetReturn_t retval;
+	uint8 validdata;
+	uint8 eep_rwstatus;
+	uint8 eep_rwstatus_desval;
+    /* get input value from tester */
+    /* clear values if tester input is correct */	
+	*ErrorReason = AVS_E_CONDITIONSNOTCORRECT; 
+
+			/*data from Tester to local structure variable*/
+			PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 = (sint16)((sint16)(AdjVal_pu8[0] << 8) + AdjVal_pu8[1]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 = (sint16)((sint16)(AdjVal_pu8[2] << 8) + AdjVal_pu8[3]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 = (sint16)((sint16)(AdjVal_pu8[4] << 8) + AdjVal_pu8[5]);
+            PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 = (sint16)((sint16)(AdjVal_pu8[6] << 8) + AdjVal_pu8[7]);
+            PrfXXX_DELibEEPAVSLOCBXXX.stActr_u8 = AdjVal_pu8[8];
+            PrfXXX_DELibEEPAVSLOCBXXX.ctrActrDst_u8 = AdjVal_pu8[9];
+            PrfXXX_DELibEEPAVSLOCBXXX.numReaMechBnd_u32 = (uint32)((uint32)(AdjVal_pu8[10] << 24) + (uint32)(AdjVal_pu8[11] <<16) + (uint32)(AdjVal_pu8[12] << 8) + AdjVal_pu8[13]);
+            PrfXXX_DELibEEPAVSLOCBXXX.numRlsAtmpt_u32 = (uint32)((uint32)(AdjVal_pu8[14] << 24) + (uint32)(AdjVal_pu8[15] <<16) + (uint32)(AdjVal_pu8[16] << 8) + AdjVal_pu8[17]);
+            nrDesValCnt_u32 = (uint32)((uint32)(AdjVal_pu8[18] << 24) + (uint32)(AdjVal_pu8[19] <<16) + (uint32)(AdjVal_pu8[20] << 8) + AdjVal_pu8[21]);
+			validdata = (uint8)((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 >= PrfXXX_SensCal.uRawMinClsd_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsd_s16 <= PrfXXX_SensCal.uRawMaxClsd_C));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 >= PrfXXX_SensCal.uRawMinClsd_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosClsdLrnFst_s16 <= PrfXXX_SensCal.uRawMaxClsd_C)));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 >= PrfXXX_SensCal.uRawMinOpn_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpn_s16 <= PrfXXX_SensCal.uRawMaxOpn_C)));
+			validdata = (uint8)((validdata) && ((PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 >= PrfXXX_SensCal.uRawMinOpn_C) && (PrfXXX_DELibEEPAVSLOCBXXX.uRelPosOpnLrnFst_s16 <= PrfXXX_SensCal.uRawMaxOpn_C)));
+			if(validdata)
+            {
+				/*Move offset value AVS data from AVS local structure to AVS structure*/
+				PrfXXX_DELibEEPAVSBXXX = PrfXXX_DELibEEPAVSLOCBXXX;
+				PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 = nrDesValCnt_u32;
+				STD_SUSPEND_INTERRUPTS				
+				eep_rwstatus = Eep_WriteRam(EEP_PRFXXXBXXX, &PrfXXX_DELibEEPAVSBXXX);
+				eep_rwstatus_desval = Eep_WriteRam(EEP_DESVALCNTPRFXXXBXXX, &PrfXXX_DesValCntEEPBXXX);				
+				STD_RESUME_INTERRUPTS
+					if((eep_rwstatus == EEP_WRITERAM_I_SUCCEEDED) && (eep_rwstatus_desval == EEP_WRITERAM_I_SUCCEEDED))
+                    {
+						PrfXXX_stAVSDataRxBXXX = 1; 			
+                        retval = AVS_SET_SUCCEEDED;						
+                    }
+                    else
+                    {
+						retval = AVS_SET_ERROR;
+                    }				
+			}
+			else
+			{
+				retval = AVS_SET_ERROR;
+			}        
+	return(retval);	
+}
+#endif
+/* MISRA RULE 8.5 VIOLATION: */
+#if(ECU_GENR_SY != 6)
+uint8 PrfXXX_GetValueOfsBXXX(uint8* const AdjVal_pu8)
+{
+    uint8 ct_u8;
+    for (ct_u8 = 0; ct_u8 < 2;ct_u8++)
+    {
+        AdjVal_pu8[ct_u8] = (uint8) (0);
+    }
+    return(0);
+}
+uint8 PrfXXX_GetSubsValueOfsBXXX(uint8* const AdjVal_pu8)
+{
+    uint8 readsuc;
+    readsuc = AVS_GET_E_ERROR_E;
+	if(!(SrvB_GetBitU8_B(PrfXXX_stMonVdSensBXXX,DELIB_ELECACTR_STMONVDSENS_READRAM_NOT_SUCCEEDED_BP)))
+    {
+	AdjVal_pu8[0] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 & 0xFF);
+	AdjVal_pu8[1] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosClsd_s16>>8) & 0xFF);
+	AdjVal_pu8[2] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 & 0xFF);
+	AdjVal_pu8[3] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 >>8) & 0xFF);
+	AdjVal_pu8[4] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16& 0xFF);
+	AdjVal_pu8[5] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16>>8) & 0xFF );
+	AdjVal_pu8[6] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16& 0xFF);
+	AdjVal_pu8[7] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16>>8) & 0xFF );
+	AdjVal_pu8[8] = (uint8) (PrfXXX_DELibEEPBXXX.stActr_u8);
+	AdjVal_pu8[9] = (uint8) (PrfXXX_DELibEEPBXXX.ctrActrDst_u8);
+	AdjVal_pu8[10] = (uint8) (PrfXXX_DELibEEPBXXX.numReaMechBnd_u32 & 0xFF);
+	AdjVal_pu8[11] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>8) & 0xFF);
+	AdjVal_pu8[12] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>16)& 0xFF);
+	AdjVal_pu8[13] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>24) & 0xFF);
+	AdjVal_pu8[14] = (uint8) (PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32 & 0xFF);
+	AdjVal_pu8[15] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>8) & 0xFF);
+	AdjVal_pu8[16] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>16) & 0xFF);
+	AdjVal_pu8[17] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>24) & 0xFF);
+	AdjVal_pu8[18] = (uint8) (PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 & 0xFF);
+	AdjVal_pu8[19] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>8) & 0xFF);
+	AdjVal_pu8[20] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>16) & 0xFF);
+	AdjVal_pu8[21] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>24) & 0xFF);
+	readsuc = AVS_GET_I_SUCCEEDED_E;
+    }
+	return(readsuc);
+}
+#else
+AVS_GetReturn_t PrfXXX_GetValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason)
+{
+	*ErrorReason = AVS_E_CONDITIONSNOTCORRECT;
+	uint8 ct_u8;
+    for (ct_u8 = 0; ct_u8 < 2;ct_u8++)
+    {
+        AdjVal_pu8[ct_u8] = (uint8) (0);
+    }
+    return(0);
+}
+AVS_GetReturn_t PrfXXX_GetSubsValueOfsBXXX(AVS_BufMSB_t* AdjVal_pu8, AVS_errorReason_t* ErrorReason)
+{
+	AVS_GetReturn_t retval;    
+    retval = AVS_GET_ERROR;
+	*ErrorReason = AVS_E_CONDITIONSNOTCORRECT;
+	if(!(SrvB_GetBitU8_B(PrfXXX_stMonVdSensBXXX,DELIB_ELECACTR_STMONVDSENS_READRAM_NOT_SUCCEEDED_BP)))
+    {
+	AdjVal_pu8[0] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosClsd_s16>>8) & 0xFF);
+	AdjVal_pu8[1] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 & 0xFF);
+	AdjVal_pu8[2] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 >>8) & 0xFF);
+	AdjVal_pu8[3] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 & 0xFF);
+	AdjVal_pu8[4] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16>>8)& 0xFF);
+	AdjVal_pu8[5] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16 & 0xFF );
+	AdjVal_pu8[6] = (uint8) ((PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16>>8)& 0xFF);
+	AdjVal_pu8[7] = (uint8) (PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16 & 0xFF );
+	AdjVal_pu8[8] = (uint8) (PrfXXX_DELibEEPBXXX.stActr_u8);
+	AdjVal_pu8[9] = (uint8) (PrfXXX_DELibEEPBXXX.ctrActrDst_u8);
+	AdjVal_pu8[10] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>24) & 0xFF);
+	AdjVal_pu8[11] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>16) & 0xFF);
+	AdjVal_pu8[12] = (uint8) ((PrfXXX_DELibEEPBXXX.numReaMechBnd_u32>>8)& 0xFF);
+	AdjVal_pu8[13] = (uint8) (PrfXXX_DELibEEPBXXX.numReaMechBnd_u32 & 0xFF);
+	AdjVal_pu8[14] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>24) & 0xFF);
+	AdjVal_pu8[15] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>16) & 0xFF);
+	AdjVal_pu8[16] = (uint8) ((PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32>>8) & 0xFF);
+	AdjVal_pu8[17] = (uint8) (PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32 & 0xFF);
+	AdjVal_pu8[18] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>24) & 0xFF);
+	AdjVal_pu8[19] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>16) & 0xFF);
+	AdjVal_pu8[20] = (uint8) ((PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 >>8) & 0xFF);
+	AdjVal_pu8[21] = (uint8) (PrfXXX_DesValCntEEPBXXX.nrDesValCnt_u32 & 0xFF);
+	retval = AVS_GET_SUCCEEDED;
+    }
+	return(retval);
+}
+#endif
+
+#endif
+
+/**************************************************************************************************/
+/**************************************************************************************************/
+/**************************************************************************************************/
+
+void PrfXXX_ElecActrVdSnsrBXXX_Proc(void)
+{
+
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Locals declaration                                                                          */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+#if ((ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1) && POSGOVCAL_FEAT == 1)
+    /* Local variables used in the process body */
+    ACTRLIB_VDSENS_MSG_IMPL VDSensmsg;
+    ACTRLIB_VDSENS_DFC_IMPL VDSensDFC;
+#endif
+
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Procsess body                                                                               */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31))
+    {
+#if ((ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1) && (POSGOVCAL_FEAT == 1))
+
+        /*#############################################################################################*/
+        /*####################################### MS Stuff ############################################*/
+        /* Position sensor connected to this ECU */
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+#if (CJ945CAL_FEAT == 1)
+        if ((HESrv_stMSid == PrfXXXBXXX_O_P_CJ945_MSLOC) ||
+                (PrfXXXBXXX_O_P_CJ945_MSLOC == HESRV_LOCAL))
+#elif(HBR_FEAT == 1)
+        if ((HESrv_stMSid == PrfXXXBXXX_O_P_MSLOC) ||
+                (PrfXXXBXXX_O_P_MSLOC == HESRV_LOCAL))
+#else
+#error >>> do not know the location of the component
+#endif
+        {
+#endif
+            /*###################################### /MS Stuff ############################################*/
+            /*#############################################################################################*/
+
+#if (PDSBCCOMP_FEAT == 1)
+            VDSensmsg.pDsbcmsg = PrfXXX_pDsbcBXXX;
+#else
+            VDSensmsg.pDsbcmsg = 0;
+#endif
+
+#if (CLNVRFY_FEAT == 1)
+            VDSensmsg.numClnVerify = PrfXXX_numClnVerifyBXXX;
+#else
+            VDSensmsg.numClnVerify = 0;
+#endif
+
+            VDSensmsg.stMonVdSens = PrfXXX_stMonVdSensBXXX;
+			VDSensmsg.rTransfCur = PrfXXX_rTransfCurBXXX;
+            VDSensmsg.rGovDesLimMin = PrfXXX_rGovDesLimMinBXXX;
+            VDSensmsg.rGovDesLimMax = PrfXXX_rGovDesLimMaxBXXX;
+            VDSensmsg.stMonmsg = PrfXXX_stMonBXXX;
+            VDSensmsg.stMon2msg = PrfXXX_stMon2BXXX;
+            VDSensmsg.stMon3msg = PrfXXX_stMon3BXXX;
+            VDSensmsg.uRawmsg = PrfXXX_uRawBXXX;
+            VDSensmsg.numCntBrk = PrfXXX_numCntBrkBXXX;
+            VDSensmsg.rActrmsg = PrfXXX_rActrBXXX; /* Control value for usage in offset learn*/
+            VDSensmsg.CoEng_tiNormal_loc = CoEng_tiNormal;
+            VDSensmsg.EnvP_p_loc = EnvP_p;
+            VDSensmsg.InjCtl_qSetUnBal_loc = InjCtl_qSetUnBal;
+            VDSensmsg.Epm_nEng_loc = Epm_nEng;
+            VDSensmsg.Brk_st_loc = Brk_st;
+            VDSensmsg.lrn_O_P_Ats = PrfXXXBXXX_LRN_O_P_ATS;
+            VDSensDFC.ofsLrnInhib = FId_PrfXXXOfsLrnInhibBXXX;
+            VDSensDFC.drftClsd = DFC_PrfXXXDrftClsdBXXX;
+            VDSensDFC.drftOpn = DFC_PrfXXXDrftOpnBXXX;
+	    #if(EXTDDRIFTDIAG_FEAT ==1)
+            VDSensDFC.drftrng = DFC_PrfXXXDrftRngBXXX;
+            VDSensDFC.LonTimeDrftClsd = DFC_PrfXXXLonTimeDrftClsdBXXX;
+            VDSensDFC.LonTimeDrftOpn = DFC_PrfXXXLonTimeDrftOpnBXXX;
+            VDSensDFC.ShrtTimeDrftClsd = DFC_PrfXXXShrtTimeDrftClsdBXXX;
+            VDSensDFC.ShrtTimeDrftOpn = DFC_PrfXXXShrtTimeDrftOpnBXXX;
+	    #endif
+            VDSensmsg.rDrftOpn = PrfXXX_rDrftOpnBXXX;
+            VDSensmsg.rDrftClsd = PrfXXX_rDrftClsdBXXX;
+            VDSensmsg.uRelPosClsd = PrfXXX_uRelPosClsdBXXX;
+			VDSensmsg.uRelPosClsdLrnFst = PrfXXX_uRelPosClsdLrnFstBXXX;
+			VDSensmsg.uRelPosClsdLrnLst = PrfXXX_uRelPosClsdLrnLstBXXX;
+			VDSensmsg.uRelPosOpnLrnFst = PrfXXX_uRelPosOpnLrnFstBXXX;
+			VDSensmsg.uRelPosOpnLrnLst = PrfXXX_uRelPosOpnLrnLstBXXX;
+            VDSensmsg.uRelPosOpn = PrfXXX_uRelPosOpnBXXX;
+            VDSensmsg.rActrLimMsg = PrfXXX_rActrLimBXXX;
+            VDSensmsg.stOfsLrnEnvCond = PrfXXX_stOfsLrnEnvCondBXXX;
+
+#if(ETCACTRTST_FEAT == 1)
+            VDSensmsg.stTst = PrfXXX_stTstBXXX;
+#else
+            VDSensmsg.stTst = 0;
+#endif
+
+#if(ETCACTROFSLRN_FEAT == 1)
+            VDSensmsg.stTstrOfsLrn = PrfXXX_stTstrOfsLrnBXXX;
+#else
+            VDSensmsg.stTstrOfsLrn = 0;
+#endif
+
+            VDSensmsg.tiActrAdpClsd = PrfXXX_tiActrAdpClsdBXXX;
+            VDSensmsg.tiActrAdpOpn = PrfXXX_tiActrAdpOpnBXXX;
+#if(DELIB_RQONE00458807_SC == 1)
+			#if (CLNVRFY_FEAT == 1)
+            VDSensmsg.stClnVrfyOfsLrnEval_C = PrfXXX_stClnVrfyOfsLrnEval_C;
+			VDSensmsg.flgDiagStrtClnVrfy    =  PrfXXX_flgDiagStrtClnVrfyBXXX;
+			#else
+			VDSensmsg.stClnVrfyOfsLrnEval_C = 0;
+			VDSensmsg.flgDiagStrtClnVrfy    = 0;
+			#endif
+#endif
+
+            /*******************************************************************************************/
+            /*************************** ASCET BYPASS for ActrElec_uRelPosOpn *********************************/
+            /*******************************************************************************************/
+            /* If ASCET Bypass is active, the macro PrfXXX_URELPOSOPNBXXX replaces the          */
+            /* variable VDSensmsg.uRelPosOpn with the value received from ASCET Bypass                   */
+            VDSensmsg.uRelPosOpnByp = 0x7fff;
+#if(BYPASS_SY == 1)
+            PRFXXX_URELPOSOPNBXXX
+#endif //BYPASS_SY == 1
+            /* End of ASCET BYPASS for ActrElec_uRelPosOpn                                                    */
+            /*******************************************************************************************/
+            /*************************** ASCET BYPASS for ActrElec_uRelPosClsd *********************************/
+            /*******************************************************************************************/
+            /* If ASCET Bypass is active, the macro PrfXXX_URELPOSCLSDBXXX replaces the          */
+            /* variable VDSensmsg.uRelPosClsd with the value received from ASCET Bypass                   */
+            VDSensmsg.uRelPosClsdByp = 0x7fff;
+#if(BYPASS_SY == 1)
+            PRFXXX_URELPOSCLSDBXXX
+            /* End of ASCET BYPASS for ActrElec_uRelPosClsd                                                    */
+#endif //BYPASS_SY == 1
+#if ((COL_DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 0) && (COL_POSGOVCAL_FEAT == 1))
+	if ((SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+	{	
+		 if(SrvB_GetBitU32_B(PrfXXX_stMon3BXXX, DELIB_ELECACTR_STMON3_NOISERNGTSTDONE_BP) && !PrfXXX_stNoiseChkBXXX )
+			 {
+				SrvB_SetBit(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP);
+			 }
+		PrfXXX_stNoiseChkBXXX = SrvB_GetBitU32_B(PrfXXX_stMon3BXXX, DELIB_ELECACTR_STMON3_NOISERNGTSTDONE_BP);	 
+	}
+#endif   /*(COL_DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 0) && (COL_POSGOVCAL_FEAT == 1)*/
+            ACTRLIB_OFSLRN_IMPL_VdSens( &PrfXXX_OfsLearnBXXX,
+                    &VDSensmsg,
+                    &VDSensDFC,
+                    (DELib_Eep_t *)&PrfXXX_DELibEEPBXXX,
+                    &PrfXXX_Cal,
+                    &PrfXXX_SensCal,
+                    PrfXXX_swtConfC,
+                    PrfXXX_swtConf2C,
+                    &PrfXXX_OfsLearnCal,
+		    #if(EXTDDRIFTDIAG_FEAT ==1)
+		    &PrfXXX_ExtdDriftDiagCal
+		    #else
+		    NULL
+		    #endif
+            );
+
+            PrfXXX_rGovDesLimMinBXXX = VDSensmsg.rGovDesLimMin;
+            PrfXXX_rGovDesLimMaxBXXX = VDSensmsg.rGovDesLimMax;
+            PrfXXX_numCntBrkBXXX = VDSensmsg.numCntBrk;
+            PrfXXX_rDrftOpnBXXX = VDSensmsg.rDrftOpn;
+            PrfXXX_rDrftClsdBXXX = VDSensmsg.rDrftClsd;
+            PrfXXX_uRelPosClsdBXXX = VDSensmsg.uRelPosClsd;
+			PrfXXX_uRelPosClsdLrnFstBXXX = VDSensmsg.uRelPosClsdLrnFst;
+			PrfXXX_uRelPosClsdLrnLstBXXX = VDSensmsg.uRelPosClsdLrnLst;
+			PrfXXX_uRelPosOpnLrnFstBXXX = VDSensmsg.uRelPosOpnLrnFst;
+			PrfXXX_uRelPosOpnLrnLstBXXX = VDSensmsg.uRelPosOpnLrnLst;
+            PrfXXX_uRelPosOpnBXXX = VDSensmsg.uRelPosOpn;
+            PrfXXX_stOfsLrnEnvCondBXXX = VDSensmsg.stOfsLrnEnvCond;
+            PrfXXX_tiActrAdpClsdBXXX = VDSensmsg.tiActrAdpClsd;
+            PrfXXX_tiActrAdpOpnBXXX = VDSensmsg.tiActrAdpOpn;
+			PrfXXX_stMonVdSensBXXX = VDSensmsg.stMonVdSens;
+		   	PrfXXX_uRelPosnClsdLrnBXXX = PrfXXX_DELibEEPBXXX.uRelPosClsd_s16;
+			PrfXXX_uRelPosnOpenLrnBXXX = PrfXXX_DELibEEPBXXX.uRelPosOpn_s16;
+			PrfXXX_OfsLearnBXXX.ACTRLIB_OFSLRN_IMPL_MeasPnt->uRelPosClsdLrnFst_mp = PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16;
+			PrfXXX_OfsLearnBXXX.ACTRLIB_OFSLRN_IMPL_MeasPnt->uRelPosOpnLrnFst_mp  = PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16;
+            /*#############################################################################################*/
+            /*####################################### MS Stuff ############################################*/
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+			#if (DELIB_ELECACTR_MSERRCOM_FEAT == 1)
+            PrfXXX_stMSErrBXXX = ACTRLIB_VDSENSMS_IMPL_VdSensMS( &VDSensDFC,
+                    PrfXXX_stMSErrBXXX,
+                    &PrfXXX_MSErrCal,
+                    PrfXXX_swtConfC,
+		    PrfXXX_swtConf2C
+            );
+			#endif //DELIB_ELECACTR_MSERRCOM_FEAT == 1
+
+        }
+#endif
+        /*###################################### /MS Stuff ############################################*/
+        /*#############################################################################################*/
+
+#endif/*#if ((PrfXXX_SENSCAL_SY) == 1) && (PrfXXX_POSGOVCAL_SY) == 1BXXX*/
+    }
+
+}
+
+///// Inittilization of variables, Statics and initilization functions
+
+void PrfXXX_VdSensBXXX_Ini(void)
+{
+#if(POSGOVCAL_FEAT == 1)
+    uint16 stEepRead;
+#endif
+	
+#if ((COL_DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 0) && (COL_POSGOVCAL_FEAT == 1))
+PrfXXX_stNoiseChkBXXX = 0;
+#endif
+
+#if((ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1) && POSGOVCAL_FEAT == 1)
+    sint16 DiffTmp;
+    sint16 RelPosTmp;
+    sint16 rCtlRng;
+    sint16 kActrrLinCUR_l_s16; /* local variable for the slope of the linear curve */
+    sint32 dActrrLinCUR_l_s32;
+    real32 dActrrLinCUR_l_r32; /* local variable for d in the equ. y=kx + d        */
+#endif
+	PrfXXX_stMonVdSensBXXX = 0;
+#if (POSGOVCAL_FEAT == 1)
+    ACTRLIB_OFSLRN_IMPL_VdSens_ReIni(&PrfXXX_OfsLearnBXXX);
+	PrfXXX_rGovDesLimMinBXXX = -PRC_100;
+    PrfXXX_rGovDesLimMaxBXXX = PRC_200;
+#endif
+#if(ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1)
+    PrfXXX_rTransfCurBXXX[0] = 500;
+    PrfXXX_rTransfCurBXXX[1] = 4500;
+    PrfXXX_rTransfCurBXXX[2] = 0;
+    PrfXXX_rTransfCurBXXX[3] = 100;
+
+#if(POSGOVCAL_FEAT == 1)
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP))
+    {
+        PrfXXX_rTransfCurBXXX[0] = 0;
+        PrfXXX_rTransfCurBXXX[1] = 5200;
+
+		stEepRead = Eep_ReadBlockStatus(EEP_PRFXXXBXXX);
+        if( (EEP_READRAM_I_SUCCEEDED != Eep_ReadRam(EEP_PRFXXXBXXX, &PrfXXX_DELibEEPBXXX))
+		  ||((stEepRead & EEP_STAT_INI_RUN_MSK) == 0) /*Rom->Ram transfer was not ok during Ini*/
+	      ||((stEepRead & EEP_STAT_INI_REPLVAL_MSK) == 1) /*Replacement values used, which is not ok*/
+		 #if DELIB_DBG_SC > 0
+		  || (SrvB_GetBit(PrfXXX_swtEepDbg_C, DELIB_EEPDBG_READACTR_BP) != 0)
+		 #endif		  
+		  )
+        {
+            /* For reading errors from the EEPROM, the average value is provided */
+            PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgOpn_C,PrfXXX_OfsLearnCal.uOffsOpn_C);
+            PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgClsd_C,PrfXXX_OfsLearnCal.uOffsClsd_C);
+            SrvB_SetBit(PrfXXX_stMonVdSensBXXX, DELIB_ELECACTR_STMONVDSENS_READRAM_NOT_SUCCEEDED_BP);
+
+			PrfXXX_DELibEEPBXXX.numReaMechBnd_u32 = 0;
+			PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32 = 0;
+			PrfXXX_DELibEEPBXXX.stActr_u8 = 255;
+			PrfXXX_DELibEEPBXXX.ctrActrDst_u8 = 0;
+			PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16 = PrfXXX_DELibEEPBXXX.uRelPosOpn_s16;
+			PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16 = PrfXXX_DELibEEPBXXX.uRelPosClsd_s16;
+    	}
+        else
+        {
+            /* ECU is new, if EEPROM values are initiated to 0x0 */
+            if(PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 == 0x0) PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgOpn_C,PrfXXX_OfsLearnCal.uOffsOpn_C);
+            if(PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 == 0x0) PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgClsd_C,PrfXXX_OfsLearnCal.uOffsClsd_C);
+
+            /* Detection of new/different actuator by checking the offset learnt values stored in EEP */
+            /* If new/different actuator is detected, reset all EEP stored values related to actuator */
+            if((!SrvB_IntervalClosed_S32_B(PrfXXX_SensCal.uRawMinOpn_C ,PrfXXX_DELibEEPBXXX.uRelPosOpn_s16, PrfXXX_SensCal.uRawMaxOpn_C)) ||
+                    (!SrvB_IntervalClosed_S32_B(PrfXXX_SensCal.uRawMinClsd_C,PrfXXX_DELibEEPBXXX.uRelPosClsd_s16,PrfXXX_SensCal.uRawMaxClsd_C)))
+            {
+                PrfXXX_DELibEEPBXXX.numReaMechBnd_u32 = 0;
+                PrfXXX_DELibEEPBXXX.numRlsAtmpt_u32 = 0;
+                PrfXXX_DELibEEPBXXX.uRelPosClsd_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgClsd_C,PrfXXX_OfsLearnCal.uOffsClsd_C);
+                PrfXXX_DELibEEPBXXX.uRelPosOpn_s16 = SrvB_Sub_S32S32_S16(PrfXXX_SensCal.uAvrgOpn_C,PrfXXX_OfsLearnCal.uOffsOpn_C);
+                PrfXXX_DELibEEPBXXX.uRelPosOpnLrnFst_s16 = 0;
+                PrfXXX_DELibEEPBXXX.uRelPosClsdLrnFst_s16 = 0;
+                PrfXXX_DELibEEPBXXX.stActr_u8 = 0;
+                PrfXXX_DELibEEPBXXX.ctrActrDst_u8 = 0;
+            }
+
+        }
+	if(!(SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)))
+{
+	SrvB_SetBitU8(&PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP);
+}
+     	PrfXXX_uRelPosnClsdLrnBXXX = PrfXXX_DELibEEPBXXX.uRelPosClsd_s16;
+	    PrfXXX_uRelPosnOpenLrnBXXX = PrfXXX_DELibEEPBXXX.uRelPosOpn_s16;
+#if((ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1))
+        /***********************************************************************************************************************************************************/
+        /**********************************************************************************************/
+        /*                                                                                            */
+        /*   Creation of new curve with the position of valve read in previous driving cycle          */
+        /*     using the linear equation y = kx + d                                                   */
+        /*                                                                                            */
+        /**********************************************************************************************/
+        if(SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_CLSD_AT_ZERO_PRC))
+        {
+            DiffTmp = SrvB_Sub_S32S32_S16(SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosOpn_s16,PrfXXX_OfsLearnCal.uOffsOpn_C), SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosClsd_s16,PrfXXX_OfsLearnCal.uOffsClsd_C));
+            RelPosTmp = SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosClsd_s16,PrfXXX_OfsLearnCal.uOffsClsd_C);
+        }
+        else
+        {
+            DiffTmp = SrvB_Sub_S32S32_S16(SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosClsd_s16,PrfXXX_OfsLearnCal.uOffsClsd_C), SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosOpn_s16,PrfXXX_OfsLearnCal.uOffsOpn_C));
+            RelPosTmp = SrvB_Add_S32S32_S16(PrfXXX_DELibEEPBXXX.uRelPosOpn_s16,PrfXXX_OfsLearnCal.uOffsOpn_C);
+        }
+
+        rCtlRng = SrvB_Sub_S32S32_S16(PrfXXX_Cal.rCtlRngMax_C, PrfXXX_Cal.rCtlRngMin_C); /* BEEHR */
+
+        /* Slope Calculation */
+        kActrrLinCUR_l_s16 = SrvB_MulDiv_S32S32S32_S16(rCtlRng, K_CURVE_PRCVOLT_RES_REV, DiffTmp);
+
+        /* Offset calculation */
+        dActrrLinCUR_l_s32 = SrvB_Sub_S32S32_S32(PrfXXX_Cal.rCtlRngMin_C, /* BEEHR */
+                SrvB_MulDiv_S32S32S32_S32(kActrrLinCUR_l_s16,
+                        RelPosTmp,
+                        K_CURVE_PRCVOLT_RES_REV));
+        dActrrLinCUR_l_r32 = (real32)(((real32)dActrrLinCUR_l_s32) / (real32)81.92F);
+
+        /**********************IpoCurve Layout*********************************************************/
+        /*                                                                                            */
+        /*               |--------||-----|-----||-------|-------|                                     */
+        /*               | x-size ||  x1 |  x2 || data1 | data2 |                                     */
+        /*               |--------||-----|-----||-------|-------|                                     */
+        /*                   0        1     2        3       4                                        */
+        /**********************************************************************************************/
+
+        /* Position corresponding to minimum adc reading */
+
+        PrfXXX_rTransfCurBXXX[2] = dActrrLinCUR_l_r32;
+
+        /* Position corresponding to maximum adc reading */
+
+        PrfXXX_rTransfCurBXXX[3] = (real32)((((real32)kActrrLinCUR_l_s16) / (real32)16384)) * 5200 + dActrrLinCUR_l_r32;
+
+#endif
+
+        /************************************************************************************************************************************************************/
+    }
+#endif
+#endif
+
+}

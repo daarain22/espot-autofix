@@ -1,0 +1,139 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *************************************************************************
+ </RBHead>*/
+
+#include "Std_Types.h"
+#include "cdshdg_gtmlib_prot.h"
+#include "ignh.d"
+#include "ignh.h"
+#include "ignh_prot.h"
+#include "ignh_cfg.h"
+#include "rba_Gtm.h"
+
+
+#if (IGNH_ATOMIR_REMAP == 1)
+/**********************************************************************************************************/
+const uint8 IgnH_CylToChl_map_4Cyl_cau8[]= { 0x00, 0xFF, 0x01, 0xFF, 0x03, 0x02 };
+const uint8 IgnH_CylToChl_map_6Cyl_cau8[]= { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05 };
+const uint8* IgnH_CylToChl_map_pau8;
+/* Initialize ATOM IR sources remapping table.
+   Necessary in PVERs with calibratable number of cylinders, if
+*/
+void IgnH_InitIRMapTab(void)
+{
+    if (Epm_numCyl == 4) {
+        IgnH_CylToChl_map_pau8 = IgnH_CylToChl_map_4Cyl_cau8;
+    } else if (Epm_numCyl == 6) {
+        IgnH_CylToChl_map_pau8 = IgnH_CylToChl_map_6Cyl_cau8;
+    } else {
+        RBA_BSWSRV_DEBUG_HALT();
+    }
+}
+/**********************************************************************************************************/
+#endif
+
+/* MCS ISRs */
+/* Add as many such ISRs as needed for project configuration, replace the marker
+   </CHL/> with actual channel number. */
+void IgnH_ChlIsrChl</CHL/>(void);
+void IgnH_ChlIsrChl</CHL/>(void)
+{
+    uint8 MCSNo;
+    uint8 MCSCh;
+    uint8 chl=</CHL/>u;
+    uint32 pending_flg;
+
+    MCSNo = IgnH_ChlRes[chl].MCSNo;
+    MCSCh = IgnH_ChlRes[chl].MCSCh;
+    pending_flg = GTM.MCS[MCSNo].CH[MCSCh].IRQ_EN;
+    pending_flg = pending_flg & GTM.MCS[MCSNo].CH[MCSCh].IRQ_NOTIFY;
+    /* do ISR, if event pending && IR enabled */
+    if (pending_flg)
+    {
+        GTM.MCS[MCSNo].CH[MCSCh].IRQ_NOTIFY = RBA_CDD_MCS_CHL_IRQ_NOTIFY_MCS;
+        IgnH_ChlIsr(chl);
+    }
+}
+
+/* Prepared for shareable ISR calls from shared interrupt lines, as e.g. ATOMS:
+   Test own event pending flag. If set, acknowledge and call respective ISR.
+   If not set, break, do nothing.
+   So we can call the different ISRs of a shared interrupt sequentially in the OS
+   ISR wrapper process list! */
+/* Chainable ISRs for shared interrupts:
+   Check and acknowledge function specific event flag and call ISR only, if flag is set.
+   Break otherwise.
+   This way, we can chain the ISRs of different functions called on one shared interrupt. */
+/* ATOM ISRs */
+/* Add as many such ISRs as needed for project configuration, replace the marker
+   </CHL/> with actual channel number. */
+void IgnH_Chl</CHL/>ATOMIR(void);
+void IgnH_Chl</CHL/>ATOMIR(void)
+{
+    uint32 pending_flg;
+    uint8 ATOMNo;
+    uint8 ATOMCh;
+#if (IGNH_ATOMIR_REMAP == 1)
+    uint8 chl;
+    chl = IgnH_CylToChl_map_pau8[</CHL/>u];
+    if (chl < Epm_numCyl)
+    {
+#else
+    uint8 chl = </CHL/>u;
+#endif
+
+    ATOMNo = IgnH_ChlRes[chl].ATOMNo;
+    ATOMCh = IgnH_ChlRes[chl].ATOMCh;
+    pending_flg = GTM.ATOM[ATOMNo].CH[ATOMCh].IRQ_EN;
+    pending_flg = pending_flg & GTM.ATOM[ATOMNo].CH[ATOMCh].IRQ_NOTIFY;
+    /* do ISR, if event pending && IR enabled */
+    if (pending_flg)
+    {
+        GTM.ATOM[ATOMNo].CH[ATOMCh].IRQ_NOTIFY = RBA_CDD_ATOM_CHL_IRQ_NOTIFY_CCU0_1TC;
+        IgnH_ChlStrtDwlIsr(chl, (uint8)pending_flg);
+    }
+#if (IGNH_ATOMIR_REMAP == 1)
+    }
+#endif
+}

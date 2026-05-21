@@ -1,0 +1,204 @@
+
+«IMPORT bsw»
+«IMPORT bsw::rba_SyCModule»
+
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+«EXTENSION rba_SyC_Genutils»
+
+«DEFINE rba_SyC_Report_Generator FOR Autosar»
+
+«FILE "rba_SyC_Report.txt"-»
+«Copyright_getPlainComment()-»
+
+
+ rba_SyC Report
+================
+«IF rba_SyC == null»
+Warning: rba_SyC has no configuration! Check your EcucValues files (arxml).
+«ELSE»
+
+«IF rba_SyC.rba_SyC_CfgDataSet == null»
+Warning: rba_SyC has no configuration data set! Check your EcucValues files (arxml).
+«ELSE»
+ Short report
+--------------
+
+Configuration (project specific):
+
+«IF rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.isEmpty == true-»
+No users found/configured!
+«ELSE-»
+Configured Users (total: «rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.size»):
+------------------------------------
+===================================================
+  «appendSpace("Id","5")-»
+  «appendSpace("User Name","32")-»
+  «appendSpace("Rights","6")»
+===================================================
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User AS user ITERATOR user_idx-»
+  «appendSpace(user_idx.counter1.toString(),"5")-»
+  «appendSpace(user.shortName,"32")-»
+  «IF user.rba_SyC_User_Prolong == true»p«ENDIF»«IF user.rba_SyC_User_Delay == true»d«ENDIF»«IF user.rba_SyC_User_Shorten == true»s«ENDIF»
+---------------------------------------------------
+«ENDFOREACH-»
+
+Rights Legend:
+--------------
+p = prolong
+d = delay
+s = shorten/ignore NwM
+«ENDIF-»
+
+
+ Full report
+--------------
+
+########
+ Module
+########
+ Short-Name:                      «rba_SyC.shortName»
+ Long name:                       «rba_SyC.longName»
+
+
+«IF rba_SyC.rba_SyC_CfgDataSet != null-»
+«IF rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.exists(e|e.rba_SyC_User_Prolong == true || e.rba_SyC_User_Delay == true)-»
+ User-Handling (Prolongers + Delayers)
+######################################
+
+«LET rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.rba_SyC_User_Prolong.select(e|(e==true)).size AS number_of_prolongers-»
+«LET rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.rba_SyC_User_Delay.select(e|(e==true)).size AS number_of_delayers-»
+«LET rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.select(e|e.rba_SyC_User_Prolong==true || e.rba_SyC_User_Delay==true).size AS number_users_for_bitfields-»
+«LET (((number_users_for_bitfields - 1) / 8) + 1) AS bitfield_num_bytes-»
+ User Prolongers Measurement Points Information:
+-------------------------------------------------
+The Measurement points for the scope prolongers and their length in bytes
+
+        rba_SyC_User_WaitScope_Prolongers_MP          «bitfield_num_bytes»
+        rba_SyC_User_PostDriveScope_Prolongers_MP     «bitfield_num_bytes»
+        rba_SyC_User_GlobalScope_Prolongers_MP        «bitfield_num_bytes»
+
+The Measurement points for the state prolongers and their length in bytes
+
+        rba_SyC_States_PostDrive_Prolongers_MP        «bitfield_num_bytes»
+        rba_SyC_States_Wait_Prolongers_MP             «bitfield_num_bytes»
+        rba_SyC_States_PrepareShutdown_Prolongers_MP  «bitfield_num_bytes»
+«ENDLET-»
+«ENDLET-»
+«ENDLET-»
+«ENDLET-»
+
+ User to Bitposition Mapping Table:
+------------------------------------
+==================================================================================
+  «appendSpace("Id","5")-»
+  «appendSpace("User Name","32")-»
+  «appendSpace("Byte Number","11")-»
+  «appendSpace("Bitposition","11")-»
+  «appendSpace("Rights","6")»
+==================================================================================
+«setProperty("BitPosition", "1")-»
+«setProperty("BitPosition1", "1")-»
+«setProperty("BitPosition2", "1")-»
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User AS user ITERATOR user_idx-»
+«IF user.rba_SyC_User_Prolong == true || user.rba_SyC_User_Delay == true-»
+  «appendSpace(user_idx.counter1.toString(),"5")-»
+  «appendSpace(user.shortName,"32")-»
+  «appendSpace(((getProperty("BitPosition").toString().asInteger().toInteger()-1) / 8).toString(),"11")-»
+  «appendSpace((rba_SyC_User_Prv_CalculateBitPosition(getProperty("BitPosition").toString().asInteger().toInteger())).toString(),"11")-»
+  «setProperty("BitPosition",  rba_SyC_User_Prv_IncrementBitPosition(getProperty("BitPosition").toString().asInteger().toInteger()))-»
+  «IF user.rba_SyC_User_Prolong == true»p«ENDIF»«IF user.rba_SyC_User_Delay == true»d«ENDIF»«IF user.rba_SyC_User_Shorten == true»s«ENDIF»
+----------------------------------------------------------------------------------
+«ENDIF-»
+«ENDFOREACH-»
+
+Rights Legend:
+--------------
+p = prolong
+d = delay
+s = shorten/ignore NwM
+«ENDIF-»
+«ENDIF-»
+
+ ------------------------
+  Configuration data set
+ ------------------------
+    Short-Name:                  «rba_SyC.rba_SyC_CfgDataSet.shortName»
+    Long name:                   «rba_SyC.rba_SyC_CfgDataSet.longName»
+
+    ----
+    rba_SyC_Features (Features):
+      Short-Name:                «rba_SyC.rba_SyC_CfgDataSet.rba_SyC_Features.shortName»
+      Long name:                 «rba_SyC.rba_SyC_CfgDataSet.rba_SyC_Features.longName»
+
+
+    «FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User AS user ITERATOR user_idx»
+    ----
+    rba_SyC_User (User):
+      Short-Name:                «user.shortName»
+      Long name:                 «user.longName»
+
+              User Id:  «user_idx.counter1» (generated)«IF user.rba_SyC_User_Prolong == true»
+           BitPostion:  «rba_SyC_User_Prv_CalculateBitPosition(getProperty("BitPosition2").toString().asInteger().toInteger())» «setProperty("BitPosition2",  rba_SyC_User_Prv_IncrementBitPosition(getProperty("BitPosition2").toString().asInteger().toInteger()))»(generated)«ENDIF»
+	«EXPAND printUserInfo FOR user-»
+    «ENDFOREACH»
+ ------------------
+  General settings
+ ------------------
+    Short-Name:                  «rba_SyC.rba_SyC_General.shortName»
+    Long name:                   «rba_SyC.rba_SyC_General.longName»
+
+    Development error detection: «rba_SyC.rba_SyC_General.rba_SyC_DevErrorDetect.toString()»
+    Version information API:     «rba_SyC.rba_SyC_General.rba_SyC_VersionInfoApi.toString()»
+
+
+ -------------------------
+  Diagnosis documentation
+ -------------------------
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+«IF ObservationCounter.rba_SyC_ObservationCounter_Diagnosis_Entry == true-»
+  ObservationCounter instance "«ObservationCounter.shortName»":
+  «IF dem.demConfigSet.demEventParameter.exists(e|e.shortName == "rba_SyC_"+ObservationCounter.shortName+"_Event")-»
+    Corresonding DemEvent found: «dem.demConfigSet.demEventParameter.select(e|e.shortName == "rba_SyC_"+ObservationCounter.shortName+"_Event").shortName»
+    «LET dem.demConfigSet.demEventParameter.select(e|e.shortName == "rba_SyC_"+ObservationCounter.shortName+"_Event").first() AS demEvent-»
+      «IF demEvent.demEventClassRB.dgsDfcName != null-»
+      Mapped to DFC: «demEvent.demEventClassRB.dgsDfcName»
+      «ENDIF-»
+      DemRbDoc:
+        DemRbDocFailedCriteria:
+          «demEvent.demRbDoc.demRbDocFailedCriteria»
+
+        DemRbDocPassedCriteria:
+          «demEvent.demRbDoc.demRbDocPassedCriteria»
+
+        DemRbDocTestPrecondition:
+          «demEvent.demRbDoc.demRbDocTestPrecondition»
+    «ENDLET»
+  «ELSE»
+    ERROR: No corresonding DemEvent found!
+  «ENDIF»
+«ENDIF»
+«ENDFOREACH-»
+
+«ENDIF» «REM»rba_SyC_CfgDataSet«ENDREM»
+«ENDIF» «REM»rba_SyC«ENDREM»
+«ENDFILE»
+
+«ENDDEFINE»
+
+
+
+«DEFINE printUserInfo FOR rba_SyC_User -»
+		    User name:  «shortName»
+		  Port needed:  «rba_SyC_User_Port.toString()»
+	  Privileged User:  «rba_SyC_User_Privileged.toString()»
+		Allow prolong:  «rba_SyC_User_Prolong.toString()»
+		Allow shorten:  «rba_SyC_User_Shorten.toString()»
+  MEDC17 APIs enabled:  «rba_SyC_User_API_MEDC17.toString()»
+«ENDDEFINE»
+
+

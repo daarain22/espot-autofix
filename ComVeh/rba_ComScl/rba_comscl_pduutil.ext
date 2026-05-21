@@ -1,0 +1,83 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:EXT$
+* $Name______:rba_ComScl_PduUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::rba_NdsModule;
+
+extension rba_Nds_PduEcuUtil;
+extension rba_ComScl_Cc_Util;
+extension rba_ComScl_DgsUtil;
+extension rba_Nds_Util;
+extension rba_Nds_ReferencedUtil;
+
+/** Returns the rba_Nds_ReceivePdus which are from the transmitter.
+ *  If transmitter is null, return all rba_Nds_ReceivePdus.
+ */
+List[rba_Nds_ReceivePdu] rba_ComScl_getReceivePdusAppTransmitter(rba_Nds rbaNds, String transmitter):
+    if(!rba_Nds_isRxSrcGenTypeNodeBased()/*transmitter != null*/) then (
+        rbaNds.rba_Nds_getEcuReceivePdusApp()
+    )
+    else (
+        rbaNds.rba_Nds_getEcuReceivePdusAppTransmitter(transmitter)
+    )
+;
+
+List[rba_Nds_TransmitPdu] rba_ComScl_getTransmitPdusAppTransmitter(rba_Nds rbaNds, String transmitter):
+    if(rba_Nds_isRxSrcGenTypeNodeBased()/*transmitter != null*/) then (
+        let transmitPduList = {}:
+        transmitPduList.addAll(rbaNds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.
+                                             select(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_Transmitter == transmitter || e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.
+                                             select(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION").sortBy(e|e.rba_Nds_PduRef.rba_Nds_Name)) ->
+        transmitPduList.addAll(rbaNds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.rba_Nds_FlexRayTransmitFrame.
+                                             select(e|e.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_Transmitter == transmitter || e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.
+                                             select(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION").sortBy(e|e.rba_Nds_PduRef.rba_Nds_Name)) ->
+        transmitPduList.addAll(rbaNds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector.rba_Nds_LinTransmitFrame.
+                                             select(e|e.rba_Nds_LinFrameTriggeringRef.rba_Nds_Transmitter == transmitter || e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.
+                                             select(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION").sortBy(e|e.rba_Nds_PduRef.rba_Nds_Name)) ->
+        transmitPduList
+    ) else (
+        rbaNds.rba_Nds_getEcuTransmitPdus().sortBy(e|e.rba_Nds_PduRef.rba_Nds_Name)
+    )
+;
+
+/** Returns true if the receivePdu is part of the CAN configuration, else false
+ */
+Boolean rba_ComScl_isReceivePduOnCan(rba_Nds rbaNds, rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    rbaNds.rba_Nds_getEcuReceivePdusCan().contains(rbaNdsReceivePdu)
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

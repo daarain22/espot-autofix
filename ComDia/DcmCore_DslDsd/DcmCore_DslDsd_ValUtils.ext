@@ -1,0 +1,702 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmCore_DslDsd_ValUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:2$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw::DcmModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw;
+
+extension templates::emfUtils;
+extension scripts::utilities::dcmcore_dsldsd::Dcmcore_DslDsd_Valgen_Utils;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+extension scripts::utilities::dcmcore_dsldsd::Dcmcore_DslDsd_Model_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+/**
+*	Checks whether task time is 0
+*/
+Boolean taskTimeNE0(DcmGeneral this):
+    this.dcmTaskTime.toString().matches("0.0") ? false : true
+;
+
+
+/**
+*	validating for unique protocol id
+*/
+Boolean isProtocolIDUniq(DcmDslProtocol this):
+    dcmDslProtocolRow.select(e1| dcmDslProtocolRow.exists(e2| (e1 != e2) && (e1.dcmDslProtocolID == e2.dcmDslProtocolID) ) ).size>0 ? false:true
+;
+
+
+/**
+*	Checking whether only one physical type is configured as AddrType in ConnectionTable
+*/
+cached Boolean onePhysicalTypeInRx(DcmDslConnection this):
+    (this.dcmDslMainConnection.dcmDslProtocolRx.select(i|i.dcmDslProtocolRxAddrType.compareTo(getPhyTypeConst())==0).size > 1)? false: true
+;
+
+
+cached Boolean oneFuncRx(DcmDslConnection this):
+    (this.dcmDslMainConnection.dcmDslProtocolRx.select(i|i.dcmDslProtocolRxAddrType.compareTo(getFuncTypeConst())==0).size >= 1)? true: false
+;
+
+cached Boolean onePhysRx(DcmDslConnection this):
+    (this.dcmDslMainConnection.dcmDslProtocolRx.select(i|i.dcmDslProtocolRxAddrType.compareTo(getPhyTypeConst())==0).size >= 1)? true: false
+;
+
+Boolean isAllFuncRxPduIdGrPhyRxPduId(DcmDslProtocolRx this):
+(((DcmDslConnection)parent.parent).oneFuncRx() && ((DcmDslConnection)parent.parent).onePhysRx())
+    ? (this.dcmDslProtocolRxPduId < minFuncRxPduId(
+                    (DcmDslProtocolRow)this.parent.parent.parent)
+                        ? true
+                        : false
+      )
+    : true
+;
+/**
+*	Checking whether number of connection table less than protocol Rx
+*/
+Boolean isNoConnTabLSProRx(DcmDslProtocol this):
+    (dcmDslProtocolRow.dcmDslConnection.contains(DcmDslMainConnection)) ? (dcmDslProtocolRow.dcmDslConnection.size <= dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.size) : true
+;
+
+/**
+*	Checking whether number of ProtocolRow less than protocol Rx
+*/
+Boolean isNoProrowLSRxPduId(DcmDslProtocol this):
+(dcmDslProtocolRow.dcmDslConnection.contains(DcmDslMainConnection)) ? (dcmDslProtocolRow.size <= dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.size) : true
+;
+
+/**
+*	Checking whether SidFunction is configured in DcmDsdService
+*/
+Boolean isSidFunConfigured(DcmDsdService this):
+    (dcmDsdSidTabFnc != null &&  !isEmpty(dcmDsdSidTabFnc) && dcmDsdSidTabFnc.compareTo(getNULL_PTR())!= 0) ? true : false
+;
+
+/**
+*	Checking whether any of the service ID is configured for 0x10 as it is not allowed in DCM
+*/
+Boolean isAnyServiceConfigFor0x10(DcmConfigSet this):
+    dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e1| (e1!=null) && (e1.dcmDsdSidTabServiceId == 16) ).size >0 ? true : false
+;
+
+Boolean isAnyServiceConfigFor0x27(DcmConfigSet this):
+    dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e1| (e1!=null) && (e1.dcmDsdSidTabServiceId == 39) ).size >0 ? true : false
+;
+
+
+/**
+*	Checking whether SidTabID is starting from 0 and proceeding in Ascending order.
+*/
+Boolean isDcmDsdSidTabIDStartsFromZero(List[DcmDsdServiceTable] list) :
+ (list.select(i|i!= null && i.dcmDsdSidTabId != list.indexOf(i)).size > 0)? false: true;
+
+/**
+*	Checking whether RxPduId is Unique
+*/
+Boolean getDcmDslProtocolRxPduIdUniqueCheck(List[DcmDslProtocolRx] list) :
+ list.forAll(e1| !list.exists(e2| (e1 != e2) && (e1.dcmDslProtocolRxPduId == e2.dcmDslProtocolRxPduId) ) );
+
+
+Boolean isSidFuncUniqueInServiceTable(DcmDsdServiceTable this):
+    dcmDsdService.forAll(e1| !dcmDsdService.exists(e2| (e1 != e2) && e1.GetServiceHandler() != null && e2.GetServiceHandler() != null && (e1.GetServiceHandler().compareTo(e2.GetServiceHandler()) == 0)
+    /* FC_VariationPoint_START */
+    && !e1.GetServiceHandler().contains("Dcm_DcmObdMode37A") && !e2.GetServiceHandler().contains("Dcm_DcmObdMode37A")
+   /* FC_VariationPoint_END */
+    ) )
+;
+
+Boolean isServiceConFor0x1or0xFF(DcmDsdServiceTable this):
+    dcmDsdService.select(i| i.dcmDsdSidTabSessionLevelRef.select(e|e == 1).size !=0 ||
+                    i.dcmDsdSidTabSessionLevelRef.select(e|e==255).size !=0 ).size == dcmDsdService.size ? true : false
+;
+
+Boolean isServiceConFor0x1or0xFFForSECA(DcmDsdService this):
+    (dcmDsdSidTabSessionLevelRef.select(e|e == 1).size !=0 ||
+    dcmDsdSidTabSessionLevelRef.select(e|e==255).size !=0 )? true : false
+;
+
+Boolean isMaxThrsholdMUlOfTaskTime(DcmDslProtocolRow this):
+    (RemainderOf((extractMantissaFrmFloatValue(dcmTimStrP2ServerAdjust*1000000)).toString(),extractMantissaFrmFloatValue((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000)).toString()) == 0) ? true : false
+;
+
+Boolean isMEcuResetTimeMulOfTaskTime(DcmGeneral this):
+    (RemainderOf((extractMantissaFrmFloatValue(dcmEcuResetTime*1000000)).toString(),extractMantissaFrmFloatValue((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000)).toString()) == 0) ? true : false
+;
+
+Boolean isMaxStarThrsholdMUlOfTaskTime(DcmDslProtocolRow this):
+    (RemainderOf((extractMantissaFrmFloatValue(dcmTimStrP2StarServerAdjust*1000000)).toString(),extractMantissaFrmFloatValue((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000)).toString()) == 0) ? true : false
+;
+
+
+Boolean isAddrConfigured(DcmDslProtocolRx this):
+    this.dcmDslProtocolRxAddrType!= null ?  true : false
+;
+
+cached Integer minFuncRxPduId(DcmDslProtocolRow this):
+this.dcmDslConnection.dcmDslMainConnection.select(e|e.dcmDslProtocolRx != null).dcmDslProtocolRx.select(
+    e|e.dcmDslProtocolRxAddrType.compareTo("DCM_FUNCTIONAL_TYPE")==0).sortBy(
+    e|e.dcmDslProtocolRxPduId).first().dcmDslProtocolRxPduId
+;
+cached Integer minFuncRxPduId(DcmDslProtocol this):
+this.dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.select(e|e.dcmDslProtocolRx.size>0).dcmDslProtocolRx.select(
+    e|e.dcmDslProtocolRxAddrType.compareTo("DCM_FUNCTIONAL_TYPE")==0).sortBy(
+    e|e.dcmDslProtocolRxPduId).first().dcmDslProtocolRxPduId
+;
+
+
+Boolean isProtocolIdConfigured(DcmDslProtocolRow this) :
+    this.dcmDslProtocolID!= null ? true : false
+;
+
+cached Boolean isOsTimerUse(DcmGeneral this):
+    switch(dcmOSTimerUse){
+         case "CyclicCount" : false
+
+         case "AutosarSpecific" : true
+
+         case "ProjectSpecific" : true
+
+         default : false
+    }
+
+;
+Boolean isSubFunForKwpTrue(DcmDsdServiceTable this):
+    this.dcmDsdService.select(e|e.dcmDsdSidTabSubfuncAvail == true).size > 0 ? true : false
+;
+
+Boolean isProtocolUDS(DcmDslProtocolRow this):
+    switch (dcmDslProtocolID){
+        case getProtocol_UDS_CAN(): true
+        case getProtocol_UDS_FLEX(): true
+        /* FC_VariationPoint_START */
+        case getProtocol_OBD_CAN(): false
+        /* FC_VariationPoint_END */
+        case getProtocol_ACEA_CAN(): false
+        case getProtocol_ACEA_FLEXRAY(): false
+        case getProtocol_KWP_KLINE(): false
+        case getProtocol_KWP_CAN(): false
+        default : false
+    }
+;
+
+cached Integer getNoOfRxPduIds(DcmConfigSet this):
+	this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.size
+;
+Boolean isRxPduIdInOrder(DcmConfigSet this):
+	(this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.contains(DcmDslMainConnection) ? (this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxPduId != null && e.dcmDslProtocolRxPduId > getNoOfRxPduIds()).size > 0 ? false : true) : true)
+;
+
+Boolean isMultipleConnConForKWP(DcmDslProtocolRow this):
+    dcmDslConnection.size > 1 ? true : false
+;
+
+List[DcmDslProtocolRow] collectUdsProtocol(DcmConfigSet this):
+	dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.isProtocolUDS())
+;
+
+List[DcmDslProtocolRow] collectKwpProtocol(DcmConfigSet this):
+	dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.isProtocolKWP())
+;
+
+Boolean isServicePresentInUds(DcmConfigSet dcm, DcmDsdServiceTable serviceTable):
+	let udsProtocol = collectUdsProtocol(dcm):
+	udsProtocol.select(e|e.dcmDslProtocolSIDTable == serviceTable).size > 0 ? true : false
+;
+
+Boolean isServiceIdCommonForUdsAndKwp(DcmConfigSet this):
+	let kwpProtocol = collectKwpProtocol():
+	kwpProtocol.select(e|isServicePresentInUds(this,e.dcmDslProtocolSIDTable)).size > 0 ? true : false
+;
+
+Boolean isMacroConfigured(DcmGeneral this):
+    (dcmOSCounterMacro == null )?  false : true
+;
+
+Boolean isKwpTimingConPresent(DcmDslProtocolRow this):
+    this.dcmDslKWPTimings != null ? true : false
+;
+
+cached Boolean isServiceIdforbidden(Integer serviceId):
+    ((serviceId >= 64 && serviceId <= 127) || (serviceId >= 192 && serviceId <= 255))? true : false
+;
+
+
+Boolean isServiceUdsOrObd(DcmDsdService this):
+	(isServicePresentInUds((DcmConfigSet)parent.parent.parent, (DcmDsdServiceTable)this.parent)
+	/* FC_VariationPoint_START */
+	|| isServicePresentInObd((DcmConfigSet)parent.parent.parent, (DcmDsdServiceTable)this.parent)
+	/* FC_VariationPoint_END */
+	)? true : false
+;
+
+/* FC_VariationPoint_START */
+Boolean isServicePresentInObd(DcmConfigSet dcm, DcmDsdServiceTable serviceTable):
+	dcm.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.
+						contains("OBD")).select(e|e.dcmDslProtocolSIDTable == serviceTable).size > 0 ? true : false
+
+;
+/* FC_VariationPoint_END */
+
+Boolean isElementPresentInList(Integer element, List[Integer] listOfInteger):
+    listOfInteger.select(e|e==element).size>0
+;
+
+
+Boolean isSecurityPresentInDsp(DcmDsp this):
+    dcmDspSecurity != null && !dcmDspSecurity.dcmDspSecurityRow.isEmpty && dcmDspSecurity.dcmDspSecurityRow.size > 0
+;
+
+cached List[Integer] RxBufferCollection(List[DcmDslProtocolRow] this):
+let RxList = {}:
+RxList.addAll(this.dcmDslProtocolRxBufferID)
+;
+/*Boolean TxBufferSharedCheck(List[DcmDslProtocolRow] ProtRow):
+ProtRow.select(e1|ProtRow.exists(e2|(e1!=e2)&& ((e1.dcmDslProtocolTxBufferID)==(e2.dcmDslProtocolTxBufferID))&&(e1.dcmDslProtocolPriority != e2.dcmDslProtocolPriority) && RxBufferCollection(ProtRow).contains(e1.dcmDslProtocolTxBufferID) && RxBufferCollection(ProtRow).contains(e2.dcmDslProtocolTxBufferID))).size >0 ? false : true
+;*/
+/* FC_VariationPoint_START */
+Boolean checkPhysInOBD(DcmDslProtocolRx this):
+((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolID.contains("OBD")? false : true
+;
+/* FC_VariationPoint_END */
+
+Boolean ChkNumKWPconfig(List[DcmDslProtocolRow] ProtR):
+ProtR.select(e|e.dcmDslProtocolID.contains("KWP")).size > 16 ? false : true
+;
+
+Boolean isOStimerConfig(DcmGeneral this):
+ (this.dcmOSTimerUse == null) ? false :  true
+
+;
+
+Boolean chkSIDTableConfigured(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable == null  ? false : true
+;
+Boolean chkRoeParallelExeConfig(DcmDslProtocolRow this):
+(this.dcmDslProtocolIsParallelExecutab ) ? true : false
+;
+Boolean chkRoeTransTypeConfig(DcmDslProtocolRow this):
+(this.dcmDslProtocolTransType != null && this.dcmDslProtocolTransType.contains("TYPE")) ? true : false
+;
+Boolean chkRdpiParellelExeConfig(DcmDslProtocolRow this):
+(this.dcmDslProtocolIsParallelExecutab ) ? true : false
+;
+Boolean chkRdpiTransTypeConfig(DcmDslProtocolRow this):
+(this.dcmDslProtocolTransType != null && this.dcmDslProtocolTransType.contains("TYPE")) ? true : false
+;
+
+Boolean chkRoeNoMain(DcmDslConnection this):
+this.dcmDslMainConnection == null ? true : false
+;
+Boolean chkRoeConfigTx(List[DcmDslConnection] cON):
+    cON.select(e|e.dcmDslResponseOnEvent.dcmDslRoeTxPduRef == null).size >0 ? false : true
+;
+Boolean chkRdpiConfigTx(List[DcmDslConnection] CoN):
+    CoN.select(e|e.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.dcmDslPeriodicTxPduRef == null).size >0 ? false : true
+;
+
+Boolean chkRoeNoPeriodic(DcmDslConnection this):
+ (this.dcmDslPeriodicTransmission == null ) ? true : false
+;
+Boolean chkRdpiNoRoe(DcmDslConnection this):
+ (this.dcmDslResponseOnEvent == null ) ? true : false
+;
+
+Boolean chkRoeServiceAllSess(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabSessionLevelRef.containsAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow)).size == this.dcmDslProtocolSIDTable.dcmDsdService.size ?true:false
+;
+
+Boolean chkRoeServiceAllSec(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabSecurityLevelRef.containsAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow) ||
+e.dcmDsdSidTabSecurityLevelRef.isEmpty).size == this.dcmDslProtocolSIDTable.dcmDsdService.size ?true:false
+;
+
+Boolean chkRoeTxBufferConfig(DcmDslProtocolRow this):
+this.dcmDslProtocolPriority != null && this.dcmDslProtocolRxBufferID != null  ? false : true
+;
+
+Boolean chkSchConfigEvent(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size > 0 ? false : true
+;
+
+Boolean chkDSCcoopSch(DcmDsdService this):
+((this.dcmDsdSidTabServiceId == 16)&&(this.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler"))) ? false : true
+;
+
+Boolean chkSECAcoopSch(DcmDsdService this):
+((this.dcmDsdSidTabServiceId == 39)&&(this.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler"))) ? false : true
+;
+Boolean chkTxPduIdConfig(DcmDslProtocolRow this):
+dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.collect(e|e.dcmDslPeriodicTxPduRef != null).size >0 ? true : false
+;
+
+/* One Protocol to One */
+cached List[DcmDslProtocolRow] getValROEList(DcmDslProtocol this):
+    let row = dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")):
+    row.size >0?row:null
+;
+
+List[DcmDslConnection] getValROEConnectionList(DcmDslProtocol this):
+    getValROEList().size>0 ?
+    ((List)(getValROEList().dcmDslConnection)):null
+;
+DcmDslProtocol getProtFromConn(DcmDslConnection this):
+    ((DcmDslProtocol)(this.parent.parent))
+;
+Boolean chkROELinkto1Normal(DcmDslProtocolRow this):
+    let RoeValConList = this.dcmDslConnection.first().getProtFromConn().getValROEConnectionList():
+    /*this.dcmDslConnection.c(e|RoeValConList.dcmDslResponseOnEvent == e.dcmDslMainConnection.dcmDslROEConnectionRef).size>1 ? false : true*/
+/*this.dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslROEConnectionRef != null).size == 1 ? true : false*/
+    this.dcmDslConnection.select(e1|RoeValConList.exists(e2|e1.dcmDslMainConnection.dcmDslROEConnectionRef != null && e2.dcmDslResponseOnEvent != null && (e2.dcmDslResponseOnEvent == e1.dcmDslMainConnection.dcmDslROEConnectionRef))).size <= this.dcmDslConnection.size ? true : false
+;
+
+/* One protocol One RDPI */
+cached List[DcmDslProtocolRow] getValRDPIList(DcmDslProtocol this):
+    let row = dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")):
+    row.size >0?row:null
+;
+
+List[DcmDslConnection] getValRDPIConnectionList(DcmDslProtocol this):
+    getValRDPIList() !=null && getValRDPIList().size > 0?
+    ((List)(getValRDPIList().dcmDslConnection)):null
+;
+
+Boolean chkRDPILinkto1Normal(DcmDslProtocolRow this):
+    let RdpiValConList = this.dcmDslConnection.first().getProtFromConn().getValRDPIConnectionList():
+	if RdpiValConList != null then
+	((this.dcmDslConnection.select(e1|e1.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef!=null
+	&& RdpiValConList.exists(e2|e2.dcmDslPeriodicTransmission == e1.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef)).size
+	<= this.dcmDslConnection.size) ? true : false)
+	else true
+;
+
+
+Boolean chk1Serviceconfig(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 42).size >0 ? true : false
+;
+Boolean chk86Serviceconfig(DcmDslProtocolRow this):
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 134).size >0 ? true : false
+;
+Boolean chk2AinNonDefSes(DcmDsdService this):
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel == 1).size == 0 ? true : false
+;
+
+Boolean chk22AllowedinNonDefASess(DcmDsdService this):
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel == 1).size == 0? true : false
+;
+
+Boolean chk22CfgrdAllNonDefASess4RDPI(DcmDsdService this):
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel != 1).size == ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.size -1 ? true : false
+;
+
+Boolean isSessionSessionlevCOnfig(DcmDsdSubService this):
+(this.dcmDsdSubServiceSessionLevelRef.isEmpty ?  false : true)
+;
+
+Boolean isSessionSessionLevValid(DcmDsdSubService this):
+this.dcmDsdSubServiceSessionLevelRef.select(e|e.dcmDspSessionLevel==this.dcmDsdSubServiceId).size==1 ? ((this.dcmDsdSubServiceSessionLevelRef.size == 1)? false : true) : false
+;
+
+cached List[String] getTxBufferRDPI(DcmDslProtocol this):
+let RdpiTxBuffer = {} :
+RdpiTxBuffer.addAll(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslProtocolTxBufferID)
+;
+
+Boolean chkRDPIBufferShared(DcmDslProtocolRow this):
+((DcmDslProtocol)this.parent).getTxBufferRDPI().select(e|e == this.dcmDslProtocolTxBufferID).size >0 ? false : true
+;
+
+cached List[String] getTxBufferROE(DcmDslProtocol this):
+let RoeTxBuffer = {} :
+RoeTxBuffer.addAll(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE") && e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslProtocolTxBufferID)
+;
+Boolean chkROEBufferShared(DcmDslProtocolRow this):
+((DcmDslProtocol)this.parent).getTxBufferROE().select(e|e == this.dcmDslProtocolTxBufferID).size >0 ? false : true
+;
+cached List[String] GetRDPISIDTables(DcmDslProtocol this):
+let RDPITableList = {} :
+RDPITableList.addAll(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolSIDTable != null).dcmDslProtocolSIDTable.shortName)
+;
+Boolean chkSIDTabSharedRDPI(DcmDslProtocolRow this):
+((DcmDslProtocol)this.parent).GetRDPISIDTables().select(e|e!= null && e == this.dcmDslProtocolSIDTable.shortName).size>0 ? false : true
+;
+cached List[String] GetROESIDTables(DcmDslProtocol this):
+let ROETableList = {} :
+ROETableList.addAll(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE") && e.dcmDslProtocolSIDTable != null).dcmDslProtocolSIDTable.shortName)
+;
+
+Boolean chkSIDTabSharedROE(DcmDslProtocolRow this):
+((DcmDslProtocol)this.parent).GetROESIDTables().select(e|e == this.dcmDslProtocolSIDTable.shortName).size>0 ? false : true
+;
+
+Boolean chkPeriodicInit(DcmDslProtocolRow this):
+this.dcmDslConnection.select(e|e.dcmDslPeriodicTransmission != null ).size >0 ? false : true
+;
+Boolean chkRoeInit(DcmDslProtocolRow this):
+this.dcmDslConnection.select(e|e.dcmDslResponseOnEvent != null ).size >0 ? false : true
+;Boolean checkEcuresetDSD(List[DcmDsdService] serList):
+serList.select(e|GetServiceHandler(e).matches("Dcm_DcmEcuReset")).size >0 ? false : true
+;
+
+
+Boolean PortNameCBKchk(DcmDslCallbackDCMRequestService this):
+this.shortName.length < 4 ? true : false
+;
+
+Boolean chkForEventRDPIMap(DcmDslProtocol this):
+let Proto = this.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("ROE")&&!e.dcmDslProtocolID.contains("KWP")&&!e.dcmDslProtocolID.contains("PERIODIC")):
+Proto.dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null).size>0 ? true : false
+;
+
+Boolean chkForEventROEMap(DcmDslProtocol this):
+let Proto = this.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("ROE")&&!e.dcmDslProtocolID.contains("KWP")&&!e.dcmDslProtocolID.contains("PERIODIC")):
+Proto.dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslROEConnectionRef != null).size>0 ? true : false
+;
+/* FC_VariationPoint_START */
+/* Validations as part of ECO RCMS00819956 */
+/* FC_VariationPoint_END */
+/* SECURITY AND SESSION CHECKS FOR SERVICES */
+/* To check if all the security levels configured from a service can be unlocked from each of the sessions configured for the service */
+Boolean isAllSecurityConfiguredSessionInService(DcmDsdService this):
+if(!(this.dcmDsdSidTabSessionLevelRef.isEmpty)) then
+(let servicelist = this.dcmDsdSidTabSessionLevelRef.dcmDspSessionLevel:
+checkSessionListForService(this,servicelist))
+else
+(let servicelist = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForService(this,servicelist))
+;
+
+Boolean checkSessionListForService(DcmDsdService this,List[Integer] servicelist):
+if (this.dcmDsdSidTabSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && (e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(servicelist)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(servicelist)))
+                                               )).size == this.dcmDsdSidTabSecurityLevelRef.size) then true else false
+;
+
+/* END OF SECURITY AND SESSION CHECKS FOR SERVICES */
+
+/* SECURITY AND SESSION CHECKS FOR ROUTINES */
+/* To check if the session configured for the DcmDspRoutine and the sessions allowed in the security level configured for the DspDidRead matches (if the DspDidRead session reference is  configured) */
+Boolean isAllSecurityConfiguredInDspRoutine(DcmDspRoutineAuthorization this):
+if(!(this.dcmDspRoutineSessionRef.isEmpty)) then
+(let list = this.dcmDspRoutineSessionRef.dcmDspSessionLevel:
+checkSessionListForRoutine(this,list))
+else
+(let list = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForRoutine(this,list))
+;
+
+Boolean checkSessionListForRoutine (DcmDspRoutineAuthorization this,List[Integer] list):
+if (this.dcmDspRoutineSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && (e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(list)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(list)))
+                                               )).size == this.dcmDspRoutineSecurityLevelRef.size) then true else false
+;
+/*END OF SECURITY AND SESSION CHECKS FOR ROUTINES */
+
+
+
+/* SECURITY AND SESSION CHECKS FOR DCMDSPDIDREAD */
+/* To check if the session configured for the DspDidRead and the sessions allowed in the security level configured for the DspDidRead matches  */
+Boolean isAllSecurityConfiguredInDspDidRead(DcmDspDidRead this):
+if(!(this.dcmDspDidReadSessionRef.isEmpty)) then
+(let list = this.dcmDspDidReadSessionRef.dcmDspSessionLevel:
+checkSessionListForDidRead(this,list))
+else
+(let list = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForDidRead(this,list))
+;
+
+Boolean checkSessionListForDidRead (DcmDspDidRead this,List[Integer] list):
+if (this.dcmDspDidReadSecurityLevelRef.size>0 && this.dcmDspDidReadSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && (e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(list)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(list)))
+                                               )).size == this.dcmDspDidReadSecurityLevelRef.size) then true else false
+;
+/*END OF SECURITY AND SESSION CHECKS FOR DCMDSPDIDREAD */
+
+/* SECURITY AND SESSION CHECKS FOR DCMDSPDIDWRITE */
+/* To check if the session configured for the DspDidWrite and the sessions allowed in the security level configured for the DspDidWrite matches */
+Boolean isAllSecurityConfiguredInDspDidWrite(DcmDspDidWrite this):
+if(!(this.dcmDspDidWriteSessionRef.isEmpty)) then
+(let list = this.dcmDspDidWriteSessionRef.dcmDspSessionLevel:
+checkSessionListForDidWrite(this,list))
+else
+(let list = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForDidWrite(this,list))
+;
+
+Boolean checkSessionListForDidWrite (DcmDspDidWrite this,List[Integer] list):
+if (!this.dcmDspDidWriteSecurityLevelRef.isEmpty && this.dcmDspDidWriteSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && (e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(list)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(list)))
+                                               )).size == this.dcmDspDidWriteSecurityLevelRef.size) then true else false
+;
+/*END OF SECURITY AND SESSION CHECKS FOR DCMDSPDIDWRITE */
+
+
+/* SECURITY AND SESSION CHECKS FOR DCMDSPDIDCONTROL */
+/* To check if the session configured for the DspDidControl and the sessions allowed in the security level configured for the DspDidControl matches  */
+Boolean isAllSecurityConfiguredInDspDidControl(DcmDspDidControl this):
+if(!(this.dcmDspDidControlSessionRef.isEmpty)) then
+(let list = this.dcmDspDidControlSessionRef.dcmDspSessionLevel:
+checkSessionListForDidControl(this,list))
+else
+(let list = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForDidControl(this,list))
+;
+
+Boolean checkSessionListForDidControl (DcmDspDidControl this,List[Integer] list):
+if (!this.dcmDspDidControlSecurityLevelRef.isEmpty && this.dcmDspDidControlSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && (e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(list)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(list)))
+                                               )).size == this.dcmDspDidControlSecurityLevelRef.size) then true else false
+;
+/*END OF SECURITY AND SESSION CHECKS FOR DCMDSPDIDCONTROL */
+/* FC_VariationPoint_START */
+/* End of Validations as part of ECO RCMS00819956 */
+/* FC_VariationPoint_END */
+
+/* To display a list of security levels that cannot be unlocked from the sessions configured for a service */
+List[String] isSecurityLevUnlockFromSess(DcmDsdService this):
+if(!(this.dcmDsdSidTabSessionLevelRef.isEmpty)) then
+(let servicelist = this.dcmDsdSidTabSessionLevelRef.dcmDspSessionLevel:
+checkSessionListForSer(this,servicelist))
+else
+(let servicelist = ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel:
+checkSessionListForSer(this,servicelist))
+;
+
+List[String] checkSessionListForSer(DcmDsdService this,List[Integer] servicelist):
+let SecurityLevelList= {}:
+SecurityLevelList.addAll(this.dcmDsdSidTabSecurityLevelRef.select(e|( ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size >0)  && !(e.dcmDspSecuritySessionRef.dcmDspSessionLevel.containsAll(servicelist)))||
+                                                 ((e.dcmDspSecuritySessionRef.dcmDspSessionLevel.size ==0) && !(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.containsAll(servicelist)))
+                                                                    )).shortName) -> SecurityLevelList
+;
+
+/* Utility to check if the short names are shared between DcmDslProtocolRow and DcmDsdServiceTable */
+Boolean ProtocolServiceTabShortNameCheck (DcmConfigSet this):
+let ProtSrvTabList = {}:
+let ProtocolTabList = {}:
+ProtSrvTabList.addAll(this.dcmDsd.dcmDsdServiceTable.shortName)->
+ProtSrvTabList.addAll(this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("PERIODIC") && !e.dcmDslProtocolID.contains("ROE")).shortName)->
+ProtocolTabList.addAll(this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("PERIODIC") && !e.dcmDslProtocolID.contains("ROE")).shortName)->
+if(ProtSrvTabList.toSet().size == this.dcmDsd.dcmDsdServiceTable.size + ProtocolTabList.size) then
+true else false
+;
+
+/* To print  sessions configured for subservice , but not configured in session level reference of the corresponding service */
+List[Integer] GetSubServiceSessInSerList(DcmDsdSubService this):
+let list1={}:
+list1.addAll(this.dcmDsdSubServiceSessionLevelRef.select(e|(((DcmDsdService)this.parent).dcmDsdSidTabSessionLevelRef.select(e1|e1 != e).size!=(((DcmDsdService)this.parent).dcmDsdSidTabSessionLevelRef.size-1))).dcmDspSessionLevel.Hex())->list1
+;
+
+/* To print  security levels  configured for subservice , but not configured in security level reference of the corresponding service */
+List[Integer] GetSubServiceSecInSerList(DcmDsdSubService this):
+let list1={}:
+list1.addAll(this.dcmDsdSubServiceSecurityLevelRef.select(e|(((DcmDsdService)this.parent).dcmDsdSidTabSecurityLevelRef.select(e1|e1 != e).size!=(((DcmDsdService)this.parent).dcmDsdSidTabSecurityLevelRef.size-1))).dcmDspSecurityLevel.Hex())->list1
+;
+
+/* To print list of session levels configured  for the subservice , but not configured for the corresponding subfunction in DcmDspSecurity container */
+List[Integer] GetSECASubServiceSessInDSP1 (DcmDsdSubService this):
+let list1={}:
+let list2={}:
+list1.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId).dcmDspSecuritySessionRef)->
+list2.addAll(this.dcmDsdSubServiceSessionLevelRef.select(e|(list1.select(e1|e1 != e).size!=(list1.size-1))).dcmDspSessionLevel.Hex())->
+list2
+;
+
+/* To print list of session levels not configured  for the subfunction in DcmDspSecurity , but configured in DCM-DSP */
+List[Integer] GetSECASubServiceSessInDSP2 (DcmDsdSubService this):
+let list1={}:
+let list2={}:
+let list3={}:
+list2.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e!=null).dcmDspSessionLevel.Hex())->
+list1.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId).dcmDspSecuritySessionRef.dcmDspSessionLevel.Hex())->
+list3.addAll(list2.select(e|(list1.select(e1|e1 != e).size!=(list1.size-1))))->
+list3
+;
+
+/* To print list of non default sessions configured for subservice of service in ROE service table , but not configured for the corresponding session */
+List[Integer] GetROESubServiceSession(DcmDsdSubService this):
+let list1={}:
+let list2={}:
+let list3={}:
+list1.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e!=null).dcmDspSessionLevel.Hex())->
+list2.addAll(this.dcmDsdSubServiceSessionLevelRef.dcmDspSessionLevel.Hex())->
+list3.addAll(list1.select(e|(list2.select(e1|e1 != e).size!=(list2.size-1))))->
+list3
+;
+
+String ChkROESubfunc(DcmDsdSubService this):
+switch (this.dcmDsdSubServiceId)
+{
+case 0 : "DCM_ROE_STOP"
+case 1 : "DCM_ROE_ONDTCSTATUSCHANGE"
+case 3 : "DCM_ROE_ONCHANGEOFDID"
+case 4 : "DCM_ROE_REPORTACTIVEEVENTS"
+case 5 : "DCM_ROE_START"
+case 6 : "DCM_ROE_CLEAR"
+default : "NULL"
+}
+;
+
+Integer CheckAllowedLength (String Name, String ContainerName):
+128-(Name.length-ContainerName.length);
+
+isNullPtr(String str):
+"NULL_PTR".compareTo(str)== 0 || "null_ptr".compareTo(str) ==0
+;
+
+Boolean isEmptyOrNull(String str):
+	str.isEmpty() || str.isNullPtr()
+;
+
+Boolean isDspService(DcmDsdService this):
+if( (this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase()== "0x10")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x11")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x14")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x19")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x22") ||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x23")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x27")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x28")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x2a")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x2c")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x2e")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x2f")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x31")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x3d")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x3e")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x80")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x85")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x86")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x1")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x2")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x3")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x4")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x6") ||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x7")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x8") ||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x9")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0xa") || (this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x35")
+||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x36")||(this.dcmDsdSidTabServiceId.convertDecimalToHex().toString().toLowerCase() == "0x37")) then true else false;
+
+Boolean GapCheckForVinSignal(DcmDspDidSignal this):
+ if this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).first().dcmDspDidDataPos==this.dcmDspDidDataPos then true
+ else
+ (
+ (this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).select(e1| ((e1.dcmDspDidDataPos < this.dcmDspDidDataPos) &&
+ ((e1.dcmDspDidDataPos+e1.dcmDspDidDataRef.dcmDspDataSize) == this.dcmDspDidDataPos))||((e1.dcmDspDidDataPos<this.dcmDspDidDataPos) && ( e1.dcmDspDidDataRef.dcmDspDataType != null && e1.dcmDspDidDataRef.dcmDspDataType.compareTo("BOOLEAN")==0) && ((((e1.dcmDspDidDataPos/8)*8)+8)==this.dcmDspDidDataPos))).size>0?true:false));
+
+Boolean DcmCheckSessionPassed(List[DcmDsdService] ServiceSession, DcmDsdService this):
+if(ServiceSession.first().dcmDsdSidTabSessionLevelRef.size==this.dcmDsdSidTabSessionLevelRef.size) then
+(if(ServiceSession.first().dcmDsdSidTabSessionLevelRef.size==0)then true else(if(ServiceSession.first().dcmDsdSidTabSessionLevelRef.select(e|this.dcmDsdSidTabSessionLevelRef.dcmDspSessionLevel.exists(e1|e1==e.dcmDspSessionLevel)).size==this.dcmDsdSidTabSessionLevelRef.size)then (true) else (false)))
+else (false);
+
+Boolean DcmCheckSecurityPassed(List[DcmDsdService] ServiceSecurity, DcmDsdService this):
+if(ServiceSecurity.first().dcmDsdSidTabSecurityLevelRef.size==this.dcmDsdSidTabSecurityLevelRef.size) then
+(if(ServiceSecurity.first().dcmDsdSidTabSecurityLevelRef.size==0)then true else(if(ServiceSecurity.first().dcmDsdSidTabSecurityLevelRef.select(e|this.dcmDsdSidTabSecurityLevelRef.dcmDspSecurityLevel.exists(e1|e1==e.dcmDspSecurityLevel)).size==this.dcmDsdSidTabSecurityLevelRef.size)then (true) else (false)))
+else (false);

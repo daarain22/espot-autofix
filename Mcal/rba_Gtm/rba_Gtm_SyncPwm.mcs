@@ -1,0 +1,146 @@
+;============================================================================
+;
+;             Copyright © Robert Bosch GmbH, 2014
+; Robert Bosch GmbH hereby grants to licensee the non-exclusive
+; and non-transferable right to use the software and accompanying
+; documentation for the sole purpose of testing designs delivered
+; by Robert Bosch GmbH to licensee.
+;
+; THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY WARRANTY,
+; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+; OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+; NON-INFRINGEMENT. IN NO EVENT SHALL ROBERT BOSCH GMBH BE LIABLE
+; FOR ANY DIRECT OR INDIRECT DAMAGES, INJURY OR OTHER LIABILITY,
+; ARISING OUT OR IN CONNECTION WITH THE SOFTWARE.
+; ROBERT BOSCH GMBH SHALL NOT BE LIABLE FOR THE ACCURACY OF THE
+; DESIGNS TESTED WITH THE AID OF THE SOFTWARE.
+;
+;============================================================================
+;----------------------------------------------------------------------------
+; File           : rba_Gtm_SyncPwm.mcs
+;------------------------------------------------------------------------------
+; Author         : Andreas Geﬂ, CDG-SMT/ESA1
+; Created        : 05.2012
+;------------------------------------------------------------------------------
+; Description    : MCS channel programm for SyncPwm
+;                  r5 holds the channel data offset, do not modify
+;------------------------------------------------------------------------------
+
+;*****************************************
+; local macros
+;*****************************************
+SyncPwmMcs:
+    movl    r7  adrAruTim_OFFS          ; adrTimAru internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to adrTimAru offset
+    mrdi    r6  (r7)                    ; initialise r6 with TIM ARU read address
+    ; now wait for TIM data, i.e. wait for a trigger edge
+    ardi    r0  r1                      ; read data from TIM<x>_CH<y> (via BRC) (*r6)
+                                        ; r0: TBU0 timestamp
+                                        ; r1: TBU1 time/anglestamp
+    ; check TIM event
+    ; the TO bit is routed to ARU_OUT[50], thus to ACB[2]
+    jbc     acb ACB2 SyncPwmMcs_Weiter1
+    mn_irv1(r1, r2, cntTo1)             ; increment TO counter
+    mov     r0  TBU_TS0
+    mov     r1  TBU_TS1
+
+SyncPwmMcs_Weiter1:
+    ; read configured delay time
+    mov     r7  r5
+    addl    r7  tiDlyTicks_OFFS
+    mrdi    r3  (r7)                    ; init r3 with delay time from RAM (tiDly)
+    ; read configured pulse time
+    mov     r7  r5
+    addl    r7  tiPlsTicks_OFFS
+    mrdi    r4  (r7)                    ; init r4 with pulse time from RAM (tiPls)
+    ; add tiDly to captured TBU0 timestamp to get start of pulse timestamp
+    add     r3  r0
+    ; add tiPls to calculated SOP timestamp to get end of pulse timestamp
+    add     r4  r3
+    ; now prepare and execute ATOM write access to programme CCU0 and CCU1
+    movl    r7  adrAruAtomWrite_OFFS    ; adrAruAtom internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to adrAruAtomWrite offset
+    mrdi    r6  (r7)                    ; initialise r6 with ATOM ARU write address
+    andl    r6  0x00001F                ; mask lower 5 bits 4 .. 0
+    atu     r4  r3                      ; check if pulse length 0 is required (r3 == r4 in this case)
+    jbs     sta Z SyncPwmMcs_Zero
+    mn_irv1(r1, r2, cntPls)
+    movl    acb 0x11                    ; set ATOM mode: ACB[1..0]: output behaviour (01b: set output to
+                                        ;                active level)
+                                        ;                ACB[4..2]: CCUx control (100b: Compare CCU0 and
+                                        ;                then CCU1 using TBU_TS0,
+                                        ;                output level is defined by SL & ACB[1..0] )
+    jmp     SyncPwmMcs_AtomWrite        ; continue
+SyncPwmMcs_Zero:
+    mn_irv1(r1, r2, cntZero)
+    movl    acb 0x0A                    ; set ATOM mode: ACB[1..0]: output behaviour (10b: set output to
+                                        ;                passive level)
+                                        ;                ACB[4..2]: CCUx control (010b: Compare CCU0 only:
+                                        ;                output level is defined by SL & ACB[1..0] )
+SyncPwmMcs_AtomWrite:
+    awri    r3  r4                      ; write values to ATOM
+
+    ; calculate latency based on r0 which still holds the original TBU0 timestamp from TIM
+    mov     r1  tbu_ts0
+    mov     r2  r1
+    sub     r1  r0
+    mov     r7  r5
+    addl    r7  tiLtcyTicks_OFFS
+    mwri    r1  (r7)
+    ; increment invocation counter
+    mov     r7  r5
+    addl    r7  cntInv_OFFS
+    mrdi    r0  (r7)                    ; read invocation counter (cntInv),
+    addl    r0  1                       ; increase
+    mwri    r0  (r7)                    ; and store back to RAM (cntInv)
+
+SyncPwmMcs_CheckSpan:
+    ; now read span counter and check what to do:
+    ; - if counter != 0: decrement and wait for next TIM event
+    ; - if counter == 0: read-back ATOM data and write new pulse values to ATOM
+    movl    r7  numSpan_OFFS            ; numSpan internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to numSpan offset
+    mrdi    r2  (r7)                    ; load numSpan to r2 and upper 8 bit to mhb
+                                        ; the upper 8 bits contain the absolute span value
+                                        ; and must not be modified!
+                                        ; the lower 24 bit are decremented on each incoming
+                                        ; sync edge
+    jbs     sta Z SyncPwmMcs_ReadAtom   ; jump if last cycle completed
+
+    ; decrement numSpan and store back to RAM
+    subl    r2  1
+    mwri    r2  (r7)
+	; increment loop counter to indicate span-loop
+	mn_irv1(r1, r2, cntLoop) 
+    ; wait for next TIM event
+    movl    r7  adrAruTim_OFFS          ; adrTimAru internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to adrTimAru offset
+    mrdi    r6  (r7)                    ; initialise r6 with TIM ARU read address
+    ; now wait for TIM data, i.e. wait for a trigger edge
+    ardi    ZERO ZERO                   ; read data from TIM<x>_CH<y> (via BRC) (*r6)
+                                        ; r0: TBU0 timestamp
+                                        ; r1: TBU1 time/anglestamp
+    ; the TO bit is routed to ARU_OUT[50], thus to ACB[2]
+    jbc     acb ACB2 SyncPwmMcs_CheckSpan
+    mn_irv1(r1, r2, cntTo2)             ; increment TO counter
+;    mov     r0  TBU_TS0
+;    mov     r1  TBU_TS1
+
+    jmp     SyncPwmMcs_CheckSpan
+
+SyncPwmMcs_ReadAtom:
+    ; span counter == 0, copy new span counter from mhb to r2
+    ; then acknowledge ATOM data
+    mov     r2  mhb
+    subl    r2  1                        ; decrement span counter
+    mwri    r2 (r7)                      ; store numSpan back to RAM (including mhb!)
+
+    ; read shadow registers to prepare next cycle (as demanded in SOMC mode)
+    movl    r7  adrAruAtomRead_OFFS     ; adrAruAtomRead internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to adrAruAtomRead offset
+    mrdi    r6  (r7)                    ; initialise r6 with ATOM ARU read address
+    ardi    ZERO ZERO                   ; read data from ATOM<x>.CH<y>.SRx registers (*r6),
+                                        ;  discard values in by using ZERO as destination
+
+    jmp     SyncPwmMcs                  ; jump and wait for next TIM trigger edge
+

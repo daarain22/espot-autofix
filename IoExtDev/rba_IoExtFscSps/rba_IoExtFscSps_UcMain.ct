@@ -1,0 +1,1028 @@
+* ########################################################################################################## *
+* States:                                                                                                    *
+*      FscSps_Startup                                                                                        *
+*      |                                                                                                     *
+*  +->-FscSps_MainLoop                                                                                       *
+*  |   |                                                                                                     *
+*  |   FscSps_Switch  (FscSps_SwitchOn,FscSps_SwitchOff)                                                     *
+*  |   FscSps_Diag                                                                                           *
+*  |   FscSps_Measure                                                                                        *
+*  |   FscSps_StUpdt                                                                                         *
+*  |   FscSps_TstPls                                                                                         *
+*  |   |                                                                                                     *
+*  +-<-+                                                                                                     *
+*                                                                                                            *
+* Subroutines:                                                                                               *
+*       FscSps_SetVdsON                                                                                      *
+*       FscSps_SetVdsOFF                                                                                     *
+*       FscSps_SetVdsOL                                                                                      *
+*                                                                                                            *
+* ---------------------------------------------------------------------------------------------------------- *
+* Ressource mapping:                                                                                         *
+* ==================                                                                                         *
+*                                                                                                            *
+* reg_GPR0 = scratch register                                                                                *
+* reg_GPR1 = scratch register                                                                                *
+* reg_GPR2 = scratch register  ( often used for addr of .._SetVdsON_.. )                                     *
+* reg_GPR3 = scratch register  ( often used for addr of .._SetVdsOL_.. )                                     *
+* reg_GPR4 = scratch register  ( often used for addr of .._SetVdsOFF_.. )                                    *
+* reg_GPR5 = ir (scratch register)                                                                           *
+* reg_GPR6 = predriver stati  (bit coded - 1=off,0=on)                                                       *
+* reg_GPR7 = predriver locked (bit coded - 1=locked)                                                         *
+*                                                                                                            *
+* reg_Jmp1 - used for several jumps                                                                          *
+* reg_Jmp2 - ..._MainLoop ( used to return to main loop from everywhere                                      *
+*                                                                                                            *
+* c1       - short term timer                                                                                *
+* row1     - short term row                                                                                  *
+*                                                                                                            *
+* c2       - measurement timer (used for different timings during measurement)                               *
+* row2     - measurement row   (loaded with the different measurement states)                                *
+*                                                                                                            *
+* c3       - idle diag timer   (used always with the same timing value)                                      *
+* row3     - idle diag row     (loaded with the different stages)                                            *
+*                                                                                                            *
+* c4       -                                                                                                 *
+* row4     -                                                                                                 *
+*                                                                                                            *
+* row5     - status update     (loaded with the different update states)                                     *
+*                                                                                                            *
+* ########################################################################################################## *
+
+* Sequencer specific defines
+
+[%
+    # use values of first stage becasue all stages have the same values
+    my @stg_objs = $self_ph->getDev->getStages;
+    my $stg_obj  = $stg_objs[0];
+
+    my $diagItvlLo_s = rba_IoExtFscSrv_Library::ns2Ticks( $stg_obj->getIntervalDiag  ) % 256;
+    my $diagItvlHi_s = rba_IoExtFscSrv_Library::ns2Ticks( $stg_obj->getIntervalDiag  ) >> 8;
+
+    $self_ph->uT("Diagnosis interval set to " . $stg_obj->getIntervalDiag . " ns" );
+    $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_DIAG_LO" ,   $diagItvlLo_s) );
+    $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_DIAG_HI" ,   $diagItvlHi_s) );
+
+    if ( defined $self_ph->getDev->getSense )
+    {
+        # use values of first - only one adc per device possible
+        my @adc_objs = $self_ph->getDev->getAdcs;
+        my $adc_obj  = $adc_objs[0];
+
+        my $measItvlLo_s = rba_IoExtFscSrv_Library::ns2Ticks( $adc_obj->getIntervalMeas ) % 256;
+        my $measItvlHi_s = rba_IoExtFscSrv_Library::ns2Ticks( $adc_obj->getIntervalMeas ) >> 8;
+        my $muxWaitLo_s  = rba_IoExtFscSrv_Library::ns2Ticks( $adc_obj->getAOutSwitchDelay ) % 256;
+        my $muxWaitHi_s  = rba_IoExtFscSrv_Library::ns2Ticks( $adc_obj->getAOutSwitchDelay ) >> 8;;
+
+        $self_ph->uT("Measurement interval set to " . $adc_obj->getIntervalMeas . " ns" );
+        $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_MEAS_LO" ,   $measItvlLo_s) );
+        $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_MEAS_HI" ,   $measItvlHi_s) );
+
+        $self_ph->uT("Wait time for measurement after setup the multiplexer ".$adc_obj->getAOutSwitchDelay." ns" );
+        $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_MUX_WAIT_LO" ,  $muxWaitLo_s) );
+        $self_ph->uL( sprintf ("#define %-25s %02Xh;", "FSCSPS_MUX_WAIT_HI" ,  $muxWaitHi_s) );
+    }
+%]
+
+********************************************************************************
+********************************************************************************
+*  ######  ########    ###    ########  ######## ##     ## ########
+* ##    ##    ##      ## ##   ##     ##    ##    ##     ## ##     ##
+* ##          ##     ##   ##  ##     ##    ##    ##     ## ##     ##
+*  ######     ##    ##     ## ########     ##    ##     ## ########
+*       ##    ##    ######### ##   ##      ##    ##     ## ##
+* ##    ##    ##    ##     ## ##    ##     ##    ##     ## ##
+*  ######     ##    ##     ## ##     ##    ##     #######  ##
+********************************************************************************
+********************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              * reg_GPR5 : 0000h
+FscSps_Startup:               ldirl     0                             rst;
+
+                              * ############################################ *
+                              * Turn off all predrivers
+                              * ############################################ *
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $predriver_s = lc($stg_obj->getStage);
+
+        $self_ph->uT( 'Turn off '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+        $self_ph->uC(qq(''    sto       $predriver_s                  off                                            ));
+    }
+%]
+
+                              * Initialise locked stati - in the beginning all unlocked
+                              * Set the also the high byte to FFh for easier usage in mask operations
+                              cp        reg_GPR5                      reg_GPR7;
+
+                              * reg_GPR5 : 0000h -> FFFFh
+                              not       reg_GPR5;
+
+                              * Initialise predriver stati - in the beginning all are OFF
+                              cp        reg_GPR5                      reg_GPR6;
+
+                              * ############################################ *
+                              * Turn off all predrivers which should only be used as current source
+                              * ############################################ *
+[%
+    my @turnedOnCurrSrc_a = ();
+
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        if( defined($stg_obj->getCurrSrc())
+            &&
+            not(grep( {$_ eq $stg_obj->getCurrSrc()}  @turnedOnCurrSrc_a))
+          )
+        {
+            my $currSrc_s = lc($stg_obj->getCurrSrc());
+            $self_ph->uT( 'Turn off '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+            $self_ph->uC(qq('' sto      $currSrc_s                    off                                            ));
+
+            push(@turnedOnCurrSrc_a, $stg_obj->getCurrSrc());
+        }
+    }
+%]
+                              * It is assumed that all bias sources are turned on as configured by rba_IoExtFscSrv
+
+                              * ############################################ *
+                              * Set drain reference voltages for highsides
+                              * ############################################ *
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        if($stg_obj->getStage =~ m/hs/i)
+        {
+            my $ref_s = $stg_obj->getVdsRef_uC();
+            $self_ph->uT( 'Drain '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+            $self_ph->uC(qq('' slfbk    $ref_s                        keep                                           ));
+        }
+    }
+%]
+
+                              * ############################################ *
+                              * Set VSENSE input gain ( only if measurement active )
+                              * ############################################ *
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        if( $stg_obj->getSense ne 'DUMMY' )
+        {
+            my $upper_s = int($stg_obj->getSenseGain() / 1000);
+            my $lower_s = $stg_obj->getSenseGain() % 1000;
+
+            $lower_s =~ s/0*$//;
+
+            my $gainVal_s   = $upper_s . '.' . $lower_s;
+            my $dacTarget_s = "RBA_IOEXTFSCSRV_SEQ".$stg_obj->getSeq."_DAC";
+
+            $self_ph->uT( 'Vsense '.$stg_obj->getSense.'-'.$stg_obj->getAOut.'-'.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+            $self_ph->uC(qq('' stgn     gain$gainVal_s                $dacTarget_s                                         ));
+            last;
+        }
+    }
+%]
+                              * ############################################ *
+                              * set c3 and row3 for idle diagnosis
+                              * ############################################ *
+[%
+    if ( 0 < $self_ph->getDev->getNumStages )
+    {
+
+        $self_ph->uT('Initialise diagnosis counter C3 (e.g. 250 ms)'                                                        );
+        $self_ph->uC(qq(''    ldirl     FSCSPS_DIAG_LO                _rst                                                 ));
+        $self_ph->uC(qq(''    ldirh     FSCSPS_DIAG_HI                _rst                                                 ));
+        $self_ph->uC(qq(''    ldca      rst                           keep                keep                reg_GPR5  c3 ));
+        $self_ph->uT('initialise ROW3 with label ......_Diag_loop'                                                          );
+        $self_ph->uC(qq(''    ldjr1     FscSps_Diag_loop                                                                   ));
+        $self_ph->uC(qq(''    cwef      jr1                           cc_C3overflow       row3                             ));
+    }
+%]
+                              * ############################################ *
+                              * set c2 and row2 for current measurement
+                              * ############################################ *
+[%
+    if ( defined $self_ph->getDev->getSense )
+    {
+        $self_ph->uT('Initialise current measurement counter C2 (e.g. 10 ms)'                                               );
+        $self_ph->uC(qq(''    ldirl     FSCSPS_MEAS_LO                _rst                                                 ));
+        $self_ph->uC(qq(''    ldirh     FSCSPS_MEAS_HI                _rst                                                 ));
+        $self_ph->uC(qq(''    ldca      rst                           keep                keep                reg_GPR5  c2 ));
+        $self_ph->uT('initialise ROW2 with label ......_Measure_loop'                                                       );
+        $self_ph->uC(qq(''    ldjr1     FscSps_Measure_loop                                                                ));
+        $self_ph->uC(qq(''    cwef      jr1                           cc_C2overflow       row2                             ));
+    }
+%]
+                              * ############################################ *
+                              * set row5 for status update
+                              * ############################################ *
+                              * initialise ROW5 with label ......_StUpdt_loop
+                              ldjr1     FscSps_StUpdt_loop;
+                              cwef      jr1                           cc_OpCompleted       row5;
+
+                              * ############################################ *
+                              * set control register bits to defined state
+                              * ############################################ *
+                              stcrb     low                           crb_stPwm;
+
+                              * clear the error registers of this sequencer
+                              * enable the possibility of the autodiag interrupt.
+                              rstreg    diag_halt;
+
+                              * Enable auto diagnosis
+                              endiaga   diagon;
+
+********************************************************************************
+********************************************************************************
+* ##     ##     ###     ####  ##    ##  ##        #######    #######   ########
+* ###   ###    ## ##     ##   ###   ##  ##       ##     ##  ##     ##  ##     ##
+* #### ####   ##   ##    ##   ####  ##  ##       ##     ##  ##     ##  ##     ##
+* ## ### ##  ##     ##   ##   ## ## ##  ##       ##     ##  ##     ##  ########
+* ##     ##  #########   ##   ##  ####  ##       ##     ##  ##     ##  ##
+* ##     ##  ##     ##   ##   ##   ###  ##       ##     ##  ##     ##  ##
+* ##     ##  ##     ##  ####  ##    ##  ########  #######    #######   ##
+********************************************************************************
+********************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+
+                              * refresh jr2 register
+FscSps_MainLoop:              ldjr2     FscSps_MainLoop;
+[%
+        my $addr_s = "RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_".$self_ph->getDev->getDevChSeq."_State";
+        $self_ph->uT('store switching states');
+        $self_ph->uC(qq(''    store     reg_GPR6                      $addr_s         _ofs          ));
+
+        $addr_s = "RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_".$self_ph->getDev->getDevChSeq."_Lock";
+        $self_ph->uT('store lock states');
+        $self_ph->uC(qq(''    store     reg_GPR7                      $addr_s         _ofs          ));
+%]
+
+                              * ######################################################################### *
+                              * Detect requested state of stages (on or off)                              *
+                              *                                                                           *
+                              *   PIN controlled Stage (via flag)    CMD controlled stage (via bit)       *
+                              *  +-------+-------+-------+-------+  +-------+-------+-------+-------+     *
+                              *  | | | | | | | | |7| |5|4|3| | |0|  | | | | | | | | | |6| | | |2|1| |     *
+                              *  +-------+-------+-------+-------+  +-------+-------+-------+-------+     *
+                              *                   |   | | |     |                      |       | |        *
+                              *                   |   | | |     +-----------------+    |       | |        *
+                              *                   |   | | +-----------------+     |    |       | |        *
+                              *                   |   | +-----------------+ | +---|----|-------+ |        *
+                              *                   |   +-----------------+ | | | +-|----|---------+        *
+                              *                   +-----------------+ +-|-|-|-|-|-|----+                  *
+                              *                                     | | | | | | | |                       *
+                              *      currently     +-------+-------+-------+-------+                      *
+                              *      requested     | | | | | | | | |7|6|5|4|3|2|1|0| GPR6  0=on           *
+                              *      switch state  +-------+-------+-------+-------+       1=off          *
+                              *                                                                           *
+                              * runtime FscSps_Switch                                                     *
+                              *     on      :  10 + 19(.._SwitchOn)                                       *
+                              *     locked  :  10 + 19(.._SwitchOn)                                       *
+                              *                                                                           *
+                              *     off     :  9 + 22(.._SwitchOff)                                       *
+                              *     locked  :  9 + 7 (.._SwitchOff)                                       *
+                              *                                                                           *
+                              * ######################################################################### *
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $adrBase_s      = 'RBA_IOEXTFSCSRV_DRAMBASE_FscSps_' . $stg_obj->getSpsName;
+        my $ctrBit_s       = 'b'.$stg_obj->getIdxRel;
+        my $flag_s         = 'cc_' . $stg_obj->getSpsName;
+        my $predriver_s    = lc($stg_obj->getStage);
+
+        my $lblSetVdsON_s  = 'FscSps_SetVdsON_'.$stg_obj->getSpsName;
+        my $lblSetVdsOL_s  = 'FscSps_SetVdsOL_'.$stg_obj->getSpsName;
+        my $lblSetVdsOFF_s = 'FscSps_SetVdsOFF_'.$stg_obj->getSpsName;
+
+        my $lblReqON_s     = 'FscSps_RequestON_'.$stg_obj->getSpsName;
+        my $lblReqOFF_s    = 'FscSps_RequestOFF_'.$stg_obj->getSpsName;
+        my $lblCALL_s      = 'FscSps_RequestCALL_'.$stg_obj->getSpsName;
+
+        $self_ph->uT( '##### Switch '.$stg_obj->getSpsName.'('.$stg_obj->getType.'-'.$stg_obj->getSigName.') -> '.$stg_obj->getPin.' -> '.$stg_obj->getStage.' '.$stg_obj->getCtrlType.'-controlled');
+        # jump over switch if no toggling since last check
+        if ( $stg_obj->getType eq 'PWM_PRIOHIGH' )
+        {
+            #                             * jcrr 13 is hard to maintain but the destination address
+            #                             * is outside the current loop
+            #                             * also only important for PWM_HIGHPRIO
+            $self_ph->uC(qq(''            jcrr      13                   crb_stPwm   low            ));
+            $self_ph->uC(qq(''            stcrb     low                  crb_stPwm                  ));
+        }
+        else
+        {
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq(''            jcrf      jr2                  crb_stPwm   high           ));
+        }
+        $self_ph->uT('Prepare DRAMbase, output shortcut'                                             );
+        $self_ph->uC(qq(''                stab      $adrBase_s                                      ));
+        $self_ph->uC(qq(''                dfsct     $predriver_s         undef       undef          ));
+
+        $self_ph->uT('Check whether the requested state is ON or OFF'                                );
+        if ( $stg_obj->getCtrlType eq 'BIT' )
+        {
+        # jcrr jump on control register relative
+            $self_ph->uC(qq(''            jcrr      $lblReqOFF_s         $ctrBit_s   high           ));
+        }
+        else
+        {
+        # jocr jump on condition relative (flagbit)
+            $self_ph->uC(qq(''            jocr      $lblReqOFF_s         $flag_s                    ));
+        }
+        $self_ph->uT('Prepare addr of FscSps_SetVdsON'                                               );
+        $self_ph->uC(qq($lblReqON_s       ldjr1     $lblSetVdsON_s                                  ));
+        $self_ph->uC(qq(''                cp        jr1                  reg_GPR2                   ));
+        $self_ph->uC(qq(''                ldjr1     FscSps_SwitchOn                                 ));
+        $self_ph->uC(qq(''                jmpr      $lblCALL_s                                      ));
+
+        $self_ph->uT('Prepare addr of FscSps_SetVdsOFF'                                              );
+        $self_ph->uC(qq($lblReqOFF_s      ldjr1     $lblSetVdsOFF_s                                 ));
+        $self_ph->uC(qq(''                cp        jr1                  reg_GPR4                   ));
+        $self_ph->uC(qq(''                ldjr1     FscSps_SwitchOff                                ));
+
+        $self_ph->uT('Call prepared switching subroutine'                                            );
+        if ( $stg_obj->getType eq 'PWM_PRIOHIGH' )
+        {
+            $self_ph->uC(qq($lblCALL_s    jtsf      jr1                                             ));
+        }
+        else
+        {
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq($lblCALL_s    jcrf      jr2                  crb_stPwm       high       ));
+            $self_ph->uC(qq(''            jtsf      jr1                                             ));
+        }
+    }
+%]
+                              * ######################################################################### *
+                              * Check whether it is time for diagnosis                                    *
+                              *   check of one diag per call                                              *
+                              *                                                                           *
+                              *    LsDiag-ok  -> 22                                                       *
+                              *    LsDiag-err -> 28+(5|FSCSPS_OFFS_TYP_IDLEWAIT)                          *
+                              *    HsDiag-ok  -> 7                                                        *
+                              *    HsDiag-err -> 8                                                        *
+                              *                                                                           *
+                              * ######################################################################### *
+                              ldjr1     FscSps_Diag;
+                              jocf      jr1                           cc_C3overflow;
+                              * goto .._Idle afterwards
+
+                              * ######################################################################### *
+                              * Check whether it is time for current measurement                          *
+                              *     do one step per call                                                  *
+                              *  no time  -> 2                                                            *
+                              *  no token -> 4                                                            *
+                              *                                                                           *
+                              *  setup    -> 15                                                           *
+                              *  convert  -> 7                                                            *
+                              *  eval     -> 16                                                           *
+                              *  next     -> 16                                                           *
+                              *                                                                           *
+                              * ######################################################################### *
+[%
+    if ( defined $self_ph->getDev->getSense )
+    {
+        $self_ph->uC(qq(''    ldjr1     FscSps_Measure                                  ));
+        $self_ph->uC(qq(''    jocf      jr1                           cc_C2overflow     ));
+        $self_ph->uT("goto .._Idle afterwards");
+    }
+    else
+    {
+        $self_ph->uT( 'no measurement on this sequencer');
+    }
+%]
+                              * ######################################################################### *
+                              * Check if the status register is cleared and can                           *
+                              * be filled with new value                                                  *
+                              * first state is FscSps_StUpdt_S0                                           *
+                              *                                                                           *
+                              *  -> 9                                                                     *
+                              *                                                                           *
+                              *  1yyy0101dddddddd  diagnosis data                                         *
+                              *  0yyy0101aaaaaaaa  measurement data                                       *
+                              *                                                                           *
+                              * ######################################################################### *
+                              ldjr1     FscSps_StUpdt;
+                              cp        reg_Status                    reg_GPR5;
+                              subi      reg_GPR5                      0                   reg_GPR5;
+                              * emergency exit in case the PWM toggels
+                              jcrf      jr2                           crb_stPwm           high;
+                              jarf      jr1                           acc_Zeroflag;
+                              * goto .._Idle afterwards
+
+                              * ######################################################################### *
+                              * Check test pulse request                                                  *
+                              *    check all stages and handle one                                        *
+                              *    search is started always at the same stage                             *
+                              *                                                                           *
+                              *                                 +-- TST request to check possible errors  *
+                              *                                 |               on each each control      *
+                              *  +-------+-------+-------+-------+              state in one step         *
+                              *  | | | | | | | | | | | | | | | |X|-+                                      *
+                              *  +-------+-------+-------+-------+ |-+                                    *
+                              *    +-------+-------+-------+-------+ |DRAM cell .._TSTPLSREQ              *
+                              *      +-------+-------+-------+-------+                                    *
+                              *                                                                           *
+                              * subroutine check one testpulse-request per call                           *
+                              *   no  - 2 +4 x stages  ( 10 for two stages )                              *
+                              *   yes - in case we do testpulse it depends on configured wait times       *
+                              *                                                                           *
+                              * ######################################################################### *
+                              ldjr1     FscSps_TstPls;
+                              jtsf      jr1;
+
+                              * ######################################################################### *
+                              * Nothing to do - restart endless IDLE loop           *
+                              * ######################################################################### *
+                              jmpf      jr2;
+
+********************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+* ##     ## ########    ###     ######  ##     ## ########  ########
+* ###   ### ##         ## ##   ##    ## ##     ## ##     ## ##
+* #### #### ##        ##   ##  ##       ##     ## ##     ## ##
+* ## ### ## ######   ##     ##  ######  ##     ## ########  ######
+* ##     ## ##       #########       ## ##     ## ##   ##   ##
+* ##     ## ##       ##     ## ##    ## ##     ## ##    ##  ##
+* ##     ## ######## ##     ##  ######   #######  ##     ## ########
+*
+*
+* TC2 is used for measurement actions
+* ROW2 is used to select the current action
+*
+********************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    if ( defined $self_ph->getDev->getSense )
+    {
+        my $senseId_s   = $self_ph->getDev->getSenseId;
+        my $dram_s      = 'RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_Curr_' . $senseId_s . '_Current';
+        my $muxLo_s     = 'RBA_IOEXTFSCSRV_V' . $senseId_s . '_OA_LO_VAL';
+        my $muxHi_s     = 'RBA_IOEXTFSCSRV_V' . $senseId_s . '_OA_HI_VAL';
+        my $muxAddr_s   = 'RBA_IOEXTFSCSRV_V' . $senseId_s . '_OA_ADDR';
+        my $rdAdc_s     = 'MACRO:READADC_DAC' . $senseId_s;
+        my $dacTarget_s = "RBA_IOEXTFSCSRV_SEQ".$self_ph->getDev->getSeq."_DAC";
+
+        #---------------------------------------------------------------------------------------------------
+        # MAIN entry for measurement - row2 is prepared to jump to one of the measurement states
+        #---------------------------------------------------------------------------------------------------
+        $self_ph->uT('row2 is prepared to jump to one of the three measurement states');
+        #                                    * jmpr 3 is hard to maintain but the destination address
+        #                                    * is configuration dependent
+        $self_ph->uC(qq(FscSps_Measure_loop  jmpr   3                                                      ));
+        ### emergency exit in case the PWM toggels
+        $self_ph->uC(qq(FscSps_Measure       jcrf   jr2                 crb_stPwm       high               ));
+        $self_ph->uC(qq(''                   wait   row2                                                   ));
+
+        $self_ph->uT('###################### SETUP ########################################################');
+        #----------------------------------------------------
+        if ( defined $self_ph->getDev->getAOutCoopDev )
+        {
+            my $myflagState = "cc_".$self_ph->getDev->getAOut.$self_ph->getDev->getDevChSeq;
+            my $o1flagState = "cc_".$self_ph->getDev->getAOut.$self_ph->getDev->getAOutCoopDev->getDevChSeq;
+            my $o2flagState = "cc_".$self_ph->getDev->getAOut.$self_ph->getDev->getAOutCoopDev->getDevChSeq;
+
+            my $myVal_s = $self_ph->getDev->getSeq                 + (2 * $self_ph->getDev->getCh);
+            my $oVal_s  = $self_ph->getDev->getAOutCoopDev->getSeq + (2 * $self_ph->getDev->getAOutCoopDev->getCh);
+
+            if( $myVal_s > $oVal_s  ){ $o1flagState .= "_neg"; }
+            else                     { $o2flagState .= "_neg"; }
+
+            $self_ph->uT("AOUT is shared so check if Token is given to us (".$myVal_s."-".$oVal_s.")"       );
+            $self_ph->uC(qq(''               jocr   3                   $myflagState                       ));
+            $self_ph->uC(qq(''               jocf   jr2                 $o1flagState                       ));
+            $self_ph->uC(qq(''               jmpr   2                                                      ));
+            $self_ph->uC(qq(''               jocf   jr2                 $o2flagState                       ));
+        }
+        #----------------------------------------------------
+        $self_ph->uT('Turn off a possibly running offset compensation'                                      );
+        $self_ph->uC(qq(''                   stoc   off                 $dacTarget_s                       ));
+
+        $self_ph->uT('Setup multiplexers');
+        $self_ph->uC(qq(''                   ldirl  $muxLo_s            _rst                               ));
+        $self_ph->uC(qq(''                   ldirh  $muxHi_s            _rst                               ));
+        $self_ph->uC(qq(''                   cp     reg_GPR5            spi_data                           ));
+        $self_ph->uC(qq(''                   ldirl  $muxAddr_s          rst                                ));
+        $self_ph->uC(qq(''                   cp     reg_GPR5            spi_add                            ));
+        $self_ph->uC(qq(''                   wrspi                                                         ));
+                                             # Attention: Needs 2 Cycles to complete!
+        # use values of first - only one adc per device possible
+        my @adc_objs = $self_ph->getDev->getAdcs;
+        my $adc_obj  = $adc_objs[0];
+
+        $self_ph->uT('Setup Wait time for multiplexers to settle ('.$adc_obj->getAOutSwitchDelay.'ns)'      );
+        $self_ph->uC(qq(''                   ldirl  FSCSPS_MUX_WAIT_LO  _rst                               ));
+        $self_ph->uC(qq(''                   ldirh  FSCSPS_MUX_WAIT_HI  _rst                               ));
+        $self_ph->uC(qq(''                   ldca   rst                 keep            keep  reg_GPR5  c2 ));
+        $self_ph->uT('Setup next measurement state'                                                         );
+        $self_ph->uC(qq(''                   cwer   FscSps_Meas_Convert cc_C2overflow   row2               ));
+        $self_ph->uT('Go back to state IDLE'                                                                );
+        $self_ph->uC(qq(''                   jmpf   jr2                                                    ));
+
+        $self_ph->uT('###################### CONVERT ######################################################');
+        $self_ph->uT('Start conversion'                                                                     );
+        $self_ph->uC(qq(FscSps_Meas_Convert  stadc  on                  $dacTarget_s                       ));
+        $self_ph->uT('Wait for conversion to finish '                                                       );
+        $self_ph->uC(qq(''                   ldirl  FSCSPS_CONVWAIT_LO  _rst                               ));
+        $self_ph->uC(qq(''                   ldirh  FSCSPS_CONVWAIT_HI  _rst                               ));
+        $self_ph->uC(qq(''                   ldca   rst                 keep            keep  reg_GPR5  c2 ));
+        $self_ph->uT('Setup next measurement state'                                                         );
+        $self_ph->uC(qq(''                   cwer   FscSps_Meas_Evaluate cc_C2overflow   row2               ));
+        $self_ph->uT('Go back to state IDLE'                                                                );
+        $self_ph->uC(qq(''                   jmpf   jr2                                                    ));
+
+        $self_ph->uT('###################### EVALUATE #####################################################');
+        $self_ph->uT('Stop conversion');
+        $self_ph->uC(qq(FscSps_Meas_Evaluate stadc  off                 $dacTarget_s                       ));
+
+        $self_ph->uT('Load old value and clear them (leave the high byte which hold address)'                                                          );
+        $self_ph->uC(qq(''                   load   $dram_s             reg_GPR0        _ofs               ));
+        $self_ph->uC(qq(''                   shr8   reg_GPR0                                               ));
+        $self_ph->uC(qq(''                   shl8   reg_GPR0                                               ));
+
+        $self_ph->uT('Read result - result will be available in lower 8 bit of ir'                          );
+        $self_ph->uT('Attention: ir, spi_data, spi_add are modified by the makro (expanded by fscsrv)'      );
+        $self_ph->uC(qq(''                   $rdAdc_s                                                      ));
+        $self_ph->{CODE} =~ s~;$~~; # remove last ; because the macro and the gg add a ;
+        $self_ph->uT('Result hold in ir low byte (reg_GPR5)'                                                );
+
+        $self_ph->uT('Safe result to DRAM'                                                                  );
+        $self_ph->uC(qq(''                   ldirh  0                   _rst                               ));
+        $self_ph->uC(qq(''                   or     reg_GPR0                                               ));
+        $self_ph->uC(qq(''                   store  reg_GPR0            $dram_s         _ofs               ));
+
+        $self_ph->uT('Setup next measurement state - no timer restart - reached next schedule'              );
+        #                                    * cwer 2 is hard to maintain but the destination address
+        #                                    * is configuration dependent
+        $self_ph->uC(qq(''                   cwer   2                   cc_C2overflow   row2               ));
+        $self_ph->uT('Go back to state IDLE'                                                                );
+        $self_ph->uC(qq(''                   jmpf   jr2                                                    ));
+
+        $self_ph->uT('###################### NEXT #########################################################');
+        $self_ph->uT('Setup next measurement');
+        #----------------------------------------------------
+        if ( defined $self_ph->getDev->getAOutCoopDev )
+        {
+            my $myflag      = "flag_".$self_ph->getDev->getAOut.$self_ph->getDev->getDevChSeq;
+            my $myflagstate = "cc_"  .$self_ph->getDev->getAOut.$self_ph->getDev->getDevChSeq;
+
+            $self_ph->uT('pass Token to other sequencer which share the same OA'                            );
+            $self_ph->uC(qq(''               jocr   3                   $myflagstate                       ));
+            $self_ph->uC(qq(''               stf    high                $myflag                            ));
+            $self_ph->uC(qq(''               jmpr   2                                                      ));
+            $self_ph->uC(qq(''               stf    low                 $myflag                            ));
+        }
+        #----------------------------------------------------
+        my $bit_s       = 0;
+        my $stagelist_s = "";
+        # only one adc per device allowed
+        foreach my $adc_obj ($self_ph->getDev->getAdcs)
+        {
+            $stagelist_s = join(" ",$adc_obj->getStgNames);
+            foreach my $stg_obj ($adc_obj->getStages)
+            {
+                # collect bits of all involved stages
+                $bit_s |= (1 << $stg_obj->getIdxRel);
+            }
+        }
+        my $mask_s      = sprintf ("%02Xh",$bit_s);
+
+        $self_ph->uT('start offset compensation in case all involved stages are switched off'               );
+        $self_ph->uC(qq(''                   cp     reg_GPR6            reg_GPR0                           ));
+        $self_ph->uT('get mask of the involved stages ('.$stagelist_s.')'                                   );
+        $self_ph->uC(qq(''                   ldirl  $mask_s             rst                                ));
+        $self_ph->uC(qq(''                   and    reg_GPR0                                               ));
+        $self_ph->uC(qq(''                   sub    reg_GPR0            reg_GPR5        reg_GPR0           ));
+        $self_ph->uC(qq(''                   jarr   2                   acc_Zeroflag                       ));
+        $self_ph->uC(qq(''                   jmpr   2                                                      ));
+        $self_ph->uT('start offset compensation'                                                            );
+        $self_ph->uC(qq(''                   stoc   on                  $dacTarget_s                       ));
+        #----------------------------------------------------
+        $self_ph->uT('restart measurement timer'                                                            );
+        $self_ph->uC(qq(''                   ldirl  FSCSPS_MEAS_LO      _rst                               ));
+        $self_ph->uC(qq(''                   ldirh  FSCSPS_MEAS_HI      _rst                               ));
+        $self_ph->uC(qq(''                   ldca   rst                 keep            keep  reg_GPR5  c2 ));
+        $self_ph->uT('Setup next state'                                                                     );
+        $self_ph->uC(qq(''                   cwer   FscSps_Meas_Again   cc_C2overflow   row2               ));
+        $self_ph->uT('Go back to state IDLE'                                                                );
+        $self_ph->uC(qq(''                   jmpf   jr2                                                    ));
+
+        $self_ph->uT('###################### AGAIN ########################################################');
+        $self_ph->uT('start loop again'                                                                     );
+        $self_ph->uC(qq(FscSps_Meas_Again    ldjr1  FscSps_Measure_loop                                    ));
+        $self_ph->uC(qq(''                   jmpf   jr1                                                    ));
+    }
+%]
+
+
+*******************************************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+* #### ########  ##       ########    ########  ####    ###     ######   ##    ##  #######   ######  ####  ######
+*  ##  ##     ## ##       ##          ##     ##  ##    ## ##   ##    ##  ###   ## ##     ## ##    ##  ##  ##    ##
+*  ##  ##     ## ##       ##          ##     ##  ##   ##   ##  ##        ####  ## ##     ## ##        ##  ##
+*  ##  ##     ## ##       ######      ##     ##  ##  ##     ## ##   #### ## ## ## ##     ##  ######   ##   ######
+*  ##  ##     ## ##       ##          ##     ##  ##  ######### ##    ##  ##  #### ##     ##       ##  ##        ##
+*  ##  ##     ## ##       ##          ##     ##  ##  ##     ## ##    ##  ##   ### ##     ## ##    ##  ##  ##    ##
+* #### ########  ######## ########    ########  #### ##     ##  ######   ##    ##  #######   ######  ####  ######
+*
+* TC3 is used for idle diagnosis actions
+* ROW3 is used to select the current action
+*
+*******************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    if ( 0 < $self_ph->getDev->getNumStages )
+    {
+        #---------------------------------------------------------------------------------------------------
+        # MAIN entry for idle diag - row3 is prepared to jump to one of the idle diag states
+        #---------------------------------------------------------------------------------------------------
+        $self_ph->uT('row3 is prepared to jump to one of the idle diag states'                              );
+        $self_ph->uC(qq(FscSps_Diag_loop     jmpr   2                                                      ));
+        $self_ph->uC(qq(FscSps_Diag          wait   row3                                                   ));
+
+        foreach my $stg_obj ( $self_ph->getDev->getStages )
+        {
+            my $lblDiag_s      = 'FscSps_LsIdleDiag';
+            if($stg_obj->getStage() =~ m/hs/i) { $lblDiag_s = 'FscSps_HsIdleDiag'; }
+            my $lblSetVdsOL_s  = 'FscSps_SetVdsOL_'.$stg_obj->getSpsName();
+            my $lblSetVdsOFF_s = 'FscSps_SetVdsOFF_'.$stg_obj->getSpsName();
+            my $lblNext_s      = 'FscSps_Diag_'.$stg_obj->getSpsName().'_next';
+
+            my $adrBase_s      = 'RBA_IOEXTFSCSRV_DRAMBASE_FscSps_' . $stg_obj->getSpsName;
+            my $predriver_s    = lc($stg_obj->getStage);
+            my $bit_s          = sprintf ("%02Xh", ( 1 << $stg_obj->getIdxRel) );
+
+            $self_ph->uT('##### IDLE Diag '.$stg_obj->getSpsName().'-'.$stg_obj->getStage().' - '.$stg_obj->getType().'-'.$stg_obj->getSigName() );
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq(''               jcrf      jr2                  crb_stPwm       high           ));
+            $self_ph->uT('Check if idle state'                                                              );
+            $self_ph->uC(qq(''               ldirl     $bit_s               rst                            ));
+            $self_ph->uC(qq(''               cp        reg_GPR6             reg_GPR0                       ));
+            $self_ph->uC(qq(''               and       reg_GPR0                                            ));
+            $self_ph->uC(qq(''               jarr      $lblNext_s           all0                           ));
+
+            if ( defined ($stg_obj->getLinkObj) )
+            {
+                my $lnkBitInv_s = sprintf ("%02Xh", (1 << $stg_obj->getLinkObj->getIdxRel) );
+
+                $self_ph->uT('Check if linked stage is on '.$stg_obj->getLinkObj->getSpsName.'-'.$stg_obj->getLinkObj->getStage.' - '.$stg_obj->getLinkObj->getType.'-'.$stg_obj->getLinkObj->getSigName );
+                $self_ph->uC(qq(''           ldirl     $lnkBitInv_s         rst                            ));
+                $self_ph->uC(qq(''           not       reg_GPR5                                            ));
+                $self_ph->uC(qq(''           cp        reg_GPR6             reg_GPR0                       ));
+                $self_ph->uC(qq(''           or        reg_GPR0                                            ));
+                $self_ph->uC(qq(''           jarr      $lblNext_s           all1                           ));
+            }
+
+            $self_ph->uT('Prepare DRAMbase, output shortcut'                                                );
+            $self_ph->uC(qq(''               stab      $adrBase_s                                          ));
+            $self_ph->uC(qq(''               dfsct     $predriver_s         undef           undef          ));
+            if($stg_obj->getStage() =~ m/ls/i)
+            {
+                $self_ph->uT('Prepare addr of FscSps_SetVdsOL'                                              );
+                $self_ph->uC(qq(''           ldjr1     $lblSetVdsOL_s                                      ));
+                $self_ph->uC(qq(''           cp        jr1                  reg_GPR3                       ));
+                $self_ph->uT('Prepare addr of FscSps_SetVdsOFF'                                             );
+                $self_ph->uC(qq(''           ldjr1     $lblSetVdsOFF_s                                     ));
+                $self_ph->uC(qq(''           cp        jr1                  reg_GPR4                       ));
+            }
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq(''               jcrf      jr2                  crb_stPwm       high           ));
+
+            $self_ph->uT('Call  .._HsIdleDiag() or .._LsIdleDiag( reg_GPR3, reg_GPR4 )'                     );
+            $self_ph->uC(qq(''               ldjr1     $lblDiag_s                                          ));
+            $self_ph->uC(qq(''               jtsf      jr1                                                 ));
+
+            $self_ph->uT('Restart timer'                                                                    );
+            $self_ph->uC(qq($lblNext_s       ldirl     FSCSPS_DIAG_LO       _rst                           ));
+            $self_ph->uC(qq(''               ldirh     FSCSPS_DIAG_HI       _rst                           ));
+            $self_ph->uC(qq(''               ldca      rst                  keep                keep                reg_GPR5            c3));
+            #                                * cwer 2 is hard to maintain but the code is autogenerated in a loop
+            #                                * and the needed destination label is outside the current loop
+            $self_ph->uT('Setup next state'                                                                 );
+            $self_ph->uC(qq(''               cwer      2                    cc_C3overflow   row3           ));
+            $self_ph->uT('Go back to state idle'                                                            );
+            $self_ph->uC(qq(''               jmpf      jr2                                                 ));
+        }
+        #-----------------------------------------------------------------------------------------------------
+        $self_ph->uT('start loop again'                                                                     );
+        $self_ph->uC(qq(''                   ldjr1     FscSps_Diag_loop                                    ));
+        $self_ph->uC(qq(''                   jmpf      jr1                                                 ));
+    }
+%]
+
+************************************************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+*  ######  ########    ###    ######## ##     ##  ######     ##     ## ########  ########     ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##     ## ##    ##    ##     ## ##     ## ##     ##   ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##     ## ##          ##     ## ##     ## ##     ##  ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ##     ##  ######     ##     ## ########  ##     ## ##     ##    ##    ######
+*       ##    ##    #########    ##    ##     ##       ##    ##     ## ##        ##     ## #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##     ## ##    ##    ##     ## ##        ##     ## ##     ##    ##    ##
+*  ######     ##    ##     ##    ##     #######   ######      #######  ##        ########  ##     ##    ##    ########
+*
+*
+* ROW5 is used to select the current action
+*
+************************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+
+FscSps_StUpdt_loop:           jmpr      2;
+FscSps_StUpdt:                wait      row5;
+[%
+    my @members_a = ();
+
+    # collect diagnosis over all stages
+    foreach my $stg_obj ( $self_ph->getDev->getStages )
+    {
+        my $member_ph = {};
+        $member_ph->{name} = $stg_obj->getSpsName();
+        $member_ph->{dram} = 'RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_' . $stg_obj->getSpsName() . "_DIAG";
+        push(@members_a, $member_ph);
+    }
+
+    # collect current over all sense
+    foreach my $stg_obj ( $self_ph->getDev->getStages )
+    {
+        my $member_ph = {};
+        if($stg_obj->getSense() ne 'DUMMY')
+        {
+            my $id_s = $stg_obj->getSenseId();
+            next if( grep( $_->{dram} =~ m/Curr_$id_s/,  @members_a ) );
+
+            $member_ph->{name} = $stg_obj->getSense();
+            $member_ph->{dram} = 'RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_Curr_' . $stg_obj->getSenseId() . '_Current';
+            push(@members_a, $member_ph);
+            # only one sense per sequencer allowed
+            last;
+        }
+    }
+
+    foreach my $member_ph (@members_a)
+    {
+        my $name_s    = $member_ph->{name};
+        my $addr_s    = $member_ph->{dram};
+
+        $self_ph->uT('##### data from '.$name_s.' transfered to status register'                   );
+        ### emergency exit in case the PWM toggels
+        $self_ph->uC(qq(''    jcrf      jr2           crb_stPwm       high                        ));
+        $self_ph->uT('copy data - absolute addressing'                                             );
+        $self_ph->uC(qq(''    load      $addr_s       reg_Status      _ofs                        ));
+        $self_ph->uT('clear data (lowbyte) leave addr (highbyte hold address and must not cleared)');
+        $self_ph->uC(qq(''    load      $addr_s       reg_GPR5        _ofs                        )); # get aadd
+        $self_ph->uC(qq(''    ldirl     0             _rst                                        )); #     aa00
+        $self_ph->uC(qq(''    store     reg_GPR5      $addr_s         _ofs                        ));
+
+        $self_ph->uT('Setup next state'                                                            );
+        #                     * cwer 2 is hard to maintain but the code is autogenerated in a loop
+        #                     * and the needed destination label is outside the current loop
+        $self_ph->uC(qq(''    cwer      2             cc_OpCompleted  row5                        ));
+        $self_ph->uT('Go back to state idle'                                                       );
+        $self_ph->uC(qq(''    jmpf      jr2                                                       ));
+    }
+%]
+                              * start loop again
+                              ldjr1     FscSps_StUpdt_loop;
+                              jmpf      jr1;
+
+*******************************************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+* ######## ########  ######  ######## ########  ##     ## ##        ######  ########
+*    ##    ##       ##    ##    ##    ##     ## ##     ## ##       ##    ## ##
+*    ##    ##       ##          ##    ##     ## ##     ## ##       ##       ##
+*    ##    ######    ######     ##    ########  ##     ## ##        ######  ######
+*    ##    ##             ##    ##    ##        ##     ## ##             ## ##
+*    ##    ##       ##    ##    ##    ##        ##     ## ##       ##    ## ##
+*    ##    ########  ######     ##    ##         #######  ########  ######  ########
+*
+*                                 +-- TST request to check possible errors
+*                                 |               on each each control
+*  +-------+-------+-------+-------+              state in one step
+*  | | | | | | | | | | | | | | | |X|-+
+*  +-------+-------+-------+-------+ |-+
+*    +-------+-------+-------+-------+ |DRAM cell .._TSTPLSREQ
+*      +-------+-------+-------+-------+
+*
+*******************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    if ( 0 < $self_ph->getDev->getNumStages )
+    {
+        $self_ph->uC(qq(FscSps_TstPls        jmpr     1                                                    ));
+
+        # loop over all stages beginning with the PWM and following by DIO
+        foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+        {
+            my $adrBase_s       = 'RBA_IOEXTFSCSRV_DRAMBASE_FscSps_' . $stg_obj->getSpsName;
+            my $predriver_s     = lc($stg_obj->getStage);
+            my $lblSetVdsON_s  = 'FscSps_SetVdsON_'.$stg_obj->getSpsName;
+            my $lblSetVdsOL_s  = 'FscSps_SetVdsOL_'.$stg_obj->getSpsName;
+            my $lblSetVdsOFF_s = 'FscSps_SetVdsOFF_'.$stg_obj->getSpsName;
+
+            $self_ph->uT('##### Check Testpulse request for: '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+
+            my $lnkpredriver_s      = "undef";
+            if ( defined ($stg_obj->getLinkObj) )
+            {
+                $lnkpredriver_s = lc( $stg_obj->getLinkObj->getStage );
+            }
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq(''               jcrf      jr2                    crb_stPwm          high      ));
+            $self_ph->uT('Prepare DRAMbase of '.$stg_obj->getSpsName.' and check request bit of them'       );
+            $self_ph->uC(qq(''               stab      $adrBase_s                                          ));
+            $self_ph->uC(qq(''               load      FSCSPS_OFFS_TSTPLSREQ  reg_GPR5           ofs       ));
+            $self_ph->uC(qq(''               subi      reg_GPR5               0                  reg_GPR5  ));
+
+            if($stg_obj->getStage() =~ m/ls/i)
+            {
+                #                            * jmp offset 11 is hard to maintain but the code is autogenerated in a loop
+                #                            * and the needed destination label is outside the current loop
+                $self_ph->uC(qq(''           jarr      11                     acc_Zeroflag                 ));
+                $self_ph->uT('Prepare addr of FscSps_SetVdsOL'                                              );
+                $self_ph->uC(qq(''           ldjr1     $lblSetVdsOL_s                                      ));
+                $self_ph->uC(qq(''           cp        jr1                    reg_GPR3                     ));
+            }
+            else
+            {
+                #                            * jmp offset 9 is hard to maintain but the code is autogenerated in a loop
+                #                            * and the needed destination label is outside the current loop
+                $self_ph->uC(qq(''           jarr      9                      acc_Zeroflag                 ));
+            }
+
+            $self_ph->uT('Prepare addr of FscSps_SetVdsON'                                                  );
+            $self_ph->uC(qq(''               ldjr1     $lblSetVdsON_s                                      ));
+            $self_ph->uC(qq(''               cp        jr1                    reg_GPR2                     ));
+            $self_ph->uT('Prepare addr of FscSps_SetVdsOFF'                                                 );
+            $self_ph->uC(qq(''               ldjr1     $lblSetVdsOFF_s                                     ));
+            $self_ph->uC(qq(''               cp        jr1                    reg_GPR4                     ));
+            $self_ph->uT('set output shortcut and start test pulse handler of '.$stg_obj->getSpsName()      );
+            $self_ph->uC(qq(''               dfsct     $predriver_s           $lnkpredriver_s    undef     ));
+            $self_ph->uC(qq(''               ldjr1     FscSps_TestPulse                                    ));
+            ### emergency exit in case the PWM toggels
+            $self_ph->uC(qq(''               jcrf      jr2                    crb_stPwm          high      ));
+            $self_ph->uC(qq(''               jmpf      jr1                                                 ));
+        }
+        #-----------------------------------------------------------------------------------------------------
+        $self_ph->uT('return - at this point all checked and no request found'                              );
+        $self_ph->uC(qq(''                   rfs                                                           ));
+    }
+%]
+
+************************************************************************************************************************
+*  ######  ######## ########    ##     ## ########   ######      #######  ##    ##
+* ##    ## ##          ##       ##     ## ##     ## ##    ##    ##     ## ###   ##
+* ##       ##          ##       ##     ## ##     ## ##          ##     ## ####  ##
+*  ######  ######      ##       ##     ## ##     ##  ######     ##     ## ## ## ##
+*       ## ##          ##        ##   ##  ##     ##       ##    ##     ## ##  ####
+* ##    ## ##          ##         ## ##   ##     ## ##    ##    ##     ## ##   ###
+*  ######  ########    ##          ###    ########   ######      #######  ##    ##
+*
+*  bulk of subroutines (one fore each stage) to setup Vds threshold for ON
+* (also stop offset compensation in case we have a measurement on this sequences)
+*
+************************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    # loop over all stages beginning with the PWM and following by DIO
+        foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $fbk_s   = lc($stg_obj->getStage) . 'v';
+        my $lvl_s   = 'RBA_IOEXTFSCSRV_VTHRS_' . $stg_obj->getSpsName . '_VDS_ON';
+        my $lable_s = "FscSps_SetVdsON_".$stg_obj->getSpsName;
+
+        $self_ph->uT( 'VDS on '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+        $self_ph->uC(qq($lable_s    chth     $fbk_s          $lvl_s           ));
+        if ( defined $self_ph->getDev->getSense )
+        {
+            my $dacTarget_s = "RBA_IOEXTFSCSRV_SEQ".$self_ph->getDev->getSeq."_DAC";
+
+            $self_ph->uT('Turn off a possibly running offset compensation');
+            $self_ph->uC(qq(''      stoc     off             $dacTarget_s     ));
+        }
+        $self_ph->uC(qq(''          rfs                                       ));
+    }
+%]
+
+************************************************************************************************************************
+*  ######  ######## ########    ##     ## ########   ######      #######  ######## ########
+* ##    ## ##          ##       ##     ## ##     ## ##    ##    ##     ## ##       ##
+* ##       ##          ##       ##     ## ##     ## ##          ##     ## ##       ##
+*  ######  ######      ##       ##     ## ##     ##  ######     ##     ## ######   ######
+*       ## ##          ##        ##   ##  ##     ##       ##    ##     ## ##       ##
+* ##    ## ##          ##         ## ##   ##     ## ##    ##    ##     ## ##       ##
+*  ######  ########    ##          ###    ########   ######      #######  ##       ##
+*
+*  bulk of subroutines (one fore each stage) to setup Vds threshold for OFF
+*
+************************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    # loop over all stages beginning with the PWM and following by DIO
+        foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $fbk_s   = lc($stg_obj->getStage) . 'v';
+        my $lvl_s   = 'RBA_IOEXTFSCSRV_VTHRS_' . $stg_obj->getSpsName . '_VDS_OFF';
+        my $lable_s = "FscSps_SetVdsOFF_".$stg_obj->getSpsName;
+
+        $self_ph->uT( 'VDS off '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+        $self_ph->uC(qq($lable_s    chth     $fbk_s          $lvl_s           ));
+        $self_ph->uC(qq(''          rfs                                       ));
+    }
+%]
+
+************************************************************************************************************************
+*  ######  ######## ########    ##     ## ########   ######      #######  ##
+* ##    ## ##          ##       ##     ## ##     ## ##    ##    ##     ## ##
+* ##       ##          ##       ##     ## ##     ## ##          ##     ## ##
+*  ######  ######      ##       ##     ## ##     ##  ######     ##     ## ##
+*       ## ##          ##        ##   ##  ##     ##       ##    ##     ## ##
+* ##    ## ##          ##         ## ##   ##     ## ##    ##    ##     ## ##
+*  ######  ########    ##          ###    ########   ######      #######  ########
+*
+*  bulk of subroutines (one fore each ls-stage) to setup Vds threshold for OL
+* ( also switch off BIAS for this diagnosis part)
+*
+************************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+[%
+    # loop over all stages beginning with the PWM and following by DIO
+        foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        # Only applicable for lowsides
+        if($stg_obj->getStage() !~ m/ls/i) { next; }
+
+        my $stg_s   = lc($stg_obj->getStage);
+        my $fbk_s   = lc($stg_obj->getStage) . 'v';
+        my $lvl_s   = 'RBA_IOEXTFSCSRV_VTHRS_' . $stg_obj->getSpsName . '_VDS_OL';
+        my $lable_s = "FscSps_SetVdsOL_".$stg_obj->getSpsName;
+
+        $self_ph->uT( 'VDS ol '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+        $self_ph->uT('# Change threshold and turn off bias');
+        $self_ph->uC(qq($lable_s    bias     $stg_s          off             ));
+        $self_ph->uC(qq(''          chth     $fbk_s          $lvl_s          ));
+        $self_ph->uC(qq(''          rfs                                      ));
+    }
+%]
+
+[%
+    # this part is prepared for later use.
+    # Currently the DRAM is initialised by the main processor during iniend time by spi command
+    #
+    # For more robustness it is better to initialise the DRAM by microcode itself.
+    # Because most of our DRAM variables are initialised once and read only.
+    #
+    # loop over all stages beginning with the PWM and following by DIO
+    #foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    #{
+    #    my $label_s = "FscSps_DramIni_".$stg_obj->getSpsName;
+    #    $self_ph->uT('inidram area for '.$stg_obj->getSpsName);
+    #    $self_ph->uC(qq($label_s    ldirl   0      _rst                   ));
+    #    foreach my $dram_ph ( $stg_obj->getDram() )
+    #    {
+    #        my $lo_s    = sprintf( "%02Xh" , 0xff &  $dram_ph->{VALUE}     );
+    #        my $hi_s    = sprintf( "%02Xh" , 0xff & ($dram_ph->{VALUE}>>8) );
+    #        my $addr_s  = "RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_".$stg_obj->getSpsName."_".$dram_ph->{NAME};
+    #        $self_ph->uT( $dram_ph->{NAME}.' : '.sprintf( "0x%04X" , $dram_ph->{VALUE} ));
+    #        if ( ($lo_s ne "00h") && ($hi_s ne "00h") )
+    #        {
+    #            $self_ph->uC(qq(''  ldirl  $lo_s      _rst               ));
+    #            $self_ph->uC(qq(''  ldirh  $hi_s      _rst               ));
+    #            $self_ph->uC(qq(''  store  reg_GPR5   $addr_s    _ofs    ));
+    #        }
+    #        elsif ($lo_s eq "00h")
+    #        {
+    #            $self_ph->uC(qq(''  ldirh  $hi_s      rst                ));
+    #            $self_ph->uC(qq(''  store  reg_GPR5   $addr_s    _ofs    ));
+    #        }
+    #        else # ($hi_s eq "00h")
+    #        {
+    #            $self_ph->uC(qq(''  ldirl  $lo_s      rst                ));
+    #            $self_ph->uC(qq(''  store  reg_GPR5   $addr_s    _ofs    ));
+    #        }
+    #    }
+    #    $self_ph->uC(qq(''          rfs                                  ));
+    #}
+%]

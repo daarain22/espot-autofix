@@ -1,0 +1,1022 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:XPT$
+* $Name______:Com_Cfg_c$
+* $Variant___:AR40.18.0.2$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw-»
+«REM»Import of Com module«ENDREM-»
+«IMPORT bsw::ComModule-»
+«REM»Inclusion of other files«ENDREM-»
+«EXTENSION templates::Com::common::Com_ModelConstants-»
+«EXTENSION templates::Com::common::Com_ModelUtils-»
+«EXTENSION templates::Com::common::Com_GenUtils-»
+«EXTENSION templates::Com::common::Com_GenerateCodeFileConstants-»
+«EXTENSION templates::Com::common::Com_Validate_Constraints-»
+«DEFINE root FOR Autosar»«EXPAND expandEcu FOR ecu»«ENDDEFINE-»
+«DEFINE expandEcu FOR Ecu-»
+«FILE Com_INCLUDE_com_cfg_c()-»
+«REM»PTT482_COM_CFGC_01«ENDREM»
+«REM»copyright«ENDREM»
+«EXPAND templates::Com::common::
+    Com_CopyRight::copyrightDefine FOR com»
+«REM»inclusion of header files«ENDREM»
+#include "«Com_INCLUDE_com_h()»"
+#include "«Com_INCLUDE_com_cbk_h()»"
+#include "«Com_INCLUDE_com_priv_h()»"
+#include "«Com_INCLUDE_com_types_h()»"
+#include "«Com_INCLUDE_pdur_com_h()»"
+
+«EXPAND expandCom FOR com»
+«ENDFILE»
+«ENDDEFINE»
+«DEFINE expandCom FOR Com»
+/* START: Tx Signal Details  */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_TxSigType ,COM_CONST) Com_TxSig[«Com_txSigInfoSize()»] =
+{«
+IF Com_cachedTxIPdus(comConfig).Com_GetComIPduSignalRef().size > 0»«
+    FOREACH Com_cachedTxIPdus(comConfig).Com_GetComIPduSignalRef() AS signal SEPARATOR Com_CODEFILE_COMMA()»
+        «EXPAND templates::Com::Com_Cfg_c::Com_Signals_Cfg_c::detailsTxSig(signal)
+                FOR signal»«
+    ENDFOREACH»
+«ELSE
+»«EXPAND templates::Com::Com_Cfg_c
+    ::Com_SigInfo_Default_Cfg_c::executeTxSig»«
+ENDIF»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Tx Signal Details  */
+/* START: Rx Signal Details  */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_RxSigType ,COM_CONST) Com_RxSig[«Com_rxSigInfoSize()»] =
+{«
+IF Com_cachedRxIPdus(comConfig).Com_GetComIPduSignalRef().size > 0»
+    «FOREACH Com_collectSignalsUnderRxIPdus(comConfig) AS signal SEPARATOR Com_CODEFILE_COMMA()»
+        «EXPAND templates::Com::Com_Cfg_c::Com_Signals_Cfg_c::detailsRxSig(signal) FOR signal»
+    «ENDFOREACH»
+«ELSE
+»«EXPAND templates::Com::Com_Cfg_c
+    ::Com_SigInfo_Default_Cfg_c::executeRxSig»«
+ENDIF»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Rx Signal Details  */
+
+
+«IF Com_cachedTxIPduswithSignalGroup(comConfig).Com_GetComIPduSignalGroupRef().size > 0»
+#ifdef COM_TX_SIGNALGROUP
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* START: Tx SignalGroup Details  */
+CONST(Com_TxSigGrpType ,COM_CONST) Com_TxSigGrp[«Com_txSigGroupInfoSize()»] =
+{
+        «FOREACH Com_cachedTxIPduswithSignalGroup(comConfig) AS ipdu SEPARATOR Com_CODEFILE_COMMA()»
+            «EXPAND templates::Com::Com_Cfg_c::Com_SignalGroups_Cfg_c::detailsTxSigGrp(ipdu)
+                FOREACH ipdu.Com_GetComIPduSignalGroupRef() SEPARATOR Com_CODEFILE_COMMA()»
+        «ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_TX_SIGNALGROUP */
+/* END: Tx SignalGroup Details  */
+«ENDIF»
+
+«IF Com_cachedRxIPduswithSignalGroup(comConfig).Com_GetComIPduSignalGroupRef().size > 0»
+#ifdef COM_RX_SIGNALGROUP
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* START: Rx SignalGroup Details  */
+CONST(Com_RxSigGrpType ,COM_CONST) Com_RxSigGrp[«Com_rxSigGroupInfoSize()»] =
+{
+«REM»Design Decision: Here the Signal groups within the Rx IPdu are sorted; Gw Signal groups are given lower Id's«ENDREM»
+        «FOREACH Com_cachedRxIPduswithSignalGroup(comConfig) AS ipdu SEPARATOR Com_CODEFILE_COMMA()»
+            «EXPAND templates::Com::Com_Cfg_c::Com_SignalGroups_Cfg_c::detailsRxSigGrp(ipdu)
+                FOREACH ipdu.Com_GetComIPduSignalGroupRef().sortBy(e|e.comHandleId)
+                SEPARATOR Com_CODEFILE_COMMA()»
+        «ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Rx SignalGroup Details  */
+#endif /* #ifdef COM_RX_SIGNALGROUP */
+«ENDIF»
+
+«REM»check for signal group reference«ENDREM»
+«IF comConfig.Com_getComSignalGroup().size != 0 &&
+    Com_cachedTxIPdus(comConfig).Com_GetComIPduSignalGroupRef().size > 0»
+#ifdef COM_TX_SIGNALGROUP
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* START: Tx Group Signal Details  */
+CONST(Com_TxGrpSigType ,COM_CONST) Com_TxGrpSig[«Com_txGrpSignalInfoSize()»] =
+{
+        «FOREACH Com_cachedTxIPduswithSignalGroup(comConfig).Com_GetComIPduSignalGroupRef() AS signalgroup SEPARATOR Com_CODEFILE_COMMA()»
+            «EXPAND templates::Com::Com_Cfg_c::Com_GroupSignals_Cfg_c::detailsTx(signalgroup)
+                FOREACH signalgroup.comGroupSignal SEPARATOR Com_CODEFILE_COMMA()»
+        «ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Tx Group Signal Details  */
+#endif /* #ifdef COM_TX_SIGNALGROUP */ «REM»COM_TX_SIGNALGROUP«ENDREM»
+«ENDIF»
+
+«IF comConfig.Com_getComSignalGroup().size != 0 &&
+        Com_cachedRxIPdus(comConfig).Com_GetComIPduSignalGroupRef().size > 0»
+/* START: Rx Group Signal Details  */
+#ifdef COM_RX_SIGNALGROUP
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_RxGrpSigType ,COM_CONST) Com_RxGrpSig[«Com_rxGrpSignalInfoSize()»] =
+{
+    «FOREACH Com_cachedRxIPduswithSignalGroupsSorted(comConfig) AS signalgroup SEPARATOR Com_CODEFILE_COMMA()»
+        «EXPAND templates::Com::Com_Cfg_c::Com_GroupSignals_Cfg_c::detailsRx(signalgroup)
+            FOREACH signalgroup.comGroupSignal.sortBy(e|e.comHandleId)
+            SEPARATOR Com_CODEFILE_COMMA()»
+    «ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Rx Group Signal Details  */
+#endif /* #ifdef COM_RX_SIGNALGROUP */
+«ENDIF»
+/* START : Tx IPDU notification functions */
+«IF Com_cachedTxIPdus(comConfig).size > 0-»
+#ifdef COM_TxIPduNotification
+«FOREACH Com_cachedTxIPdus(comConfig) AS ipdu SEPARATOR Com_CODEFILE_NEWLINE()-»
+«IF Com_getTxIPduNotifications(ipdu).size != 0-»
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+/* Tx Notification callback function for IPDU : «ipdu.shortName» */
+static FUNC(void,COM_CODE) Com_TxNotify_«ipdu.shortName»(void);
+static FUNC(void,COM_CODE) Com_TxNotify_«ipdu.shortName»(void)
+{
+«FOREACH Com_getTxIPduNotifications(ipdu) AS function SEPARATOR Com_CODEFILE_NEWLINE()-»
+    «function»();
+«ENDFOREACH»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+«ENDIF-»«ENDFOREACH-»
+#endif /* #ifdef COM_TxIPduNotification */
+«ENDIF-»
+/* END : Tx IPDU notification functions */
+
+/* START : Tx IPDU error notification functions */
+«IF Com_cachedTxIPdus(comConfig).size > 0-»
+«FOREACH Com_cachedTxIPdus(comConfig) AS ipdu SEPARATOR Com_CODEFILE_NEWLINE()-»
+«IF Com_getTxIPduErrorNotifications(ipdu).size != 0-»
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+/* Tx Error Notification callback function for IPDU : «ipdu.shortName» */
+static FUNC(void,COM_CODE) Com_TxErrNotify_«ipdu.shortName»(void);
+static FUNC(void,COM_CODE) Com_TxErrNotify_«ipdu.shortName»(void)
+{
+«FOREACH Com_getTxIPduErrorNotifications(ipdu) AS function SEPARATOR Com_CODEFILE_NEWLINE()-»
+    «function»();
+«ENDFOREACH»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+«ENDIF-»«ENDFOREACH-»«ENDIF-»
+/* END : Tx IPDU error notification functions */
+
+/* START : Tx IPDU timeout  notification functions */
+«IF Com_cachedTxIPdus(comConfig).size > 0-»
+#ifdef COM_TxIPduTimeOutNotify
+«FOREACH Com_cachedTxIPdus(comConfig) AS ipdu SEPARATOR Com_CODEFILE_NEWLINE()-»
+«IF Com_getTxIPduTimeoutNotifications(ipdu).size != 0-»
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+/* Tx Timeout Notification callback function for IPDU : «ipdu.shortName» */
+static FUNC(void,COM_CODE) Com_TxTONotify_«ipdu.shortName»(void);
+static FUNC(void,COM_CODE) Com_TxTONotify_«ipdu.shortName»(void)
+{
+«FOREACH Com_getTxIPduTimeoutNotifications(ipdu) AS function SEPARATOR Com_CODEFILE_NEWLINE()-»
+    «function»();
+«ENDFOREACH»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+«ENDIF-»«ENDFOREACH-»
+#endif /* #ifdef COM_TxIPduTimeOutNotify */
+«ENDIF-»
+/* END : Tx IPDU timeout  notification functions */
+«REM»Tx ipdu TMS details«ENDREM»
+/* START: TMS Details  */
+«FOREACH Com_cachedTxIPdus(comConfig) AS ipdu SEPARATOR Com_CODEFILE_NEWLINE()»
+«LET ipdu.Com_getNONEModeStatus() AS TMSStatus»«
+IF (TMSStatus != Com_CODEFILE_MODE_INVALID())»«IF (TMSStatus != Com_CODEFILE_MODE_VALID())-»
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+static CONST(Com_TransModeInfo ,COM_CONST) Com_«ipdu.shortName»_TransModeInfo =
+«IF (TMSStatus != Com_CODEFILE_FALSEMODE_VALID()) -»
+/* «ipdu.shortName» has only True mode configured */
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::transmissiontrue FOR ipdu -»;
+«ELSE-»
+/* «ipdu.shortName» has only False mode configured */
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::transmissionfalse FOR ipdu -»;
+«ENDIF-»
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«ELSE-»
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* «ipdu.shortName» has a TMS switch */
+static CONST(Com_TransModeInfo ,COM_CONST) Com_«ipdu.shortName»_TransModeInfo[] = {
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::transmissiontrue FOR ipdu »,
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::transmissionfalse FOR ipdu »};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"«ENDIF-»«ENDIF»«ENDLET»«ENDFOREACH»
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_TransModeInfo ,COM_CONST) Com_NONE_TransModeInfo =
+    {
+    0, /* TimePeriodFact */
+    0, /* TimeOffsetFact */
+
+    0, /* RepetitionPeriodFact */
+    0,  /* NumRepetitions */
+«REM» FC_VariationPoint_START «ENDREM»
+#ifdef COM_MIXEDPHASESHIFT
+    COM_TXMODE_NONE, /* Mode */
+    COM_FALSE   /* MixedPhaseShift status */
+#else
+«REM» FC_VariationPoint_END «ENDREM»
+    COM_TXMODE_NONE /* Mode */
+«REM» FC_VariationPoint_START «ENDREM»
+#endif /* #ifdef COM_MIXEDPHASESHIFT */
+«REM» FC_VariationPoint_END «ENDREM»
+    };
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«REM»PTT482_COM_CFGC_06«ENDREM»
+/* START: Tx IPDU Details  */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_TxIpduInfo ,COM_CONST) Com_TxIpdu[«Com_ipduTxInfoSize()»] =
+{«
+IF Com_cachedTxIPdus(comConfig).size > 0»«
+EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::detailsTx
+        FOREACH Com_cachedTxIPdus(comConfig) SEPARATOR Com_CODEFILE_COMMA()
+»«ELSE
+»«EXPAND templates::Com::Com_Cfg_c::
+        Com_IpduInfo_Default_Cfg_c::executeTx»«
+ENDIF»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Tx IPDU Details  */
+
+/* START : Rx IPDU timeout  notification functions */
+«IF Com_cachedRxIPdus(comConfig).size > 0-»
+#ifdef COM_RxIPduTimeoutNotify
+«FOREACH Com_cachedRxIPdus(comConfig) AS ipdu SEPARATOR Com_CODEFILE_NEWLINE()-»
+«IF Com_getRxIPduTimeoutNotifications(ipdu).size != 0-»
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+/* Rx Timeout Notification callback function for IPDU : «ipdu.shortName» */
+static FUNC(void,COM_CODE) Com_RxTONotify_«ipdu.shortName»(void);
+static FUNC(void,COM_CODE) Com_RxTONotify_«ipdu.shortName»(void)
+{
+«FOREACH Com_getRxIPduTimeoutNotifications(ipdu) AS function SEPARATOR Com_CODEFILE_NEWLINE()-»
+    «function»();
+«ENDFOREACH»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+«ENDIF-»
+«ENDFOREACH»
+#endif /* #ifdef COM_RxIPduTimeoutNotify */
+«ENDIF»
+/* END : Rx IPDU timeout  notification functions */
+
+/* START : Time out information structure for signals with update-bits */
+«IF Com_cachedRxIPdus(comConfig).size > 0-»
+#ifdef COM_RxSigUpdateTimeout
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::sigTimeoutWithUpdatebit
+        FOREACH Com_cachedRxIPdus(comConfig) SEPARATOR Com_CODEFILE_NEWLINE()-»
+#endif /* #ifdef COM_RxSigUpdateTimeout */
+«ENDIF-»
+/* END : Time out information structure for signals with update-bits */
+
+/* START : Time out information structure for signal groups with update-bits */
+«IF Com_cachedRxIPdus(comConfig).size > 0-»
+#ifdef COM_RxSigGrpUpdateTimeout
+«EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::sigGrpTimeoutWithUpdatebit
+        FOREACH Com_cachedRxIPdus(comConfig) SEPARATOR Com_CODEFILE_NEWLINE()-»
+#endif /* #ifdef COM_RxSigGrpUpdateTimeout */
+«ENDIF-»
+/* END : Time out information structure for signal groups with update-bits */
+
+«REM»PTT482_COM_CFGC_07«ENDREM»
+«REM»Rx ipdu details«ENDREM»
+/* START: Rx IPDU Details  */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_RxIpduInfo ,COM_CONST) Com_RxIpdu[«Com_ipduRxInfoSize()»] =
+{«
+IF Com_cachedRxIPdus(comConfig).size > 0»«
+EXPAND templates::Com::Com_Cfg_c::Com_Ipdus_Cfg_c::detailsRx
+        FOREACH Com_cachedRxIPdus(comConfig) SEPARATOR Com_CODEFILE_COMMA()
+»«ELSE
+»«EXPAND templates::Com::Com_Cfg_c::
+       Com_IpduInfo_Default_Cfg_c::executeRx»«
+ENDIF»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: Rx IPDU Details  */
+
+
+«REM»ipdu group details«ENDREM»
+/* START: IPDU Group Details  */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_IpduGrpInfo ,COM_CONST) Com_IpduGrp[«Com_ipduGroupSize()»] =
+{           /* "Index of First IPdu"               "No of Ipdus" */
+«IF comConfig.Com_CheckComIPduGroupConf()-»
+« FOREACH comConfig.comIPduGroup AS ipduGrp SEPARATOR  ","-»
+«EXPAND templates::Com::Com_Cfg_c::
+            Com_IpduGroup_Cfg_c::details FOR ipduGrp»«
+ENDFOREACH»
+«ELSE»
+    «EXPAND templates::Com::Com_Cfg_c::
+        Com_IpduGroup_Cfg_c::executedefault»
+«ENDIF»};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+/* END: IPDU Group Details  */
+
+«IF comConfig.Com_cachedRxGwIPdus().size > 0»
+«LET comConfig.Com_getComGwSrcSignalList()AS SigList»
+«IF SigList.size>0-»
+#ifdef COM_SIGNALGATEWAY
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_GwMapSigConfigType ,COM_CONST) Com_GwSigConfig[«SigList.size»] =
+{
+«FOREACH SigList AS GwSrcSig SEPARATOR Com_CODEFILE_COMMA()-»
+        «EXPAND templates::Com::Com_Cfg_c::Com_GwMappingConfig_Cfg_c::detailsGwSig FOR GwSrcSig»«
+    ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_SIGNALGATEWAY */
+«ENDIF»«ENDLET»
+
+
+«LET comConfig.Com_getComGwSrcGrpSignalList() AS GrpSigList»
+«IF GrpSigList.size>0-»
+#ifdef COM_SIGNALGROUPGATEWAY
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_GwMapGrpSigConfigType ,COM_CONST) Com_GwGrpSigConfig[«GrpSigList.size»] =
+{
+«FOREACH GrpSigList AS GwSrcSig SEPARATOR Com_CODEFILE_COMMA()-»
+        «EXPAND templates::Com::Com_Cfg_c::Com_GwMappingConfig_Cfg_c::detailsGwGrpSig FOR GwSrcSig»«
+    ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_SIGNALGROUPGATEWAY */
+«ENDIF»«ENDLET»«ENDIF»
+«REM»filter configuration details«ENDREM»
+#if defined (COM_F_MASKEDNEWEQUALSX ) || defined(COM_F_MASKEDNEWDIFFERSX)
+«LET comConfig.Com_cachedAllGroupSignalsFilterMaskXUnderSignalGroup().size + comConfig.Com_cachedSignalFilterMaskX().size AS size-»
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_MaskXType ,COM_CONST) Com_MaskX[«size == 0? 1 : size»] =
+{
+    /*Mask       X*/
+«EXPAND templates::Com::Com_Cfg_c::Com_ComConfig_Cfg_c::filtermaskx FOR comConfig-»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«ENDLET»
+#endif /* #if defined (COM_F_MASKEDNEWEQUALSX ) || defined(COM_F_MASKEDNEWDIFFERSX) */
+
+«REM»PTT482_COM_CFGC_14«ENDREM»
+#ifdef COM_F_MASKEDNEWDIFFERSOLD
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(uint32 ,COM_CONST) Com_Mask[«Com_getSizeOfMask(comConfig)»] =
+{
+    /*Mask*/
+«EXPAND templates::Com::Com_Cfg_c::Com_ComConfig_Cfg_c::filtermasknewold FOR comConfig-»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+VAR(uint32,COM_VAR) Com_F_OldVal[«Com_getSizeOfMask(comConfig)»];
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_F_MASKEDNEWDIFFERSOLD */
+
+#if defined(COM_SigTriggeredOnChange) || defined(COM_SigGrpTriggeredOnChange)
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+VAR(uint32,COM_VAR) Com_OldValTrigOnChng[«Com_getSizeOfOldValTrigOnChngArr(comConfig)»];
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+#endif
+
+
+«REM»PTT482_COM_CFGC_15«ENDREM»
+#if defined (COM_F_NEWISWITHIN_POS) || defined(COM_F_NEWISOUTSIDE_POS)
+«LET comConfig.Com_cachedSignalsFilterNewPOS().size + comConfig.Com_cachedAllGroupSignalsNewIsWithinOutsidePOS().size AS size-»
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_POSMinMaxType ,COM_CONST) Com_POSMinMax[«size == 0 ? 1:size»]=
+{
+    /*  Min      Max */
+«EXPAND templates::Com::Com_Cfg_c::Com_ComConfig_Cfg_c::filternewPOS FOR comConfig»
+};
+«ENDLET»
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #if defined (COM_F_NEWISWITHIN_POS) || defined(COM_F_NEWISOUTSIDE_POS) */
+
+«REM»PTT482_COM_CFGC_15«ENDREM»
+#if defined (COM_F_NEWISWITHIN_NEG) || defined(COM_F_NEWISOUTSIDE_NEG)
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«LET comConfig.Com_cachedSignalsFilterNewNEG().size +
+        comConfig.Com_cachedAllGroupSignalsNewIsWithinOutsideNEG().size AS size-»
+CONST(Com_NEGMinMaxType ,COM_CONST) Com_NEGMinMax[«size == 0 ? 1 : size»] =
+{
+    /*  Min      Max */
+«EXPAND templates::Com::Com_Cfg_c::Com_ComConfig_Cfg_c::filternewNEG FOR comConfig-»
+};
+«ENDLET-»
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #if defined (COM_F_NEWISWITHIN_NEG) || defined(COM_F_NEWISOUTSIDE_NEG) */
+
+«REM»PTT482_COM_CFGC_16«ENDREM»
+#ifdef COM_F_ONEEVERYN
+«LET comConfig.Com_cachedSignalFilterOneEveryN().size + comConfig.Com_cachedAllGroupSignalsOneEveryNUnderSignalGroup().size AS size-»
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(Com_OneEveryNType,COM_VAR) Com_OneEveryN[«size == 0 ? 1 : size»] =
+{
+    /* Period   Offset  Occurence*/
+«EXPAND templates::Com::Com_Cfg_c::Com_ComConfig_Cfg_c::filteroneeveryn FOR comConfig-»
+};
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+«ENDLET-»
+#endif /* #ifdef COM_F_ONEEVERYN */
+«REM» FC_VariationPoint_START «ENDREM»
+«IF comConfig.Com_getListOfFloatValues().size >0-»
+#if defined (COM_TXSIG_FLOAT64SUPP ) || defined(COM_TXGRPSIG_FLOAT64SUPP) || defined(COM_RXGRPSIG_FLOAT64SUPP) || defined(COM_RXSIG_FLOAT64SUPP)
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(float64 ,COM_CONST)  Com_FloatValArray[] =
+{
+«FOREACH comConfig.Com_getListOfFloatValues() AS floatval SEPARATOR Com_CODEFILE_COMMA()»«
+floatval»f «ENDFOREACH-»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif
+«ENDIF-»
+«REM» FC_VariationPoint_END «ENDREM»
+/* START: Extern declaration of I-PDU Buffers */
+   /* Tx Ipdu buffers */
+«IF Com_cachedTxIPdus(comConfig).size >0 -»
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«FOREACH Com_cachedTxIPdus(comConfig) AS ipdu»«
+IF ipdu.Com_getIPduSize() != 0»
+         VAR(uint8,COM_VAR) Com_IpduBuf_«ipdu.shortName»[«ipdu.Com_getIPduSize()»] ;
+    «ELSE»
+        VAR(uint8,COM_VAR) Com_IpduBuf_«ipdu.shortName»[1] ;
+    «ENDIF»«ENDFOREACH»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«ENDIF-»
+
+#ifdef COM_TXDOUBLEBUFFER
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«FOREACH Com_cachedTxIPdusWithOutNoneMode(comConfig) AS ipdu»«
+    IF (ipdu.Com_getIPduSize() != 0) && (!ipdu.Com_isDynamicIpdu())»
+        VAR(uint8,COM_VAR) Com_LocalBuf_«ipdu.shortName»[«ipdu.Com_getIPduSize()»] ;
+    «ENDIF»«ENDFOREACH»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+#endif /*COM_TXDOUBLEBUFFER */
+
+«IF Com_cachedRxIPdus(comConfig).size >0 -»
+    /* Rx Ipdu Local Buffers */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«FOREACH Com_cachedRxIPdus(comConfig) AS ipdu-»
+    «IF ipdu.Com_getIPduSize() != 0»
+        VAR(uint8,COM_VAR) Com_LocalBuf_«ipdu.shortName»[«ipdu.Com_getIPduSize()»] ;
+    «ENDIF»«ENDFOREACH»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+/* END: I-PDU Buffers */
+«ENDIF-»
+
+«REM»Signal Buffers «ENDREM»
+/* Signal Buffers */
+/* Type: UINT8, SINT8, UINT8_N, BOOLEAN */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«IF Com_fetchSignalsWithLengthOne(comConfig).size > 0 || Com_fetchSignalsWithUINT8_N(comConfig).size > 0»
+VAR(uint8,COM_VAR) Com_SigType_u8[«Com_TotalSizeofLengthOneSignal(comConfig).toString()»] =
+{
+    «FOREACH Com_fetchSignalsWithLengthOne(comConfig) AS signal SEPARATOR  ","
+            »«EXPAND templates::Com::Com_Cfg_c::
+                Com_SigBuffInfo_Cfg_c::sigbuff_length_one
+                    FOR signal»«
+    ENDFOREACH
+    »«IF Com_fetchSignalsWithUINT8_N(comConfig).size != 0 && Com_fetchSignalsWithLengthOne(comConfig).size > 0 /* this check
+          is required else it will place preceding comma with configurations having only uint8_n signals */
+     »,«
+     ENDIF
+     »«FOREACH Com_fetchSignalsWithUINT8_N(comConfig) AS signal SEPARATOR ","
+             »«EXPAND templates::Com::Com_Cfg_c::
+             Com_SigBuffInfo_Cfg_c::sigbuff_length_uint8_n
+                    FOR signal»«
+     ENDFOREACH»
+};
+«ELSE»
+VAR(uint8,COM_VAR) Com_SigType_u8[1] = { 0 };
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+
+«IF Com_getListOfDynamicRxSignal(comConfig).size > 0 »
+#ifdef COM_RX_DYNAMIC_SIGNAL_SUPPORT
+/* Type: UINT8_DYN */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+VAR(uint8,COM_VAR) Com_SigType_dyn[«comConfig.Com_getSizeofRxDynSignalArray()»] =
+{
+    «FOREACH Com_getListOfDynamicRxSignal(comConfig) AS signal SEPARATOR  ","
+            »«EXPAND templates::Com::Com_Cfg_c::
+                Com_SigBuffInfo_Cfg_c::sigbuff_length_uint8_dyn
+                    FOR signal»«ENDFOREACH»
+};
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+#endif
+«ENDIF-»
+
+/* Type: UINT16, SINT16 */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+«IF Com_fetchSignalsWithLengthTwo(comConfig).size > 0»
+VAR(uint16,COM_VAR) Com_SigType_u16[«Com_fetchSignalsWithLengthTwo(comConfig).size»] =
+{
+    «FOREACH Com_fetchSignalsWithLengthTwo(comConfig) AS signal SEPARATOR  ","
+            »«EXPAND templates::Com::Com_Cfg_c::
+                Com_SigBuffInfo_Cfg_c::sigbuff_length_two
+                    FOR signal»«
+     ENDFOREACH»
+};
+«ELSE»
+VAR(uint16,COM_VAR) Com_SigType_u16[1] = { 0 };
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+
+/* Type: UINT32, SINT32 */
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«IF Com_fetchSignalsWithLengthFour(comConfig).size > 0»
+VAR(uint32,COM_VAR) Com_SigType_u32[«Com_fetchSignalsWithLengthFour(comConfig).size»] =
+{
+    «FOREACH Com_fetchSignalsWithLengthFour(comConfig) AS signal SEPARATOR  ","
+            »«EXPAND templates::Com::Com_Cfg_c::
+                Com_SigBuffInfo_Cfg_c::sigbuff_length_four
+                    FOR signal»«
+     ENDFOREACH»
+};
+«ELSE»
+VAR(uint32,COM_VAR) Com_SigType_u32[1] = { 0 };
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«REM» FC_VariationPoint_START «ENDREM»
+«IF comConfig.Com_getRxFloatSignals().size > 0 »
+#ifdef COM_RXSIG_FLOAT64SUPP
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(float64,COM_VAR) Com_SigType_f64[«Com_getRxFloatSignals(comConfig).size»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif
+«ENDIF»
+«REM» FC_VariationPoint_END «ENDREM»
+«REM»Rx Group Signal Buffers «ENDREM»
+#ifdef COM_RX_SIGNALGROUP
+/* Rx Group Signal Buffers */
+/* Type: UINT8, SINT8, UINT8_N, BOOLEAN */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthOne(comConfig).size > 0 || Com_fetchRxGroupSignalsWithUINT8_N(comConfig).size > 0»
+VAR(uint8,COM_VAR) Com_RxGrpSigType_u8[«Com_TotalSizeofLengthOneRxGrpSignal()»];
+«ELSE»
+VAR(uint8,COM_VAR) Com_RxGrpSigType_u8[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+
+/* Type: UINT16, SINT16 */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthTwo(comConfig).size > 0»
+VAR(uint16,COM_VAR) Com_RxGrpSigType_u16[«Com_fetchRxGroupSignalsWithLengthTwo(comConfig).size»];
+«ELSE»
+VAR(uint16,COM_VAR) Com_RxGrpSigType_u16[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+
+/* Type: UINT32, SINT32 */
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthFour(comConfig).size > 0»
+VAR(uint32,COM_VAR) Com_RxGrpSigType_u32[«Com_fetchRxGroupSignalsWithLengthFour(comConfig).size»];
+«ELSE»
+VAR(uint32,COM_VAR) Com_RxGrpSigType_u32[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«REM» FC_VariationPoint_START «ENDREM»
+«IF comConfig.Com_getRxFloatGroupsSignals().size > 0 »
+#ifdef COM_RXGRPSIG_FLOAT64SUPP
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(float64,COM_VAR) Com_RxGrpSigType_f64[«Com_getRxFloatGroupsSignals(comConfig).size»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif
+«ENDIF»
+«REM» FC_VariationPoint_END «ENDREM»
+/* The function Com_ReceiveSignalGroup() is not interrupt safe, hence there is need to
+ * to generate second buffer for all the group signals
+ */
+/* Type: UINT8, SINT8, UINT8_N, BOOLEAN */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthOne(comConfig).size > 0 || Com_fetchRxGroupSignalsWithUINT8_N(comConfig).size > 0»
+VAR(uint8,COM_VAR) Com_SecondRxGrpSigType_u8[«Com_TotalSizeofLengthOneRxGrpSignal()»];
+«ELSE»
+VAR(uint8,COM_VAR) Com_SecondRxGrpSigType_u8[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+
+/* Type: UINT16, SINT16 */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthTwo(comConfig).size > 0»
+VAR(uint16,COM_VAR) Com_SecondRxGrpSigType_u16[«Com_fetchRxGroupSignalsWithLengthTwo(comConfig).size»];
+«ELSE»
+VAR(uint16,COM_VAR) Com_SecondRxGrpSigType_u16[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+
+
+/* Type: UINT32, SINT32 */
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«IF Com_fetchRxGroupSignalsWithLengthFour(comConfig).size > 0»
+VAR(uint32,COM_VAR) Com_SecondRxGrpSigType_u32[«Com_fetchRxGroupSignalsWithLengthFour(comConfig).size»];
+«ELSE»
+VAR(uint32,COM_VAR) Com_SecondRxGrpSigType_u32[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«REM» FC_VariationPoint_START «ENDREM»
+«IF comConfig.Com_getRxFloatGroupsSignals().size > 0 »
+#ifdef COM_RXGRPSIG_FLOAT64SUPP
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(float64,COM_VAR) Com_SecondRxGrpSigType_f64[«Com_getRxFloatGroupsSignals(comConfig).size»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_RXGRPSIG_FLOAT64SUPP */
+«ENDIF»
+«REM» FC_VariationPoint_END «ENDREM»
+#endif /* #ifdef COM_RX_SIGNALGROUP */
+
+
+
+«REM»Tx Group Signal Buffers «ENDREM»
+#ifdef COM_TX_SIGNALGROUP
+/* Tx Group Signal Buffers  */
+/* Type: UINT8, SINT8, UINT8_N, BOOLEAN */
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«IF Com_fetchTxGroupSignalsWithLengthOne(comConfig).size > 0 || Com_fetchTxGroupSignalsWithUINT8_N(comConfig).size > 0»
+VAR(uint8,COM_VAR) Com_TxGrpSigType_u8[«Com_TotalSizeofLengthOneTxGrpSignal()»];
+«ELSE»
+VAR(uint8,COM_VAR) Com_TxGrpSigType_u8[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+
+
+/* Type: UINT16, SINT16 */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+«IF Com_fetchTxGroupSignalsWithLengthTwo(comConfig).size > 0»
+VAR(uint16,COM_VAR) Com_TxGrpSigType_u16[«Com_fetchTxGroupSignalsWithLengthTwo(comConfig).size»];
+«ELSE»
+VAR(uint16,COM_VAR) Com_TxGrpSigType_u16[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+
+/* Type: UINT32, SINT32 */
+#define COM_START_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«IF Com_fetchTxGroupSignalsWithLengthFour(comConfig).size > 0»
+VAR(uint32,COM_VAR) Com_TxGrpSigType_u32[«Com_fetchTxGroupSignalsWithLengthFour(comConfig).size»];
+«ELSE»
+VAR(uint32,COM_VAR) Com_TxGrpSigType_u32[1];
+«ENDIF»
+#define COM_STOP_SEC_VAR_CLEARED_32
+#include "Com_MemMap.h"
+«REM» FC_VariationPoint_START «ENDREM»
+«IF Com_fetchTxGroupSignalsWithFloat64(comConfig).size > 0»
+#ifdef COM_TXGRPSIG_FLOAT64SUPP
+/* Type: UINT32, SINT32 */
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(float64,COM_VAR) Com_TxGrpSigType_f64[«Com_fetchTxGroupSignalsWithFloat64(comConfig).size»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_TXGRPSIG_FLOAT64SUPP */
+«ENDIF»
+«REM» FC_VariationPoint_END «ENDREM»
+#endif /* #ifdef COM_TX_SIGNALGROUP */
+
+
+/* Reference to Ipdus belonging to the Ipdu Groups */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+CONST(Com_IpduIdType ,COM_CONST) Com_IPduGrp_IpduRef[«comConfig.Com_getPduRefArraySize()»] =
+{
+«FOREACH comConfig.Com_fetchReferredIPduGroups() AS pdugrp SEPARATOR Com_CODEFILE_COMMA() »
+/*«pdugrp.shortName» */
+«IF Com_FetchComIPdusUnderPduGrp(pdugrp).size > 0-»
+«FOREACH Com_FetchComIPdusUnderPduGrp(pdugrp) AS pdu SEPARATOR Com_CODEFILE_COMMA() -»
+«IF pdu.Com_isSent()-»
+(«"COM_NUM_RX_IPDU +"+" ComConf_ComIPdu_"+pdu.shortName-»)
+«ELSE-»
+«"ComConf_ComIPdu_"+pdu.shortName -»
+«ENDIF-»
+«ENDFOREACH-»
+«ELSE-»
+/* No Ipdus Referred in this IPdu */
+«"0"»
+«ENDIF-»
+
+«ENDFOREACH-»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+
+
+«IF Com_getCalibrationSwitchStatus()»
+/* FC_VariationPoint_START */
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+FUNC(uint8, COM_CODE)  COM_CheckTxIPduCalibrationVarStatus(VAR(PduIdType, AUTOMATIC) IpduId)
+{
+«IF Com_cachedTxIPdus(comConfig).size > 0»
+    switch(IpduId)
+    {
+    «FOREACH Com_cachedTxIPdus(comConfig) AS Txpdu SEPARATOR "\n"»
+     case «Txpdu.Com_getComIPduHandleId()»:  return(SchM_CData_Com_Com_st«Txpdu.shortName»PduCtrl_C());
+     break;«ENDFOREACH»
+     default: return(1);
+     break;
+    }
+«ENDIF»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+
+
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+FUNC(uint8, COM_CODE)  COM_CheckRxIPduCalibrationVarStatus(VAR(PduIdType, AUTOMATIC) IpduId)
+{
+«IF Com_cachedRxIPdus(comConfig).size > 0»
+    switch(IpduId)
+    {
+    «FOREACH Com_cachedRxIPdus(comConfig) AS Rxpdu SEPARATOR "\n"»
+     case «Rxpdu.Com_getComIPduHandleId()»:  return(SchM_CData_Com_Com_st«Rxpdu.shortName»PduCtrl_C());
+     break;«ENDFOREACH»
+     default: return(1);
+     break;
+    }
+«ENDIF»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+
+/* FC_VariationPoint_END */
+«ENDIF»
+
+«IF Com_getTxPeriodicFactorCalibrationSwitchStatus()»
+/* FC_VariationPoint_START */
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+FUNC(uint8, COM_CODE)  COM_getTxIPduCyclePeriod(VAR(PduIdType, AUTOMATIC) IpduId)
+{
+«IF comConfig.Com_cachedTxCyclicPdus().size > 0»
+    switch(IpduId)
+    {
+    «FOREACH comConfig.Com_cachedTxCyclicPdus() AS Txpdu SEPARATOR "\n"»
+     case «Txpdu.Com_getComIPduHandleId()»:  return(SchM_CData_Com_Com_data«Txpdu.shortName»TxPeriod_C());
+     break;«ENDFOREACH»
+     default: return(1);
+     break;
+    }
+«ENDIF»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+/* FC_VariationPoint_END */
+«ENDIF»
+
+«IF Com_getRxTimeoutCalibrationSwitchStatus()»
+/* FC_VariationPoint_START */
+#define COM_START_SEC_CODE
+#include "Com_MemMap.h"
+FUNC(uint16, COM_CODE)  Com_GetRxIPduTimeoutCalibration(VAR(PduIdType, AUTOMATIC) IpduId)
+{
+«IF comConfig.Com_cachedRxTimeoutPdus().size > 0»
+    switch( IpduId )
+    {
+    «FOREACH comConfig.Com_cachedRxTimeoutPdus() AS Rxpdu SEPARATOR "\n"»
+        /* Ipdu: «Rxpdu.shortName» */
+        case «Rxpdu.Com_getComIPduHandleId()»: return( SchM_CData_Com_Com_data«Rxpdu.shortName»RxTimeout_C() );
+        break;«ENDFOREACH»
+
+        /* For unconfigured com-timeout field of Rx-PDU */
+        default: return( 0 );
+        break;
+    }
+«ENDIF»
+}
+#define COM_STOP_SEC_CODE
+#include "Com_MemMap.h"
+/* FC_VariationPoint_END */
+«ENDIF»
+
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+«REM»array for ipdu information«ENDREM»
+VAR(PduInfoType,COM_VAR)          Com_PduInfo_s[«Com_ipduTxInfoSize()»];
+«REM»array for Tx ipdu dynamic configuration structure«ENDREM»
+VAR(Com_TxIpduRamData,COM_VAR)   Com_TxIpduRam_s[«Com_ipduTxInfoSize()»];
+«REM»array for Rx ipdu dynamic configuration structure«ENDREM»
+VAR(Com_RxIpduRamData,COM_VAR)    Com_RxIpduRam_s[«Com_ipduRxInfoSize()»];
+«REM»array for Tx signal flag for status«ENDREM»
+VAR(Com_TxSignalFlagType,COM_VAR)   Com_TxSignalFlag[«Com_txSigInfoSize()»];
+«REM»array for Rx signal flag for status«ENDREM»
+VAR(Com_RxSignalFlagType,COM_VAR)   Com_RxSignalFlag[«Com_rxSigInfoSize()»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+«REM»array for ipdu counter«ENDREM»
+VAR(uint8,COM_VAR)    Com_IpduCounter_s[«Com_ipduTxInfoSize()» + «Com_ipduRxInfoSize()»];
+«REM»array for ipdu counter for deadline monitoring«ENDREM»
+VAR(uint8,COM_VAR)    Com_IpduCounter_DM[«Com_ipduRxInfoSize()»];
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+«REM»variable type of ipdu group vector«ENDREM»
+VAR(Com_IpduGroupVector, COM_VAR) Com_IpduGrpVector;
+«REM»variable type of ipdu group vector for deadline monitoring«ENDREM»
+VAR(Com_IpduGroupVector, COM_VAR) Com_IpduGrpVector_DM;
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+
+#if defined (COM_SIGNALGATEWAY) || defined (COM_SIGNALGROUPGATEWAY)
+#define COM_START_SEC_VAR_INIT_UNSPECIFIED
+#include "Com_MemMap.h"
+«REM»Gw Rx Ipdu queue«ENDREM»
+VAR(PduIdType,COM_VAR)    Com_RxGwQueue_aux[«Com_ipduRxGwQueueSize()»];
+«REM»Structure for Gw Rx queue«ENDREM»
+VAR(Com_RxGwQueueRAMType,COM_VAR)   Com_RxGwQueue_S;
+#define COM_STOP_SEC_VAR_INIT_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #if defined (COM_SIGNALGATEWAY) || defined (COM_SIGNALGROUPGATEWAY) */
+
+«REM»array for rx signal group flag status«ENDREM»
+#ifdef COM_RX_SIGNALGROUP
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(Com_RxSignalGrpFlagType,COM_VAR) Com_RxSignalGrpFlag[«Com_rxSigGroupInfoSize()»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif
+«REM»array for tx signal group flag status«ENDREM»
+#ifdef COM_TX_SIGNALGROUP
+#if defined (COM_SigGrpTriggeredOnChange) || defined (COM_SIGNALGROUPGATEWAY)
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(Com_TxSignalGrpFlagType,COM_VAR) Com_TxSignalGrpFlag[«Com_txSigGroupInfoSize()»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif /* #if defined (COM_SigGrpTriggeredOnChange) || defined (COM_SIGNALGROUPGATEWAY) */
+«REM»array for tx group signal flag status«ENDREM»
+#define COM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+VAR(Com_TxGrpSignalFlagType,COM_VAR) Com_TxGrpSignalFlag[«Com_txGrpSignalInfoSize()»];
+#define COM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Com_MemMap.h"
+#endif
+
+
+#ifdef COM_RxIPduDeferredProcessing
+#define COM_START_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+    /* Buffer to hold data for deferred signal processing */
+    VAR(uint8,COM_VAR) Com_DeferredBuffer[COM_MAX_DEFERRED_IPDUBUFF_SIZE];
+#define COM_STOP_SEC_VAR_CLEARED_8
+#include "Com_MemMap.h"
+#endif /* #ifdef COM_RxIPduDeferredProcessing */
+
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.2; 0     24.09.2015 BSH4KOR
+*   CSCRM00977787	[Com] Cycle time shall be calibratable for Rx frames too
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

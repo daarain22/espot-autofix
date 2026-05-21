@@ -1,0 +1,1564 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmCore_DslDsd$
+* $Variant___:AR40.10.0.0$
+* $Revision__:13$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+import bsw::EcuCModule;
+import bsw::CanTpModule;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValUtils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValGen_Utils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Model_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+/* DcmCore_Val_01*/
+context DcmConfigSet ERROR noGeneralInDcmModule(): dcmGeneral!=null;
+
+/* Validation to check if DcmDsdSidTabFnc is left empty for a DSP service and init function is filled */
+context DcmDsdService if(isDspService() && (this.dcmDsdSidTabFnc ==null|| this.dcmDsdSidTabFnc.compareTo("")==0 || !isAlphaCharacters(this.dcmDsdSidTabFnc)))
+ERROR"DcmDsdSidTabFnc should not be left empty for the service "+this.shortName+" .":
+(this.dcmDsdSidTabSidInitFunction==null||this.dcmDsdSidTabSidInitFunction.compareTo("")==0 || !isAlphaCharacters(this.dcmDsdSidTabSidInitFunction))?true:false;
+
+/* Validation to check if DcmDsdSidTabSidInitFunction is left empty for a DSP service and service handler is filled with Dcm Service for DSP supported SID */
+context DcmDsdService if(isDspService() && this.dcmDsdSidTabFnc!=null && this.dcmDsdSidTabFnc.startsWith("Dcm_"))
+ERROR"DcmDsdSidTabSidInitFunction should be filled mandatorily if  DcmDsdSidTabFnc is filled with Dsp service":
+(this.dcmDsdSidTabSidInitFunction==null||this.dcmDsdSidTabSidInitFunction.compareTo("")==0 || !isAlphaCharacters(this.dcmDsdSidTabSidInitFunction))?false:true;
+
+ /*Validation to check if both the parameters DcmDsdSidTabFnc for non DSP services */
+context DcmDsdService if(!(isDspService(this)))
+ERROR "The parameter DcmDsdSidTabFnc should be filled mandatorily for the service "+this.shortName+" in the service table "+ ((DcmDsdServiceTable)this.parent).shortName+" as the service is not a DCM specific service":
+((this.dcmDsdSidTabFnc!=null) && !(this.dcmDsdSidTabFnc.compareTo("")==0)&&(isAlphaCharacters(dcmDsdSidTabFnc)))? true:false;
+context DcmDslProtocolRow ERROR "Please configure DcmDslConnection for "+this.shortName: ((!this.dcmDslConnection.isEmpty));
+
+/* Validation to check if DcmDsdSidTabFnc is configured as NULL_PTR */
+context DcmDsdService if this.dcmDsdSidTabFnc!=null ERROR "The service handler (parameter DcmDsdSidTabFnc) for any service should not be configured as NULL_PTR.Please check service "+this.shortName +" of service table "+this.parent.shortName  :
+this.dcmDsdSidTabFnc.compareTo("NULL_PTR")==0?false:true
+;
+/* DcmDspSecurity container should be configured if SECA service (0x27) is configured */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 39) && (GetServiceHandler().compareTo("Dcm_DcmSecurityAccess")==0))
+ERROR "Security Access (0x27) is configured.Please configure DcmDspSecurity container." :
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity!=null&&((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.size > 0 ? true :false;
+
+/*Check if the RXPduRef is not configured for Protocol RX*/
+context DcmDslProtocolRx
+ERROR "RX PDU is not configured for "+((DcmDslProtocolRow)((DcmDslConnection)((DcmDslMainConnection)this.parent).parent).parent).shortName+" > "+this.shortName+ " Please configure RxPdu Reference" :
+this.dcmDslProtocolRxPduRef !=null;
+
+/*Check if the RXPdu referred in Dcm is referred in PduR*/
+context DcmDslProtocolRx if ( this.dcmDslProtocolRxPduRef != null )
+ERROR "DcmRxPdu " + shortName + " :dcmDslProtocolRxPduRef should have its reference available from PduR at PduR -> pduRRoutingTables -> PduRRoutingTable -> PduRRoutingPath -> PduRDestPdu -> DestPduRef" :
+!((Autosar)this.eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.
+pduRDestPdu.pduRDestPduRef.select(e|e!=null && (e.shortName.toString().compareTo
+(this.dcmDslProtocolRxPduRef.shortName.toString())==0)).isEmpty
+;
+
+/*Check if the TXPdu referred in Dcm is referred in PduR*/
+context DcmDslProtocolTx if ( this.dcmDslProtocolTxPduRef != null )
+ERROR "DcmTxPdu " + shortName + " :dcmDslProtocolTxPduRef should have its reference available from PduR at PduR -> pduRRoutingTables -> PduRRoutingTable -> PduRRoutingPath -> PduRSrcPdu -> SrcPduRef" :
+!((Autosar)this.eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.
+pduRSrcPdu.pduRSrcPduRef.select(e|e!=null && (e.shortName.toString().compareTo
+(this.dcmDslProtocolTxPduRef.shortName.toString())==0)).isEmpty
+;
+
+/*Validation error if Service table is not configured for a protocol*/
+context DcmDslProtocolRow if !(this.dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR "Please configure DcmDsdServiceTable for protocol "+this.shortName :
+this.dcmDslProtocolSIDTable!=null;
+
+/*Validation error if no connection is configured for a protocol*/
+context DcmDslConnection ERROR "Please configure atleast one connection under " +((DcmDslProtocolRow)this.parent).shortName+">"+this.shortName:
+!((this.dcmDslMainConnection == null)&&
+(this.dcmDslPeriodicTransmission == null)&&
+(this.dcmDslResponseOnEvent == null));
+
+/*Validation error if no Protocol ID is configured for a protocol*/
+context DcmDslProtocolRow ERROR "Please configure dcmDslProtocolID for protocol" +this.shortName: this.dcmDslProtocolID!=null;
+
+/*Validation error if normal protocols donot have dcmDslMainConnection*/
+context DcmDslProtocolRow  if(!(this.dcmDslProtocolID.contains("PERIODIC")) &&
+                              !(this.dcmDslProtocolID.contains("ROE"))
+                              )
+ERROR "Protocol "+this.shortName+" should have DcmDslMainConnection connection configured":
+(this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0)? true:false;
+
+/*Validation error if non RDPI protocols have configured DcmDslPeriodicTransmission*/
+context DcmDslProtocolRow if (!(this.dcmDslProtocolID.contains("PERIODIC")))
+ERROR "Protocol "+this.shortName+" cannot have DcmDslPeriodicTransmission connection " :
+(this.dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null).size>0)? false:true;
+
+/*DcmCore_Val_43*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("PERIODIC") ERROR isRdpiTransTypeConfig() : chkRdpiTransTypeConfig()
+;
+
+/*DcmCore_Val_41*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("ROE") ERROR isRoeTransTypeConfig() : chkRoeTransTypeConfig()
+;
+
+/* Validation to check if Pdu's referred is unique for RDPI type 2 protocol*/
+context DcmDslPeriodicTransmission if(((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolID.contains("PERIODIC") && (((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolTransType!=null && ((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolTransType.matches("TYPE2")))ERROR "Pdus referred under DcmDslPeriodicConnection->DcmDslPeriodicTxPduRef should be unique for RDPI Type 2 protocol" :
+this.dcmDslPeriodicConnection.dcmDslPeriodicTxPduRef.shortName.toSet().size==this.dcmDslPeriodicConnection.size?true:false
+;
+
+/*Validation error if non ROE protocols have configured DcmDslResponseOnEvent*/
+context DcmDslProtocolRow if (!(this.dcmDslProtocolID.contains("ROE")))
+ERROR "Protocol "+this.shortName+" cannot have DcmDslResponseOnEvent connection " :
+(this.dcmDslConnection.select(e|e.dcmDslResponseOnEvent!=null).size>0)?false:true;
+
+/*Validation error if ROE protocols have configured DcmDslMainConnection*/
+context DcmDslProtocolRow if ((this.dcmDslProtocolID.compareTo("DCM_ROE_ON_CAN")==0)||
+                              (this.dcmDslProtocolID.compareTo("DCM_ROE_ON_FLEXRAY")==0))
+ERROR "ROE Protocol " +this.shortName+" cannot have dcmDslMainConnection connection " :
+(this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0)?false:true;
+
+/*Validation error if RDPI protocols have configured DcmDslMainConnection*/
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("PERIODIC"))
+ERROR "RDPI Protocol " +this.shortName+" cannot have dcmDslMainConnection connection " :
+(this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0)?false:true;
+
+/*Check if Session is configured in DSP*/
+context DcmDsp ERROR noDspSessionInDsp():  this.dcmDspSession != null ?true:false
+;
+/*Check if Session Row is configured under DcmDspSession*/
+context DcmDsp ERROR "No Session levels are configured under DcmDspSession" : this.dcmDspSession != null && !this.dcmDspSession.dcmDspSessionRow.isEmpty? true:false
+;
+
+/* DcmCore_Val_02*/
+context DcmGeneral ERROR taskTimeNEZero(): taskTimeNE0();
+
+/* Validations for configuration of VIN DID - START */
+/* Check if the VIN DID is configured as dynamic or static. Validation error if it is configured as dynamic. */
+context DcmGeneral if(this.dcmVINRef!=null) ERROR "VIN DID cannot be configured as Dynamically Defined DID. Configure the DID as static." : (this.dcmVINRef.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true)?false:true;
+
+/* Validation to check if the total length of the DID is 17 bytes including gaps in between. The first signal has to start from 0, the last signal should end at 135 */
+context DcmGeneral if(this.dcmVINRef!=null) ERROR "Total length of all the signals in VIN DID has to be 17 bytes. Gaps are allowed neither at the end nor at the beginning. The Signals should start from position 0 and end at position 135. Configure the size and position of the signals accordingly." :
+((this.dcmVINRef.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).first().dcmDspDidDataPos==0) && ((this.dcmVINRef.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos) + (this.dcmVINRef.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize))==136)? true:false;
+
+/* Check for the gaps in between the signals of the VIN DID */
+context DcmDspDidSignal if(((DcmConfigSet)this.parent.parent.parent).dcmGeneral.dcmVINRef!=null) &&(this.parent.shortName == (((DcmConfigSet)this.parent.parent.parent).dcmGeneral.dcmVINRef.shortName)) && (((DcmConfigSet)this.parent.parent.parent).dcmGeneral.dcmVINRef.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == true).size>0)
+ERROR "Signal "+this.shortName+" of the VIN DID has gaps, gaps are not be supported between the signals of the VIN DID" :
+GapCheckForVinSignal();
+
+/* Check if the signals of the VIN DID are configured as fixed length signals */
+context DcmGeneral if(this.dcmVINRef!=null) ERROR "Signals configured for VIN DID should have fixed length" :(this.dcmVINRef.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==false).size>0)? false:true;
+
+/* Check if the read access is configured for the VIN DID */
+context DcmGeneral if(this.dcmVINRef!=null) ERROR "Read Access has to be configured for the VIN DID" :(this.dcmVINRef.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead!=null)?true:false;
+
+/* Check the interfaces supported for VIN DID */
+context DcmGeneral if(this.dcmVINRef!=null) ERROR "Useport for VIN DID signals can only be either SYNCH interfaces or SenderReceiver interface" :
+(((this.dcmVINRef.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataUsePort.contains("_SYNCH")).size) + (this.dcmVINRef.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER")).size))==this.dcmVINRef.dcmDspDidSignal.size)? true:false;
+
+/* Validations for configuration of VIN DID - END */
+/* DcmCore_Val_03*/
+context DcmDsl ERROR noDcmDslBuffer(): (!this.dcmDslBuffer.isEmpty);
+
+/* DcmCore_Val_05*/
+context DcmDslProtocolRow ERROR noConnectionTable(shortName): (!this.dcmDslConnection.isEmpty) ;
+/* DcmCore_Val_06*/
+context DcmDslProtocol ERROR noProtocolRow(): (!dcmDslProtocolRow.isEmpty && dcmDslProtocolRow.size>0) ;
+
+/* DcmCore_Val_07*/
+context DcmDslProtocol ERROR protocolIDUnique(): isProtocolIDUniq();
+
+/* In the Protocol parameter "Dcm Dsl Protocol SID Table" should not contain the generated value of
+   "DCM_ROE_SIDTABLE_IDX" */
+
+/*DcmDslProtocolRx*/
+/* DcmCore_Val_08*/
+context DcmDslConnection if (this.dcmDslPeriodicTransmission == null && this.dcmDslResponseOnEvent == null) ERROR noProtocolRx(shortName, ((DcmDslProtocolRow)parent).shortName):
+(!this.dcmDslMainConnection.dcmDslProtocolRx.isEmpty && this.dcmDslMainConnection.dcmDslProtocolRx.size>0) ;
+
+/* 1 - Proceed only if "DcmDslProtocolRow " element less than or equal tonumber of DCM rxpduid  configured. */
+/* DcmCore_Val_09*/
+context DcmDslProtocolRx ERROR noProtocolRxPduIdCon(shortName):
+    (dcmDslProtocolRxPduId != null);
+
+/* Check for only one physical rxpduid is allowed for protocols other than UDS*/
+context DcmDslConnection if (this.dcmDslResponseOnEvent == null && this.dcmDslPeriodicTransmission == null && !((DcmDslProtocolRow)this.parent).dcmDslProtocolID.contains("UDS_ON")) ERROR onePhysicalType():onePhysicalTypeInRx();
+
+context DcmDslProtocolRow if (!(this.dcmDslProtocolID.contains("DCM_ROE") || this.dcmDslProtocolID.contains("DCM_PERIODIC"))) ERROR noProRxBufferIdConfigured(shortName): this.dcmDslProtocolRxBufferID != null;
+
+/* Changed the context from DCM to DcmDslProtocolRxPduId for Error Navigation*/
+/* DcmCore_Val_13*/
+context DcmDslProtocolRx ERROR rxPduIdUnique():
+    getDcmDslProtocolRxPduIdUniqueCheck(((DcmDslMainConnection)(this.parent)).dcmDslProtocolRx);
+
+/*if dcmDslProtocolRxAddrType.compareTo(getPhyTypeConst())==0*/
+/* DcmCore_Val_14*/
+context DcmDslProtocolRx  if ((dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")) && this != null )  ERROR phyRxPduIdGrFun(shortName): isAllFuncRxPduIdGrPhyRxPduId();
+
+
+/* 8 Proceed only if "DcmDslConnectionTable " element less than or equal to number of DCM rxpduid  configured. */
+/* DcmCore_Val_15*/
+context DcmDslProtocol if dcmDslProtocolRow.select(e|!(e.dcmDslProtocolID.contains("DCM_ROE") ||e.dcmDslProtocolID.contains("DCM_PERIODIC"))).size>0 ERROR noOfConnTableLessRxPduId() : isNoConnTabLSProRx();
+/* DcmCore_Val_16*/
+context DcmDslProtocol ERROR noOfProRowLessRxPduId(): isNoProrowLSRxPduId();
+
+/* DcmDslProtocolTx shortName,((DcmDslProtocolRow)(this.eContainer)).shortName */
+/* DcmCore_Val_18*/
+context DcmDslMainConnection if (!(((DcmDslProtocolRow)parent.parent).dcmDslProtocolID.contains("DCM_ROE") || (((DcmDslProtocolRow)parent.parent).dcmDslProtocolID.contains("DCM_PERIODIC")))) ERROR noPrtocolTx(): (this.dcmDslProtocolTx.dcmDslProtocolTxPduRef != null)
+;
+
+/* Validation to check if TxPduRef is configured for ROE Type 1 */
+context DcmDslResponseOnEvent if(((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolID.contains("DCM_ROE") && ((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolTransType!=null && ((DcmDslProtocolRow)this.parent.parent).dcmDslProtocolTransType.toUpperCase().matches("TYPE1"))
+ERROR "DcmDslRoeTxPduRef should be left empty for ROE Type 1 protocol." :
+this.dcmDslRoeTxPduRef!=null? false:true;
+
+/* Validation to check if TxPduRef is configured for RDPI Type 1 */
+context DcmDslPeriodicConnection if(((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolID.contains("DCM_PERIODIC") && ((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolTransType!=null && ((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolTransType.toUpperCase().matches("TYPE1"))
+ERROR "DcmDslPeriodicTxPduRef should be left empty for RDPI Type 1 protocol." :
+this.dcmDslPeriodicTxPduRef!=null? false:true;
+
+context DcmDslProtocolTx ERROR "DcmDslTxConfirmationPduId is not as expected, run GenerateId for Dcm to fix this issue":
+    IndexOfTxConfId(this.parent.parent.parent.parent, this.dcmDslProtocolTxPduRef) == this.dcmDslTxConfirmationPduId
+;
+
+context DcmDslPeriodicConnection if this.dcmDslPeriodicTxPduRef != null ERROR "DcmDslPeriodicTxConfirmationPduId is not as expected, run GenerateId for Dcm to fix this issue":
+    IndexOfTxConfId(this.parent.parent.parent.parent, this.dcmDslPeriodicTxPduRef) == this.dcmDslPeriodicTxConfirmationPduId
+;
+
+context DcmDslResponseOnEvent if this.dcmDslRoeTxPduRef != null ERROR "DcmDslRoeTxConfirmationPduId is not as expected, run GenerateId for Dcm to fix this issue":
+    IndexOfTxConfId(this.parent.parent.parent, this.dcmDslRoeTxPduRef) == this.dcmDslRoeTxConfirmationPduId
+;
+
+/*DcmDsdServiceTable*/
+context DcmConfigSet ERROR noDcmServiceTab(): ( !this.dcmDsd.dcmDsdServiceTable.isEmpty &&
+        dcmDsd.dcmDsdServiceTable.size >0) ;
+
+/* 1 - Element "DcmDsdSidTabID" starts from 0 and proceed in asscending order. */
+/* DcmCore_Val_19*/
+context DcmConfigSet ERROR sidTabIDStartFrmZero():
+   isDcmDsdSidTabIDStartsFromZero( this.dcmDsd.dcmDsdServiceTable );
+
+/*2 - "DcmDsdSidTabID" value entered should be less than number of Sid table exist. */
+/*DcmDsdService*/
+/* 1 - Element "dcmDsdSidTabFnc" Should not be "NULL_PTR" */
+/* DcmCore_Val_20*/
+/*context DcmDsdService ERROR siDFunctionNullPtr(shortName,((DcmDsdServiceTable)parent).shortName):
+        isSidFunConfigured();*/
+
+/* 2 - "DcmDsdSidTabSecLevel" both odd and even values are allowed.
+   3 -  Search "DcmDsdSidTabServiceId" for 0x10 in all "DcmDsdService" and in all
+   "DcmDsdServiceTable" if not found then stop generation with error message "DSC service is
+   not configured in ECU" */
+/* Changed the context from DCM to DcmDsd for Error Navigation*/
+
+context DcmDsd if (this.dcmDsdServiceTable.size != 1 && ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.size != 1)   ERROR sidTabIdShouldHv0x10Configured(): isAnyServiceConfigFor0x10((DcmConfigSet)this.parent);
+
+context DcmDsd if(isSecurityPresentInDsp(((DcmConfigSet)parent).dcmDsp)) ERROR sidTabIdShouldHv0x27Configured(): isAnyServiceConfigFor0x27((DcmConfigSet)this.parent);
+
+
+/* Changed the context from DCM to DcmGeneral for Error Navigation*/
+/*Check that DcmTimStrP2ServerAdjust should be in multiples of DCM_TASKTIME as OSTimer is disabled*/
+context DcmDslProtocolRow if !(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.isOsTimerUse()) && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime!=0 ERROR maxThrTimeShudBmulOfTaskTime() :
+    isMaxThrsholdMUlOfTaskTime();
+
+/* Check that DcmTimStrP2StarServerAdjust should be in multiples of DCM_TASKTIME as OSTimer is disabled*/
+context DcmDslProtocolRow if !(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.isOsTimerUse()) && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime!=0 ERROR maxStrThrTimeShudBmulOfTaskTime():
+    isMaxStarThrsholdMUlOfTaskTime();
+
+context DcmGeneral if this.parent.dcmDsd.dcmDsdServiceTable.dcmDsdService.exists(e|e.GetServiceHandler()=="Dcm_DcmEcuReset" && e.dcmDsdSidTabServiceId==17) && this.dcmEcuResetTime!=null &&  this.dcmEcuResetTime >0 ERROR "Dcm->DcmConfigSet->DcmGeneral->DcmEcuResetTime should be configured in multiples of task time" : isMEcuResetTimeMulOfTaskTime()
+;
+/*DcmCore_Val_24*/
+context DcmDslProtocolRow if (!((this.dcmDslProtocolID.contains("DCM_ROE")) || (this.dcmDslProtocolID.contains("DCM_PERIODIC"))))ERROR txBufferNotConfig(shortName): dcmDslProtocolTxBufferID != null;
+
+/*DcmCore_Val_25*/
+context DcmDslProtocolRow  if (!(this.dcmDslProtocolID.contains("DCM_PERIODIC")))ERROR sidTabNotConfig(shortName): dcmDslProtocolSIDTable != null;
+
+/* Validation to to check if DcmTimStrP2ServerAdjust is atleast DcmTaskTime if OsTimer is configured as Cyclic Count */
+context DcmDslProtocolRow if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmOSTimerUse.compareTo("CyclicCount")==0 WARNING "DcmTimStrP2ServerAdjust should be atleast equal to DcmTaskTime if DcmOSTimerUse is configured as CyclicCount" :
+this.dcmTimStrP2ServerAdjust>=((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime?true:false;
+
+/* Validation to to check if dcmTimStrP2StarServerAdjust is atleast DcmTaskTime if OsTimer is configured as Cyclic Count */
+context DcmDslProtocolRow if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmOSTimerUse.compareTo("CyclicCount")==0 WARNING "dcmTimStrP2StarServerAdjust should be atleast equal to DcmTaskTime if DcmOSTimerUse is configured as CyclicCount" :
+this.dcmTimStrP2StarServerAdjust>=((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime?true:false;
+
+
+context DcmDsdServiceTable WARNING duplicateSidFunc(shortName): isSidFuncUniqueInServiceTable();
+
+context DcmDslProtocolTx ERROR pduNotConfiguredInTxPro(((DcmDslConnection)this.parent.parent).shortName):
+    isPduConfigured(this.dcmDslProtocolTxPduRef)
+;
+
+/*DcmCore_Val_29*/
+context DcmDslProtocolRx ERROR noAddrConfigured(shortName) : isAddrConfigured(this)
+;
+
+/*DcmCore_Val_30*/
+context DcmDslProtocolRow ERROR noProtocolIdConfigured(shortName) : isProtocolIdConfigured(this)
+;
+
+context DcmDsdService if(dcmDsdSidTabServiceId == 39 && isServiceUdsOrObd())
+            WARNING serviceForSECA(shortName): !isServiceConFor0x1or0xFFForSECA(this);
+
+/*DcmCore_Val_31*/
+context DcmDslProtocolRow if(isProtocolKWP())&&(this.dcmDslProtocolSIDTable !=null) ERROR subFuncForKWP(shortName) :
+                                            !isSubFunForKwpTrue(dcmDslProtocolSIDTable);
+
+/*DcmCore_Val_32*/
+context DcmDslProtocolRow if(isProtocolKWP()) ERROR kwpTimingConNotPresent(shortName) : isKwpTimingConPresent();
+
+/*DcmCore_Val_33*/
+context DcmDslProtocol ERROR rxPduIdNotInOrder(): isRxPduIdInOrder((DcmConfigSet)(((DcmDsl)this.parent).parent));
+
+/*DcmCore_Val_34*/
+context DcmDslProtocolRow if(isProtocolKWP()) ERROR multipleConnForKwp(shortName) :
+                                                        !isMultipleConnConForKWP(this);
+
+/*DcmCore_Val_35*/
+context DcmDslProtocol ERROR serIdCommonForUDSAndKWP() : !isServiceIdCommonForUdsAndKwp((DcmConfigSet)(((DcmDsl)this.parent).parent));
+
+/*DcmCore_Val_36*/
+context DcmGeneral if isOsTimerUse() ERROR osTimerEnabl_Macro_NotConfig() :
+    isMacroConfigured();
+/* AR_310 uses Levelreferences to SECA and Session. Invalid Validation, commented
+context DcmDsdService ERROR securityLevelNotPresent(shortName) : isSecurityConfPresentInSECA(this);
+
+context DcmDsdService ERROR sessionLevelNotPresent(shortName) : isSessionConfPresentDsdSession(this);
+*/
+
+
+context DcmDsdService if(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRespondAllRequest) ERROR forbiddenServiceIds(shortName, dcmDsdSidTabServiceId) :
+                                                !isServiceIdforbidden(dcmDsdSidTabServiceId);
+/*context DcmDslProtocol ERROR  TxBufferIDnoShared() : TxBufferSharedCheck(this.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab))
+;*/
+/* FC_VariationPoint_START */
+/* Validation warning to check if DcmDslProtocolRxAddrType is configured as PHYSICAL for OBD protocol */
+context DcmDslProtocolRx if((this.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")))  WARNING isPhysInOBD() : checkPhysInOBD(this)
+;
+/* FC_VariationPoint_END */
+context DcmDslProtocol ERROR NumKwpProtocolLimit() : ChkNumKWPconfig(this.dcmDslProtocolRow)
+;
+/*DcmCore_Val_39*/
+ context DcmGeneral ERROR OsTimerUse() : isOStimerConfig()
+;
+
+
+/* ROE and RDPI Validations (ParallelExe & TransType) */
+/*context DcmDslProtocolRow if this.dcmDslProtocolIsParallelExecutab ERROR isSIDTableConfigured() : chkSIDTableConfigured();*/
+/*DcmCore_Val_40*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("ROE") ERROR isRoeParallelExeConfig() : chkRoeParallelExeConfig()
+;
+
+/*Req RDPI-1*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("PERIODIC") ERROR isRdpiParellelExeConfig() : chkRdpiParellelExeConfig()
+;
+
+/* ROE and RDPI Validations (ParallelExe & TransType) Finish */
+
+/* ROE and RDPI protocols should not have Main connections and Vice versa connections */
+/*DcmCore_Val_44*/
+context DcmDslConnection if (((DcmDslProtocolRow)(this.parent)).dcmDslProtocolID.contains("DCM_ROE") || ((DcmDslProtocolRow)(this.parent)).dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR isRoeNoMain() : chkRoeNoMain()
+;
+/* ROE type 2 : Configure TX pdu id */
+/*DcmCore_Val_45*/
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("ROE") && this.dcmDslProtocolTransType!=null && this.dcmDslProtocolTransType.matches("TYPE2")) ERROR isRoeConfigTx() : chkRoeConfigTx(this.dcmDslConnection)
+;
+/*Req RDPI-2*/
+/*DcmCore_Val_46*/
+context DcmDslConnection if (((DcmDslProtocolRow)(this.parent)).dcmDslProtocolID.contains("DCM_ROE")) ERROR isRoeNoPeriodic() : chkRoeNoPeriodic()
+;
+/*DcmCore_Val_47*/
+context DcmDslConnection if (((DcmDslProtocolRow)(this.parent)).dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR isRdpiNoRoe() : chkRdpiNoRoe()
+;
+/* ROE Protocol Should be linked to only 1 Normal Protocol */
+/*DcmCore_Val_48*/
+context DcmDslProtocolRow if !this.dcmDslProtocolIsParallelExecutab &&
+(((DcmDslProtocol)(this.parent)).dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE_ON")).size > 0)
+ ERROR isROELinkto1Normal():chkROELinkto1Normal()
+;
+/* RDPI Protocol Should be linked to only 1 Normal Protocol */
+/* Req RDPI1-3 */
+/*DcmCore_Val_49*/
+context DcmDslProtocolRow if !this.dcmDslProtocolIsParallelExecutab &&
+(((DcmDslProtocol)(this.parent)).dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC_ON")).size > 0)
+ERROR isRDPILinkto1Normal():chkRDPILinkto1Normal()
+;
+/* ROE services should be in all session levels */
+/*DcmCore_Val_50*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("ROE") ERROR isRoeServiceAllSess() : chkRoeServiceAllSess()
+;
+/*DcmCore_Val_51*/
+context DcmDslProtocolRow if this.dcmDslProtocolID.contains("ROE")&&
+                             ((DcmConfigSet)((DcmDsl)((DcmDslProtocol)this.parent).parent).parent).dcmDsp.dcmDspSecurity!=null &&
+                             (!((DcmConfigSet)this.parent.parent.parent).dcmDsp.dcmDspSecurity.dcmDspSecurityRow.isEmpty)
+                             ERROR isRoeServiceAllSec() : chkRoeServiceAllSec()
+;
+/*DcmCore_Val_52*/
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("ROE")) ERROR isRoeTxBufferConfig() : chkRoeTxBufferConfig()
+;
+/*DcmCore_Val_53*/
+context DcmDslProtocolRow if this.dcmDslProtocolIsParallelExecutab  && !this.dcmDslProtocolID.contains("DCM_PERIODIC") ERROR isSchConfigEvent() :  chkSchConfigEvent();
+/* Sch2*/
+/*DcmCore_Val_54*/
+context DcmDsdService ERROR isDSCcoopSch() : chkDSCcoopSch()
+;
+/*DcmCore_Val_55*/
+context DcmDsdService ERROR isSECAcoopSch() : chkSECAcoopSch()
+;
+/* TX pdu id configured for RDPI Type 2 check */
+/*Req RDPI2-1*/
+/*DcmCore_Val_56*/
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("DCM_PERIODIC") && this.dcmDslProtocolTransType!=null && this.dcmDslProtocolTransType.matches("TYPE2")) ERROR isTxPduIdConfig() : chkTxPduIdConfig()
+
+
+
+;
+/* SID 2A configured for RDPI */
+/* RDPI-5*/
+/*DcmCore_Val_60*/
+context DcmDslProtocolRow if( (!this.dcmDslProtocolIsParallelExecutab)&& (this.dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null).size>0))ERROR is1ServiceConfig():chk1Serviceconfig()
+;
+/*SID 2A allowed only in non default session */
+/*Req RDPI-4*/
+/*DcmCore_Val_61*/
+/*context DcmDsdService if this.dcmDsdSidTabServiceId == 42 ERROR is2AinNonDefSess(): chk2AinNonDefSes()
+; */
+/* SID 86 configured for ROE */
+/**/
+/*DcmCore_Val_62*/
+context DcmDslProtocolRow if( (!this.dcmDslProtocolIsParallelExecutab)&& (this.dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslROEConnectionRef != null).size>0))WARNING is86ServiceConfig():chk86Serviceconfig()
+;
+
+/* Complex Validations - ROE & RDPI */
+/* Buffer Sharing in Type 2 RDPI Protocols */
+/* Req RDPI2-2*/
+/*DcmCore_Val_63*/
+context DcmDslProtocolRow if (!this.dcmDslProtocolIsParallelExecutab) ERROR isRDPIBufferShared() : chkRDPIBufferShared()
+;
+/*DcmCore_Val_64*/
+context DcmDslProtocolRow if (!this.dcmDslProtocolIsParallelExecutab) ERROR isROEBufferShared() : chkROEBufferShared()
+;
+/*Sharing of RDPI Service Tables */
+/*DcmCore_Val_65*/
+context DcmDslProtocolRow if !this.dcmDslProtocolID.contains("DCM_PERIODIC") && this.dcmDslProtocolSIDTable != null ERROR isSIDTabSharedRDPI() : chkSIDTabSharedRDPI()
+;
+/*Sharing of ROE Service Tables */
+/*DcmCore_Val_66*/
+context DcmDslProtocolRow if !this.dcmDslProtocolID.contains("DCM_ROE") && this.dcmDslProtocolSIDTable != null ERROR isSIDTabSharedROE() : chkSIDTabSharedROE()
+;
+
+/*RDPI Type 2 Config Tx Pdu ID for Type 2 */
+/*DcmCore_Val_67*/
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("PERIODIC") && this.dcmDslProtocolTransType!=null && this.dcmDslProtocolTransType.matches("TYPE2")) ERROR isRdpiConfigTx() : chkRdpiConfigTx(this.dcmDslConnection)
+;
+
+/* Normal Protocols */
+/*DcmCore_Val_68*/
+context DcmDslProtocolRow if (!(this.dcmDslProtocolID.contains("DCM_ROE") || this.dcmDslProtocolID.contains("DCM_PERIODIC"))) ERROR "dcmDslProtocolIsParallelExecutab Should be True only for ROE or RDPI" :  this.dcmDslProtocolIsParallelExecutab ? false : true;
+/*DcmCore_Val_69*/
+context DcmDslProtocolRow if (!(this.dcmDslProtocolID.contains("DCM_ROE") || this.dcmDslProtocolID.contains("DCM_PERIODIC"))) ERROR "dcmDslProtocolTransType should not be configured for normal protocol" : (this.dcmDslProtocolTransType!=null && (this.dcmDslProtocolTransType.matches("TYPE1") || this.dcmDslProtocolTransType.matches("TYPE2")))  ? false : true;
+
+/*DcmCore_Val_70*/
+context DcmDslProtocolRow if(!this.dcmDslProtocolIsParallelExecutab) ERROR isPeriodicInit() : chkPeriodicInit();
+
+/*DcmCore_Val_71*/
+context DcmDslProtocolRow if(!this.dcmDslProtocolIsParallelExecutab) ERROR isRoeInit() : chkRoeInit();
+
+/* Adding validation for port name limitations as per autosar Xsd */
+
+/*DcmCore_Val_72*/
+context DcmDslCallbackDCMRequestService if ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEsupport ERROR PortNameCBK(): PortNameCBKchk(this);
+
+/*DcmCore_Val_73*/
+/* context DcmDslServiceRequestSupplierNotification     if (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEsupport) ERROR PortNameSuppRI(): PortNameSuppRIchk(this);
+context DcmDslServiceRequestManufacturerNotification if (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEsupport) ERROR PortNameManuRI(): PortNameManuRIchk(this); */
+
+
+/* KWP / UDS protocols in parallel validations */
+/*DcmCore_Val_75*/
+context DcmDslProtocolRow if((dcmDslProtocolID.contains("KWP")) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSesSecUsedInProtocol.contains("UDS"))) ERROR "The attribute DcmDsdSidTabSessionRef and DcmDsdSidTabSecurityLevelRef must be left empty for all services under the protocol, "+this.dcmDslProtocolID+" as the DcmDsp session and security configuration is used for UDS protocol" :
+((dcmDslProtocolSIDTable.dcmDsdService.dcmDsdSidTabSessionLevelRef.isEmpty) && (dcmDslProtocolSIDTable.dcmDsdService.dcmDsdSidTabSecurityLevelRef.isEmpty)) ? true : false;
+
+/*DcmCore_Val_76*/
+context DcmDslProtocolRow if(((dcmDslProtocolID.contains("UDS")) || (dcmDslProtocolID.contains("ACEA")) ||
+ /* FC_VariationPoint_START */
+ (dcmDslProtocolID.contains("OBD")) ||
+  /* FC_VariationPoint_END */
+ (dcmDslProtocolID.contains("ROE"))) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSesSecUsedInProtocol.contains("KWP"))) ERROR "The attribute DcmDsdSidTabSessionRef and DcmDsdSidTabSecurityLevelRef must be left empty for all services under the protocol, "+this.dcmDslProtocolID+" as the DcmDsp session and security configuration is used for KWP protocol" :
+((dcmDslProtocolSIDTable.dcmDsdService.dcmDsdSidTabSessionLevelRef.isEmpty) && (dcmDslProtocolSIDTable.dcmDsdService.dcmDsdSidTabSecurityLevelRef.isEmpty)) ? true : false;
+
+/*DcmCore_Val_77*/
+context DcmDslProtocolRow if((dcmDslProtocolID.contains("KWP")) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSesSecUsedInProtocol.contains("UDS"))) ERROR "The service table under the protocol "+this.dcmDslProtocolID+" cannot use the DcmDsp provided session and security service functions, as the DcmDsp session and security configurations are used for UDS protocol" :
+((!(dcmDslProtocolSIDTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmSecurityAccess")).size>0)) && (!(dcmDslProtocolSIDTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmDiagnosticSessionControl")).size>0))) ? true : false;
+
+/*DcmCore_Val_78*/
+context DcmDslProtocolRow if(((dcmDslProtocolID.contains("UDS")) || (dcmDslProtocolID.contains("ACEA"))
+ /* FC_VariationPoint_START */
+ ||(dcmDslProtocolID.contains("OBD"))
+ /* FC_VariationPoint_END */
+ ) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSesSecUsedInProtocol.matches("KWP"))) ERROR "The service table under the protocol "+this.dcmDslProtocolID+" cannot use the DcmDsp provided session and security service functions, as the DcmDsp session and security configurations are used for KWP protocol" :
+((!(dcmDslProtocolSIDTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmSecurityAccess")).size>0)) && (!(dcmDslProtocolSIDTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmDiagnosticSessionControl")).size>0))) ? true : false;
+
+/*DcmCore_Val_77*/
+context DcmDslProtocol WARNING "INFO: ResponseOnEvent (ROE), ReadDataByPeriodicIdentifier (RDPI) and Flash Programming is not supported with KWP protocol" :
+(!dcmDslProtocolRow.dcmDslProtocolID.contains("KWP")) ? true : false;
+
+/*DcmCore_Val_78*/
+context DcmDslProtocolRow if(dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR "Since the protocol using the DcmDsp session and security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol is KWP, RDPI feature is not available for any protocol. Delete the RDPI protocol from DcmDsl -> DcmDslProtocol.":
+(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSesSecUsedInProtocol.matches("KWP")) ? false : true;
+/* FC_VariationPoint_START */
+/*  Validations as part of ECO  RCMS00813808 */
+/* FC_VariationPoint_END */
+/* DcmTaskTime should be configured in Seconds */
+context DcmGeneral   WARNING MsgForDCMTaskTime():  if  ((dcmTaskTime*1000 < 1) || (dcmTaskTime > 1)) then false else true ;
+/* FC_VariationPoint_START */
+/* End of Validations as part of ECO  RCMS00813808 */
+/* FC_VariationPoint_END */
+
+/* Improve Vendor Parameter and Validations */
+
+/* Check if parameter DcmDsdSidTabSubfuncAvail is set to TRUE for services supporting subfunctions */
+
+
+context DcmDsd  WARNING"INFO:The user should configure tha parameter DcmDsdServiceTable->DcmDsdService->DcmDsdSidTabSubfuncAvail as TRUE if minumum length check needs to be done in DSD.The user should configure subservices under DcmDsdServiceTable->DcmDsdService->DcmDsdSubService if other subservice related checks(subservice supported/session/security/mode rule related checks) needs to be done in DSD": ((!this.dcmDsdServiceTable.isEmpty) && (this.dcmDsdServiceTable.size>0) && (this.dcmDsdServiceTable.dcmDsdService.size>0))?false:true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 17 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e| !e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&&(e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0) ERROR "The service EcuReset 0x11 has a subfunction byte 'Subfunction parameter ResetType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 44 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e| !e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0) ERROR "The service DynamicallyDefineDataByIdentifier 0x2c has a subfunction byte 'Subfunction parameter defineByIdentifier', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 39 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service SecurityAccess 0x27 has a subfunction byte 'Subfunction parameter SecurityAccessType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 25 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service ReadDTCInformation 0x19 has a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 40 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service CommunicationControl  0x28 has a subfunction byte 'Subfunction parameter Controltype', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 49 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service RoutineControl   0x31 has a subfunction byte 'Subfunction parameter RoutineControlType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 16 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service DiagnosticSessionControl 0x10 has a subfunction byte 'Subfunction parameter diagnosticSessionType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 62 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC") && (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("ROE") && !e.dcmDslProtocolID.contains("KWP")
+).size>0 && !GetServiceHandler().toString().contains("Dcm_DcmTesterPresentSB")) ERROR "The service TesterPresent 0x3e has a subfunction byte for supression of positive response (00 / 80), therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 62 && GetServiceHandler().toString().contains("Dcm_DcmTesterPresentSB") && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0) ERROR "The service TesterPresentSB 0x3e does not have a subfunction byte supported, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 133 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service ControlDTCSetting 0x85 has a subfunction byte 'Subfunction parameter DTCSettingType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 20 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service ClearDiagnosticInformation 0x14 does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 46 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service WriteDataByIdentifier 0x2E does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 134 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service ResponseOnEvent 0x86 has a subfunction byte 'Subfunction parameter eventType', therefore dcmDsdSidTabSubfuncAvail should be configured with TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 42 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service ReadDataByPeriodicIdentifier 0x2A does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+context DcmDsdService if (dcmDsdSidTabServiceId == 53 && this.GetServiceHandler().contains("Dcm_DcmRequestUpload") && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service RequestUpload (0x35) does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true
+;
+context DcmDsdService if (dcmDsdSidTabServiceId == 54  && this.GetServiceHandler().contains("Dcm_DcmTransferData")&& ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service TransferData (0x36) does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true
+;
+context DcmDsdService if (dcmDsdSidTabServiceId == 55  && this.GetServiceHandler().contains("Dcm_DcmRequestTransferExit")&& ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")
+&& (e.dcmDslProtocolSIDTable.shortName == ((DcmDsdServiceTable)this.parent).shortName)&& !e.dcmDslProtocolID.contains("KWP")).size>0 ) ERROR "The service RequestTransferExit (0x37) does not have a subfunction byte, therefore dcmDsdSidTabSubfuncAvail should be configured with FALSE" : this.dcmDsdSidTabSubfuncAvail ? false : true
+;
+
+
+
+
+context DcmDslProtocol if this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).size>0 ERROR " RDPI Protocol is configured (DCM_PERIODIC_ON_CAN / DCM_PERIODIC_ON_FLEXRAY). Please configure a Normal protocol with RDPI connection reference. (DcmDslPeriodicTranmissionConRef) OR remove the RDPI protocol" : chkForEventRDPIMap(this);
+
+context DcmDslProtocol if this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("ROE")).size>0 ERROR " ROE Protocol is configured (DCM_ROE_ON_CAN / DCM_ROE_ON_FLEXRAY). Please configure a Normal protocol with ROE connection reference. (DcmDslROEConnectionRef) OR remove the ROE protocol" : chkForEventROEMap(this);
+
+
+/* Service  session and security checks */
+/* To check if all the security levels configured from a service can be unlocked from each of the sessions configured for the service */
+context DcmDsdService if  (!(this.dcmDsdSidTabSecurityLevelRef.isEmpty)) WARNING SessSecurityCheck(this):  isAllSecurityConfiguredSessionInService();
+
+/* Routine session and security checks */
+/* To check if the session configured for the DspRoutine and the sessions allowed in the security level configured for the DspRoutine matches (if the DspRoutine session reference is  configured) */
+context DcmDspRoutineAuthorization if  (!(this.dcmDspRoutineSecurityLevelRef.isEmpty) &&
+                                         (((DcmDsp)((DcmDspRoutineInfo)this.parent).parent).dcmDspSecurity!=null) &&
+                                         (((DcmDsp)((DcmDspRoutineInfo)this.parent).parent).dcmDspSecurity.dcmDspSecurityRow.size>0))
+WARNING " The sessions configured for DcmDspRoutineAuthorization and the sessions allowed by the security levels configured for DcmDspRoutineAuthorization do not match. "  : isAllSecurityConfiguredInDspRoutine();
+
+/* End of Routine session and security checks */
+
+/* DcmDspDidRead session and security checks */
+/* To check if the session configured for the DspDidRead and the sessions allowed in the security level configured for the DspDidRead matches  */
+context DcmDspDidRead if  (!(this.dcmDspDidReadSecurityLevelRef.isEmpty) &&
+                            (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity!=null) &&
+                            (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity.dcmDspSecurityRow.size>0))
+WARNING " The sessions configured for DcmDspDidRead and the sessions allowed by the security levels configured for DcmDspDidRead do not match. "  : isAllSecurityConfiguredInDspDidRead();
+/* End of DcmDspDidRead session and security checks */
+
+/* DcmDspDidWrite session and security checks */
+/* To check if the session configured for the DspDidWrite and the sessions allowed in the security level configured for the DspDidWrite matches */
+context DcmDspDidWrite if  (!(this.dcmDspDidWriteSecurityLevelRef.isEmpty)&&
+                             (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity!=null) &&
+                             (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity.dcmDspSecurityRow.size>0))
+WARNING " The sessions configured for DcmDspDidWrite and the sessions allowed by the security levels configured for DcmDspDidWrite do not match. "  : isAllSecurityConfiguredInDspDidWrite();
+/* End of DcmDspDidWrite session and security checks */
+
+/* DcmDspDidControl session and security checks */
+/* To check if the session configured for the DspDidControl and the sessions allowed in the security level configured for the DspDidControl matches */
+context DcmDspDidControl if (!(this.dcmDspDidControlSecurityLevelRef.isEmpty)&&
+                             (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity!=null) &&
+                             (((DcmDsp)((DcmDspDidInfo)((DcmDspDidAccess)this.parent).parent).parent).dcmDspSecurity.dcmDspSecurityRow.size>0))
+WARNING " The sessions configured for DcmDspDidControl and the sessions allowed by the security levels configured for DcmDspDidControl do not match. " : isAllSecurityConfiguredInDspDidControl();
+/* End of DcmDspDidControl session and security checks */
+
+
+
+/* DcmDiagAdaptSupport Validation*/
+context DcmGeneral if dcmDiagAdaptSupport == true ERROR "If DcmDiagAdaptSupport is configured TRUE, please ensure that ConfirmForDSDGeneratedNegRes is also configured TRUE" :
+ (confirmForDSDGeneratedNegRes == true)
+;
+
+/* ROE validations */
+context DcmDsp
+if((dcmDspResponseOnEvent!=null)&&
+   (RemainderOf(extractMantissaFrmFloatValue
+    (dcmDspResponseOnEvent.dcmDspRoeInterMessageTimeRB * 1000000).toString(),
+    (((DcmConfigSet)this.parent).dcmGeneral.dcmTaskTime*1000000).toString()) != 0))
+WARNING "INFO:The value of dcmRoeMinimumInterMessageTime should be in multiples of DcmTaskTime.":false;
+
+context DcmDslProtocol
+if ((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE_ON")&& e.dcmDslProtocolTransType!=null &&
+e.dcmDslProtocolTransType.matches("TYPE1")).size > 0) && (((DcmConfigSet)((DcmDsl)this.parent).parent).dcmDsp.dcmDspResponseOnEvent != null))
+WARNING "INFO:Transmission Queue feature is supported only for TYPE2 ROE protocol" :
+(((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent!=null && ((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.dcmDspRoeQueueEnabledRB != null && ((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.dcmDspRoeQueueEnabledRB)?false:true;
+
+context DcmDspResponseOnEvent
+if(this.dcmDspRoeQueueEnabledRB != null && this.dcmDspRoeQueueEnabledRB == true && (((this.dcmDspRoeMaxQueueLengthRB == null) || (this.dcmDspRoeMaxQueueLengthRB == 0)))&&
+((((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|
+e.dcmDslProtocolID.contains("DCM_ROE_ON")&& e.dcmDslProtocolTransType!=null &&
+e.dcmDslProtocolTransType.matches("TYPE2")).size > 0)))
+ERROR "dcmRoeTransmitQueueLength cannot be zero if dcmRoeQueueEnabled is set to true":false;
+
+context DcmDspResponseOnEvent
+if((!this.dcmDspResponseOnEventRow.isEmpty)&&
+   (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select
+    (e|e.dcmDsdSidTabServiceId == 134 && !(GetServiceHandler(e).contains("Dcm_DcmResponseOnEvent"))).size > 0))
+WARNING "INFO: ROE service should be configured in DSD service table if dcmResponseOnEvent is configured":false;
+
+context DcmDsdService
+if((
+    (((DcmConfigSet)((DcmDsd)((DcmDsdServiceTable)this.parent).parent).parent).dcmDsp.dcmDspResponseOnEvent == null)&&
+    ((this.dcmDsdSidTabServiceId ==134)&&(this.GetServiceHandler().contains("Dcm_DcmResponseOnEvent")))
+   )||
+   (
+    (((DcmConfigSet)((DcmDsd)((DcmDsdServiceTable)this.parent).parent).parent).dcmDsp.dcmDspResponseOnEvent != null) &&
+    (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.size == 0) &&
+    ((this.dcmDsdSidTabServiceId ==134)&&(this.GetServiceHandler().contains("Dcm_DcmResponseOnEvent")))
+   )
+  )
+ERROR "Dcm_DcmResponseOnEvent service is configured. Please configure DcmDspResponseOnEventRow in DcmDsp":false;
+
+context DcmDspResponseOnEvent
+if ((this.dcmDspRoeQueueEnabledRB == null || (!this.dcmDspRoeQueueEnabledRB)) && (this.dcmDspRoeInterMessageTimeRB > 0))
+WARNING "INFO:Minimum InterMessage Time is not valid as Queue is disabled" : false;
+
+context DcmDspResponseOnEvent
+if (this.dcmDspRoeQueueEnabledRB != null && (this.dcmDspRoeQueueEnabledRB)&&(this.dcmDspRoeInterMessageTimeRB == 0))
+WARNING "INFO:Minimum InterMessage Time will generated as DcmTaskTime if Queue is enabled" : false;
+
+context DcmDspResponseOnEvent
+if ((this.dcmDspRoeQueueEnabledRB == null || (!this.dcmDspRoeQueueEnabledRB))&& (this.dcmDspRoeMaxQueueLengthRB != null && this.dcmDspRoeMaxQueueLengthRB > 0))
+WARNING "INFO:Queue Length should be zero as Queue is disabled" : false;
+
+context DcmDspResponseOnEvent
+if ((this.dcmDspRoeQueueEnabledRB == null || (!this.dcmDspRoeQueueEnabledRB)) && (this.dcmDspRoeMaxNumberOfRetryRB != null && this.dcmDspRoeMaxNumberOfRetryRB > 0))
+WARNING "INFO:Retry Attempt counter is not supported if Queue is disabled" : false;
+
+context DcmDspResponseOnEvent
+if ((this.dcmDspRoeQueueEnabledRB == null || (!this.dcmDspRoeQueueEnabledRB)) &&(this.dcmDspRoeEventCompareEnabled == true))
+WARNING "INFO:ROE event comparision is not supported if Queue is disabled" : false;
+
+context DcmDsdService
+if((this.dcmDsdSidTabServiceId ==134)&&
+   (this.GetServiceHandler().toString().contains("Dcm_DcmResponseOnEvent"))&&
+   (!this.getInitFunctionPtr().toString().contains("Dcm_DcmResponseOnEventIni")))
+ERROR "Please configure Dcm_DcmResponseOnEventIni as ServiceInit function for " +this.shortName :false;
+
+
+/* Update for ROE */
+context DcmDslProtocolRow
+if(this.dcmDslProtocolID.contains("DCM_ROE_ON")   && this.dcmDslProtocolTransType!=null &&
+   this.dcmDslProtocolTransType.matches("TYPE1") &&
+   this.dcmDslProtocolTxBufferID !=null)
+ERROR "TxBufferID should not be configured for ROE TYPE1 protocol " +this.shortName :false;
+
+context DcmDslProtocolRow
+if(this.dcmDslProtocolID.contains("DCM_ROE_ON")   && this.dcmDslProtocolTransType!=null &&
+   this.dcmDslProtocolTransType.matches("TYPE2") &&
+   this.dcmDslProtocolTxBufferID == null)
+ERROR "Please configure TxBufferID for ROE TYPE2 protocol " +this.shortName :false;
+
+context DcmDslProtocolRow
+if(this.dcmDslProtocolID.contains("DCM_PERIODIC_ON")   && this.dcmDslProtocolTransType!=null &&
+   this.dcmDslProtocolTransType.matches("TYPE2") &&
+   this.dcmDslProtocolTxBufferID == null)
+ERROR "Please configure TxBufferID for RDPI TYPE2 protocol " +this.shortName :false;
+
+/* Validation to check if DcmDslPeriodicConnection is not configured for RDPI type 1 */
+context DcmDslPeriodicTransmission if this.parent.parent.dcmDslProtocolTransType !=null && this.parent.parent.dcmDslProtocolTransType.matches("TYPE1") && this.parent.parent.dcmDslProtocolID.contains("DCM_PERIODIC")
+                ERROR "RDPI protocol of Type 1 should not have DcmDslPeriodicConnection configured under DcmDslPeriodicTransmission" :
+                !this.dcmDslPeriodicConnection.isEmpty && this.dcmDslPeriodicConnection.size>0?false:true;
+
+/* Validation to check if atleast one DcmDslPeriodicConnection is not configured for RDPI type 2 */
+context DcmDslPeriodicTransmission if this.parent.parent.dcmDslProtocolTransType!=null && this.parent.parent.dcmDslProtocolTransType.matches("TYPE2")  && this.parent.parent.dcmDslProtocolID.contains("DCM_PERIODIC")
+                ERROR "RDPI protocol of Type 2 should have atleast one DcmDslPeriodicConnection configured under DcmDslPeriodicTransmission" :
+                 this.dcmDslPeriodicConnection.size>0?true:false;
+
+/* Validation to check if DcmDslPeriodicConnection configured for RDPI type 2 has dcmDslPeriodicTxConfirmationPduId and dcmDslPeriodicTxPduRef  configured */
+context DcmDslPeriodicTransmission if this.parent.parent.dcmDslProtocolTransType !=null && this.parent.parent.dcmDslProtocolTransType.matches("TYPE2") && this.parent.parent.dcmDslProtocolID.contains("DCM_PERIODIC")
+                ERROR "RDPI protocol of Type 2 should have DcmDslPeriodicTxConfirmationPduId and DcmDslPeriodicTxPduRef for all dcmDslPeriodicConnection" :
+                !this.dcmDslPeriodicConnection.isEmpty && this.dcmDslPeriodicConnection.size>0 &&
+                this.dcmDslPeriodicConnection.select(e|e.dcmDslPeriodicTxConfirmationPduId==null || e.dcmDslPeriodicTxPduRef==null).size>0?false:true;
+
+context DcmDslProtocolRow
+if(((DcmDslProtocol)(this.parent)).dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE_ON")).size >1   &&
+    !this.dcmDslProtocolIsParallelExecutab &&
+    !this.dcmDslProtocolID.contains("DCM_ROE_ON") &&
+    this.dcmDslConnection.dcmDslMainConnection.dcmDslROEConnectionRef != null &&
+    this.dcmDslConnection.dcmDslMainConnection.dcmDslROEConnectionRef.size > 1 &&
+    this.dcmDslConnection.dcmDslMainConnection.dcmDslROEConnectionRef.toSet().size > 1)
+ERROR "Please configure only one ROE protocol reference in MainConnections of protocol " +this.shortName :false;
+
+
+/*  Validation to check if the short names are shared between DcmDslProtocolRow and DcmDsdServiceTable */
+context DcmDslProtocol
+if (!((DcmConfigSet)((DcmDsl)this.parent).parent).ProtocolServiceTabShortNameCheck())
+ERROR "The short names entered for DcmDslProtocolRow and DcmDsdServiceTable should be unique" :false;
+
+/* Validation to check if the short name of the protocol don't have the protocol ID */
+context DcmDslProtocolRow
+if ((DcmDslProtocol)this.parent).dcmDslProtocolRow.dcmDslProtocolID.select(e|e.matches(this.shortName)).size>0
+ERROR "shortName can not be same as the dcmDslProtocolID value ("+this.shortName+") of the configured protocols" :false;
+
+/*context DcmGeneral ERROR "RTE is enabled and DcmRTE_PrimitiveTypePath is not configured. Please configure DcmRTE_PrimitiveTypePath" :
+if ((this.dcmRTEsupport == true) && (this.dcmRTE_PrimitiveTypePath == null)) then false else true;
+context DcmGeneral
+if (this.dcmRTE_PrimitiveTypePath.toString().startsWith("/AUTOSAR_Services/Dcm/") || this.dcmRTE_PrimitiveTypePath.toString().matches("/AUTOSAR_Services/Dcm"))
+WARNING PrimTypePath() : false;*/
+
+
+/* Validation to check if all services of service table corresponding to KWP protocol has dcmDsdSidTabSubfuncAvial made FALSE */
+context DcmDsdService if (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|((e.dcmDslProtocolID.contains("KWP_"))&&(e.dcmDslProtocolSIDTable.shortName.toString().compareTo(((DcmDsdServiceTable)this.parent).shortName.toString())==0))).size>0) ERROR "Services under KWP protocol does not support subfunctions.Please configure DcmDsdSidTabSubfuncAvial as FALSE for service "+this.shortName+ " ("+GetServiceHandler(this)+") under the service table "+((DcmDsdServiceTable)this.parent).shortName :
+ this.dcmDsdSidTabSubfuncAvail==true ? false : true
+;
+/* FC_VariationPoint_START */
+/* Validation to check if the services within OBD range and located within DCM has no subfunctions configured */
+context DcmDsdService if (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|((e.dcmDslProtocolID.contains("OBD_ON"))&&(e.dcmDslProtocolSIDTable.shortName.toString().compareTo(((DcmDsdServiceTable)this.parent).shortName.toString())==0))).size>0) ERROR "DCM Services with OBD range does not support subfunctions.Please configure DcmDsdSidTabSubfuncAvial as FALSE for service "+this.shortName+ " ("+GetServiceHandler(this)+") under the service table "+((DcmDsdServiceTable)this.parent).shortName :
+ ((this.dcmDsdSidTabServiceId.toString().asInteger() >=0) &&  (this.dcmDsdSidTabServiceId.toString().asInteger() <= 15) && (GetServiceHandler().toString().contains("Dcm_Dcm"))&& (this.dcmDsdSidTabSubfuncAvail==true))? false : true
+;
+/* FC_VariationPoint_END */
+/* Validation to check that subservices are not configured for services with dcmDsdSidTabSubfuncAvial made FALSE */
+context DcmDsdService ERROR "DcmDsdSidTabSubfuncAvial should be made TRUE as subservices are configured under the service "+this.GetServiceHandler().toString()+" in the service table "+((DcmDsdServiceTable)this.parent).shortName:
+!this.dcmDsdSubService.isEmpty && this.dcmDsdSubService.size>0 && this.dcmDsdSidTabSubfuncAvail!=true ? false :true
+;
+
+/* Validation to check if subservices of services in ROE service table has all sessions configured or session level reference left blank */
+context DcmDsdSubService if(((Autosar)this.eRootContainer).dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("ROE_ON")&& ((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName.compareTo(e.dcmDslProtocolSIDTable.shortName)==0).size>0 &&! this.dcmDsdSubServiceSessionLevelRef.isEmpty) ERROR ROESubServiceSession():
+let list1={}:
+list1.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e!=null).dcmDspSessionLevel.Hex())->
+this.dcmDsdSubServiceSessionLevelRef.dcmDspSessionLevel.Hex().containsAll(list1)?true:false
+;
+
+/* Validation to check if  security level reference is left blank for  subservices of services in ROE service table  */
+context DcmDsdSubService if(((Autosar)this.eRootContainer).dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("ROE_ON")&& ((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName.compareTo(e.dcmDslProtocolSIDTable.shortName)==0).size>0) ERROR "DcmDsdSubServiceSecurityLevelRef should be left unconfigured for subservice "+this.shortName+" of the service "+((DcmDsdService)this.parent).shortName +"("+((DcmDsdService)this.parent).GetServiceHandler().toString()+") in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName+".":
+this.dcmDsdSubServiceSecurityLevelRef.isEmpty?true:false
+;
+
+/* Validation to check if the subservices configured for a service is unique */
+context DcmDsdService if(this.dcmDsdSidTabSubfuncAvail == true && this.dcmDsdSubService.size!=0) ERROR "DcmDsdSubServiceId should be unique for subservices configured for the service "+this.shortName.toString()+" (" +this.GetServiceHandler().toString()+") in the service table "+((DcmDsdServiceTable)this.parent).shortName:
+this.dcmDsdSubService.select(e1|this.dcmDsdSubService.exists(e2|((e2!=e1)&&(e1.dcmDsdSubServiceId==e2.dcmDsdSubServiceId)))).size!=0 ? false : true
+;
+
+/* Validation to check that subservices are not configured for Routine Control Service located within DCM */
+context DcmDsdService if (this.dcmDsdSidTabServiceId == 49) WARNING "INFO: ISO14229-1 recommends that subservices should not be configured for service Routine Control Service (0x31). No subservice check will be done at the DSD level even if the user configures subservices for the service with SID 0x31 in service table "+((DcmDsdServiceTable)this.parent).shortName :
+!this.dcmDsdSubService.isEmpty && this.dcmDsdSubService.size>0 ? false :true
+;
+
+/* Validation to check if the Subservice is within valid range of 0x00-0x7F */
+context DcmDsdSubService  ERROR "Subservice Identifier should be within the range 0x00-0x7F for the subservice "+this.shortName +" of service "+((DcmDsdService)this.parent).shortName+" ("+((DcmDsdService)this.parent).GetServiceHandler()+") in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName:
+ (this.dcmDsdSubServiceId.toString().asInteger()>=0 && this.dcmDsdSubServiceId.toString().asInteger()<=127)? true:false
+;
+
+/* Validation to verify that security level reference is not configured for subservices of Diagnostic Session Control Service */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 16 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl"))
+ERROR "DcmDsdSubServiceSecurityLevelRef should not be configured for subservice "+this.shortName+" configured for DiagnosticSessionControl Service in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName :
+!this.dcmDsdSubServiceSecurityLevelRef.isEmpty ? false :true
+;
+
+/* Validation to verify that security level reference is not configured for subservices of Security Access Service */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 39 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmSecurityAccess"))
+ERROR "DcmDsdSubServiceSecurityLevelRef should not be configured for subservice "+this.shortName+"  configured for Security Access Service in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName:
+!this.dcmDsdSubServiceSecurityLevelRef.isEmpty ? false :true
+;
+
+/* Validation for Diagnostic Session Control Service */
+/* Validation to check if all the subservices configured for Diagnostic Session Control Service is configured under DcmDspSession container */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true &&((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 16 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl"))
+ERROR "The subservice "+this.shortName+" with subservice identifier "+this.dcmDsdSubServiceId.Hex()+" configured for service "+((DcmDsdService)this.parent).shortName +" in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName+" is not configured under DcmDspSession container and the subfunction might never be reached":
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel==this.dcmDsdSubServiceId).size>0
+;
+
+/* Validation for Security Access Service */
+/* Validation to check if all the subservices configured for Security Access Service is configured under DcmDspSecurityRow container */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 39 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmSecurityAccess"))
+WARNING"The subservice "+this.shortName+" with subservice identifier "+this.dcmDsdSubServiceId.Hex()+" configured for service "+((DcmDsdService)this.parent).shortName +" in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName+" is not configured under DcmDspSecurity container and the subfunction might never be reached":
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity!=null &&
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.size>0 &&
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId).size>0
+;
+
+/* Validation to check if the sessions configured for subservice of SECA service is configured in DcmDspSecurity row of corresponding subfunction if session ref is not empty for subservice and subfunction*/
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 39  &&
+                             ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmSecurityAccess") &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity!=null &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.size>0 &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId &&
+                                                                                                                                  !e.dcmDspSecuritySessionRef.isEmpty &&
+                                                                                                                                  !this.dcmDsdSubServiceSessionLevelRef.isEmpty).size>0)
+ WARNING SECASubServiceSessInDSP1():
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId && e.dcmDspSecuritySessionRef.containsAll(this.dcmDsdSubServiceSessionLevelRef)).size>0? true :false
+;
+
+/* Validation to check if the  all sessions are  configured for subfunction of SECA service in DcmDspSecurityRow if session ref is empty for subservice and  not empty for subfunction*/
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true &&((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 39 &&
+                             ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmSecurityAccess") &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity!=null &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.size>0 &&
+                             ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId &&
+                                                                                                                                  !e.dcmDspSecuritySessionRef.isEmpty &&
+                                                                                                                                  this.dcmDsdSubServiceSessionLevelRef.isEmpty).size>0)
+ WARNING SECASubServiceSessInDSP2():
+ let DspSessionList = {}: DspSessionList.addAll(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.dcmDspSessionLevel.toInteger())->
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityLevel==this.dcmDsdSubServiceId && e.dcmDspSecuritySessionRef.dcmDspSessionLevel.toInteger().containsAll(DspSessionList)).size>0? true:false
+;
+
+/* Validation for Response On Event Service */
+/* Validation to check if all the subservices configured forRespone On Event Service is configured under DcmDspResponseOnEvent container */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 134 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmResponseOnEvent"))
+WARNING"The subservice "+this.shortName+" with subservice identifier "+this.dcmDsdSubServiceId.Hex()+" configured for service "+((DcmDsdService)this.parent).shortName +" in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName+" is not configured under DcmDspResponseOnEvent container and the subfunction might never be reached":
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent != null && !((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.isEmpty && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.select(e|e.dcmDspRoeEventType== ChkROESubfunc()).size>0
+;
+
+/* Validation for Read Diagnostic Trouble Code Service */
+
+/* Validation to check if subservice is configured for Read DTC Information Service */
+context DcmDsdService if (this.dcmDsdSidTabServiceId == 25 && this.GetServiceHandler().contains("Dcm_DcmReadDTCInformation")) ERROR
+"The service "+this.shortName+" in the service table "+((DcmDsdServiceTable)this.parent).shortName+" doesnt have any subservice configured" :
+this.dcmDsdSubService.size>0?true:false
+;
+
+/* Validation to check if all the subservices configured for Read DTC Information Service is configured under DcmDspReadDTCRow container */
+context DcmDsdSubService if (((DcmDsdService)this.parent).dcmDsdSidTabSubfuncAvail==true && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 25 && ((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmReadDTCInformation"))
+WARNING"The subservice "+this.shortName+" with subservice identifier "+this.dcmDsdSubServiceId.Hex()+" configured for service "+((DcmDsdService)this.parent).shortName +" in the service table "+((DcmDsdServiceTable)((DcmDsdService)this.parent).parent).shortName+" is not configured under DcmDspReadDTC container and the subfunction might never be reached":
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspReadDTC != null && !((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspReadDTC.dcmDspReadDTCRow.isEmpty && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspReadDTC.dcmDspReadDTCRow.select(e|e.dcmDspDTCInfoSubFuncLevel==this.dcmDsdSubServiceId).size>0
+;
+
+/* Validations for Ecu Reset service */
+/* Validation to check that subservice are configured if EcuReset Service is configured in any service table */
+context DcmDsdService  if(this.dcmDsdSidTabServiceId==17 && this.GetServiceHandler().contains("Dcm_DcmEcuReset")) ERROR "EcuReset service is configured. Please configure the reset types in the DcmDsdSubservice subcontainer for the service." :
+this.dcmDsdSubService.isEmpty? false :true
+;
+
+/* Validation to check if the Subservice Id configured for subservices of EcuReset service (0x11) is within the valid range */
+context DcmDsdSubService  if((((DcmDsdService)this.parent).dcmDsdSidTabServiceId==17) && (((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmEcuReset"))) ERROR "The subservices configured for the EcuReset service(0x11) should be in within the range 0x01-0x05 or 0x40-0x7E" :
+((this.dcmDsdSubServiceId>0 && this.dcmDsdSubServiceId<6) || (this.dcmDsdSubServiceId>63 && this.dcmDsdSubServiceId<127))? true:false
+;
+
+/* Validations for DSC service */
+/* Validation to check if subservices are configured for DSC service */
+context DcmDsdService if(this.GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl") && this.dcmDsdSidTabServiceId == 16) ERROR " Diagnostic Session Control Service is configured.Please configure the subfunction under DcmDsdSubService subcontainer for the service" :
+!this.dcmDsdSubService.isEmpty && this.dcmDsdSubService.size>0? true:false
+;
+
+/* Vaildation to check if sessionreference is configured for the sessions in the subservice table of DSC service */
+context DcmDsdSubService if(((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl") && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 16) WARNING SessionSessionLevNotConfig() : isSessionSessionlevCOnfig()
+;
+/* Validation to check if session level other than the same session level is configured in the SessionLevelRef for a subservice of DSC service */
+context DcmDsdSubService if(((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl") && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 16 && ((DcmDsdService)this.parent).dcmDsdSubService.size>1) WARNING SessionSessionInvalid() : isSessionSessionLevValid()
+;
+
+/* Validation to check if the session level (Subservice) configured is within the valid range */
+context DcmDsdSubService if(((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl") && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 16) WARNING "DcmDsdSubServiceId configured for subservices of Diagnostic Session Control Request should be within the valid range of 0x01-0x04 or 0x40-0x7E" :
+((this.dcmDsdSubServiceId.toString().asInteger()>=1 && this.dcmDsdSubServiceId.toString().asInteger()<=4)||(this.dcmDsdSubServiceId.toString().asInteger()>=64 && this.dcmDsdSubServiceId.toString().asInteger()<=126))? true:false
+;
+
+/* Validations related to Boot Loader Interactions */
+
+context DcmDslProtocolRx
+if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRestoringEnabled!=null)&&
+   (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRestoringEnabled!=false)) ||
+ ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=null)&&
+  (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=false))
+ERROR "BootLoader interactions are enabled, Configure Tester Address for "+this.dcmDslProtocolRxPduRef.shortName+" in protocol "
++((DcmDslProtocolRow)((DcmDslConnection)((DcmDslMainConnection)(this.parent)).parent).parent).shortName:
+(this.parent. dcmDslProtocolRxTesterSourceAddrRB!=null);
+
+/*context DcmDslProtocolRow if(!this.dcmDslProtocolID.contains("ROE"))&& (!this.dcmDslProtocolID.contains("PERIODIC"))
+ERROR "Configure the Session table for Protocol "+this.shortName :!(this.dcmDslProtocolSessionRef==null);*/
+
+context DcmDspSession ERROR "Session table cannot have more than one session configured for DCM_OEM_BOOT" :
+((this.dcmDspSessionRow.dcmDspSessionForBoot!=null)&&
+ !(this.dcmDspSessionRow.dcmDspSessionForBoot.select(e|e.matches("DCM_OEM_BOOT")).size >1));
+
+context DcmDspSession ERROR "Session table cannot have more than one session configured for DCM_SYS_BOOT" :
+((this.dcmDspSessionRow.dcmDspSessionForBoot!=null)&&
+ !(this.dcmDspSessionRow.dcmDspSessionForBoot.select(e|e.matches("DCM_SYS_BOOT")).size >1));
+
+/* Boot loader needs to be enabled if DCM_OEM_BOOT/DCM_SYS_BOOT is configured */
+context DcmDspSessionRow
+if(this.dcmDspSessionForBoot!=null)&&
+((this.dcmDspSessionForBoot.matches("DCM_OEM_BOOT"))||(this.dcmDspSessionForBoot.matches("DCM_SYS_BOOT")))
+ERROR "Session is assigned to perform Bootloader interactions but Bootloader is not enabled in Dcm (DcmStoringEnabled is set to false)":
+(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=null)&&
+(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=false);
+
+context DcmGeneral if (this.dcmStoringEnabled!=null)&&(this.dcmStoringEnabled!=false) ERROR
+"Atleast one waitpend (DcmDslDiagRespMaxNumRespPend) needs to be configured if Storing (DcmStoringEnabled) is enabled":
+if((((DcmConfigSet)this.parent).dcmDsl.dcmDslDiagResp!=null) &&
+   (((DcmConfigSet)this.parent).dcmDsl.dcmDslDiagResp.dcmDslDiagRespMaxNumRespPend !=null) &&
+   (((DcmConfigSet)this.parent).dcmDsl.dcmDslDiagResp.dcmDslDiagRespMaxNumRespPend != 0))
+then true else false;
+/* Validations for Communication Control ServiceService(0x28) */
+/* Validation to check if subservices are configured for Communication Control Service(0x28) */
+context DcmDsdService if(this.GetServiceHandler().contains("Dcm_DcmCommunicationControl") && this.dcmDsdSidTabServiceId==40) ERROR "CommunicationControl Service is configured.Please configure subservices under DcmDsdSubService container for the service":
+this.dcmDsdSubService.size>0?true:false
+;
+
+/* Validation to check if Communication Control Service is configured in Default Session(0x01) */
+context DcmDsdService if (this.GetServiceHandler().contains("Dcm_DcmCommunicationControl") && this.dcmDsdSidTabServiceId==40) WARNING "INFO:ISO 14229-1 does not recommend configuring Communication Control Service (0x28) in Default session(0x01)":
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel == 1).size >0 || (this.dcmDsdSidTabSessionLevelRef.size==0) ? false : true
+;
+
+
+/* Validation to check if the session level (Subservice) configured is within the valid range */
+context DcmDsdSubService if(((DcmDsdService)this.parent).GetServiceHandler().contains("Dcm_DcmCommunicationControl") && ((DcmDsdService)this.parent).dcmDsdSidTabServiceId == 40) ERROR "DcmDsdSubServiceId configured for subservices of CommunicationControl Request should be within the valid range of 0x00-0x03" :
+(this.dcmDsdSubServiceId.toString().asInteger()<=3)? true:false
+;
+
+/* RequestManufacturerNotification R port Shortname Size Limit */
+context DcmDslServiceRequestManufacturerNotification if ((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEsupport ERROR "The R port name configured for RequestManufacturerNotification should be less than 128 characters. The shortname for the container DcmDslServiceRequestManufacturerNotification should be within "+CheckAllowedLength("Rte_Call_ServiceRequestManufacturerNotification_"+this.shortName+"_ManufacturerNotification",this.shortName) +" characters. ":("Rte_Call_ServiceRequestManufacturerNotification_"+this.shortName+"_ManufacturerNotification").toString().length.toInteger()<=128?true:false;
+
+/* RequestSupplierNotification R port Shortname Size Limit */
+context DcmDslServiceRequestSupplierNotification if ((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEsupport ERROR "The R port name configured for RequestSupplierNotification should be less than 128 characters. The shortname for the container dcmDslServiceRequestSupplierNotification should be within "+CheckAllowedLength("Rte_Call_ServiceRequestSupplierNotification_"+this.shortName+"_SupplierNotification",this.shortName) +" characters. ":("Rte_Call_ServiceRequestSupplierNotification_"+this.shortName+"_SupplierNotification").toString().length.toInteger()<=128?true:false;
+
+context DcmDslProtocolTx if ( ( ((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolIsParallelExecutab == false ) && ( ((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolNRC21OnPriorityAssessmentReject != null) && ( ((DcmDslProtocolRow)this.parent.parent.parent).dcmDslProtocolNRC21OnPriorityAssessmentReject != false ) ) ERROR "Multiple Client support has been enabled on this protocol i.e. dcmDslProtocolNRC21OnPriorityAssessmentReject is set to TRUE, thus this Tx Pdu " + this.shortName.toString() + " cannot be shared with Tx Pdus from other Connnections/Protocols" :
+((Autosar)this.eRootContainer).dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.select(e1|e1.shortName.toString().compareTo(this.dcmDslProtocolTxPduRef.shortName.toString())==0).size==1
+;
+/* FC_VariationPoint_START */
+/*  [Dcm] Support AR3.2 RTE Interfaces (selectable AR3.2 / AR4.0 Interface) */
+
+/* Validation to check if  RTESupport is enabled if AR 3.2 RTE interface is chosen */
+/* FC_VariationPoint_END */
+context DcmGeneral if ((this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0)||(this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmRTESupport should be enabled if dcmRTEInterface is chosen as RTE_AR_3_2_1/RTE_3_1_4":this.dcmRTEsupport==true?true:false;
+
+/* Validation to check if the name of the Session control port does not exceed 15 characters */
+context DcmDslSessionControl if (((DcmConfigSet)((DcmDsl)this.parent).parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0) ERROR "The R port name configured in SessionControl should be less than 15 characters. As per autosar scheme limit of 31 characters SessionControl_<shortName>": this.shortName.length < 15 ? true : false;
+
+/* DcmDslSessionControl should be configured if RTE is enabled */
+context DcmGeneral  if((this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0)||(this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0))  ERROR "RTE interface for AR3.2/AR3.1 interface is chosen . Please configure atleast one DcmDslSessionControlPort. " : ((DcmConfigSet)this.parent).dcmDsl.dcmDslSessionControl.size>0 ? true : false;
+
+/* Validation to check if DcmRequestManufacturerNotificationEnabled/DcmRequestSupplierNotificationEnabled is configured TRUE if AR3.2 RTE interface is enabled */
+context DcmGeneral  if((this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0)||(this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0))  ERROR "dcmRequestSupplierNotificationEnabled should not be configured TRUE if AR3.2/AR3.1 RTE is enabled": (this.dcmRequestSupplierNotificationEnabled)? false:true;
+
+/* Validation to check if DcmDslServiceRequestManufacturerNotification is configured TRUE if AR3.2/AR3.1 RTE interface is enabled */
+context DcmGeneral  if((this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0)||(this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0))  ERROR "dcmDslServiceRequestManufacturerNotification should not be configured if AR3.2/AR3.1 RTE is enabled": (((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestManufacturerNotification.isEmpty && ((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestManufacturerNotification.size==0 )?  true:false;
+
+/* Validation to check if DcmDslServiceRequestSupplierNotification is configured TRUE if AR3.2/AR3.1 RTE interface is enabled */
+context DcmGeneral  if((this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0)||(this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0))  ERROR "dcmDslServiceRequestSupplierNotification should not be configured if AR3.2/AR3.1 RTE is enabled":     (((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestSupplierNotification.isEmpty && ((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestSupplierNotification.size==0)? true:false;
+
+/* Validation to check if DcmDslServiceRequestIndication is configured TRUE if AR4.0 RTE interface is enabled */
+context DcmGeneral  if(  ((((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface!=null && this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")!=0)&&(((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface!=null && this.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")!=0)))  ERROR "DcmDslServiceRequestIndication should not be configured if AR4.0 RTE is enabled": (!((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestIndication.isEmpty ||((DcmConfigSet)this.parent).dcmDsl.dcmDslServiceRequestIndication.size>0)? false:true;
+
+
+/* Validation to check that DcmDslProtocolComMChannelRef is not configured by the user */
+context DcmDslMainConnection
+ERROR "DcmDslProtocolComMChannelRef is not configured for the protocol "+((DcmDslProtocolRow)((DcmDslConnection)this.parent).parent).shortName+". Please configure DcmDslProtocolRow->DcmDslConnection->DcmDslMainConnection->DcmDslProtocolComMChannelRef" :
+this.dcmDslProtocolComMChannelRef == null?false:true;
+
+context DcmModeRule ERROR
+"Dcm Mode rule should not refer to itself": this.dcmArgumentRef.select(e|e.shortName ==this.shortName).size>0?false:true
+;
+
+context DcmModeCondition ERROR
+"DcmModeDeclarationGroup and DcmMode in the dcm mode condition should not be left empty":
+this.dcmModeDeclarationGroup.toString().compareTo("")==0 || this.dcmMode == null || this.dcmMode.toString().compareTo("")==0?false:true;
+
+context DcmModeRule ERROR
+"DcmLogicalOperator is mandatory in DcmModeRule if the number of DcmArgumentRef is greater than one":
+(this.dcmArgumentRef.size>1 && this.dcmLogicalOperator == null)?false:true;
+
+/* Validation to check the configured NRC value of Mode Rule */
+context DcmModeRule if(this.dcmModeRuleNrcValue != null) ERROR "ModeRule "+this.shortName+" has the NRC value configured as 0x78 (120) which is not allowed.": (this.dcmModeRuleNrcValue.toInteger()==120)?false:true;
+
+/* Validation to check if DcmModeDeclartionGroupPath is entered if DcmModeDeclartionGroupOwner is chosen as SWCD or BSWMD */
+context DcmModeCondition if (this.dcmModeDeclarationGroupOwner.compareTo("SWCD")==0||this.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0) ERROR "DcmModeDeclartionGroupPath to the SWCD/BSWMD of the owner module should be entered as the dcmModeDeclarationGroupOwner is configured as BSWMD/SWCD":this.dcmModeDeclarationGroupPath == null || this.dcmModeDeclarationGroupPath.length==0 || this.dcmModeDeclarationGroupPath.isEmptyOrNull()?false:true;
+
+/* Validation to check if RTE is enabled and RTEInterface choesn is not RTE 3.2.1, then DcmModeDeclartionGroupPath is entered if Destination is chosen as SWCD or BSWMD */
+context DcmProcessingConditions   if this.dcmModeCondition.select(e|e.dcmModeDeclarationGroupOwner.compareTo("SWCD")==0||e.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0).size>0 ERROR "ModeDeclarationGroup is defined in BSWMD/SWCD of the owner module.RTE should be enabled with RTE version as RTE_AR_4_0_2 or RTE_AR_4_0_2_HYBRID":(!(((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport) || ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport && (((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) || ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)?false:true;
+
+/* Validation to check that  Mode Declaration Group Owner is  not be SWCD or BSWMD if RTE 3.2.1 is chosen */
+context DcmProcessingConditions   if this.dcmModeCondition.select(e|e.dcmModeDeclarationGroupOwner.compareTo("SWCD")==0||e.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0).size>0 ERROR "DcmModeDeclarationGroupOwner should not be configured as SWCD/BSWMD if RTE 3.2.1 is chosen .":((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport && ((((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) || (((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0))?false:true;
+
+/* Validations to check if the shortnames of Resettypes 0x01-0x05 is configured correctly */
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shortName of SubService 0x01 of Ecu Reset Service(0x11) should be HARD":this.dcmDsdSubServiceId==1 && this.shortName.toString().compareTo("HARD")!=0 ? false:true;
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shortName of SubService 0x02 of Ecu Reset Service(0x11) should be KEYONOFF":this.dcmDsdSubServiceId==2 && this.shortName.toString().compareTo("KEYONOFF")!=0 ? false:true;
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shortName of SubService 0x03 of Ecu Reset Service(0x11) should be SOFT":this.dcmDsdSubServiceId==3 && this.shortName.toString().compareTo("SOFT")!=0 ? false:true;
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shortName of SubService 0x04 of Ecu Reset Service(0x11) should be ENABLE_RAPIDPOWERSHUTDOWN":this.dcmDsdSubServiceId==4 && this.shortName.toString().compareTo("ENABLE_RAPIDPOWERSHUTDOWN")!=0 ? false:true;
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shortName of SubService 0x05 of Ecu Reset Service(0x11) should be DISABLE_RAPIDPOWERSHUTDOWN":this.dcmDsdSubServiceId==5 && this.shortName.toString().compareTo("DISABLE_RAPIDPOWERSHUTDOWN")!=0 ? false:true;
+/* Validations to check if the shortnames of Resettypes other than 0x01-0x05 is configured correctly and uniquely across all subservices under all service tables for Ecu Reset service*/
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "The shornames of all the subservice "+this.dcmDsdSubServiceId.Hex()+" of EcuReset Service 0x11 should be unique in all the subservice tables.":((DcmDsd)this.parent.parent.parent).dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId== this.dcmDsdSubServiceId && e.shortName.compareTo(this.shortName)!=0).size>0?false:true;
+/* Validations to check if the shortnames of 2 different Resettypes(different subservice id) is not same */
+context DcmDsdSubService  if(this.parent.GetServiceHandler().contains("Dcm_DcmEcuReset") && this.parent.dcmDsdSidTabServiceId== 17) ERROR "Subservices of different subservice id in different subservice tables should not share the same shortname for Ecu Reset service (0x11)":((DcmDsd)this.parent.parent.parent).dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId!= this.dcmDsdSubServiceId && e.shortName.compareTo(this.shortName)==0).size>0?false:true;
+
+/* Validations for Co-Operative scheduer */
+context DcmConfigSet if(this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size > 0)
+ERROR "Co-Operative scheduler is used inside ServiceTable, Please configure a valid nonzero Co-operative scheduler timing information in DcmGeneral->DcmCooperativeSchedulerTaskTime":
+(this.dcmGeneral.dcmCooperativeSchedulerTaskTime==null|| this.dcmGeneral.dcmCooperativeSchedulerTaskTime==0)? false:true;
+
+context DcmGeneral if(this.dcmCooperativeSchedulerTaskTime!=null && this.dcmCooperativeSchedulerTaskTime!=0)
+ERROR "The time value for the Co-operative scheduler should always be greater than DcmTaskTime.":
+ (this.dcmCooperativeSchedulerTaskTime <= this.dcmTaskTime)?false:true;
+
+/* FC_VariationPoint_START */
+/* Validation error to ensure that one Functional Rx Pdu is configured for OBD Protocol */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("OBD"))
+ERROR"One functional RxPduId should be configured for OBD protocol":
+!this.dcmDslConnection.isEmpty &&
+this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0 &&
+this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size>0?true:false;
+
+
+/* Validation warning if physical Rx is configured for OBD protocol */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("OBD"))
+WARNING  "Physical Rx is not recommended for OBD protocol "+this.dcmDslProtocolID+". Only Functional Rx is allowed for OBD protocols":
+(!this.dcmDslConnection.isEmpty &&
+ this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.select(e|e.dcmDslProtocolRx.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")).size>0)?false:true;
+
+/* Validation error if multiple functional Rx is configured for OBD protocol */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("OBD"))
+ERROR "Multiple Functional Rx is not allowed for OBD protocol "+this.dcmDslProtocolID+". Only one Functional Rx is allowed for OBD protocol":
+(!this.dcmDslConnection.isEmpty &&
+ this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.select(e|e.dcmDslProtocolRx.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size>1)?false:true;
+
+/* Validation error if multiple physical Rx is configured for OBD protocol */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("OBD") && !this.dcmDslConnection.isEmpty && this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0 )
+ERROR "Multiple Physical Rx is not allowed for OBD protocol "+this.dcmDslProtocolID+". Only one Physical Rx is allowed for OBD protocol":
+(this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection. select(e|e.dcmDslProtocolRx.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")).size>1)?false:true;
+
+/*Validation error if OBD ON CAN Functional RxPdu shares the PduRef of protocols other than UDS_ON_CAN*/
+context DcmDslProtocol
+if(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).size>0 &&
+   this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size>0)
+ERROR "Protocol DCM_OBD_ON_CAN cannot share its functional Rx Pdu reference with Rx Pdu reference from protocols other than DCM_UDS_ON_CAN":
+this.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.matches("DCM_UDS_ON_CAN") &&
+                               (!e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN"))).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).
+                                 dcmDslMainConnection.dcmDslProtocolRx.dcmDslProtocolRxPduRef.select(e|e.shortName.compareTo(
+                                 this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).dcmDslConnection.
+                                 select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.
+                                 select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef.first().shortName)==0).size>0?false:true;
+
+/* Validation error to ensure that OBD functional is not shared with same OBD physical on OBD protocol */
+ context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("OBD") && !this.dcmDslConnection.isEmpty &&
+                              this.dcmDslConnection.select(e1|e1.dcmDslMainConnection!=null).size>0 &&
+                              this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.size>1)
+ ERROR "OBD functional RxPdu  should not be shared with OBD physical Rxpdu for OBD protocol "+this.dcmDslProtocolID+".":
+ this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.dcmDslProtocolRxPduRef.shortName.toSet().size==1?false:true;
+
+/*Validation error if OBD ON CAN Physical RxPdu shares the PduRef of other protocols */
+context DcmDslProtocol if(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).size>0 &&
+                          this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")).size>0)
+ERROR "Protocol DCM_OBD_ON_CAN cannot share its physical Rx Pdu reference with Rx Pdu reference from other protocols":
+this.dcmDslProtocolRow.select(e|(!e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN"))).
+            dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.dcmDslProtocolRxPduRef.select(e|e.shortName.compareTo(this.dcmDslProtocolRow.
+            select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")).dcmDslProtocolRxPduRef.first().shortName)==0).size>0?false:true;
+
+/*Validation error if OBD ON CAN Functional Rx shares the Physical Rx PduRef of UDS_ON_CAN*/
+context DcmDslProtocol if(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD_ON_CAN")).size>0 && (this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD_ON_CAN")).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0) && this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD_ON_CAN")).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.contains("FUNCTIONAL")).size>0)
+ERROR "Protocol DCM_OBD_ON_CAN cannot share the Physical Rx Pdu reference from DCM_UDS_ON_CAN protocol":
+this.dcmDslProtocolRow.select(e|(e.dcmDslProtocolID.matches("DCM_UDS_ON_CAN")) &&
+                                (e.dcmDslConnection.select(e1|e1.dcmDslMainConnection!=null).size>0) &&
+                                (e.dcmDslConnection.select(e1|e1.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e1|e1.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")).dcmDslProtocolRxPduRef.select(e2|e2.shortName.toString().matches
+                                   (this.dcmDslProtocolRow.select(e1|e1.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).dcmDslConnection.select(e1|e1.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e1|e1.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef.first().shortName)).size>0)).size>0?false:true;
+
+/* FC_VariationPoint_END */
+/* Validation error if there is no RxPdu Reference for protocols */
+context DcmDslProtocolRow ERROR "Rx Pdu Reference is not configured for protocol "+this.dcmDslProtocolID+". Please configure a valid reference.":
+    !this.dcmDslConnection.isEmpty &&  this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0 && this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxPduRef == null).size>0
+    ?false:true;
+
+ /* FC_VariationPoint_START */
+/* Validation error if there is a sharing of PduRef between protocols other than OBD_ON_CAN Functional RxPdu*/
+/* LIST_SIZE(ALL protocols RXPDU + OBD ON CAN PHYS RXPDU) == UNIQUE_LIST_SIZE(ALL protocols RXPDU + OBD ON CAN PHYS RXPDU) then no Error */
+/* This will cover that there is no sharing across all protocols and pdus other than OBD ON CAN Functional Rx Pdu */
+context DcmDslProtocol ERROR "Sharing of Pdu References is not allowed between same protocols or between any two protocols other than functional RxPdu refernce of  DCM_UDS_ON_CAN and DCM_OBD_ON_CAN. Sharing is only allowed between Functional Rx Pdu's of DCM_UDS_ON_CAN and DCM_OBD_ON_CAN":
+this.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.
+    select(e|(!((DcmDslProtocolRow)e.parent.parent.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN")) ||
+             ((((DcmDslProtocolRow)e.parent.parent.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN")) && (e.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")))).dcmDslProtocolRxPduRef.size !=
+this.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.
+    select(e|(!((DcmDslProtocolRow)e.parent.parent.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN")) ||
+             ((((DcmDslProtocolRow)e.parent.parent.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN"))&& (e.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE")))).dcmDslProtocolRxPduRef.toSet().size
+?false:true;
+
+/* Validation to ensure that RxPdu is not shared between OBD protocols */
+/* LIST_SIZE(ALL OBD RXPDU)= UNIQUELIST_SIZE(ALL OBD_RXPDU)*/
+context DcmDslProtocol if(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).size>0 && this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).dcmDslConnection.size>0 && this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size>0)
+ERROR "Sharing of Rx Pdu is not allowed between OBD protocols":
+this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.dcmDslProtocolRxPduRef.toSet().size==
+this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.dcmDslProtocolRxPduRef.size?true:false;
+
+/* When Functional Rx is shared across UDS and OBD then the Service table of UDS cant have SIDs in range 0x1-0xA */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.matches("DCM_UDS_ON_CAN") && CheckSharingUDSOBDFunc((DcmDslProtocol)this.parent))
+ERROR "RxPduId is shared across protocols OBD_ON_CAN and UDS_ON_CAN, So the service table of protocol DCM_UDS_ON_CAN ->"+this.dcmDslProtocolSIDTable.shortName+" cannot have the SID's in the range from 0x1-0xA":
+this.dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId>0 && e.dcmDsdSidTabServiceId<11).size>0?false:true;
+/* FC_VariationPoint_END */
+/* RDPI service should be configured if RDPI protocol is configured */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR "Protocol"+this.dcmDslProtocolID+" is configured.Please configure ReadDataByPeriodicIdentifier(0x2A) in one of the service tables" : ((DcmConfigSet)this.parent.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId ==42).size==0?false:true;
+
+/* RDPI protocol should be configured if RDPI service is configured */
+context DcmDslProtocol if (((DcmConfigSet)this.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId ==42).size>0)  ERROR "ReadDataByPeriodicIdentifier(0x2A) service is configured in one of the service tables.Please configured RDPI protocol." : (this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).size==0)?false:true;
+
+
+/* Validation to check if service table is configured for RDPI service */
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_PERIODIC")) WARNING "Service table should not be configured for "+this.dcmDslProtocolID+" .Please remove the reference to the service table under DcmDslProtocolSIDTable."  : this.dcmDslProtocolSIDTable!=null?false:true;
+
+
+/* Validation error to check if DcmDsdSidTabScheduler is configured for all services */
+context DcmDsdService ERROR "DcmDsdSidTabScheduler is not configured.Please configured DcmDsd->DcmDsdServiceTable->DcmDsdService->DcmDsdSidTabScheduler for service "+this.shortName+" in the service table "+this.parent.shortName+"." :
+                      this.dcmDsdSidTabScheduler.contains("Scheduler")?true:false;
+
+
+/* Validation error to check if DcmDslProtocolId is configured for all protocols */
+context DcmDslProtocolRow ERROR "DcmDslProtocolId is not configured.Please configured DcmDsl->DcmDslProtocol->DcmDslProtocolRow->DcmDslProtocolID for protocol "+this.shortName+"." :
+                      this.dcmDslProtocolID.contains("DCM_")?true:false;
+
+/* Validation error to check if DcmDslProtocolRxAddrType is configured for all DcmDslProtocolRx of all protocols */
+context DcmDslProtocolRx ERROR "Please configure DcmDslProtocolRxAddrType got protocol "+((DcmDslProtocolRow)this.parent.parent.parent).shortName+".":this.dcmDslProtocolRxAddrType.contains("DCM_")?true:false;
+
+/* Validation  to check if DcmOSTimerUse is configured  */
+context DcmGeneral ERROR"Please configure DcmGeneral->DcmOSTimerUse as CyclicCount/ProjectSpecific/AutosarSpecific.":this.dcmOSTimerUse.matches("ProjectSpecific")||this.dcmOSTimerUse.matches("AutosarSpecific")||this.dcmOSTimerUse.matches("CyclicCount")?true:false;
+
+/* Validation  to check if dcmRTEInterface is configured  */
+context DcmGeneral if this.dcmRTEsupport==true ERROR"Please configure DcmGeneral->dcmRTEInterface as RTE_AR_4_0_2/RTE_AR_4_0_2_HYBRID/RTE_AR_3_2_1/RTE_AR_3_1_4.":this.dcmRTEInterface.contains("RTE_")?true:false;
+
+/* Validation  to check if DcmConditionType is configured  */
+context DcmModeCondition ERROR"Please configure DcmModeCondition->DcmConditionType as DCM_EQUALS/DCM_EQUALS_NOT.":this.dcmConditionType.contains("DCM_")?true:false;
+
+/* Validation  to check if DcmModeDeclarationGroupOwner is configured  */
+context DcmModeCondition ERROR"Please configure DcmModeCondition->DcmModeDeclarationGroupOwner as BSWMD/SWCD.":
+                         this.dcmModeDeclarationGroupOwner.matches("BSWMD")||this.dcmModeDeclarationGroupOwner.matches("SWCD")?true:false;
+/* Warning for not configuring the same functions among different DIDs  */
+context DcmConfigSet  WARNING"INFO:DcmDspDataReadFnc/DcmDspDataReadDataLengthFnc/DcmDspDataConditionCheckReadFnc/DcmDspDataWriteFnc/DcmDspDidRangeIsDidAvailableFnc/DcmDspDidRangeReadDidFnc/DidRangeReadDataLengthFnc/dcmDspDidRangeWriteDidFnc/DcmDspDataFreezeCurrentStateFnc/DcmDspDataResetToDefaultFnc/dcmDspDataReturnControlToEcuFnc/dcmDspDataShortTermAdjustmentFnc should not be shared between DIDs"     : this.dcmDsp.dcmDspDid!=null && this.dcmDsp.dcmDspDid.size>0?false:true;
+
+/*Validation to  check whether N_Cs timer configured in CanTp, is greater than the Paged Buffer timeout configured in DCM*/
+context DcmConfigSet if (this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslProtocolID.contains("ON_CAN")) && (((Autosar)this.eRootContainer).ecu.getChildByName("cantp") != null) && (((Autosar)eRootContainer).canTp != null) && (((Autosar)eRootContainer).canTp.canTpConfig != null) && (((Autosar)eRootContainer).canTp.canTpConfig.canTpChannel!= null) && (((Autosar)eRootContainer).canTp.canTpConfig.canTpChannel.canTpTxNSdu != null && this.dcmPageBufferCfg.dcmPagedBufferTimeout != null) WARNING
+"N_Cs timer configured in CanTp, is greater than the Paged Buffer timeout configured in DCM":this.dcmPageBufferCfg.dcmPagedBufferTimeout < ((Autosar)eRootContainer).canTp.canTpConfig.canTpChannel.canTpTxNSdu.sortBy(e|e.canTpNcs).last().canTpNcs ? false:true;
+
+/*Validation to  check whether N_Cs timer configured in FrTp, is greater than the Paged Buffer timeout configured in DCM*/
+context DcmConfigSet if (this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslProtocolID.toString().contains("ON_FLEXRAY")) && (((Autosar)this.eRootContainer).ecu.getChildByName("frtp") != null) && (((Autosar)eRootContainer).frTp != null) && (((Autosar)eRootContainer).frTp.frTpMultipleConfig != null) && (!((Autosar)eRootContainer).frTp.frTpMultipleConfig.frTpConnectionControl.isEmpty) && (this.dcmPageBufferCfg.dcmPagedBufferTimeout != null) WARNING
+"N_Cs timer configured in FrTp, is greater than the Paged Buffer timeout configured in DCM":this.dcmPageBufferCfg.dcmPagedBufferTimeout < ((Autosar)eRootContainer).frTp.frTpMultipleConfig.frTpConnectionControl.sortBy(e|e.frTpTimeCs).last().frTpTimeCs ? false:true;
+
+/* Validation to check if shortNames of DcmDslResponseOnEvent is unique */
+context DcmDsl if this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.select(e|e.dcmDslResponseOnEvent!=null).size>1 ERROR"The shortNames of container DcmDslResponseOnEvent should be unique.": this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.select(e|e.dcmDslResponseOnEvent!=null).dcmDslResponseOnEvent.shortName.toSet().toList().size== this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.select(e|e.dcmDslResponseOnEvent!=null).dcmDslResponseOnEvent.shortName.toList().size?true:false;
+
+/* Validation to check if shortNames of DcmDslPeriodicConnection is unique for RDPI Type 2 protocol */
+context DcmDsl if (this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType !=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null && (!e.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.isEmpty) && e.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.dcmDslPeriodicTxPduRef!=null).size>1) ERROR"The shortNames of container DcmDslPeriodicConnection should be unique.":
+this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType !=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null && (!e.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.isEmpty)).dcmDslPeriodicTransmission.dcmDslPeriodicConnection.shortName.toSet().toList().size==this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType !=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null && (!e.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.isEmpty)).dcmDslPeriodicTransmission.dcmDslPeriodicConnection.shortName.toList().size?true:false
+;
+/* Validation error if medium of normal protocol and the refferred medium in periodic response protocol is different */
+context DcmDslProtocolRow if (this.dcmDslProtocolID!="DCM_PERIODIC_ON_CAN"&&this.dcmDslProtocolID!="DCM_PERIODIC_ON_FLEXRAY"&&this.dcmDslProtocolID.contains("FLEXRAY")&&this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null&&e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef!=null).size>0) ERROR "Validation error since normal protocol is over CAN and the RDPI protocol is over FLEXRAY":
+(this.dcmDslConnection.exists(e|e.dcmDslMainConnection !=null &&
+ e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef!=null &&
+  e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.dcmDslPeriodicConnection.
+  exists(e|e.parent.parent.parent.dcmDslProtocolID.contains("CAN"))))?false:true
+;
+
+/*Validation error if medium of normal protocol and the refferred medium in periodic response protocol is different */
+context DcmDslProtocolRow if (this.dcmDslProtocolID!="DCM_PERIODIC_ON_CAN"&&this.dcmDslProtocolID!="DCM_PERIODIC_ON_FLEXRAY"&&this.dcmDslProtocolID.contains("CAN")&&this.dcmDslConnection.select(e|e.dcmDslMainConnection!=null&&e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef!=null).size>0) ERROR "Validation error since normal protocol is over FLEXRAY and the RDPI protocol is over CAN":
+(this.dcmDslConnection.exists(e|e.dcmDslMainConnection !=null &&
+e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef!=null &&
+e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.dcmDslPeriodicConnection.
+exists(e|e.parent.parent.parent.dcmDslProtocolID.contains("FLEXRAY"))))?false:true
+;
+/* Validation to check if TYPE1 is configured over flexray for RDPI */
+context DcmDslProtocolRow if (this.dcmDslProtocolIsParallelExecutab && this.dcmDslProtocolID=="DCM_PERIODIC_ON_FLEXRAY") ERROR"RDPI Type1 over flexray is not supported, please configure RDPI Type2 or use RDPI Type1 over CAN protocol":
+(this.dcmDslProtocolTransType !=null && this.dcmDslProtocolTransType.matches("TYPE1"))?false:true
+;
+/*Validation to check whether the DcmDsdSidTabFunc and DcmDsdSidTabSidInitFunction shares the same function name*/
+context DcmDsd if (!this.dcmDsdServiceTable.isEmpty && !this.dcmDsdServiceTable.dcmDsdService.isEmpty) ERROR "User function is shared between DcmDsdSidTabFunc and DcmDsdSidTabSidInitFunction. " +
+this.dcmDsdServiceTable.dcmDsdService.GetServiceHandler().toSet().intersect(this.dcmDsdServiceTable.dcmDsdService.getInitFunctionPtr().toSet()):
+this.dcmDsdServiceTable.dcmDsdService.GetServiceHandler().toSet().intersect(this.dcmDsdServiceTable.dcmDsdService.getInitFunctionPtr().toSet()).size >0?false:true;
+
+/* Validation to check whether user functions are shared among  different operations of RDBI and Seca service */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0  && (!this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty) && this.dcmDspSecurity!= null && !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && (!this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty)) ERROR "User functions are shared  among  ConditionCheckRead,dcmDspDataReadDataLengthFnc,dcmDspDataReadFnc  operations of RDBI and Getseed,Compare key operations of Security access  service"+
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())))))+"." :
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())).toList()))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of WDBI and Seca service */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty && this.dcmDspSecurity!= null &&  !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && (!this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty)) ERROR "User functions are shared  among  operations of WDBI and Getseed,Compare key operations of Seca service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())))).toList()+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of IOCBI and Seca service */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  &&   (!this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty || !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty ) && this.dcmDspSecurity!= null &&  !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && (!this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty)) ERROR "User functions are shared  among  operations of IOCBI and Getseed,Compare key operations of Security access " +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())))).toList()+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+
+/* Validation to check whether user functions are shared among  different operations of DidRange and Seca service */
+context DcmDsp if ( !this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0  && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty  || !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty )&& this.dcmDspSecurity!= null &&  !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && (!this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty)) ERROR "User functions are shared  among  operations of DIDrange and Getseed,Compare key operations of Security access service" +
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList()))))).toList()+".":
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList()))))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of RDBI and RC service */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0  && ( !this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty ) && ( !this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty )) ERROR "User functions are shared  among  operations of RDBI and operations of Routine Control service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList()))).toList())+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of WDBI and RC service */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0  && !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && (!this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty ) && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty ) ERROR "User functions are shared  among  operations of RC  and  WDBI" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList()+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of IOCBI and RC service */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0  && !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0  && (!this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty )&& (!this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty || !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty )) ERROR "User functions are shared  among  operations of IOCBI and Routine Coutrol service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList()+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of DidRange and RC service */
+context DcmDsp if ( !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0  && (!this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty) &&  !this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0  && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty  || !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty) ) ERROR "User functions are shared  among  operations of DIDRange and  operations of Routine control service" +
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList()+".":
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of SECA and RC service */
+context DcmDsp if ( this.dcmDspSecurity!= null &&  !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && (!this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty ) && !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && (!this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty) ) ERROR "User functions are shared  among  operations of Routine controls services and  security access service" +
+((this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList()+".":
+((this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+ /* FC_VariationPoint_START */
+/* Validation to check whether user functions are shared among  different operations of RDBI and OBD service */
+context DcmDsp if ( !this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null&& !this.dcmDspPid.isEmpty && !this.dcmDspData.isEmpty && this.dcmDspData.size > 0 &&  (!this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty) ) ERROR "User functions are shared  among  operations of RDBI and operations of OBD service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList())+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of WDBI and OBD service */
+context DcmDsp if ( !this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null && !this.dcmDspPid.isEmpty &&   !this.dcmDspRequestControl.isEmpty   && !this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty) ERROR "User functions are shared  among  operations of WDBI and operations of OBD service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList())+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of IOCBI and OBD service */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0  && !this.dcmDspVehInfo.isEmpty  && this.dcmDspTestResultByObdmid!=null && !this.dcmDspPid.isEmpty &&  !this.dcmDspRequestControl.isEmpty  && (!this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty || !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty )) ERROR "User functions are shared  among  operations of IOCBI service and OBD service" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList())+".":
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+
+/* Validation to check whether user functions are shared among  different operations of DidRange and OBD service */
+context DcmDsp if (  !this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null && !this.dcmDspPid.isEmpty &&   !this.dcmDspRequestControl.isEmpty  &&  !this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0  && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty  || !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty )) ERROR "User functions are shared  among  operations of DIDRange and OBD service" +
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList())+"." :
+((this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+
+/* Validation to check whether user functions are shared among  different operations of SECA and OBD service */
+context DcmDsp if (!this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null && !this.dcmDspPid.isEmpty &&   !this.dcmDspRequestControl.isEmpty && this.dcmDspSecurity!= null &&  !this.dcmDspSecurity.dcmDspSecurityRow.isEmpty && this.dcmDspSecurity.dcmDspSecurityRow.size >0 && ( !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty || !this.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty) ) ERROR "User functions are shared  among  operations of OBD services and  Security access services." +
+((this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList())+".":
+((this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList()).addAll(
+(this.dcmDspSecurity.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList())).intersect(
+(this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of OBD  and RC service */
+context DcmDsp if ( !this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null && !this.dcmDspPid.isEmpty &&   !this.dcmDspRequestControl.isEmpty  && !this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && (!this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty || !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty )) ERROR "User functions are shared  among  operations of OBD  services and  Security access services." +
+((this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList()+".":
+((this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList()).addAll(
+(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList())).addAll(
+(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList())).intersect(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().toList()).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().toList())).addAll(
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+ /* FC_VariationPoint_END */
+
+ /* DcmDspSecurity container should be configured if SECA service (0x27) is configured */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 44) && (GetServiceHandler().contains("Dcm_DcmDDDI")))
+ERROR "DcmDspDidBuffer under DcmDspDidGeneral cannot be configured as DCM_STACK_BUFFER if Dcm_DcmDDDI service is configured" :
+((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidGeneral == null) ||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidGeneral != null && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidGeneral.dcmDspDidBuffer.compareTo("DCM_STACK_BUFFER") == 0))? false :true;
+
+/* Validation to check if protocols over KLINE medium has protocol of size not greater than 255 bytes for  Rx/Tx buffer configured */
+context DcmDslProtocolRow if((this.dcmDslProtocolID == "DCM_KWP_ON_KLINE")||(this.dcmDslProtocolID == "DCM_CARB_ON_KLINE")
+ /* FC_VariationPoint_START */
+||(this.dcmDslProtocolID == "DCM_OBD_ON_KLINE")
+ /* FC_VariationPoint_END */
+) ERROR "Rx and Tx buffer configured for the protocol "+this.dcmDslProtocolID+" should not be greater than 255 bytes" : ((this.dcmDslProtocolRxBufferID.dcmDslBufferSize >255) || (this.dcmDslProtocolTxBufferID.dcmDslBufferSize >255)) ? false : true;
+
+/* Services supporting paged buffer shall not be supported on protocols over KLINE medium. Dsp RDTC service and RDBI service shall hence not be supported in the service tables of the protocols */
+context DcmDslProtocolRow if((this.dcmDslProtocolID == "DCM_KWP_ON_KLINE")||(this.dcmDslProtocolID == "DCM_CARB_ON_KLINE")
+ /* FC_VariationPoint_START */
+||(this.dcmDslProtocolID == "DCM_OBD_ON_KLINE")
+ /* FC_VariationPoint_END */
+ ) ERROR "Dsp RDTC and RDBI service which supports paged buffer shall not be allowed to be configured in the service tables of the protocol " +this.dcmDslProtocolID.toString()
+  : this.dcmDslProtocolSIDTable.dcmDsdService.select(e|((e.dcmDsdSidTabServiceId==34 && e.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier"))||(e.dcmDsdSidTabServiceId==25 && e.GetServiceHandler().contains("Dcm_DcmReadDTCInformation")))).size>0?false:true;
+
+/*Validation warning if Dcm has a protocol on IP and if paged buffer is enabled to check if the TX response Buffer length which is associated with that IP specific protocol is good enough to hold the maximum
+expected response length that can come up TCP/IP.*/
+context DcmDslProtocol WARNING "INFO:Check if DcmTxBuffer configured for Diagnostics over IP or CANFD is  good enough to hold the maximum expected response length that can come up from TCP/IP  or CANTP in case paged buffer is enabled":((DcmConfigSet)this.parent.parent).dcmPageBufferCfg.dcmPagedBufferEnabled==true && (this.dcmDslProtocolRow.exists(e|((e.dcmDslProtocolID=="DCM_UDS_ON_IP") || (e.dcmDslProtocolID=="DCM_OBD_ON_IP") || (e.dcmDslProtocolID=="DCM_PERIODICTRANS_ON_IP") || (e.dcmDslProtocolID=="DCM_ROE_ON_IP"))||
+((( (((Autosar)this.eRootContainer).ecu.getChildByName("cantp") != null) && (((Autosar)eRootContainer).canTp != null) && (((Autosar)eRootContainer).canTp.canTpConfig != null) && ((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport!=null)&&((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==true)))))&&((e.dcmDslProtocolID=="DCM_UDS_ON_CAN") || (e.dcmDslProtocolID=="DCM_OBD_ON_CAN") || (e.dcmDslProtocolID=="DCM_KWP_ON_CAN") || (e.dcmDslProtocolID=="DCM_ACEA_ON_CAN")))))?false:true
+;
+
+/* Validation error to check if buffer greater than 4095 bytes is configured over CAN when CANFD payload is not supported with paged buffer enabled/disabled*/
+context DcmDslProtocolRow if ((this.dcmDslProtocolID=="DCM_UDS_ON_CAN")||
+ /* FC_VariationPoint_START */
+(this.dcmDslProtocolID=="DCM_OBD_ON_CAN")||
+ /* FC_VariationPoint_END */
+(this.dcmDslProtocolID=="DCM_KWP_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ACEA_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ROE_ON_CAN")||(this.dcmDslProtocolID=="DCM_PERIODIC_ON_CAN")) ERROR "The Rx/Tx buffer configured for protocols over CAN should not exceed 4095 bytes in case CanTp->CanTpConfigSet->CanTpGeneral->CanTpFlexibleDataRateSupport parameter is disabled or left unconfigured. Please check the buffer size for the protocol Row "+this.shortName :
+( (((Autosar)this.eRootContainer).ecu.getChildByName("cantp") != null) && (((Autosar)eRootContainer).canTp != null) && (((Autosar)eRootContainer).canTp.canTpConfig != null) && ((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==null)||((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport!=null)&&(((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==false)))&& ((this.dcmDslProtocolRxBufferID!=null && this.dcmDslProtocolRxBufferID.dcmDslBufferSize>4095) ||   (this.dcmDslProtocolTxBufferID!=null && this.dcmDslProtocolTxBufferID.dcmDslBufferSize>4095)))?false:true
+;
+
+/* Validation error to check if the parameter DcmDslProtocolMaximumResponseSize is greater than or equal to the configured Tx Buffer */
+context DcmDslProtocolRow if this.dcmDslProtocolIsParallelExecutab==false &&  ((DcmConfigSet)this.parent.parent.parent).dcmPageBufferCfg.dcmPagedBufferEnabled==true
+ERROR"DcmDslProtocolMaximumResponseSize should be configured with value equal to or greater than the Tx buffer size configured for the protocol. Please check the value configured for the paraneter for the Protocol Row "+this.shortName+"." :
+this.dcmDslProtocolMaximumResponseSize < dcmDslProtocolTxBufferID.dcmDslBufferSize ? false:true
+;
+
+/*Validation warning if OBD on CAN protocol priority is configured less than the priority of other non-OBD protocol*/
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_OBD_ON_CAN")) WARNING "INFO: OBD on CAN protocol is configured to be less than the priority of other non-OBD protocol, as per ISO it is necessary OBD protocol will have the highest priority." :
+((this.parent.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_OBD")).dcmDslProtocolPriority.select(e|e < this.dcmDslProtocolPriority).size>0)) ? false:true
+;
+
+/*Validation warning if OBD on FLEXRAY protocol priority is configured less than the priority of other non-OBD protocol*/
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_OBD_ON_FLEXRAY")) WARNING "INFO: OBD on FLEXRAY protocol is configured to be less than the priority of other non-OBD protocol, as per ISO it is necessary OBD protocol will have the highest priority." :
+((this.parent.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_OBD")).dcmDslProtocolPriority.select(e|e < this.dcmDslProtocolPriority).size>0)) ? false:true
+;
+
+/*Validation warning if OBD on IP protocol priority is configured less than the priority of other non-OBD protocol*/
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_OBD_ON_IP")) WARNING "INFO: OBD on IP protocol is configured to be less than the priority of other non-OBD protocol, as per ISO it is necessary OBD protocol will have the highest priority." :
+((this.parent.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_OBD")).dcmDslProtocolPriority.select(e|e < this.dcmDslProtocolPriority).size>0)) ? false:true
+;
+
+/*Validation warning if OBD on KLINE protocol priority is configured less than the priority of other non-OBD protocol*/
+context DcmDslProtocolRow if(this.dcmDslProtocolID.contains("DCM_OBD_ON_KLINE")) WARNING "INFO: OBD on KLINE protocol is configured to be less than the priority of other non-OBD protocol, as per ISO it is necessary OBD protocol will have the highest priority." :
+((this.parent.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_OBD")).dcmDslProtocolPriority.select(e|e < this.dcmDslProtocolPriority).size>0)) ? false:true
+;
+
+/* Validation to check if Dsp specific TransferData  and Dsp specific  RequestTransferExit is always configured if Dsp specific RequestUpload is configured */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53)
+ ERROR "Dsp supported services Dcm_DcmTrasferData (0x36) and Dcm_DcmRequestTransferExit (0x37) should always be configured if Dsp specific Dcm_DcmRequestUpload (0x35) service is configured" :
+((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmTransferData") && e.dcmDsdSidTabServiceId==54) && ((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55) ? true:false
+;
+
+/* Validation to check if Dsp specific RequestUpload  and Dsp specific  RequestTransferExit is always configured if Dsp specific TransferData is configured */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmTransferData")) && this.dcmDsdSidTabServiceId==54)
+ ERROR "Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmRequestTransferExit (0x37) should always be configured if Dsp specific Dcm_DcmTransferData (0x35) service is configured" :
+ ((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestUpload") && e.dcmDsdSidTabServiceId==53) && ((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55) ? true:false
+;
+
+/* Validation to check if Dsp specific RequestUpload  and Dsp specific TransferData   is always configured if Dsp specific RequestTransferExit is configured */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmRequestTransferExit")) && this.dcmDsdSidTabServiceId==55)
+ ERROR "Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmTransferData (0x36) should always be configured if Dsp specific Dcm_DcmRequestTransferExit (0x37) service is configured" :
+ ((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestUpload") && e.dcmDsdSidTabServiceId==53) && ((DcmDsdServiceTable)this.parent).dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmTransferData") && e.dcmDsdSidTabServiceId==54) ? true:false
+;
+
+/* Validation to check if the sessions configured for Dsp specific RequestUpload  and Dsp specific TransferData  are the same */
+context DcmDsdService if (((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53) && this.parent.dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmTransferData") && e.dcmDsdSidTabServiceId==54))
+ERROR "Session configuration for service Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmTransferData (0x36) should be the same ":
+DcmCheckSessionPassed(this.parent.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmTransferData") && e.dcmDsdSidTabServiceId==54).toList(),this)?true :false
+;
+
+/* Validation to check if the sessions configured for Dsp specific RequestUpload  and Dsp specific TransferData  are the same */
+context DcmDsdService if (((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53) && this.parent.dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55))
+ERROR "Session configuration for service Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmRequestTransferExit (0x37) should be the same ":
+DcmCheckSessionPassed(this.parent.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55).toList(),this)?true :false
+;
+
+/* Validation to check if the security levels  configured for Dsp specific RequestUpload  and Dsp specific TransferData  are the same */
+context DcmDsdService if (((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53) && this.parent.dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmTransferData") && e.dcmDsdSidTabServiceId==54))
+ERROR "Security level  for service Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmTransferData (0x36) should be the same ":
+DcmCheckSecurityPassed(this.parent.dcmDsdService.select(e|e.GetServiceHandler()=="Dcm_DcmTransferData" && e.dcmDsdSidTabServiceId==54).toList(),this)?true :false
+;
+
+/* Validation to check if the security levels  configured for Dsp specific RequestUpload  and Dsp specific TransferData  are the same */
+context DcmDsdService if (((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53) && this.parent.dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55))
+ERROR "Security level configuration for service Dsp supported services Dcm_DcmRequestUpload (0x35) and Dcm_DcmRequestTransferExit (0x37) should be the same ":DcmCheckSecurityPassed(this.parent.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmRequestTransferExit") && e.dcmDsdSidTabServiceId==55).toList(),this)?true :false
+;
+
+/* Validation to check if Dsp specific RequestUpload and Dsp specific TransferData  are configured in default session */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmRequestUpload")) && this.dcmDsdSidTabServiceId==53)
+WARNING "Service Dcm_DcmRequestUpload(0x35) is not recommended to be configured in Default session ":(((this.dcmDsdSidTabSessionLevelRef.size>0) && (this.dcmDsdSidTabSessionLevelRef.exists(e|e.dcmDspSessionLevel==1))) ||(this.dcmDsdSidTabSessionLevelRef.isEmpty))?false:true
+;
+
+/* Validation to check if Dsp specific TransferData and Dsp specific TransferData  are configured in default session */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmTransferData")) && this.dcmDsdSidTabServiceId==54)
+WARNING "Service Dcm_DcmTransferData(0x36) is not recommended to be configured in Default session ":(((this.dcmDsdSidTabSessionLevelRef.size>0) && (this.dcmDsdSidTabSessionLevelRef.exists(e|e.dcmDspSessionLevel==1))) ||(this.dcmDsdSidTabSessionLevelRef.isEmpty))?false:true
+;
+
+/* Validation to check if Dsp specific Dcm_DcmRequestTransferExit and Dsp specific TransferData  are configured in default session */
+context DcmDsdService if ((this.GetServiceHandler().contains("Dcm_DcmRequestTransferExit")) && this.dcmDsdSidTabServiceId==55)
+WARNING "Service Dcm_DcmRequestTransferExit(0x37) is not recommended to be configured in Default session ":(((this.dcmDsdSidTabSessionLevelRef.size>0) && (this.dcmDsdSidTabSessionLevelRef.exists(e|e.dcmDspSessionLevel==1))) ||(this.dcmDsdSidTabSessionLevelRef.isEmpty))?false:true
+;

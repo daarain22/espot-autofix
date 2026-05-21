@@ -1,0 +1,315 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+ *
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+**********************************************************************************************************************/
+ /* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmDspUds_Uds_GenUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:2$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import java::lang;
+import bsw::PduRModule;
+import bsw::DcmModule;
+
+import bsw::EcuCModule;
+
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValGen_Utils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+extension templates::emfUtils;
+extension templates::mathlib;
+
+/* a list to hold an array of integers */
+List[Long] getIndexList() :
+let list = {1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768,65536,
+131072,262144,524288,1048576,2097152,4194304,8388608,
+16777216,33554432,67108864,134217728,268435456,536870912,1073741824,2147483648}:
+list
+;
+
+/* utility to add two digits */
+Integer addTwoNos(Integer numOne, Integer numTwo):
+/* let numthre = 1; */
+numTwo >= 0 ? numOne.toString().asInteger()+getIndexList().get(numTwo) : numOne.toString().asInteger()
+/*numOne.toString().asInteger()+ powerOf(2,numTwo)*/
+;
+
+
+Integer addAgain(Integer num1, Integer num2):
+num1.toString().asInteger()+num2.toString().asInteger()
+;
+
+
+/********************************************************/
+/* RDBI/WDBI/DDDI/IOCBI related                         */
+/********************************************************/
+
+Boolean isIOCBIEnabled(Dcm this):
+    (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmInputOutputControlByIdentifier")).size > 0)
+;
+
+Boolean doesIOCBIDidControlExist(DcmDsp this):
+    this.dcmDspDid.select(e|(e.dcmDspDidInfoRef.dcmDspDidAccess != null)&&(e.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null)).size>0
+;
+
+Boolean isIOCBIDid(DcmDspDid this):
+       ((((dcmDspDidInfoRef != null)
+    && (dcmDspDidInfoRef.dcmDspDidAccess != null))
+    && (dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null)))
+;
+/* IOCBI Service End */
+
+
+String getDataCondChkReadFunc(DcmDspData this):
+    if(this.dcmDspDataUsePort.contains("CLIENT_SERVER")) then
+ 	"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+ 	    (void*)&Rte_Call_DataServices_"+this.shortName+"_ConditionCheckRead"
+ 	else
+ 	(((this.dcmDspDataUsePort.contains("SYNCH_FNC") || this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC") ) &&
+ 	 (this.dcmDspDataConditionCheckReadFnc != null )) ?
+ 	 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+ 	     (void*)&"+this.dcmDspDataConditionCheckReadFnc.toString():"NULL_PTR")
+;
+
+String getDataCondChkReadFuncAR32(DcmDspData this):
+    if(this.dcmDspDataUsePort.contains("CLIENT_SERVER")) then
+ 	"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+ 	    (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ConditionCheckRead"
+ 	else
+ 	(((this.dcmDspDataUsePort.contains("SYNCH_FNC") || this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) &&
+ 	 (this.dcmDspDataConditionCheckReadFnc != null)) ?
+ 	 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+ 	     (void*)&"+this.dcmDspDataConditionCheckReadFnc.toString():"NULL_PTR")
+;
+
+
+String getDataReadDataLenFunc(DcmDspData this):
+if this.dcmDspDataInfoRef.dcmDspDataFixedLength then "NULL_PTR"
+else
+
+ (if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+		(void*)&Rte_Call_DataServices_"+this.shortName+"_ReadDataLength"
+  else
+ (if(this.dcmDspDataReadDataLengthFnc == null ) then "NULL_PTR" else
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+		(void*)&"+this.dcmDspDataReadDataLengthFnc.toString()))
+;
+
+String getDataReadDataLenFuncAR32(DcmDspData this):
+if this.dcmDspDataInfoRef.dcmDspDataFixedLength then "NULL_PTR"
+else
+ if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+		(void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ReadDataLength"
+	 else
+ (if(this.dcmDspDataReadDataLengthFnc == null ) then "NULL_PTR" else
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+		(void*)&"+this.dcmDspDataReadDataLengthFnc.toString())
+;
+
+cached List[DcmDspDid] GetDidSorted(DcmDsp this):
+this.dcmDspDid.sortBy(e|e.dcmDspDidIdentifier)
+;
+cached List[DcmDspDid] GetDDDiSorted(DcmDsp this):
+this.dcmDspDid.select(e|e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined ).sortBy(e|e.dcmDspDidIdentifier)
+;
+
+
+cached Integer GetLargestDidSize(DcmDsp this):
+let DataSize = (this.dcmDspDid.sortBy(e|e.GetLargestDidSizeTotalSize()).last().GetLargestDidSizeTotalSize()):
+(RemainderOf(DataSize.toString(),"8".toString()) != 0) ? ((DataSize/8)+1) : (DataSize/8)
+;
+
+Integer GetLargestDidSizeTotalSize(DcmDspDid this):
+let DataSize = (this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos +
+			   this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize):
+DataSize
+;
+
+String GetDidExtendName(DcmDspDidInfo this):
+this.dcmDspDidDynamicallyDefined ? "dynamicalConfig_"+this.shortName : "Did_extendedConfig_"+this.shortName
+;
+
+String DidFixedLength(DcmDspDid this):
+this.dcmDspDidSignal.select(e|!e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength).size > 0 ? "FALSE" : "TRUE"
+;
+String DidDynamic(DcmDspDid this):
+this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined ? "TRUE":"FALSE"
+;
+Integer GetTotalSize(DcmDspDid this):
+let DataSize = (this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos +
+			   this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize):
+
+(RemainderOf(DataSize.toString(),"8".toString()) != 0) ? ((DataSize/8)+1) : DataSize/8
+;
+
+String GetDidSignalRef(DcmDspDid this):
+"DcmDspDid_"+this.dcmDspDidIdentifier.convertDecimalToHex().replaceAll("0x","")+"_SigConf"
+;
+
+String getDataSTAFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+             (void*)&Rte_Call_DataServices_"+this.shortName+"_ShortTermAdjustment"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC") || this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && this.dcmDspDataShortTermAdjustmentFnc!=null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+             (void*)&"+this.dcmDspDataShortTermAdjustmentFnc+""
+else "NULL_PTR"
+;
+
+String getDataSTAFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ShortTermAdjustment"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))&& this.dcmDspDataShortTermAdjustmentFnc !=null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataShortTermAdjustmentFnc+""
+else "NULL_PTR"
+;
+
+
+String getDataFCSFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DataServices_"+this.shortName+"_FreezeCurrentState"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))&& this.dcmDspDataFreezeCurrentStateFnc != null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataFreezeCurrentStateFnc+""
+else "NULL_PTR"
+;
+
+String getDataFCSFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_FreezeCurrentState"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))&& this.dcmDspDataFreezeCurrentStateFnc !=null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataFreezeCurrentStateFnc+""
+else "NULL_PTR"
+;
+
+String getDataRCEFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DataServices_"+this.shortName+"_ReturnControlToECU"
+else if (((this.dcmDspDataUsePort.contains("SYNCH_FNC"))||(this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))) && this.dcmDspDataReturnControlToEcuFnc != null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataReturnControlToEcuFnc+""
+else "NULL_PTR"
+;
+
+String getDataRCEFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ReturnControlToECU"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC") || this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && this.dcmDspDataReturnControlToEcuFnc != null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+             (void*)&"+this.dcmDspDataReturnControlToEcuFnc+""
+else "NULL_PTR"
+;
+
+
+String getDataRDFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DataServices_"+this.shortName+"_ResetToDefault"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC") || this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && this.dcmDspDataResetToDefaultFnc !=null) then
+                 "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataResetToDefaultFnc+""
+
+else "NULL_PTR"
+;
+
+String getDataRDFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER")  then
+                "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ResetToDefault"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && this.dcmDspDataResetToDefaultFnc !=null) then
+                    "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+            (void*)&"+this.dcmDspDataResetToDefaultFnc+""
+
+else "NULL_PTR"
+;
+
+String getDataReadDataFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+	   "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	        (void*)&Rte_Call_DataServices_"+this.shortName+"_ReadData"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))&& (this.dcmDspDataReadFnc!=null)) then
+	   "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	        (void*)&"+this.dcmDspDataReadFnc
+else if this.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") then
+        "/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+             (void*)&Dcm_ReadDidSignal_"+this.shortName+""
+else "NULL_PTR"
+;
+
+String getDataReadDataFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+	"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	(void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ReadData"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))&& ( this.dcmDspDataReadFnc != null)) then
+	"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	(void*)&"+this.dcmDspDataReadFnc
+else "NULL_PTR"
+;
+
+String getDataWriteDataFnc(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	    (void*)&Rte_Call_DataServices_"+this.shortName+"_WriteData"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && (this.dcmDspDataWriteFnc != null)) then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	    (void*)&"+this.dcmDspDataWriteFnc
+else if this.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	    (void*)&Dcm_WriteDidSignal_"+this.shortName+""
+else "NULL_PTR"
+;
+
+String getDataWriteDataFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	    (void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_WriteData"
+else if ((this.dcmDspDataUsePort.contains("SYNCH_FNC")||this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")) && ( this.dcmDspDataWriteFnc != null)) then
+"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	    (void*)&"+this.dcmDspDataWriteFnc
+else "NULL_PTR"
+;
+
+
+String getDataConditionChkWriteFncAR32(DcmDspData this):
+if this.dcmDspDataUsePort.contains("CLIENT_SERVER") then
+	"/* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+	(void*)&Rte_Call_DidServices_"+this.parent.dcmDspDid.select(e|e.dcmDspDidSignal.dcmDspDidDataRef.exists(e1|e1.shortName==this.shortName)).first().shortName+"_ConditionCheckWrite"
+else "NULL_PTR"
+;
+
+
+String IOCBI_element():"IOCBI_element";
+String IOCBI_numDID():"IOCBI_numDID";
+List[String] IOCBI_getEmptyList():
+let list = {} :
+list
+;
+
+
+/********************************************************/
+/* End of RDBI/WDBI/DDDI/IOCBI related extensions       */
+/********************************************************/
+

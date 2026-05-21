@@ -1,0 +1,296 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:EXT$
+* $Name______:Com_Validate_ValUtils$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.validator.com_r30
+ *    Package/Class Name                    :    templates.com_r30.common
+ *    Current Version                    :    1.0
+ *    Author(s)                           :    Jagadeesh. P (RBEI/EMT2)
+ *    Date Created                    :    8-March-2008
+ *
+ *    Description:    Contains the general Utilities used for Validating this module
+ *
+ *
+ *
+ *
+ */
+/* Define the workspace */
+import bsw;
+import bsw::ComModule;
+/* Include the following files */
+extension Com_ModelUtils;
+extension Com_ModelConstants;
+
+/* default Initial value */
+Integer Com_defaultForInitValue():
+-2147483649
+;
+/* Raising to power */
+Integer Com_powerOf(Integer base, Integer power):
+Com_powerOfRec(base, power, 1)
+;
+
+private cached Integer Com_powerOfRec(Integer base, Integer power, Integer result):
+power <= 0?    result : Com_powerOfRec(base, power - 1, base * result)
+;
+/* Modulus of a number */
+Integer Com_modulus(Integer value,Integer base):
+value - ((Integer)(value/base))*base
+;
+
+cached List[ComIPdu] Com_returnIPduList(ComConfig this):
+comIPdu
+;
+/* Checking if value is within specified range */
+Boolean checkForRange(Integer value, Integer initialSize, Integer finalSize):
+value > initialSize && value < finalSize
+;
+
+Boolean Com_checkForRangeIncluded(Integer value, Integer initialSize, Integer finalSize):
+value >= initialSize && value <= finalSize
+;
+
+cached Boolean Com_signalTypeTx(ComSignal this):
+Com_cachedTxIPdus((ComConfig)parent).Com_GetComIPduSignalRef().contains(this)
+;
+
+cached Boolean Com_signalTypeRx(ComSignal this):
+Com_cachedRxIPdus((ComConfig)parent).Com_GetComIPduSignalRef().contains(this)
+;
+
+cached Boolean Com_signalGroupTypeTx(ComSignalGroup this):
+Com_cachedTxIPdus((ComConfig)parent).Com_GetComIPduSignalGroupRef().contains(this)
+;
+
+cached Boolean Com_signalGroupTypeRx(ComSignalGroup this):
+Com_cachedRxIPdus((ComConfig)parent).Com_GetComIPduSignalGroupRef().contains(this)
+;
+
+cached Boolean signalTypeUInt8N(ComSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_N())
+;
+
+cached Boolean Com_endianessTypeOpaque(ComSignal this):
+comSignalEndianness.toString()==(Com_MODEL_OPAQUE())
+;
+
+Boolean checkForIPduSize(ComSignal this):
+let config = (((ComConfig)parent)) :
+config.Com_returnIPduList().Com_GetComIPduSignalRef().contains(this)
+;
+
+cached ComIPdu Com_getIPduForThisGroupSignal(ComGroupSignal this):
+let signalGroup = ((ComSignalGroup)parent):
+let ipdus = this.parent.parent.Com_getComIPdu()  :
+let ipdu = ipdus.select(e|e.Com_GetComIPduSignalGroupRef().contains(signalGroup)):
+ipdu != null ? ipdu.first() : null
+;
+
+cached Boolean Com_groupTypeRx(ComGroupSignal this):
+let signalGroup = Com_fetchComSignalGroup():
+Com_cachedRxIPdus(((ComConfig)signalGroup.parent)).comIPduSignalGroupRef.contains(signalGroup)
+;
+
+cached Boolean groupTypeTx(ComGroupSignal this):
+let signalGroup = Com_fetchComSignalGroup():
+Com_cachedTxIPdus(((ComConfig)signalGroup.parent)).Com_GetComIPduSignalGroupRef().contains(signalGroup)
+;
+
+cached Boolean Com_groupSignalTypeUInt8N(ComGroupSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_N())
+;
+
+cached Boolean Com_endianessTypeOpaque(ComGroupSignal this):
+comSignalEndianness.toString()==(Com_MODEL_OPAQUE())
+;
+
+/* Methods on uniqueness of notification of various callbacks */
+cached List[ComIPdu] Com_ipdusConfiguredWithCallOuts(ComConfig this):
+comIPdu != null ? comIPdu.select(e|Com_checkForNullOrEmpty(e.comIPduCallout)):{}
+;
+
+cached List[ComIPdu] Com_ipdusConfiguredWithIPduErrorNotification(ComConfig this):
+Com_cachedTxIPdus().select(e|Com_checkForNullOrEmpty(e.comIPduErrorNotification))
+;
+
+private cached List[ComSignal] Com_signalsConfiguredWithNotification(ComConfig this):
+Com_getComSignal().select(e|Com_checkForNullOrEmpty(e.comNotification))
+;
+
+private cached List[ComSignal] Com_signalsConfiguredWithErrorNotification(ComConfig this):
+Com_getComSignal().select(e|e.Com_isSendSignal() && Com_checkForNullOrEmpty(e.comErrorNotification))
+;
+
+cached List[ComSignal] Com_signalsConfiguredWithRxDataInvalidNotification(ComConfig this):
+Com_getComSignal().select(e|e.Com_isReceiveSignal() && Com_checkForNullOrEmpty(e.comInvalidNotification))
+;
+
+private cached List[ComSignal] Com_signalsConfiguredWithTimeOutNotification(ComConfig this):
+Com_getComSignal().select(e|Com_checkForNullOrEmpty(e.comTimeoutNotification))
+;
+
+private cached List[ComSignalGroup] Com_signalGroupConfiguredWithNotification(ComConfig this):
+Com_getComSignalGroup().select(e|Com_checkForNullOrEmpty(e.comNotification))
+;
+
+private cached List[ComSignalGroup] Com_signalGroupConfiguredWithErrorNotification(ComConfig this):
+Com_getComSignalGroup().select(e|e.Com_isSendSignal_SigGrp() && Com_checkForNullOrEmpty(e.comErrorNotification))
+;
+
+private cached List[ComSignalGroup] Com_signalGroupConfiguredWithRxDataInvalidNotification(ComConfig this):
+Com_getComSignalGroup().select(e|e.Com_isReceiveSignal_SigGrp() && Com_checkForNullOrEmpty(e.comInvalidNotification))
+;
+
+cached List[ComSignalGroup] Com_signalGroupConfiguredWithTimeOutNotification(ComConfig this):
+Com_getComSignalGroup().select(e|Com_checkForNullOrEmpty(e.comTimeoutNotification))
+;
+/* FC_VariationPoint_START */
+/*
+Boolean checkWhetherRxErrorNotificationNComCallOutAreUnique(ComConfig this):
+let list = {}:
+ipdusConfiguredWithCallOuts().
+    forAll(e|Com_enterListIfNotPresent(e.comIPduCallout, list)) ->
+Com_cachedRxIPdus().select(e|e.comIPduErrorNotification.Com_checkForNullOrEmpty()).
+    forAll(e|Com_enterListIfNotPresent(e.comIPduErrorNotification, list))
+;
+*//*
+Boolean checkForNotificationUniquenessAcrossModule(ComConfig this):
+let list = {}:
+//comSignal.select(e|e.comNotification.Com_checkForNullOrEmpty()).
+signalsConfiguredWithNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comNotification, list)) &&
+//comSignalGroup.select(e|e.comNotification.Com_checkForNullOrEmpty()).
+signalGroupConfiguredWithNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comNotification, list))
+;*/
+/*
+Boolean checkForErrorNotificationUniquenessAcrossModule(ComConfig this):
+let list = {}:
+Com_ipdusConfiguredWithIPduErrorNotification()
+    .forAll(e|Com_enterListIfNotPresent(e.comIPduErrorNotification, list)) &&
+signalsConfiguredWithErrorNotification()
+    .forAll(e|Com_enterListIfNotPresent(e.comErrorNotification, list)) &&
+signalGroupConfiguredWithErrorNotification()
+    .forAll(e|Com_enterListIfNotPresent(e.comErrorNotification, list))
+;
+*/
+// comInvalidNotification uniqueness across module
+/*
+Boolean checkForInvalidNotificationsUniquenessAcrossModule(ComConfig this):
+let list = {}:
+Com_signalsConfiguredWithRxDataInvalidNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comInvalidNotification, list)) &&
+signalGroupConfiguredWithRxDataInvalidNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comInvalidNotification, list)) &&
+;*/
+
+// timeoutnotification uniqueness across module
+/*
+Boolean checkForTimeOutNotificationsUniquenessAcrossModule(ComConfig this):
+let list = {}:
+signalsConfiguredWithTimeOutNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comTimeoutNotification, list)) &&
+signalGroupConfiguredWithTimeOutNotification().
+    forAll(e|Com_enterListIfNotPresent(e.comTimeoutNotification, list))
+;*/
+/* FC_VariationPoint_END */
+
+Boolean Com_checkComSignalShortNameUniqueness(List[ComSignal] listComSignal):
+let list = {}:
+listComSignal.size > 0?
+listComSignal.forAll(e|Com_enterListIfNotPresent(e.shortName,list)) : true
+;
+
+Boolean Com_checkComSignalGroupShortNameUniqueness(List[ComSignalGroup] listComSignalGroup):
+let list = {}:
+listComSignalGroup.size > 0?
+listComSignalGroup.forAll(e|Com_enterListIfNotPresent(e.shortName,list)) : true
+;
+
+cached List[ComIPdu] Com_rxIPdusConfiguredWithErrorNotification(ComConfig this):
+Com_cachedRxIPdus().select(e|Com_checkForNullOrEmpty(e.comIPduErrorNotification))
+;
+
+Boolean Com_checkWhetherRxPduErrorNotiIsUniqueAcrossModule(ComConfig this):
+let list = Com_rxIPdusConfiguredWithErrorNotification():
+let uniqueList = Com_allNotificationListUnique():
+list.forAll(e|e.comIPduErrorNotification.Com_enterListIfNotPresent(uniqueList))
+;
+
+private List[String] Com_allNotificationListUnique(ComConfig this):
+let list = {}:
+list.addAll(Com_signalGroupConfiguredWithErrorNotification().comErrorNotification)->
+list.addAll(Com_signalGroupConfiguredWithNotification().comNotification)->
+list.addAll(Com_signalGroupConfiguredWithTimeOutNotification().comTimeoutNotification)->
+list.addAll(Com_signalGroupConfiguredWithRxDataInvalidNotification().comInvalidNotification)->
+list.addAll(Com_signalsConfiguredWithErrorNotification().comErrorNotification)->
+list.addAll(Com_signalsConfiguredWithNotification().comNotification)->
+list.addAll(Com_signalsConfiguredWithRxDataInvalidNotification().comInvalidNotification)->
+list.addAll(Com_signalsConfiguredWithTimeOutNotification().comTimeoutNotification)->
+list.addAll(Com_ipdusConfiguredWithCallOuts().comIPduCallout)->
+list.addAll(Com_ipdusConfiguredWithIPduErrorNotification().comIPduErrorNotification)->
+list
+;
+
+Boolean Com_enterListIfNotPresent(String string, List[String] list):
+!list.contains(string) ? (list.add(string) -> true) : false
+;
+
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

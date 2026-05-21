@@ -1,0 +1,1031 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanIf$
+* $Class_____:EXT$
+* $Name______:CanIf_GenUtils$
+* $Variant___:AR40.18.0.2$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ /**
+ * <copyright>
+ *
+ *Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.canif.codegen
+ *    Package/Class Name                    :    templates/canif/common/canif_utils.ext
+ *    Current Version                    :    1.3
+ *    Author(s)                           :    Ananda Babu, nir4kor (RBIN/EMT2)
+ *    Date Created                    :    1-june-2007
+ *
+  *    Description: This is the extend file which contains all the utility
+ *               methods specific for CAN Driver templates
+
+ *
+ */
+ /*MODEL IMPORTS*/
+
+ /* Import Block to Define the module */
+import bsw;
+import bsw::CanIfModule;
+import bsw::CanModule;
+import bsw::EcuCModule;
+import bsw::PduRModule;
+import bsw::ComModule;
+import emf;
+/* End of Import Block */
+
+/* Extension Block to include the following files */
+extension templates::mathlib;
+extension templates::CanIf::common::CanIf_GenerateCodeFileConstants;
+extension templates::CanIf::common::CanIf_GenerateModelConstants;
+extension templates::CanIf::common::CanIf_GenerateModelUtils;
+extension templates::aspects::CanIf_AspectStubs;
+/* End of Extension Block */
+/* to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+
+/*This method returns the Software filter type, to be printed in canif_cfg.h file*/
+Integer CanIf_getValue( String filterType ) :
+  switch(filterType) {
+    case CanIf_BINARY(): CanIf_STR_ONE()
+    case CanIf_LINEAR(): CanIf_STR_TWO()
+    default : CanIf_STR_ZERO()
+    }
+;
+/*This method returns the CanId type, to be printed in canif_cfg.c file*/
+String CanIf_getCanIdtype( String string ) :
+  switch(string){
+  case CanIf_STANDARD(): CanIf_CAN_STD()
+  /* FC_VariationPoint_START */
+  case CanIf_STANDARD_FD(): CanIf_CAN_STD_FD()
+  /* FC_VariationPoint_END */
+  case CanIf_EXTENDED():  CanIf_CAN_EXT()
+  /* FC_VariationPoint_START */
+  case CanIf_EXTENDED_FD():  CanIf_CAN_EXT_FD()
+  /* FC_VariationPoint_END */
+  default :  CanIf_EMPTY_STRING()
+ }
+;
+ /*This method returns the Pdu type, to be printed in canif_cfg.c file*/
+String CanIf_getTxPdutype( String string ) :
+  switch(string){
+  case CanIf_STATIC(): CANIF_STATIC()
+  default : CANIF_STATIC()
+ }
+;
+ /*This method returns the UserType value to be printed in canif_cfg.c file*/
+ String CanIf_getUserType( String userType )  :
+  switch(userType){
+  case CanIf_PDUR_USER_TYPE(): CanIf_PDUR()
+  case CanIf_CANTP_USER_TYPE(): CanIf_CANTP()
+  case CanIf_CANNM_USER_TYPE(): CanIf_CANNM()
+  case CanIf_CDD_USER_TYPE(): CanIf_CDD()
+  case CanIf_XCP_USER_TYPE(): CanIf_XCP()
+  case CanIf_J1939TP_USER_TYPE(): CanIf_J1939TP()
+  case CanIf_J1939_USER_TYPE(): CanIf_J1939()
+  default : CanIf_USER()
+ }
+ ;
+ /*This method returns the Hrh type, to be printed in canif_cfg.c file*/
+ private String CanIf_getHrhType( String userType )  :
+  switch(userType){
+  case CanIf_FULL_CAN(): CanIf_CAN_FULL()
+  default : CanIf_CAN_BASIC()
+ }
+ ;
+
+/*This method returns the HRH specific configuration to be printed in canif_cfg.c file*/
+ String CanIf_getBasicHrhInfo(CanIfHrhCfg this) :
+  if((this.canIfHrhListCfg != null) && (this.canIfHrhListCfg.canIfHrhListCanId.size > 0) &&
+  (this.canIfHrhSoftwareFilter))
+  then (CanIf_getType("ListSwOn"))
+  else if((this.canIfHrhRangeCfg != null) && (this.canIfHrhRangeCfg.size > 0) && (this.canIfHrhSoftwareFilter) &&
+           ((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.exists(e1|e1.canIfHrhIdSymRef
+           .shortName == this.canIfHrhIdSymRef.shortName)).size == 1)
+  then (CanIf_getType("RangeSwOnSinTgt"))
+  else if((this.canIfHrhRangeCfg != null) && (this.canIfHrhRangeCfg.size > 0) && (this.canIfHrhSoftwareFilter) &&
+           ((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.exists(e1|e1.canIfHrhIdSymRef
+           .shortName == this.canIfHrhIdSymRef.shortName)).size > 1)
+  then (CanIf_getType("RangeSwOnMulTgt"))
+  else (CanIf_getType(""))
+ ;
+
+/* This method returns the information about the HRH to be printed in the HRH Config table in canif_cfg.c file*/
+private String CanIf_getType( String hrhInfo ) :
+  switch(hrhInfo){
+  case "ListSwOn": "CANIF_BASIC_LIST_SFON"
+  case "RangeSwOnSinTgt": "CANIF_BASIC_RANGE_SFON_SINTGT"
+  case "RangeSwOnMulTgt": "CANIF_BASIC_RANGE_SFON_MULTGT"
+  default :  CanIf_EMPTY_STRING()
+ }
+;
+ /*This method returns the readdata configuration to be printed in canif_cfg.c file*/
+String CanIf_getDataNotifInfo( CanIfHrhCfg this, List[CanIfRxPduCfg] RxPdu ) :
+  if( RxPdu.exists(e|e.canIfRxPduReadData) && RxPdu.exists(e|e.canIfRxPduReadNotifyStatus) &&
+  ((CanIf)this.parent.parent.parent).canIfPublicCfg.canIfPublicReadRxPduDataApi &&
+   ((CanIf)this.parent.parent.parent).canIfPublicCfg.canIfPublicReadRxPduNotifyStatusApi)
+  then (CanIf_getHrh("BothStatusData"))
+  else if(RxPdu.exists(e|e.canIfRxPduReadNotifyStatus) && ((CanIf)this.parent.parent.parent)
+  .canIfPublicCfg.canIfPublicReadRxPduNotifyStatusApi)
+  then (CanIf_getHrh("OnlyStatus"))
+  else if(RxPdu.exists(e|e.canIfRxPduReadData) && ((CanIf)this.parent.parent.parent)
+  .canIfPublicCfg.canIfPublicReadRxPduDataApi)
+  then (CanIf_getHrh("OnlyData"))
+  else (CanIf_getHrh("None"))
+;
+
+ /*This method returns the readdata and read notification status configuration to be printed in canif_cfg.c file*/
+private String CanIf_getHrh( String readInfo ) :
+  switch(readInfo){
+  case "BothStatusData": "CANIF_READ_NOTIFSTATUS_DATA"
+  case "None": "CANIF_READ_NONE"
+  case "OnlyData": "CANIF_READ_DATA"
+  case "OnlyStatus": "CANIF_READ_NOTIFSTATUS"
+  default :  CanIf_EMPTY_STRING()
+ }
+;
+
+ /*This method returns the HRH type configuration to be printed in canif_cfg.c file*/
+String  CanIf_getHrhInfo( String hrhType ) :
+  switch(hrhType){
+  case "CanIfFull": "CANIF_FULL"
+  default :  CanIf_EMPTY_STRING()
+ }
+;
+
+ /*This method adds one to the passed value, and returns back the computed value*/
+Integer CanIf_incrementInt(Integer existing, Integer inc) :
+   existing + inc + 1
+;
+
+
+/****************************************************************************************/
+/*Basiscally, returns the list of HRHs of a given config set */
+List[CanIfHrhCfg] CanIf_getChwObj(CanIfInitCfg this):
+CanIf_getSortedCanIfHrhCfgList(CanIf_getCorrectList(this), this)
+ ;
+
+/*Returns a list of RECEIVE HOHs for the given Config set, sorted as per CanIf_getSortedList()*/
+private List[CanHardwareObject] CanIf_getCorrectList(CanIfInitCfg this):
+ let lst1 = CanIf_getHrhlist(this):
+ let lst2 = CanIf_getSortedList(lst1) :
+ let lst3  = CanIf_sortByTransferMode(lst2):
+ lst3
+;
+
+/*Returns the list of HOHs for a given ConfigSet*/
+ private List[CanHardwareObject] CanIf_getHrhlist(CanIfInitCfg this):
+this.canIfInitHohCfg.get(0).canIfInitRefCfgSet.canHardwareObject
+ ;
+
+/*Returns the given list of HOHs sorted as - HOHs NOT supporting interrupts, followed by HOHs supporting interrupts*/
+private  List  CanIf_getSortedList(List[CanHardwareObject] hwObjList) :
+ (hwObjList.select(e|!(e.canInterrupt)).addAll(hwObjList.select(e|(e.canInterrupt))))
+;
+/*Sorts the given list of HOHs based on direction (TRANSMIT / RECEIVE) and then returns only the RECEIVE HOHs.*/
+private List[CanHardwareObject] CanIf_sortByTransferMode(List[CanHardwareObject] this) :
+this.select(e|e.canObjectType == "RECEIVE")
+;
+
+/*Iterate through all the HOHs of a configset, and form the list of HRHs which have been referred in CanHardwareObject*/
+private cached List[CanIfHrhCfg] CanIf_getSortedCanIfHrhCfgList(List[CanHardwareObject] hwObjList, CanIfInitCfg configSet):
+let ecu = (Ecu)((CanHardwareObject)hwObjList.get(0)).parent.parent.parent:
+let configList = ecu.canIf.canIfInitCfg.get(configSet.CanIf_GetIndexofCfgSet()).canIfInitHohCfg.get(0).canIfHrhCfg :
+let list = { } :
+hwObjList.forAll(e| (CanIf_getCorrectConfigObject(configList, e, list) != null)) ->
+list
+;
+
+/*Returns the list of HRHs which have been referred in CanHardwareObject*/
+private List[CanIfHrhCfg] CanIf_getCorrectConfigObject(List[CanIfHrhCfg] configList ,CanHardwareObject canHardwareObject, List lst):
+let HrhConfigObj = configList.selectFirst(e|(e.canIfHrhIdSymRef.shortName == canHardwareObject.shortName)) :
+lst.add(HrhConfigObj)->
+HrhConfigObj
+;
+
+
+/*********************************************************************************************/
+
+
+
+/* Sorts a list of CanHardwareObject by the dir(RX/TX) membership. */
+cached List[CanIfRxPduCfg] CanIf_sortByRxIds(List[CanIfRxPduCfg] this) :
+    this.sortBy(e|e.canIfRxPduId)
+;
+
+/* Sorts a list of CanHardwareObject by the dir(RX/TX) membership. */
+List[CanIfHrhCfg] CanIf_sortByHrhIds(List[CanIfHrhCfg] this) :
+    this.select(e|e.canIfHrhIdSymRef != null).sortBy(e|e.canIfHrhIdSymRef.canObjectId)
+;
+
+/* Sorts a list of CanIds by the dir(RX/TX) membership. */
+private List[CanIfHrhListCfg] CanIf_sortByCanIds(List[CanIfHrhListCfg] this) :
+    this.sortBy(e|e.canIfHrhListCanId)
+;
+/* Sorts a list of CanId's by their Ids */
+Integer CanIf_sortByCanIds1(CanIfHrhListCfg this) :
+    canIfHrhListCanId.sortBy(e | e).first()
+;
+
+/* Sorts a list of CanHardwareObject by the dir(RX/TX) membership for PRE-COMPILE*/
+/* Sorts on the Cust Id for PB*/
+List[CanIfTxPduCfg] CanIf_sortByTxIds(List[CanIfTxPduCfg] this) :
+CanIf_getCanIfFromAnywhere(this.first()).CanIf_WhichVariant()==1? this.sortBy(e| (e.canIfTxPduId)):this.sortBy(e1|e1.canIfTxPduCustId)
+    //true? this.sortBy(e| (e.canIfTxPduId)):this.sortBy(e1|e1.canIfTxPduCustId)
+;
+
+/* Sorts the list of CanIfTxPduCfgs based on the variant enabled and returns it.
+If PRE-COPMPILE is enabled:  CanIfTxPduCfgs is sorted based on CanIfTxPduId
+Else if POST-BUILD is enabled: CanIfTxPduCfgs is sorted based on canIfTxPduCustId*/
+List[CanIfTxPduCfg] CanIf_sortTxPdus_BasedonVariant(List[CanIfTxPduCfg] this) :
+    (CanIf_getCanIfFromAnywhere(this.first()).CanIf_WhichVariant()==1)? (this.sortBy(e| (e.canIfTxPduId))):(this.sortBy(e|e.canIfTxPduCustId))
+    //(true)? (this.sortBy(e| (e.canIfTxPduId))):(this.sortBy(e|e.canIfTxPduCustId))
+;
+
+/* FC_VariationPoint_START */
+/* The macro CANIF_FD_SUPPORT is set to TRUE/STD_ON, if atleast for one of the controllers configured there is a FDbaud
+   rate container configured */
+/* This is across ALL the config sets. Hence the the context is taken as CanIfPublicCfg */
+boolean CanIf_isCanFDSupported(CanIfPublicCfg this):
+(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") != null) &&
+(((CanIf)this.parent).canIfCtrlDrvCfg.canIfCtrlCfg.select(e|e.canIfCtrlCanCtrlIdRef.canControllerBaudrateConfig.select(e|e.canControllerFdBaudrateConfig != null).size > 0).size > 0)
+?"STD_ON":"STD_OFF"
+;
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/* The macro CANIF_FD_SUPPORT is set to TRUE/STD_ON, if atleast for one of the controllers configured there is a FDbaud
+   rate container configured */
+/* This is across ALL the config sets. Hence the the context is taken as CanIfPublicCfg */
+
+boolean CanIf_CanFDSupported(CanIfPublicCfg this):
+(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") != null) &&
+(((CanIf)this.parent).canIfCtrlDrvCfg.canIfCtrlCfg.select(e|e.canIfCtrlCanCtrlIdRef.canControllerBaudrateConfig.select(e|e.canControllerFdBaudrateConfig != null).size > 0).size > 0)
+;
+/* FC_VariationPoint_END */
+
+
+
+/*The macro CANIF_EXTENDED_ID is set to TRUE, if there is atleast one Tx-PDu or Rx-Pdu with EXTENDED ID.
+This is across ALL the config sets. Hence the context is taken as CanIfPublicCfg*/
+String CanIf_isExtendedIdOn(CanIfPublicCfg this):
+(CanIf_isRxExtended(((CanIf)this.parent).canIfInitCfg.canIfRxPduCfg)||
+CanIf_isTxExtended(((CanIf)this.parent).canIfInitCfg.canIfTxPduCfg))?
+"STD_ON":"STD_OFF"
+;
+private Boolean CanIf_isRxExtended(List[CanIfRxPduCfg] this):
+  (this.exists(e|e.canIfRxPduCanIdType == "EXTENDED_CAN"))
+;
+
+private Boolean CanIf_isTxExtended(List[CanIfTxPduCfg] this):
+  (this.exists(e|e.canIfTxPduCanIdType == "EXTENDED_CAN"))
+;
+
+Boolean CanIf_isBasicCanSupported(List[CanIfHrhCfg] this):
+  (this.exists(e|e.canIfHrhCanHandleTypeRef.canHandleType == "BASIC"))?"STD_ON":"STD_OFF"
+;
+
+/* extensions for generating PduIdx */
+private Integer CanIf_getPduIdx( CanIfRxPduCfg this, List[CanIfRxPduCfg] allRxPduConfigs) :
+  allRxPduConfigs.indexOf(CanIf_getSimilarHrhConfigs(allRxPduConfigs).get(0))
+;
+
+private Integer CanIf_getNumIds( CanIfRxPduCfg this, List[CanIfRxPduCfg] allRxPduConfigs) :
+  CanIf_getSimilarHrhConfigs(allRxPduConfigs).size
+;
+
+private cached CanIf_getSimilarHrhConfigs( CanIfRxPduCfg this, List[CanIfRxPduCfg] allRxPduConfigs ) :
+  allRxPduConfigs.select(e | e.canIfRxPduHrhIdRef.get(0) == canIfRxPduHrhIdRef.get(0))
+;
+
+ /*
+ Method to get the callback function of type2 - PduIdType, const CanIf_PduInfoType*  i.e. for USER callbacks
+ 1. sort CanIfRxPduCfg for the given config set
+ 2. collect list of callouts other than CanNm, PduR, CanTp, J1939Tp, Xcp, CDD
+ 3. remove duplicates and return it.
+  */
+cached CanIf_getCanIf_RxCbk2(CanIfInitCfg this) :
+   let calloutList = { } : CanIf_getcanifcbklist().
+   forAll(e | CanIf_addCbks(e.canIfRxPduUserRxIndicationName, calloutList).size > -1 ) ->calloutList
+;
+
+/* Method to get the USER callback function list, configured for a given config set */
+private CanIf_getcanifcbklist(CanIfInitCfg this) :
+   CanIf_sortByRxIds(canIfRxPduCfg).select(rxPdu | (rxPdu.canIfRxPduUserRxIndicationUL != "PDUR"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CAN_NM"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CAN_TP"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CDD"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "J1939TP"
+		                            && rxPdu.canIfRxPduUserRxIndicationUL != "J1939"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "XCP"))
+;
+
+ /*
+ Method to get the callback function of type3 - PduIdType, const PduInfoType*  i.e. for CDD callbacks
+ 1. sort CanIfRxPduCfg for the given config set
+ 2. collect list of callouts other than CanNm, PduR, CanTp, J1939Tp, Xcp, USER
+ 3. remove duplicates and return it.
+  */
+cached CanIf_getCanIf_RxCbk3(CanIfInitCfg this) :
+   let calloutList1 = { } :
+   CanIf_getcanifcbklistcdd().forAll(e | CanIf_addCbks(e.canIfRxPduUserRxIndicationName, calloutList1).size > -1 ) ->calloutList1
+;
+
+/* Method to get the CDD callback function list, configured for a given config set */
+private CanIf_getcanifcbklistcdd(CanIfInitCfg this) :
+   CanIf_sortByRxIds(canIfRxPduCfg).select(rxPdu | (rxPdu.canIfRxPduUserRxIndicationUL != "PDUR"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CAN_NM"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CAN_TP"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "J1939TP"
+    					    && rxPdu.canIfRxPduUserRxIndicationUL != "J1939"
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != ""
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != null
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "XCP"))
+;
+
+
+private List[String] CanIf_addCbks(String cbk, List[String] cbks) :
+cbks.contains(cbk)? cbks : ((cbk != "")? cbks.add(cbk) : cbks)
+;
+
+
+cached CanIf_getCanIf_TxCbk2(CanIfInitCfg this) :
+   let calloutList = { } : CanIf_getcanifTxcbklist()
+   .forAll(e | CanIf_addCbks(e.canIfTxPduUserTxConfirmationName, calloutList).size > -1 ) ->calloutList
+;
+
+/* Method to get the callback function list */
+private CanIf_getcanifTxcbklist(CanIfInitCfg this) :
+   CanIf_sortByTxIds(canIfTxPduCfg).select(txPdu | (txPdu.canIfTxPduUserTxConfirmationUL != "PDUR"
+                                            && txPdu.canIfTxPduUserTxConfirmationUL != "CAN_NM"
+                                            && txPdu.canIfTxPduUserTxConfirmationUL != "CAN_TP"
+                                            && txPdu.canIfTxPduUserTxConfirmationUL != "J1939TP"
+                                            && txPdu.canIfTxPduUserTxConfirmationUL != "XCP"))
+;
+
+
+ /*
+  Method to get the callback function of type2 - PduIdType, const uint8*
+  1. sort all rx pdu 2. collect list of callouts other than Tp and USER 3. remove duplicates
+  */
+private cached  CanIf_getCanIf_RxCbk1(CanIfInitCfg this) :
+   let calloutList = { } : CanIf_getcanifcbk1list()
+   .forAll(e | CanIf_addCbks(e.canIfRxPduUserRxIndicationName, calloutList).size > 0 ) ->calloutList
+;
+
+private CanIf_getcanifcbk1list(CanIfInitCfg this) :
+   CanIf_sortByRxIds(canIfRxPduCfg).select(rxPdu | (rxPdu.canIfRxPduUserRxIndicationUL != ""
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != null
+                                            && rxPdu.canIfRxPduUserRxIndicationUL != "CAN_TP"))
+;
+
+/*This method creates the symbolic name macros for HRH (Hardware Receive Handles) in CanIf*/
+Integer CanIf_HrhSymNameGen(CanIfInitCfg this, CanIfHrhCfg rxhrh) :
+   CanIf_getHrhIdx(CanIf_getChwObj(this), rxhrh.canIfHrhIdSymRef.canObjectId )
+;
+
+/* get the Pdu Index in the CanId list config table */
+Integer CanIf_getPduIdx1(CanIfHrhCfg this, Integer canId) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig())
+   .indexOf(CanIf_canIfRxPdusOnHrhConfig().selectFirst(e|e.canIfRxPduHrhIdRef.get(0) == this
+                                                && e.canIfRxPduCanId == canId))
+;
+/* get the Pdu Index in the CanId list config table */
+Integer CanIf_getPduIdx2(CanIfHrhCfg this, Integer canId) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig())
+   .indexOf(CanIf_canIfRxPdusOnHrhConfig().selectFirst(e|e.canIfRxPduHrhIdRef.get(0) == this &&
+                                               e.canIfRxPduCanIdRange != null && e.canIfRxPduCanIdRange.canIfRxPduCanIdRangeLowerCanId == canId))
+;
+
+
+/* method to get the list of RxPdus having same HRH ref */
+List[CanIfRxPduCfg] CanIf_getPduIdDuplicate(CanIfHrhCfg this, Integer canId):
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig()).select(e| (e.canIfRxPduHrhIdRef.contains(this)) && (e.canIfRxPduCanId == canId))
+;
+
+/* FC_VariationPoint_START */
+/*Integer CanIf_getPduIdx2(CanIfHrhCfg this, Integer canId) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig())
+   .indexOf(CanIf_canIfRxPdusOnHrhConfig()
+                             .select(e1|e1.canIfRxPduHrhIdRef.get(0) == this && e1.canIfRxPduCanIdRange!= null)
+                             .selectFirst(e|e.canIfRxPduHrhIdRef.get(0) == this
+                                                          && e.canIfRxPduCanIdRange.canIfRxPduCanIdRangeLowerCanId == canId))
+;*/
+
+
+/*This method adds one to the passed value, and returns back the computed value*/
+/* Integer CanIf_incrementRxCnt(Integer existing) :
+   existing + 1
+; */
+
+
+/* FC_VariationPoint_END */
+
+/* get the Pdu Index in the HRH config table */
+Integer CanIf_getPduIdx2(CanIfHrhCfg this) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig()).indexOf(CanIf_canIfRxPdusOnHrhConfig()
+   .selectFirst(e|((e.canIfRxPduHrhIdRef.size != 0) && (e.canIfRxPduHrhIdRef.get(0) == this))))
+;
+
+/* get the Pdu Index in the HRH config table */
+Integer CanIf_getPduIdx4(CanIfHrhCfg this) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig()).indexOf(CanIf_canIfRxPdusOnHrhConfig()
+   .selectFirst(e|((e.canIfRxPduHrhIdRef.size != 0) && (e.canIfRxPduHrhIdRef.exists(e1|e1.shortName == this.shortName)
+   ))))
+;
+
+/* get the Pdu Index in the CanId list config table */
+Integer CanIf_getPduIdx5(CanIfHrhCfg this, Integer canId) :
+   CanIf_sortByRxIds(CanIf_canIfRxPdusOnHrhConfig()).indexOf(CanIf_canIfRxPdusOnHrhConfig()
+   .selectFirst(e|e.canIfRxPduHrhIdRef.exists(e1|e1 == this)
+                                                && e.canIfRxPduCanId == canId))
+;
+/* Method to get the list of sorted CanIds */
+private List[CanIfRxPduCfg] CanIf_sortOnCanIds(List[CanIfRxPduCfg] rxPdus) :
+   rxPdus.sortBy(e|e.canIfRxPduCanId)
+;
+
+/* method to get the list of RxPdus having same HRH ref */
+List[CanIfRxPduCfg] CanIf_getRxPduConfigs(List[CanIfHrhCfg] hrhlist):
+   let list = { } :
+   hrhlist.forAll(e |CanIf_addRxPdus( CanIf_sortOnCanIds(e.CanIf_canIfRxPdusOnHrhConfig())
+   .select(rx | rx.canIfRxPduHrhIdRef.get(0) == e), list)) ->
+   list
+;
+
+/* Method to get the complete list of all RxPdus */
+CanIf_addRxPdus(List[CanIfRxPduCfg] rxPdus, List list) :
+   list.addAll(rxPdus) -> true
+;
+
+/* get the Hrh index in the objectId table */
+Integer CanIf_getHrhIdx(List[CanIfHrhCfg] this, Integer hrh) :
+   this.indexOf(this.selectFirst(e|e.canIfHrhIdSymRef.canObjectId == hrh))
+;
+
+/* Method to check if Hrh object is present*/
+Boolean CanIf_isHrhObjectPresent(CanIfInitCfg canIfCfgSet) :
+canIfCfgSet.CanIf_isHrhListPresent()
+;
+
+/* Method to check if Hrh list is present*/
+private Boolean CanIf_isHrhListPresent(CanIfInitCfg this) :
+(this.canIfInitHohCfg.get(0).canIfHrhCfg.exists(e|e.canIfHrhListCfg!=null))
+;
+
+/* Method to check if Basic Can list is supported. Atleast one HRH with LIST must be configured*/
+String CanIf_isBasicCanListSupported(CanIf this):
+  (this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.exists(e|e.canIfHrhListCfg!=null))?"STD_ON":"STD_OFF"
+;
+
+/* get the CanId list size*/
+Integer CanIf_getCanIdListSize(List[CanIfHrhCfg] list):
+CanIf_getCanId(list, 0, 0)
+;
+
+private Integer CanIf_getCanId(List[CanIfHrhCfg] list, Integer Initvalue, Integer Index):
+(Index < list.size)?
+CanIf_getCanId(list, Initvalue + list.get(Index).canIfHrhListCfg.canIfHrhListCanId.size, Index+1): Initvalue
+;
+/* Method to check if "HRH Range" object is present*/
+Boolean CanIf_isHrhRangeObjectPresent(CanIfInitCfg canifCfgSet) :
+(canifCfgSet.canIfInitHohCfg.canIfHrhCfg.exists(e|CanIf_iscanifHrhRangePresent(e)))
+;
+
+/* Function checks if BASIC Can HRH is configured*/
+String CanIf_isBasicCanRangeSupported(CanIf this):
+(this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.exists(e|CanIf_iscanifHrhRangePresent(e)))?"STD_ON":"STD_OFF"
+;
+
+/*Function checks if the given HRH is referred in more than 1 Rx-Pdu*/
+Boolean CanIf_iscanifHrhRangePresent(CanIfHrhCfg this) :
+((this.canIfHrhRangeCfg.size>0) && ((CanIfInitCfg)this.parent.parent).canIfRxPduCfg
+.select(e|e.canIfRxPduHrhIdRef.exists(e1|e1.shortName == this.shortName )).size >1)
+;
+
+/*Returns how many number of CanIfRxPduCfgs are referring the given HRH*/
+cached Integer CanIf_getNumRanges(CanIfHrhCfg this) :
+((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef
+.exists(e1|e1.shortName == this.shortName)).size
+;
+
+
+/*  Get the index of the Dynamic Can Tx PduIds to be printed */
+private CanIf_getcanifDynamicid(CanIfTxPduCfg this, Integer Index) :
+   (true)? CanIf_incrementInt(Index,-1): Index
+;
+
+/*These are required for generating the macro CANIF_CANNM_TXID_FILTER. Hence all the config sets are considered*/
+/*--------------------------------------------------------------------------------------------------------------*/
+/* Method to check whether cannmtxidfilter is required.
+This is required to set the macro CANIF_CANNM_TXID_FILTER*/
+/*
+Boolean CanIf_checknmtxidfilter_AllConfigSets(CanIf this):
+let cannmrxlist={}:
+cannmrxlist.addAll(CanIf_preparerange_ForAllConfigSets(this))->
+if  this.canIfInitCfg.canIfTxPduCfg.exists(e|(e.canIfTxPduUserTxConfirmationUL == "CAN_NM"
+&& cannmrxlist.toString().contains(e.canIfTxPduCanId.toString()) )   ) then true
+else false
+;
+*/
+Boolean CanIf_checknmtxidfilter_AllConfigSets(CanIf this):
+let cannmrxlist={}:
+cannmrxlist.addAll(CanIf_preparerange_ForAllConfigSets(this))->
+this.canIfInitCfg.canIfTxPduCfg.exists(e|(e.canIfTxPduUserTxConfirmationUL != null && e.canIfTxPduUserTxConfirmationUL == "CAN_NM"
+&& cannmrxlist.contains(e.canIfTxPduCanId) )   )
+;
+
+
+/*Prepare the List of RxCanIds where the RxUser CAN_NM and a HRH range is present.
+This is to set the macro CANIF_CANNM_TXID_FILTER */
+private List[Integer] CanIf_preparerange_ForAllConfigSets(CanIf this):
+    let cannmrxlist = {}:
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type BASIC
+    and this HRH is referenced in one RxPdu only (SINGLE TARGET)   */
+    if this.canIfInitCfg.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1 &&
+      e.canIfRxPduHrhIdRef.get(0).CanIf_getNumRanges()==1)) then
+    CanIf_addrangeforHrh(cannmrxlist)->
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type
+     BASIC and this HRH is referenced in more than one RxPdu and the sub-container
+      CanIfCanRxPduCanIdRange is not configured (MULTIPLE TARGET)   */
+    if this.canIfInitCfg.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1  &&
+     e.canIfRxPduCanIdRange == null &&  e.canIfRxPduHrhIdRef.get(0).CanIf_getNumRanges()>1)) then
+    CanIf_addtoListfromCanIfRxPduCanId(cannmrxlist)->
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type
+     BASIC and this HRH is referenced in more than one RxPdu and the sub-container
+      CanIfCanRxPduCanIdRange is configured (MULTIPLE TARGET)   */
+    if this.canIfInitCfg.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1 &&
+     e.canIfRxPduCanIdRange != null)) then
+    CanIf_addrangefromRxPduCfg(cannmrxlist)->
+    cannmrxlist
+;
+
+/*Prepare the list for each HRH range where the RxUser is CAN_NM */
+private CanIf_addrangeforHrh(CanIf this, List[Integer] cannmrxlist):
+let rxpdus = this.canIfInitCfg.canIfRxPduCfg.select(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+.toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1)):
+rxpdus.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.forAll(e1| CanIf_addranges(e1,cannmrxlist))
+;
+CanIf_addranges(CanIfHrhRangeCfg hrhRange, List[Integer] cannmrxlist):
+CanIf_addCanIds(hrhRange.canIfHrhRangeRxPduLowerCanId,hrhRange.canIfHrhRangeRxPduUpperCanId,cannmrxlist)->
+true
+;
+
+CanIf_addrangefromRxPduCfg(CanIf this, List[Integer] cannmrxlist):
+    this.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduCanIdRange!= null).canIfRxPduCanIdRange
+    .forAll(e1|CanIf_addRangefromCanIfRange(e1, cannmrxlist))
+;
+
+private CanIf_addRangefromCanIfRange(CanIfRxPduCanIdRange hrhRange, List[Integer] cannmrxlist):
+    CanIf_addCanIds(hrhRange.canIfRxPduCanIdRangeLowerCanId, hrhRange.canIfRxPduCanIdRangeUpperCanId, cannmrxlist)->
+    true
+;
+
+private CanIf_addtoListfromCanIfRxPduCanId(CanIf this, List[Integer] cannmrxlist):
+    this.canIfInitCfg.canIfRxPduCfg.forAll(e|CanIf_addCanIdtoList(e,cannmrxlist))
+;
+
+private CanIf_addCanIdtoList(CanIfRxPduCfg rpducfg, List[Integer] cannmrxlist):
+    if rpducfg.canIfRxPduCanIdRange == null && rpducfg.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1 &&
+    rpducfg.canIfRxPduUserRxIndicationUL != null && rpducfg.canIfRxPduUserRxIndicationUL.toUpperCase() == "CAN_NM"
+    then CanIf_addElement1(rpducfg.canIfRxPduCanId,cannmrxlist)->
+    true
+;
+CanIf_addElement1(Integer e, List[Integer] cannmrxlist):
+    cannmrxlist.add(e)
+;
+
+
+
+/*Add the CanIds to the from the LowerCanId to UpperCanId*/
+List[Integer] CanIf_addCanIds(Integer from, Integer to, List[Integer] cannmrxlist):
+    if from > to then  cannmrxlist
+    else cannmrxlist.add(from) ->
+    CanIf_addCanIds(from + 1, to, cannmrxlist)
+
+;
+/*--------------------------------------------------------------------------------------------------------------*/
+
+
+
+/* Method to check whether cannmtxidfilter is required.
+This is required to generate CanIf_CanNmTxId[] per config set. These are essentially the same functions
+as above, but modified to iterate only for the given CanIf config set*/
+/*--------------------------------------------------------------------------------------------------------------*/
+/*
+Boolean CanIf_checknmtxidfilter_PerConfigSets(CanIfInitCfg this):
+let cannmrxlist={}:
+cannmrxlist.addAll(CanIf_preparerange_PerConfigSet(this))->
+if  this.canIfTxPduCfg.exists(e|(e.canIfTxPduUserTxConfirmationUL == "CAN_NM"
+&& cannmrxlist.toString().contains(e.canIfTxPduCanId.toString()))) then true
+else false
+;
+*/
+Boolean CanIf_checknmtxidfilter_PerConfigSets(CanIfInitCfg this):
+let cannmrxlist={}:
+cannmrxlist.addAll(CanIf_preparerange_PerConfigSet(this))->
+this.canIfTxPduCfg.exists(e|(e.canIfTxPduUserTxConfirmationUL != null && e.canIfTxPduUserTxConfirmationUL == "CAN_NM"
+&& cannmrxlist.contains(e.canIfTxPduCanId)))
+;
+
+
+/*Prepare the List of RxCanIds where the RxUser CAN_NM and a HRH range is present.
+This is to set the macro CANIF_CANNM_TXID_FILTER */
+private List[Integer] CanIf_preparerange_PerConfigSet(CanIfInitCfg this):
+    let cannmrxlist = {}:
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type BASIC
+    and this HRH is referenced in one RxPdu only (SINGLE TARGET)   */
+    if this.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1 &&
+      e.canIfRxPduHrhIdRef.get(0).CanIf_getNumRanges()==1)) then
+    CanIf_addrangeforHrh_PerConfigSet(cannmrxlist)->
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type
+     BASIC and this HRH is referenced in more than one RxPdu and the sub-container
+      CanIfCanRxPduCanIdRange is not configured (MULTIPLE TARGET)   */
+    if this.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1  &&
+     e.canIfRxPduCanIdRange == null &&  e.canIfRxPduHrhIdRef.get(0).CanIf_getNumRanges()>1)) then
+    CanIf_addtoListfromCanIfRxPduCanId_PerConfigSet(cannmrxlist)->
+    /* Add CanIds to the list where the RxUser is CanNm and the HRH is of type
+     BASIC and this HRH is referenced in more than one RxPdu and the sub-container
+      CanIfCanRxPduCanIdRange is configured (MULTIPLE TARGET)   */
+    if this.canIfRxPduCfg.exists(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+    .toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1 &&
+     e.canIfRxPduCanIdRange != null)) then
+    CanIf_addrangefromRxPduCfg_PerConfigSet(cannmrxlist)->
+    cannmrxlist
+;
+
+/*Prepare the list for each HRH range where the RxUser is CAN_NM */
+private CanIf_addrangeforHrh_PerConfigSet(CanIfInitCfg this, List[Integer] cannmrxlist):
+let rxpdus = this.canIfRxPduCfg.select(e|(e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL
+.toUpperCase() == "CAN_NM" && e.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size == 1)):
+rxpdus.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.forAll(e1| CanIf_addranges(e1,cannmrxlist))
+;
+
+private CanIf_addtoListfromCanIfRxPduCanId_PerConfigSet(CanIfInitCfg this, List[Integer] cannmrxlist):
+    this.canIfRxPduCfg.forAll(e|CanIf_addCanIdtoList(e,cannmrxlist))
+;
+
+CanIf_addrangefromRxPduCfg_PerConfigSet(CanIfInitCfg this, List[Integer] cannmrxlist):
+    this.canIfRxPduCfg.select(e|e.canIfRxPduCanIdRange!= null).canIfRxPduCanIdRange
+    .forAll(e1|CanIf_addRangefromCanIfRange(e1, cannmrxlist))
+;
+/*--------------------------------------------------------------------------------------------------------------*/
+
+
+
+/*----------------------------------------------------------------*/
+
+/* Generate Target PduIds */
+/*
+1. Get the user type
+2. Call the appropriate extension
+3. Fetch the Id as configured in the UL
+*/
+
+/*----------------------------------------------------------------*/
+Integer CanIf_generateCanIfTxTargetPduId(CanIfTxPduCfg txPdu, String module) :
+
+      switch(module){
+    case "PDUR"       : (((Autosar)txPdu.eRootContainer).PduR_Aspect_IsZeroCostOperationEnabled()?
+                    txPdu.PduR_Aspect_generateCanIfTargetPduIdInZeroCostSupport():txPdu.
+                    PduR_Aspect_generateCanIfTxTrgtPduIdForPdur())
+    case "CAN_NM"  : txPdu.CanNm_Aspect_generateCanIfTxTrgtPduIdForCanNm()
+    case "CAN_TP"  : txPdu.CanTp_Aspect_generateCanIfTxTrgtPduIdForCanTp()
+    case "CDD"       : txPdu.CanIf_generateCanIfTxTrgtPduIdForNone()
+    case "XCP"       : txPdu.Xcp_Aspect_generateCanIfTxTrgtPduIdForXcp()
+    case "J1939TP" : ((CanIf)txPdu.parent.parent).J1939TP_Aspect_generateCanIfTxTrgtPduIdForJ1939TP_New(txPdu.canIfTxPduRef.toString())
+    default : null
+    }
+;
+
+String CanIf_generateCanIfRxTargetPduId(CanIfRxPduCfg rxPdu, String module) :
+
+     switch(module){
+
+    case "PDUR"   : (rxPdu.PduR_Aspect_getRoutingPathName(((Autosar)rxPdu.eRootContainer).ecu.pduR))
+    case "CAN_NM" : rxPdu.CanNm_Aspect_generateCanIfRxTrgtPduIdForCanNm()
+    case "CAN_TP" : rxPdu.CanTp_Aspects_getCanIfRxPduName()
+    case "XCP"    : rxPdu.Xcp_Aspect_generateCanIfRxTrgtPduIdForXcp()
+    case "J1939TP": ((CanIf)rxPdu.parent.parent).J1939TP_Aspect_generateCanIfRxTrgtPduIdForJ1939TP_New(rxPdu.canIfRxPduRef.toString())
+    case "J1939"  : ((CanIf)rxPdu.parent.parent).CanIf_J1939generateCanIfRxTrgtPduIdForJ1939(rxPdu)
+
+    default : null
+    }
+;
+
+
+/* USER */
+Integer CanIf_generateCanIfRxTrgtPduIdForNone(CanIfRxPduCfg this)    :
+    (this.canIfRxPduId)
+;
+
+Integer CanIf_generateCanIfTxTrgtPduIdForNone(CanIfTxPduCfg this)    :
+    ((Ecu)this.parent.parent.parent).pduR.pduRRoutingTables.pduRRoutingTable
+    .pduRRoutingPath.pduRDestPdu.select(e|e.pduRDestTxBufferRef == this.canIfTxPduRef)
+;
+
+String CanIf_J1939generateCanIfRxTrgtPduIdForJ1939(CanIf this, CanIfRxPduCfg rxPdu) :
+rxPdu.canIfRxPduTargetPduId.toString()
+;
+/*Returns the model CanIf. */
+CanIf CanIf_getCanIfFromAnywhere(EObject this) :
+    ((Autosar)eRootContainer).ecu.canIf
+;
+
+/*Returns the shortName of the RxPdu whose CanId matches the input parametre*/
+private String CanIf_getshortNameofRxPdu(CanIf this, Integer canId):
+this.canIfInitCfg.canIfRxPduCfg.selectFirst(e|e.canIfRxPduCanId == canId).shortName
+;
+
+
+/* Method to check if the received Pdu belongs to list of CanIds configured for that Hrh */
+private Boolean CanIf_hrhListCanIdsCompare(CanIfHrhCfg this,CanIfHrhListCfg basicRxHrhList):
+(((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.canIfRxPduCanId.containsAll(basicRxHrhList.canIfHrhListCanId))
+;
+
+/* Method to check the list of CanIds */
+Boolean CanIf_hrhListCanIdsCheck(CanIfHrhCfg this):
+let basicRxHrhList = this.canIfHrhListCfg:
+(CanIf_hrhListCanIdsCompare(basicRxHrhList))
+;
+
+/* Method to check the range of CanIds */
+Boolean CanIf_hrhRangeCanIdsCheck(CanIfHrhCfg this):
+let rangeRxHrhCanIds = {}:
+rangeRxHrhCanIds.add(this.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId)->
+rangeRxHrhCanIds.add(this.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId)->
+(this.parent.parent.canIfRxPduCfg.canIfRxPduCanId.containsAll(rangeRxHrhCanIds))
+;
+
+Boolean CanIf_hrhRangeRxPduCheck(CanIfRxPduCfg this):
+let rxPdubasicHrhRange = this.canIfRxPduHrhIdRef.select(e|e.canIfHrhRangeCfg.size>0):
+rxPdubasicHrhRange.forAll(e1|(this.canIfRxPduCanId>= e1.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId) &&
+this.canIfRxPduCanId<=e1.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId)
+;
+
+/*This function returns the Transceiver Id for a given controller. If the transceiver is not present
+then return a default Id of 255 and not -1 since this is uint8*/
+Integer CanIf_GetTrcvIdFromCtrl(CanIfInitCfg this, CanIfCtrlCfg Ctrl):
+(Ctrl.canIfCtrlTrcvRef != null)? Ctrl.canIfCtrlTrcvRef.CanTrcv_Aspect_getcanTrcvIdx(): 255
+;
+
+
+
+
+/*This function returns TRUE if CanIfTrcvCfg is configured else FALSE*/
+Boolean CanIf_IsCanIfTrcvCfgConfigd(CanIf this):
+((this.canIfTrcvDrvCfg != null) && (this.canIfTrcvDrvCfg.size > 0))
+;
+
+
+/*Getter function for canIfCtrlTrcvRef - context canIfCtrlCfg*/
+Boolean CanIf_getcanIfCtrlTrcvRef_at_canIfCtrlCfg(CanIfCtrlCfg this):
+(this.canIfCtrlTrcvRef != null)
+;
+
+/*Getter function for canIfInitHohCfg - context canIfInitCfg*/
+Boolean CanIf_getcanIfInitHohCfg_at_canIfInitCfg(CanIf this):
+this.canIfInitCfg.canIfInitHohCfg != null && this.canIfInitCfg.canIfInitHohCfg.size > 0
+;
+
+/*Getter function for canIfHrhCfg - context canIfInitCfg*/
+Boolean CanIf_getcanIfHrhCfg_at_canIfInitCfg(CanIfInitCfg this):
+this.canIfInitHohCfg.size > 0 && this.canIfInitHohCfg.get(0).canIfHrhCfg.size > 0
+;
+
+/*This function returns the number of config sets configured in CanIf*/
+Integer CanIf_WhichVariant(CanIf this):
+this.canIfInitCfg.size.toInteger()
+;
+
+/*This function returns the index of the config set in CanIfInitCfg*/
+Integer CanIf_GetIndexofCfgSet(CanIfInitCfg this):
+((CanIf)this.parent).canIfInitCfg.indexOf(this)
+;
+
+/*Returns the list of Controllers which belong to the given config set*/
+List[CanIfCtrlCfg] CanIf_GetCtrlsinCfgSet(CanIfInitCfg this):
+if((this.parent.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null)) then
+(this.parent.canIfCtrlDrvCfg.get(0).canIfCtrlCfg) else
+(this.parent.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.select(e|this.canIfInitHohCfg.get(0).canIfInitRefCfgSet.canController.contains(e.canIfCtrlCanCtrlIdRef)))
+;
+
+
+/*This generates the cust Id for the CanIfTxPduCfg. This is called in CanIf_Id.ext, only if Post-build is enabled*/
+Boolean CanIf_GenerateTxCustId(CanIfInitCfg this):
+let NumOfTxPdus = this.canIfTxPduCfg:
+(NumOfTxPdus.size>0) ? (this.CanIf_GenerateTxCustId_1()->true):(true)
+;
+
+/*This function generates the Tx CustId, based on the CanIfTxPduId*/
+Void CanIf_GenerateTxCustId_1(CanIfInitCfg this):
+let TxPdusSortedOnPduId = this.canIfTxPduCfg.sortBy(e|e.canIfTxPduId):
+TxPdusSortedOnPduId.forAll(e1|e1.setCanIfTxPduCustId(TxPdusSortedOnPduId.indexOf(e1))->true)
+;
+
+/*This function returns the list of Tx-Pdus having unique TxPduId.
+Tx-Pdus having same CanIfTxPduRef have same TxPduId (irrespective of the configset)*/
+List[CanIfTxPduCfg] CanIf_GetUniqListOfTxPduRefs(CanIf this):
+let UniqTxRefList = {}:
+let TxPduList = this.canIfInitCfg.canIfTxPduCfg:
+let TxPduList_WithUniqTxId = this.canIfInitCfg.canIfTxPduCfg.canIfTxPduId.toSet():
+TxPduList_WithUniqTxId.forAll(e|UniqTxRefList.add(TxPduList.selectFirst(e1|e1.canIfTxPduId == e))->true)->
+UniqTxRefList
+;
+
+/*This function returns the first matching CanIfTxPduId for PRE-COMPILE
+OR
+returns the first matching CanIfTxPduCustId for POST-BUILD, for the given HTH*/
+Integer CanIf_getFirstMatchForHTH(CanIfInitCfg this, CanIfTxPduCfg object):
+let CanIf_Container = CanIf_getCanIfFromAnywhere(object):
+(CanIf_Container.CanIf_WhichVariant() == 1)? (((this.canIfTxPduCfg.select(e|(e.canIfTxPduHthIdRef.shortName == object.canIfTxPduHthIdRef.shortName))).CanIf_sortByTxIds()).first().canIfTxPduId):
+((this.canIfTxPduCfg.select(e|(e.canIfTxPduHthIdRef.shortName == object.canIfTxPduHthIdRef.shortName))).CanIf_sortByTxIds()).first().canIfTxPduCustId
+;
+
+/*This function returns the last matching CanIfTxPduId for PRE-COMPILE
+OR
+returns the first matching CanIfTxPduCustId for POST-BUILD, for the given HTH*/
+Integer CanIf_getLastMatchForHTH(CanIfInitCfg this, CanIfTxPduCfg object):
+let CanIf_Container = CanIf_getCanIfFromAnywhere(object):
+(CanIf_Container.CanIf_WhichVariant() == 1)? (((this.canIfTxPduCfg.select(e|e.canIfTxPduHthIdRef.shortName == object.canIfTxPduHthIdRef.shortName)).CanIf_sortByTxIds()).last().canIfTxPduId):
+(((this.canIfTxPduCfg.select(e|e.canIfTxPduHthIdRef.shortName == object.canIfTxPduHthIdRef.shortName)).CanIf_sortByTxIds()).last().canIfTxPduCustId)
+;
+
+
+/*This function returns the index of the CanIf_HTHStatusFlag[] array*/
+Integer CanIf_getHTHStatusFlagIdx(CanIfInitCfg this, CanIfTxPduCfg txPdu):
+let basicHthList = this.canIfInitHohCfg.get(0).canIfHthCfg.select(e|e.canIfHthIdSymRef.canHandleType == "BASIC"):
+basicHthList.size>0 ? (basicHthList.shortName.toSet().sortBy(e|e).exists(e1|e1 == txPdu.canIfTxPduHthIdRef.shortName) ? basicHthList.shortName.toSet().sortBy(e|e).indexOf(txPdu.canIfTxPduHthIdRef.shortName):0):0
+;
+
+/*This function returns TRUE if all controllers have a NM-Rx-Pdu configured under them, when canIfPublicWakeupCheckValidByNM is configured TRUE.
+Else it returns false*/
+Boolean CanIf_DoAllCtrlsHaveNmRxPdu(CanIfPublicCfg this):
+let isAnyNmRxPduConfigured = this.parent.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "CAN_NM"):
+isAnyNmRxPduConfigured? this.parent.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "CAN_NM").canIfRxPduControllerRef.shortName.toSet().containsAll(this.parent.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.shortName)
+:false
+;
+
+/*This function returns all the controllers which do not have a NM-Rx-Pdu configured under them, when canIfPublicWakeupCheckValidByNM is configured TRUE*/
+String CanIf_CtrlsNotHavingNmRxPdu(CanIfPublicCfg this):
+let isAnyNmRxPduConfigured = this.parent.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "CAN_NM"):
+let ctrlWithNmPdusList = this.parent.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "CAN_NM"):
+let ctrlList = this.parent.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.shortName:
+isAnyNmRxPduConfigured? ctrlList.select(e|!(ctrlWithNmPdusList.canIfRxPduControllerRef.shortName.exists(e1|e == e1))):ctrlList
+;
+
+
+
+/* FC_VariationPoint_START */
+/* To Validate the TX Frame Length */
+
+boolean CanIf_IsTxPduFDFrame(CanIfTxPduCfg this):
+((CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") != null) && (this.canIfTxPduControllerRef.canIfCtrlCanCtrlIdRef.canControllerBaudrateConfig.select(e|e.canControllerFdBaudrateConfig != null).size > 0))
+;
+/* FC_VariationPoint_END */
+
+boolean CanIf_IsRxFDFrame(CanIfRxPduCfg this):
+(this.canIfRxPduCanIdType.endsWith("FD_CAN"))
+;
+
+Integer CanIf_CalHrhListIndex(CanIfHrhCfg this) :
+let HrhList = CanIf_sortByHrhIds(((CanIfInitHohCfg)this.parent).canIfHrhCfg.select(e|e.canIfHrhListCfg != null)):
+let currentHrhId = HrhList.indexOf(HrhList.selectFirst(e|this.canIfHrhCanHandleTypeRef.canObjectId == e.canIfHrhCanHandleTypeRef.canObjectId)):
+let HrhSubList = HrhList.select(e|e.canIfHrhCanHandleTypeRef.canObjectId < HrhList.get(currentHrhId).canIfHrhCanHandleTypeRef.canObjectId):
+if(currentHrhId == 0) then 0
+else
+CanIf_getCanIdListSize(HrhSubList)
+;
+
+boolean CanIf_CubecCompatabalityCheckEnabled (CanIfPrivateCfg this):
+    true
+;
+
+Boolean CanIf_IsModulePresentInDataModel(Autosar this, String moduleName):
+    CanIf_IsModulePresentInList(this.getAllModules().toList(), moduleName)
+;
+
+Boolean CanIf_IsModulePresentInList(List[EObject] list, String moduleName):
+    list.exists(e|e.shortName == moduleName)
+;
+
+/*This function collects the list of CanIfTxPdus whose Dlc is greater than the CanIfMaxDlc value*/
+List[CanIfTxPduCfg] CanIf_MaxDlcCheck (CanIf this):
+let caniftxlist = this.canIfInitCfg.canIfTxPduCfg:
+this.canIfCtrlDrvCfg.canIfCtrlCfg.collect(e|CanIf_getTxPduList(e,caniftxlist)).flatten()
+;
+
+List[CanIfTxPduCfg] CanIf_getTxPduList(CanIfCtrlCfg this,List[CanIfTxPduCfg] cannlist):
+cannlist.select(e|e.canIfTxPduControllerRef.shortName == this.shortName).select(f|f.canIfTxPduDlc > this.canIfMaxDlc).shortName
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.2; 0     11.09.2015 BSH4KOR
+*   CSCRM00707993	[ComM 40] :Bus wake up inhibition
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00893279;CSCRM00835761;CSCRM00878627;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00699825;CSCRM00850625;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00778731	[CanIf] Add validation check for PduLength
+* 
+* AR40.16.0.0; 1     13.01.2015 BSH4KOR
+*   CSCRM00766604	[ComStd4.0_CanIf_CanSm]: Fix all the BCT errors & warnings in 
+*   Problems Log for ComSrv modules
+*   CSCRM00752788	[ComStd][CanIf] provide XCP direct HW write access
+*   CSCRM00752781	[ComStd][CanIf 4.0] - PDU for XCP shall have no DLC check --> 
+*   Validator
+*   CSCRM00763480	[ComStd][CanIf] Update doors specifications for Aspice 
+*   compliant
+*   CSCRM00762010	[ComStd][CanIf]: "null evaluation" error for optional enum 
+*   values in AEEE-Pro tool
+*   CSCRM00723839	[ComStd][CanIf] change DEM errors to DET according to AR4.0.3
+*   CSCRM00752772	[CanStack] <UL>_CanIfRxIndication PduInfoType->SduDataPtr 
+*   shall be aligned to 4 byte
+*   CSCRM00763684	[ComStd][CanIf] Direct Hardware Access for a faster XCP 
+*   Transmit
+*   CSCRM00766092	[CanIf 4.0]Stack overflow of BCT happens during code 
+*   generation when the CanId range exceeds the value of 1052
+*   CSCRM00763718	[CanIf & Xcp] CanIf_Xcp_Aspects.ext file shall be updated.
+*   CSCRM00759939	[CUBAS_CanIf]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00637819	[ComStd][CanIf] validation error missing for CanIds
+*   CSCRM00759288	[ComStd][CanIf]: Data output declaration in BAMF
+*   CSCRM00769009	[Comstack/CanIf] BASIC CAN-FD reception doesn't work
+*   CSCRM00752755	[ComStd][CanIf] INPUT_VALIDATION fails for not generated Id's
+*   CSCRM00766065	[CanIf 4.0] rba_ArxmlGen_validate throws error when 
+*   calibration is supported
+*   CSCRM00723808	[ComStd]NISSAN XHk2: VC: CAN bus off detection
+* 
+* AR40.16.0.0; 0     07.01.2015 KHS4KOR
+*   CSCRM00763718	[CanIf & Xcp] CanIf_Xcp_Aspects.ext file shall be updated.
+*   CSCRM00762010	[ComStd][CanIf]: "null evaluation" error for optional enum 
+*   values in AEEE-Pro tool
+*   CSCRM00723839	[ComStd][CanIf] change DEM errors to DET according to AR4.0.3
+*   CSCRM00766604	[ComStd4.0_CanIf_CanSm]: Fix all the BCT errors & warnings in 
+*   Problems Log for ComSrv modules
+*   CSCRM00759288	[ComStd][CanIf]: Data output declaration in BAMF
+*   CSCRM00752755	[ComStd][CanIf] INPUT_VALIDATION fails for not generated Id's
+*   CSCRM00752781	[ComStd][CanIf 4.0] - PDU for XCP shall have no DLC check --> 
+*   Validator
+*   CSCRM00766092	[CanIf 4.0]Stack overflow of BCT happens during code 
+*   generation when the CanId range exceeds the value of 1052
+*   CSCRM00637819	[ComStd][CanIf] validation error missing for CanIds
+*   CSCRM00763480	[ComStd][CanIf] Update doors specifications for Aspice 
+*   compliant
+*   CSCRM00766065	[CanIf 4.0] rba_ArxmlGen_validate throws error when 
+*   calibration is supported
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00732313	[CUBAS] Optimisation of oAW performance. Also, migrate to AEEE
+*    and modify oAW scripts to support generators for Enum values.
+*   CSCRM00614662	[CanIf Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code. Also, migrate to AEEE and modify oAW scripts to support generators 
+*   for Enum values.
+* 
+* AR40.15.1.0; 0     12.11.2014 BSH4KOR
+*   CSCRM00723242	[ComStd][CanIf] CAN-FD support 64 Bytes
+*   CSCRM00717205	[ComStd][CanIf][CanSm]Remove valid warnings which were 
+*   identified in MISRA QAC.
+*   CSCRM00712606	[ComStd][Can] Activation of INPUT_VALIDATION1 in the AR4.0 
+*   COMP specific BAMF
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

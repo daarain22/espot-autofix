@@ -1,0 +1,200 @@
+import bsw;
+import bsw::LinModule;
+import bsw::rba_NdsModule;
+
+extension org::eclipse::xtend::util::stdlib::counter;
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ShortNamesUtils;
+
+/********************************************************************/
+/* Root function                                                    */
+/********************************************************************/
+/**
+ * The entry point to forward LinDrv from rba_Nds to EcuCValues.
+ *
+ * @param model     The model which contains the rba_Nds
+ * @return          The input model after forwarding the LinDrv
+**/
+Autosar rba_Nds_ForwardLin(Autosar this):
+    if(this.rba_Nds != null) then (
+        info(">>>>>   Forwarding LIN   <<<<<") ->
+        info("------------------------------") ->
+        isLinModelAvailable() ? (
+            let lin = this.getLin():
+            let linGlobalConfig = lin.getLinGlobalConfig():
+            let linGeneral = lin.getLinGeneral() :
+            info(" -> Creating LIN channels:") ->
+            // only first globalconfig supported.
+            lin.linGlobalConfig.first().linChannel.fwdAll(rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector.createLinChannel()) ->
+            info("------------------------------")
+        ) : (
+            info("") ->
+            info(">>> LIN model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    this
+;
+
+/**
+ * Checks if there is a lin model available in the input Autosar model.
+ *
+ * @param this      The model which should contain a lin model
+ * @return          True, if a lin model is available, else false
+**/
+private boolean isLinModelAvailable(Autosar this):
+    Autosar.getProperty("lin") != null
+;
+/**
+ * Gets the lin model of the input Autosar model.
+ * If the is no lin model, create a new and return it.
+ *
+ * @param this      The model which contains the lin model
+ * @return          The lin model
+**/
+private Lin getLin(Autosar this):
+    // Only one LIN driver type per ECU configuration is supported
+    this.lin.isEmpty ? (
+         // create a new model
+        this.lin.fwd(this.createLin())
+    ) : (
+        // console information
+        info(" -> Found LIN module '" + this.lin.first().shortName + "'") ->
+        this.lin.first()
+    )
+;
+/**
+ * Creates a lin model and returns it.
+ *
+ * @param model     The autosar model. (Unused)
+ * @return          A new Lin model with the shortname 'Lin_0'
+**/
+private create Lin createLin(Autosar autosar):
+    // console information
+    info(" -> Creating LIN module 'Lin_0'") ->
+    this.fwdShortName("Lin_0")
+;
+/**
+ * Gets the first LinGlobalConfig of the input Lin model.
+ * If there are no LinGlobalConfigs, create a new one and return it.
+ *
+ * @param lin       The model which contains the LinGlobalConfig
+ * @return          The LinGlobalConfig object
+**/
+private LinGlobalConfig getLinGlobalConfig(Lin lin):
+    lin.linGlobalConfig.isEmpty ? (
+        // create new linGlobalConfig
+        lin.linGlobalConfig.fwd(createLinGlobalConfig())
+    ) : (
+        // console information
+        info(" -> Found LinGlobalConfig '" + lin.linGlobalConfig.first().shortName + "'") ->
+        lin.linGlobalConfig.first().getLinDemEventParameterDefs()
+    ) ->
+    lin.linGlobalConfig.first()
+;
+/**
+ * Creates a LinGlobalConfig object and returns it.
+ *
+ * @return          A new LinGlobalConfig object
+**/
+private create LinGlobalConfig createLinGlobalConfig():
+    info(" -> Creating LinGlobalConfig 'LinGlobalConfig_0'") ->
+    this.fwdShortName("LinGlobalConfig_0") ->
+    this.fwdLinDemEventParameterRefs(createLinDemEventParameterRefs())
+;
+/**
+ * Gets the LinGeneral object of the input Lin model.
+ * If there is no LinGeneral object, create a new one and return it.
+ *
+ * @param lin       The model which contains the LinGeneral
+ * @return          The LinGeneral object
+**/
+private LinGeneral getLinGeneral(Lin lin):
+    lin.linGeneral == null ?
+        lin.fwdLinGeneral(createLinGeneral()) :
+        null ->
+       lin.linGeneral
+;
+/**
+ * Creates a LinGeneral object and returns it.
+ *
+ * @return          A new LinGeneral object
+**/
+private create LinGeneral createLinGeneral():
+    info(" -> Creating LinGeneral") ->
+    this.fwdShortName("LinGeneral")
+;
+/**
+ * Gets the LinDemEventParameterRefs object of the input LinGlobalConfig object.
+ * If there is no LinDemEventParameterRefs object, create a new one and return it.
+ *
+ * @param linGlobConf The object which contains the LinDemEventParameterRefs
+ * @return            The LinDemEventParameterRefs object
+**/
+private LinDemEventParameterRefs getLinDemEventParameterDefs(LinGlobalConfig linGlobConf):
+    linGlobConf.linDemEventParameterRefs == null ?
+        linGlobConf.fwdLinDemEventParameterRefs(createLinDemEventParameterRefs()) :
+        linGlobConf.linDemEventParameterRefs
+;
+/**
+ * Creates a LinDemEventParameterRefs object and returns it.
+ *
+ * @return          A new LinDemEventParameterRefs object
+**/
+private create LinDemEventParameterRefs createLinDemEventParameterRefs():
+    this.fwdShortName("LinDemEventParametersRefs")
+;
+
+/**
+ * Create a LinChannel object by the data of a rba_Nds_LinConnector object.
+ *
+ * @param rbaNdsLinConnector    The connector for the LinChannel
+ * @return                      The created LinChannel
+**/
+private create LinChannel createLinChannel(rba_Nds_LinConnector rbaNdsLinConnector):
+    this.fwdLinChannelBaudRate(rbaNdsLinConnector.rba_Nds_LinControllerRef.rba_Nds_BaudRate) ->
+    this.fwdLinChannelId(getAndIncCounter()) ->
+    this.fwdShortName(rbaNdsLinConnector.rba_Nds_LinNetworkRef.rba_Nds_getLinChannelName()) ->
+    //this.fwdLinHardwareChannelId(this.linChannelId + 1) ->
+    info("    -> " + this.shortName) ->
+    this.setDefaultValues()
+;
+
+/**
+ * Returns a cached LinChannel by the name of the rbaNdsLinNetwork.
+ *
+ * @param rbaNdsLinNetwork  The network with the name of the LinChannel
+ * @return                  A cached LinChannel by the name of the rbaNdsLinNetwork
+**/
+cached LinChannel getLinChannel(rba_Nds_LinNetwork rbaNdsLinNetwork):
+    ((Autosar)(rbaNdsLinNetwork.eRootContainer)).lin.linGlobalConfig.linChannel.selectFirst(e| e.shortName == rbaNdsLinNetwork.rba_Nds_getLinChannelName())
+;
+
+/**
+ * Returns a the next ChannelId and increments it afterwards.
+ *
+ * @return  The counter for the LinChannelId
+**/
+private Integer getAndIncCounter():
+    let i = counterGet("ChanelId").toInteger():
+    counterInc("ChanelId") ->
+    i
+;
+
+/**
+ * Forwards the default values of the input LinChannel object and returns this.
+ *
+ * @param linChannel    The LinChannel which will be forwarded
+ * @return              The input LinChannel
+**/
+private LinChannel setDefaultValues(LinChannel linChannel):
+   // if(linChannel.linBreakLength == null) then
+     //smm3si   linChannel.fwdLinBreakLength(13) ->
+    //if(linChannel.linGotoSleepFrameCounter == null) then
+     //smm3si   linChannel.fwdLinGotoSleepFrameCounter(1) ->
+    linChannel
+;

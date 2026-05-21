@@ -1,0 +1,405 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_dLoTp_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«IMPORT bsw»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::PduR::common::PduR_GenerateCdd_CodeFile_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+
+«DEFINE xPandLoTpPduRUserDModuleSrcGen FOR Autosar»
+«FILE "PduR_dLoTp.c"»
+«EXPAND templates::PduR::common::PduR_CopyRight::copyright("PduR_dLoTp.c") FOR this»
+
+#include "PduR_Cfg.h"
+#include "IPduR.h"
+/* Appropriate header files are included to declare the prototypes 
+ */
+#include "PduR_LoTp.h"
+«IF pduR.pduRGeneral.pduRZeroCostOperation -»
+«LET this.pduR.PduR_getUpTpBswModulesName() AS Module  -»
+«FOREACH Module.shortName AS ModuleName ITERATOR Index-»
+#include "PduR_UpTp.h"
+«ENDFOREACH -»«ENDLET-»
+«ENDIF -»
+
+«LET this.pduR.PduR_getLoTpBswModulesName() AS Module -»
+«FOREACH Module.shortName AS ModuleName -»
+«LET ModuleName.toUpperCase() AS ModNameUpCase -»
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+/**
+ **************************************************************************************************
+ * PduR_d«ModuleName»RxIndication - PDU Router «ModuleName»RxIndication.
+ *        Function to be invoked DET enable for PduR_«ModuleName»RxIndication
+ *
+ * This function is called by the «ModuleName» TP.
+ * with Result = NTFRSLT_OK after the complete «ModuleName» TP data have successfully been
+ * received, i.e. at the very end of the segmented TP receive cycle or after
+ * receiving an unsegemented N-PDU.
+ *
+ * with Result != NTFRSLT_OK if an error (e.g. timeout) has occurred during the TP reception.
+ * This enables unlocking of the receive buffer. It is undefined which part of the buffer
+ * contains valid data in this case.
+ *
+ *
+ * \param           PduIdType id -  ID of «ModuleName» N-PDU that has been received.
+ *                                  Range: 0..(maximum number of N-PDU IDs which may be received by «ModuleName» TP) - 1
+ *                  NotifResultType  nrt - Result of the TP reception.
+ *
+ * \retval          None
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+FUNC( void, PDUR_CODE ) PduR_d«ModuleName»RxIndication( VAR(PduIdType, AUTOMATIC) id,
+                                                 VAR(NotifResultType, AUTOMATIC) nrt)
+{
+    
+    #ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»TP
+        Pdur_monitoringHook«ModuleName»(PDUR_EVENT_RXINDICATION, id);
+    #endif
+    
+    PDUR_LOG_CHECK_POINT(PDUR_SID_«ModNameUpCase»TPRXIND)
+
+    
+    PDUR_CHECK_STATE_VOID(PDUR_SID_«ModNameUpCase»TPRXIND)
+    
+
+    /*Check for Invalid Id and null pointer */
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»TPRXTOUP_IDS ) || ( PduR_i«ModuleName»RxIndicationFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»TPRXIND, PDUR_E_PDU_ID_INVALID);
+        return;
+    }
+    
+    /*Call the upperlayer RxIndication Function */
+    PduR_i«ModuleName»RxIndicationFunc(id)( PduR_i«ModuleName»RxIndicationID(id), nrt );
+    /* MISRA RULE 82 VIOLATION: more than one return path */
+}
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_d«ModuleName»CopyRxData - This service is called by the «ModuleName» TP for requesting a new buffer (pointer to a
+ *                             PduInfoStructure containing a pointer to a SDU buffer and the buffer length) for the «ModuleName»
+ *                             TP to fill in the received data..
+ *                  Function to be invoked DET enable for PduR_«ModuleName»ProvideRxBuffer
+ *
+ * \param           PduIdType id              :ID of «ModuleName» N-PDU that shall be received
+ *                  PduLengthType len         :This length identifies the overall number of bytes to be received.
+ *                  PduR_TpRxPduInfoPtrPtr ptr:Pointer to pointer to PduInfoStructure containing SDU data pointer and
+ *                                             SDU length of a receive buffer.
+ *
+ * \retval          BUFREQ_OK       - Buffer request accomplished successful
+ *                  BUFREQ_E_BUSY   - Currently no buffer of the requested size is available
+ *                  BUFREQ_E_NOT_OK - Buffer request not successful, no buffer provided.
+ *
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+
+FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»CopyRxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                PduR_TpTxPduInfoPtr ptr,
+                                                                P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr)
+{
+    
+    #ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»TP
+        Pdur_monitoringHook«ModuleName»(PDUR_EVENT_COPYRXDATA, id);
+    #endif
+    
+    PDUR_LOG_CHECK_POINT(PDUR_SID_«ModNameUpCase»TPRXBUF)
+
+   
+    PDUR_CHECK_STATE_RET(PDUR_SID_«ModNameUpCase»TPRXBUF, BUFREQ_E_NOT_OK)
+    
+
+    
+    PDUR_CHECK_PTR_RET(PDUR_SID_«ModNameUpCase»TPRXBUF, ptr, BUFREQ_E_NOT_OK)
+
+    /*Check for Invalid Id and null pointer */
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»TPRXTOUP_IDS ) || ( PduR_i«ModuleName»CopyRxDataFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»TPRXBUF, PDUR_E_PDU_ID_INVALID);
+        return BUFREQ_E_NOT_OK;
+    }
+    
+    
+    else
+    {
+        /*Call the upper layer CopyRxData Function */
+        return PduR_i«ModuleName»CopyRxDataFunc(id)( PduR_i«ModuleName»CopyRxDataID(id), ptr, bufferSizePtr );
+    }
+    /* MISRA RULE 82 VIOLATION: more than one return path */
+}
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_d«ModuleName»StartOfReception - This service is called by the «ModuleName» TP for requesting a new buffer (pointer to a
+ *                             PduInfoStructure containing a pointer to a SDU buffer and the buffer length) for the «ModuleName»
+ *                             TP to fill in the received data..
+ *                  Function to be invoked DET enable for PduR_«ModuleName»ProvideRxBuffer
+ *
+ * \param           PduIdType id              :ID of «ModuleName» N-PDU that shall be received
+                    PduInfoType* info         :Pointer to a structure containing content and length of the first frame or 
+                                               single frame including MetaData.
+ *                  PduLengthType len         :This length identifies the overall number of bytes to be received.
+ *                  PduR_TpRxPduInfoPtrPtr ptr:Pointer to pointer to PduInfoStructure containing SDU data pointer and
+ *                                             SDU length of a receive buffer.
+ *
+ * \retval          BUFREQ_OK       - Buffer request accomplished successful
+ *                  BUFREQ_E_BUSY   - Currently no buffer of the requested size is available
+ *                  BUFREQ_E_NOT_OK - Buffer request not successful, no buffer provided.
+ *
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»StartOfReception( VAR(PduIdType, AUTOMATIC) id,
+                                                                P2VAR(PduInfoType,TYPEDEF,PDUR_APPL_DATA) info,
+                                                                VAR(PduLengthType, AUTOMATIC) TpSduLength,
+                                                                P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr)
+{
+    
+    #ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»TP
+        Pdur_monitoringHook«ModuleName»(PDUR_EVENT_COPYRXDATA, id);
+    #endif
+   
+    PDUR_LOG_CHECK_POINT(PDUR_SID_«ModNameUpCase»TPSTARTOFRECEP)
+
+    
+    PDUR_CHECK_STATE_RET(PDUR_SID_«ModNameUpCase»TPSTARTOFRECEP, BUFREQ_E_NOT_OK)
+    
+    PDUR_CHECK_PTR_RET(PDUR_SID_«ModNameUpCase»TPSTARTOFRECEP, info, BUFREQ_E_NOT_OK)
+
+     /*Check for Invalid Id and null pointer */   
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»TPRXTOUP_IDS ) || ( PduR_i«ModuleName»StartOfReceptionFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»TPSTARTOFRECEP, PDUR_E_PDU_ID_INVALID);
+        return BUFREQ_E_NOT_OK;
+    }
+    
+    else
+    {
+        /*Call The upper layer StartOfReception function */
+        return PduR_i«ModuleName»StartOfReceptionFunc(id)( PduR_i«ModuleName»StartOfReceptionID(id), info, TpSduLength, bufferSizePtr );
+    }
+    /* MISRA RULE 82 VIOLATION: more than one return path */
+}
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_d«ModuleName»CopyTxData - This function is called by the «ModuleName» TP for requesting a transmit buffer.
+ *                 Function to be invoked DET enable for PduR_«ModuleName»CopyTxData
+ *
+ * \param(In)       PduIdType id                    :ID of «ModuleName» N-PDU to be transmitted
+ *                  PduR_TpTxPduInfoPtr ptr         :Pointer to PduInfoStructure containing SDU data pointer and
+ *                                                   SDU length of a transmit buffer.
+ *                  RetryInfoType retry             :This parameter is used to retransmit data because
+ *                                                   problems occurred in transmitting it the last time.
+ *                                                   If the I-PDU is transmitted from a local module (e.g. DCM)
+ *                                                   the PDU router module will just forward the parameter value
+ *                                                   without check. If the I-PDU is gatewayed from another bus
+ *                                                   the PDU Router module will make the following interpretation:
+ *                                                   If the transmitted TP I-PDU does not support the retry feature
+ *                                                   a NULL_PTR can be provided. Alternatively TpDataState can
+ *                                                   indicate TP_NORETRY. Both indicate that the copied transmit
+ *                                                   data can be removed from the buffer after it has been copied.
+ *                                                   If the retry feature is used by the Tx I-PDU, RetryInfoPtr must
+ *                                                   point to a valid RetryInfoType element. If TpDataState
+ *                                                   indicates TP_CONFPENDING the previously copied data must
+ *                                                   remain in the TP buffer to be available for error recovery.
+ *                                                   TP_DATACONF indicates that all data, that have been copied
+ *                                                   so far, are confirmed and can be removed from the TP buffer.
+ *                                                   Data copied by this API call are excluded and will be confirmed
+ *                                                   later. TP_DATARETRY indicates that this API call shall copy
+ *                                                   already copied data in order to recover from an error. In
+ *                                                   this case TxTpDataCnt specifies the offset of the first byte
+ *                                                   to be copied by the API call.
+ * \param(Out)      PduLengthType availableDataPtr  :Indicates the remaining number of bytes that are available in the
+ *                                                   PduR Tx buffer. AvailableTxDataCntPtr can be used by TP
+ *                                                   modules that support dynamic payload lengths (e.g. Iso FrTp)
+ *                                                   to determine the size of the following CFs.
+ *
+ * \retval          BUFREQ_OK       - Buffer request accomplished successful
+ *                  BUFREQ_E_BUSY   - Currently no buffer of the requested size is available
+ *                  BUFREQ_E_NOT_OK - Buffer request not successful, no buffer provided.
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»CopyTxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                    PduR_TpTxPduInfoPtr ptr,
+                                                                    P2VAR(RetryInfoType, TYPEDEF, PDUR_APPL_DATA) retry,
+                                                                    P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) availableDataPtr )
+{
+    
+    #ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»TP
+        Pdur_monitoringHook«ModuleName»(PDUR_EVENT_COPYTXDATA, id);
+    #endif
+    
+
+    PDUR_LOG_CHECK_POINT(PDUR_SID_«ModNameUpCase»TPTXBUF)
+
+    
+    /* If the PDU Router has not been initialized (PDUR_UNINIT state) all
+       services except PduR_Init() shall report the error PDUR_E_INVALID_REQUEST via the Development Error Tracer (DET)
+       when called.*/
+    PDUR_CHECK_STATE_RET(PDUR_SID_«ModNameUpCase»TPTXBUF, BUFREQ_E_NOT_OK)
+    
+
+    
+    PDUR_CHECK_PTR_RET(PDUR_SID_«ModNameUpCase»TPTXBUF, ptr, BUFREQ_E_NOT_OK)
+
+    
+    /* The PDU identifier shall be within the specified range and shall be
+       configured to be used by the PDU Router either for minimum routing (PDUR_ONLINE and PDUR_REDUCED state) or for
+       routing according to the post-build routing tables (PDUR_ONLINE state). Otherwise PDUR_E_PDU_ID_INVALID shall be
+       reported to DET.*/
+
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»TPTXTOUP_IDS) || ( PduR_i«ModuleName»CopyTxDataFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»TPTXBUF, PDUR_E_PDU_ID_INVALID);
+        return BUFREQ_E_NOT_OK;
+    }
+    
+    /*Call the upperlayer CopyTxData Function */
+    return PduR_i«ModuleName»CopyTxDataFunc(id)( PduR_i«ModuleName»CopyTxDataID(id), ptr, retry, availableDataPtr );
+
+    /* MISRA RULE 82 VIOLATION: more than one return path */
+}
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_d«ModuleName»TxConfirmation - Function to be invoked DET enable for PduR_«ModuleName»TxConfirmation
+ *
+ *                  This function is called by the «ModuleName» Transport Protocol:
+ *
+ *   with Result  =  NTFRSLT_OK after the complete «ModuleName» TP data have successfully been transmitted,
+ *                  i.e. at the very end of the segmented TP transmission cycle.
+ *   with Result != NTFRSLT_OK if an error (e.g. timeout) has occurred during the TP transmission.
+ *                  This enables unlocking of the transmit buffer.
+ *
+ *
+ * \param           PduIdType id       :ID of «ModuleName» N-PDU that has been transmitted.
+ *                  NotifResultType nrt:Result of the TP reception.
+ *
+ * \retval          None
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+FUNC( void, PDUR_CODE ) PduR_d«ModuleName»TxConfirmation( VAR(PduIdType, AUTOMATIC) id,
+                                                   VAR(NotifResultType, AUTOMATIC) nrt)
+{
+    
+    #ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»TP
+        Pdur_monitoringHook«ModuleName»(PDUR_EVENT_TRANSMITCONFIRMATION, id);
+    #endif
+    
+    PDUR_LOG_CHECK_POINT(PDUR_SID_«ModNameUpCase»TPTXCONF)
+
+    
+    PDUR_CHECK_STATE_VOID(PDUR_SID_«ModNameUpCase»TPTXCONF)
+    
+
+    /*Check for Invalid Id and null pointer */
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»TPTXTOUP_IDS) || ( PduR_i«ModuleName»TxConfirmationFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»TPTXCONF, PDUR_E_PDU_ID_INVALID);
+        return;
+    }
+    
+    /*Call upper layer TxConfirmation function */
+    PduR_i«ModuleName»TxConfirmationFunc(id)( PduR_i«ModuleName»TxConfirmationID(id), nrt );
+    /* MISRA RULE 82 VIOLATION: more than one return path */
+}
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+«ENDLET»«ENDFOREACH»«ENDLET»
+
+«ENDFILE»
+«ENDDEFINE»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

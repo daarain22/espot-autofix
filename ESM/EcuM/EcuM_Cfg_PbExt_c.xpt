@@ -1,0 +1,173 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_Cfg_PbExt_c$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+
+«EXTENSION ESM::EcuM::scripts::forwarder::EcuM_PbDetermineForward»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_Cfg_PbExt.c"»
+«Copyright_getComment()»
+/*
+***************************************************************************************************
+* 									Includes
+***************************************************************************************************
+*/
+«IF this.ecuM.ecuMGeneral.ecuMRbDeterminePb!= null»
+#include "EcuM_Cfg_PbExt.h"
+#include "rba_IoMcuDio.h"
+
+
+/****************************************************************************************************
+ *                                   CONFIGURATION PARAMETERS
+ ***************************************************************************************************/
+#define ECUM_START_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+/* Array of structures to hold the Port index and Port PatternPattern */
+CONST( EcuM_Rb_cfg_dataPbVariants_tst,  ECUM_CONST)  EcuM_Rb_cfg_PbVariants_au8[ECUM_RB_NUM_PB_VARIANTS]=
+{/* ecuMRbPbVariantIndex , ecuMRbPattern */
+	«FOREACH this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPbVariant AS variants SEPARATOR ","»
+	  {  «variants.ecuMRbPbVariantIndex»          ,          «variants.ecuMRbPattern»  }«
+	ENDFOREACH»
+
+};
+#define ECUM_STOP_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+
+#define ECUM_START_SEC_CONST_16
+#include "EcuM_Cfg_MemMap.h"
+/* Array to hold the processed PortPin informations*/
+CONST(rba_IoSigDio_idSignal_tu16, ECUM_CONST) EcuM_Rb_cfg_PbPortConf_au16 [ECUM_RB_NUM_PORT_PINS]=
+ { «FOREACH EcuM_Prv_CreatePortName_a (this , this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.shortName+"_").toList()
+  	AS portconf SEPARATOR ","» DioConf_DioChannel_«portconf»«
+ ENDFOREACH»
+ };
+#define ECUM_STOP_SEC_CONST_16
+#include "EcuM_Cfg_MemMap.h"
+
+/**************************************************************************************
+  Function name :   uint8 EcuM_Prv_GetPbVariantIndex(void )
+  Description   :   This API shall return the index of the Post build variant depending upon the
+   					current level of the Portpins.The mapping between the index and pattern is derived
+   					from configuration
+  Parameter in  :   Void
+  Parameter out :   None
+  Return value  :   Index
+  Remarks       :
+
+****************************************************************************************/
+#define ECUM_START_SEC_CODE
+#include "EcuM_Cfg_MemMap.h"
+ FUNC(uint8, ECUM_CODE) EcuM_Prv_GetPbVariantIndex (void)
+        {
+
+    Std_ReturnType  Port_ReturnValue = E_OK;
+    rba_IoSigDio_stSignal_ten Port_Pinstatus = rba_IoSigDio_stIdle_e;
+    uint8 Pinstatus=0;
+    uint8 Port_PinStatusPattern=0;
+    uint8 cntrLoopCtr_u8;
+
+	/*Iterate the Port pins*/
+    for (cntrLoopCtr_u8 =0;cntrLoopCtr_u8<ECUM_RB_NUM_PORT_PINS;cntrLoopCtr_u8++)
+    {
+        /* If the function returns  E_NOT_OK for any of the port pins then immediately return 255*/
+        Port_ReturnValue = rba_IoMcuDio_Get(EcuM_Rb_cfg_PbPortConf_au16 [cntrLoopCtr_u8],&Port_Pinstatus);
+        /*Create the  Pin status pattern by Framing the status bits of all port pins*/
+        Pinstatus = (uint8)Port_Pinstatus;
+        Port_PinStatusPattern|=(uint8)(Pinstatus<<cntrLoopCtr_u8);
+
+                if (Port_ReturnValue == E_NOT_OK)
+           {
+               return 255;
+           }
+
+    }
+
+    	/*Iterate the variants*/
+    for (cntrLoopCtr_u8=0;cntrLoopCtr_u8<ECUM_RB_NUM_PB_VARIANTS;cntrLoopCtr_u8++)
+    {
+    	/*Check Whether the framed pattern from Port modules matches with the configured EcuMRbPbPattern
+    	If so return the index corresponding to that pattern*/
+        if (Port_PinStatusPattern == EcuM_Rb_cfg_PbVariants_au8[cntrLoopCtr_u8].pattern)
+        {
+            return EcuM_Rb_cfg_PbVariants_au8[cntrLoopCtr_u8].index;
+        }
+
+    }
+    /*If no pattern matches with the configured EcuMRbPbPattern then it should retun the error code*/
+    return 255;
+
+        }
+#define ECUM_STOP_SEC_CODE
+#include "EcuM_Cfg_MemMap.h"
+«ELSE»
+
+/*This file is empty because the EcuMRbDeterminePb container in EcuMGeneral is not Configured*/
+
+«ENDIF»
+
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     25.06.2015 KEL1COB
+ *   Misra 2012 analysis & Rework
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.4.0.0; 4     07.01.2014 RMU9COB
+ *   CSCRM00571430_EcuM Common Developement For Review.
+ * 
+ * AR40.4.0.0; 3     15.11.2013 RRJ2COB
+ *   CSCRM00562300_ Forwarding of ECUM_CFG_NVM_BLOCK_Review Points Updated
+ * 
+ * AR40.4.0.0; 2     23.08.2013 JNA5COB
+ *   CSCRM00523739:Review points updated
+ * 
+ * AR40.4.0.0; 1     20.08.2013 JNA5COB
+ *   CSCRM00523739:Review points updated
+ * 
+ * AR40.4.0.0; 0     07.08.2013 JNA5COB
+ *   CSCRM00523739: [ESM] Provide a MemMap header for each COMP (AR4.0.x)
+ * 
+ * AR40.3.0.0; 6     23.05.2013 GNE1COB
+ *    CSCRM00528272:Modified after Review
+ * 
+ * AR40.3.0.0; 5     16.05.2013 GNE1COB
+ *   CSCRM00528272:Robert Bosch specific addons made "Code Stripper" tool 
+ *   compatible to support COMASSO
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

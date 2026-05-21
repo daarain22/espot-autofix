@@ -1,0 +1,205 @@
+import bsw;
+
+import bsw::rba_NdsModule;
+import bsw::rba_Nds_DgsModule;
+import bsw::DemModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+/*
+ * Root function to forward information from NDS to DEM
+ */
+Autosar rba_ComScl_Dgs_ForwardDem(Autosar this):
+    getProductLine().toUpperCase() == "DGS" ? (
+        (isDemModelAvailable()) && ((dem != null)) && (dem.demConfigSet != null) ? (
+            (rba_Nds != null) ? (
+                let monitoredReceivePdus = rba_Nds.getMonitoredReceivePdus():
+                info("Monitored receive PDUs found: " + monitoredReceivePdus.size) ->
+                monitoredReceivePdus.forwardDemRbBSWCallbackSchedulingInformationRB() ->
+                dem.demConfigSet.demEventParameter.fwdAll(monitoredReceivePdus.createDemEventParameters()) ->
+                info("DEM forwarding finished.")
+
+            ) : info(">>> WARNING <<<: ComScl forwarding to DEM not executed because 'Nds' configuration is not available. Is this intended?")
+        ) : (
+            info("") ->
+            info(">>> DEM not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) : (
+        info("ComScl forwarding to DEM specific for product line 'DGS' needs not to be executed. Configured product line is '" + getProductLine() + "'")
+    ) ->
+
+    this
+;
+
+/*
+ * Get product line information from ComScl properties file
+   (see property setting 'DOMAIN' in file rba_ComScl_CfgWorkflow.properties)
+ */
+private String getProductLine():
+    GLOBALVAR ProductLine
+;
+
+/*
+ * Function to check availability of DEM model (i.e. paramdef exists)
+ */
+private boolean isDemModelAvailable(Autosar this):
+    Autosar.getProperty("dem") != null
+;
+
+/*
+ * Get list of monitored receive PDUs from NDS
+ */
+private cached List[rba_Nds_ReceivePdu] getMonitoredReceivePdus(rba_Nds this):
+    getReceivePdus().select(e|e.getReceivePduMonitoring() != null)
+;
+
+/*
+ * Get list of receive PDUs from NDS
+ */
+private cached List[rba_Nds_ReceivePdu] getReceivePdus(rba_Nds this):
+    rba_Nds_Ecu != null ? (
+        rba_Nds_Connectors != null ? (
+            rba_Nds_Ecu.rba_Nds_Connectors.getReceivePdus()
+        ) : {}
+    ) : {}
+;
+
+/*
+ * Get list of receive PDUs from NDS
+ */
+private List[rba_Nds_ReceivePdu] getReceivePdus(rba_Nds_Connectors this):
+    let receivePdus = this.rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef:
+    receivePdus.addAll(this.rba_Nds_FlexRayConnector.rba_Nds_FlexRayReceiveFrame.rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef) ->
+    receivePdus.addAll(this.rba_Nds_LinConnector.rba_Nds_LinReceiveFrame.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef) ->
+    receivePdus.select(e|e!=null).toSet()
+;
+
+/*
+ * Get DGS specific ReceivePduMonitoring for provided ReceivePdu
+ */
+private cached rba_Nds_Dgs_ReceivePduMonitoring getReceivePduMonitoring(rba_Nds_ReceivePdu this):
+    this.getReferrers().parent.typeSelect(rba_Nds_Dgs_ReceivePduMonitoring).first()
+;
+
+/*****************************************************************************/
+/*                                                                           */
+/* DemRbBSWCallbackSchedulingInformationRB                                   */
+/*                                                                           */
+/*****************************************************************************/
+
+/*
+ * Function to forward BSW callback scheduling information from NDS to DEM.
+ * To each rba_Nds_FailureReporting contained in the rba_Nds_ReceivePduMonitoring must correspond to a DemRbBSWCallbackSchedulingInformationRb container
+ * in the DEM. The name of this container corresponds to a Prefix + PDUs name.
+ * Prefix are :
+ * for monitorings CHECKSUM     : Com_RxCbk_
+ * for monitorings DATACORRUPT  : Com_RxCbk_ and DlcError_
+ * for monitorings ALIVECOUNTER : Com_RxCbk_
+ * for monitorings TIMEOUT      : Com_RxTimeoutCbk_
+ * for monitorings DLC          : DlcError_
+ */
+private rba_Nds_ReceivePdu forwardDemRbBSWCallbackSchedulingInformationRB(rba_Nds_ReceivePdu this):
+    let demConfSet = ((Autosar)(this.eRootContainer)).dem.demConfigSet:
+    let rbaNdsReceivePduMonitoring = getReceivePduMonitoring():
+    let rbaNdsDgsFailureType = rbaNdsReceivePduMonitoring.rba_Nds_Dgs_FailureReporting.rba_Nds_Dgs_FailureType:
+
+    rbaNdsDgsFailureType.exists(e|(e == "CHECKSUM") || (e == "ALIVECOUNTER") || (e == "DATACORRUPT")) ? (
+        demConfSet.demRbBSWCallbackSchedulingInformationRB.fwd(this.createDemRbBSWCallbackSchedulingInformationRb_RxCbk())
+    ) : null ->
+
+    rbaNdsDgsFailureType.exists(e|e == "TIMEOUT") ? (
+        demConfSet.demRbBSWCallbackSchedulingInformationRB.fwd(this.createDemRbBSWCallbackSchedulingInformationRb_RxTimeoutCbk())
+    ) : null ->
+
+    rbaNdsDgsFailureType.exists(e|(e == "DLC") || (e == "DATACORRUPT")) ? (
+        demConfSet.demRbBSWCallbackSchedulingInformationRB.fwd(this.createDemRbBSWCallbackSchedulingInformationRb_DlcError())
+    ) : null ->
+
+    this
+;
+
+/*
+ * Function to create a DemRbBSWCallbackSchedulingInformationRB container for 'Com_RxCbk' callout
+ * The ShortName is composed of the prefix 'Com_RxCbk_' and the PDU's 'rba_Nds_Name'
+ */
+private create DemRbBSWCallbackSchedulingInformationRB createDemRbBSWCallbackSchedulingInformationRb_RxCbk(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let rbaNdsName = rbaNdsReceivePdu.rba_Nds_PduRef.rba_Nds_Name:
+    fwdShortName("Com_RxCbk_" + rbaNdsName) ->
+    info("Creating DemRbBSWCallbackSchedulingInformationRB for PDU '" + rbaNdsName + "' with FailureType " + rbaNdsReceivePdu.getReceivePduMonitoring().rba_Nds_Dgs_FailureReporting.rba_Nds_Dgs_FailureType.select(e|(e == "CHECKSUM") || (e == "ALIVECOUNTER") || (e == "DATACORRUPT")) + " for 'Com_RxCbk' callout.")
+;
+
+/*
+ * Function to create one DemRbBSWCallbackSchedulingInformationRB for 'Com_RxTimeoutCbk' callout
+ * The ShortName is composed of the prefix 'Com_RxTimeoutCbk_' and the PDU's 'rba_Nds_Name'
+ */
+private create DemRbBSWCallbackSchedulingInformationRB createDemRbBSWCallbackSchedulingInformationRb_RxTimeoutCbk(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let rbaNdsName = rbaNdsReceivePdu.rba_Nds_PduRef.rba_Nds_Name:
+    fwdShortName("Com_RxTimeoutCbk_" + rbaNdsName) ->
+    info("Creating DemRbBSWCallbackSchedulingInformationRB for PDU '" + rbaNdsName + "' with FailureType [TIMEOUT] for 'Com_RxTimeoutCbk' callout.")
+;
+
+/*
+ * Function to create one DemRbBSWCallbackSchedulingInformationRB for 'DlcError' callout
+ * The ShortName is composed of the prefix 'DlcError_' and the PDU's 'rba_Nds_Name'
+ */
+private create DemRbBSWCallbackSchedulingInformationRB createDemRbBSWCallbackSchedulingInformationRb_DlcError(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let rbaNdsName = rbaNdsReceivePdu.rba_Nds_PduRef.rba_Nds_Name:
+    fwdShortName("DlcError_" + rbaNdsName) ->
+    info("Creating DemRbBSWCallbackSchedulingInformationRB for PDU '" + rbaNdsName + "' with FailureType " + rbaNdsReceivePdu.getReceivePduMonitoring().rba_Nds_Dgs_FailureReporting.rba_Nds_Dgs_FailureType.select(e|(e == "DLC") || (e == "DATACORRUPT")) + " for 'DlcError' callout.")
+;
+
+/*****************************************************************************/
+/*                                                                           */
+/* DemEventParameters                                                        */
+/*                                                                           */
+/*****************************************************************************/
+
+/*
+ * Function to create DemEventParameters from NDS for DEM.
+ * To each rba_Nds_FailureReporting contained in the rba_Nds_ReceivePduMonitoring must correspond one DemEventParameter container in the DEM
+ */
+private List[DemEventParameter] createDemEventParameters(rba_Nds_ReceivePdu this):
+    this.getReceivePduMonitoring().rba_Nds_Dgs_FailureReporting.createDemEventParameter()
+;
+
+/*
+ * Function to create DemEventParameter
+ * The ShortName must correspond to the DfcName of the rba_Nds_Dgs_FailureReporting
+ */
+private create DemEventParameter createDemEventParameter(rba_Nds_Dgs_FailureReporting rbaNdsDgsFailureReporting):
+    fwdShortName(rbaNdsDgsFailureReporting.rba_Nds_Dgs_DfcName) ->
+    fwdDemEventClassRB(rbaNdsDgsFailureReporting.createDemEventClassRB())
+;
+
+/*
+ * Function to create DemEventClassRB
+ * The DemRbEventSchedulingInformationRB must be created, and forwarded to the DemEventClassRB
+ */
+private create DemEventClassRB createDemEventClassRB(rba_Nds_Dgs_FailureReporting rbaNdsDgsFailureReporting):
+    fwdShortName("DemEventClassRB") ->
+    fwdDemShiftView("rba_ComScl") ->
+    fwdDemRbEventSchedulingInformationRB(rbaNdsDgsFailureReporting.createDemRbEventSchedulingInformationRB())
+;
+
+/*
+ * Function to create DemRbEventSchedulingInformationRB
+ * The demRbEventChangedByCallbackRef must be set to corresponding DemRbBSWCallbackSchedulingInformationRB in DemConfigSet.
+ */
+private create DemRbEventSchedulingInformationRB createDemRbEventSchedulingInformationRB(rba_Nds_Dgs_FailureReporting rbaNdsDgsFailureReporting):
+    let failureType = rbaNdsDgsFailureReporting.rba_Nds_Dgs_FailureType:
+    fwdShortName("DemRbEventSchedulingInformationRB") ->
+
+    (failureType == "CHECKSUM") || (failureType == "ALIVECOUNTER") || (failureType == "DATACORRUPT") ? (
+        demRbEventChangedByCallbackRef.fwd(rbaNdsDgsFailureReporting.parent.rba_Nds_Dgs_ReceivePduRef.createDemRbBSWCallbackSchedulingInformationRb_RxCbk())
+    ) : null ->
+
+    (failureType == "TIMEOUT") ? (
+        demRbEventChangedByCallbackRef.fwd(rbaNdsDgsFailureReporting.parent.rba_Nds_Dgs_ReceivePduRef.createDemRbBSWCallbackSchedulingInformationRb_RxTimeoutCbk())
+    ) : null ->
+
+    (failureType == "DLC") || (failureType == "DATACORRUPT") ? (
+        demRbEventChangedByCallbackRef.fwd(rbaNdsDgsFailureReporting.parent.rba_Nds_Dgs_ReceivePduRef.createDemRbBSWCallbackSchedulingInformationRb_DlcError())
+    ) : null
+;
+

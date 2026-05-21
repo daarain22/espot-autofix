@@ -1,0 +1,149 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_PBcfg_h$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+
+«EXTENSION ESM::EcuM::scripts::util::EcuM_Misc»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_PBcfg.h"»
+«Copyright_getComment()»
+
+#ifndef ECUM_PBCFG_H
+#define ECUM_PBCFG_H
+
+/**************************************************************************************************/
+/* Preprocessor includes                                                                          */
+/**************************************************************************************************/
+#include "Os.h" /* this is specified by Coding guideline as <ExtModule>.h. required for AppModeType */
+#if (!defined(OS_AR_RELEASE_MAJOR_VERSION) || (OS_AR_RELEASE_MAJOR_VERSION != 4))
+	#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(OS_AR_RELEASE_MINOR_VERSION) || (OS_AR_RELEASE_MINOR_VERSION != 0))
+	#error “AUTOSAR minor version undefined or mismatched“
+#endif
+
+#include "EcuM_Cfg.h"
+#include "EcuM_Types.h" /*Required for EcuM exported data types*/
+«REM»The below loop is to remove the duplicate header inclusion from Post build Configuration. It will include the list of modules from the first EcuMConfiguration container«ENDREM»
+«FOREACH EcuM_getPbCfgHeaders(this.ecuM) AS moduleHeaders»
+    «IF moduleHeaders == "Det"»
+ #if (ECUM_INCLUDE_DET == STD_ON)
+    #include "«moduleHeaders».h"
+ #endif
+    «ELSE-»
+ #include "«moduleHeaders».h"
+    «ENDIF-»
+«ENDFOREACH»
+/***************************************************************************************************
+* Generated type declarations
+***************************************************************************************************/
+«REM»This Structure contain constant post build configuration pointer of all the modules present in EcuMDriverInitListOne of first EcuMConfiguration container
+    This script prints the declaration of the EcuM_Cfg_adrModuleInitRef_t structure based on the configurtion.
+    If ecuMDriverInitListOne is not configured, the structure declaration would contain only dummy element. This is to
+    avoid compilation error when ecuMDriverInitListOne is not configured.
+    If ecuMDriverInitListOne is configured, then All the configured module is looped,
+        Based on the Approach(PBVC/MCC), the pointer to structure name will be calculated. refer EcuM_GetCpstName() for
+        more detail.
+        Note : For each repeated EcuMModuleId/EcuMModuleRef there will be only one pointer generated
+«ENDREM»
+typedef struct
+{«IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne != null-»
+    «FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.
+        EcuM_GetCpstName(this) AS ecumDriverInitItem -»
+            «ecumDriverInitItem»
+    «ENDFOREACH -»
+ «ENDIF»
+            uint8 dummy; /*To avoid compilation error when there are no members for this struct*/
+} EcuM_Cfg_adrModuleInitRef_t;
+
+/* Structure holds the pointers passed to the Module Init Function */
+typedef struct
+{
+    AppModeType DefaultAppMode;
+    EcuM_ShutdownTargetType DefaultShutdownTarget; /*Structure to hold the Default Shutdown Target*/
+    EcuM_Cfg_adrModuleInitRef_t ModuleInitPtrPB; /*Structure to hold the post build configuration pointer of the modules*/
+    uint8 PostBuildHash[ECUM_CFG_LENGTH_OF_HASH];
+} EcuM_ConfigType;
+
+#define ECUM_START_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+/*The Structure that holds all the Post Build constants of EcuM*/
+«FOREACH this.EcuM_GetEcuMStructureName() AS EcuMPbConfigSet»
+    extern CONST( EcuM_ConfigType, ECUM_CONST ) «EcuMPbConfigSet»;
+«ENDFOREACH»
+
+#define ECUM_NO_OF_ECUMCONFIGSETS «this.ecuM.eContents.typeSelect(EcuMConfiguration).size»
+
+extern CONSTP2CONST(EcuM_ConfigType,AUTOMATIC,ECUM_CONST) EcuM_EcuMConfigurations_cpcast[ECUM_NO_OF_ECUMCONFIGSETS];
+
+#define ECUM_STOP_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+
+#endif /*ECUM_PBCFG_H*/
+
+«ENDFILE»
+«ENDDEFINE»
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 KEL1COB
+ *   PBVC enhancements and reworks
+ * 
+ * AR40.6.1.0; 0     02.04.2015 JNA5COB
+ *   CSCRM00773746: EcuM Default shutdown cause
+ * 
+ * AR40.6.0.0; 2     09.01.2015 RRJ2COB
+ *   CSCRM00614749 : Pbvc_Implementation
+ * 
+ * AR40.6.0.0; 1     18.12.2014 JNA5COB
+ *   CSCRM00726610:Improve EcuM Error Handling
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.4.0.0; 3     07.01.2014 RMU9COB
+ *   CSCRM00571430_EcuM Common Developement For Review.
+ * 
+ * AR40.4.0.0; 2     13.11.2013 RRJ2COB
+ *   CSCRM00562300_ Forwarding of ECUM_CFG_NVM_BLOCK_For Review
+ * 
+ * AR40.4.0.0; 1     01.10.2013 KEL1COB
+ *   CSCRM00566051- oAW Type System changes
+ * 
+ * AR40.4.0.0; 0     07.08.2013 JNA5COB
+ *   CSCRM00523739: [ESM] Provide a MemMap header for each COMP (AR4.0.x)
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+

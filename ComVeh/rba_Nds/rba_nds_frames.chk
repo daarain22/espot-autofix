@@ -1,0 +1,115 @@
+
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::rba_Nds_DgsModule;
+
+extension rba_nds_Val_Utils;
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+
+/**
+All the checks should have the convention
+[CHECKFILE] : Error String
+Please always keep in mind that the message that is associated with the constraint is printed, if the
+condition of the constraint is false! Thus, if the specified constraint condition is true, nothing will
+be printed out and the constraint will be fulfilled.
+*/
+
+context rba_Nds_Frame
+	ERROR this.shortName + ": Frame length should be configured greater than 0":
+	this.rba_Nds_Length != null && this.rba_Nds_Length > 0
+;
+context rba_Nds_Frame
+	ERROR this.shortName + ": Frame Name should not be empty":
+	this.rba_Nds_Name != null && this.rba_Nds_Name.toString().length > 0
+;
+
+context rba_Nds_Frame
+if( this.rba_Nds_Length != null && this.rba_Nds_Length > 0 && this.rba_Nds_PduInstance.size == 1)
+	ERROR this.shortName + ": Offset of configured the PDU " + this.rba_Nds_PduInstance.rba_Nds_PduRef.shortName + " should be less than the frame length":
+	this.rba_Nds_PduInstance.select(e|e.rba_Nds_BitPosition <= this.rba_Nds_Length * 8 - 1).size>0
+;
+
+context rba_Nds_Frame
+if( this.rba_Nds_Length != null &&
+	this.rba_Nds_Length > 0 &&
+	this.rba_Nds_PduInstance.size == 1)
+
+	ERROR this.shortName + ": Length of configured the PDU " + rba_Nds_GetPduNamesOfWrongLength(this) + " should be less than the frame length("+this.rba_Nds_Length +")":
+
+	rba_Nds_CheckPduLengthWithFrame(this).size > 0
+;
+
+context rba_Nds_Frame
+if( this.rba_Nds_Length != null &&
+	this.rba_Nds_Length > 0 &&
+	this.rba_Nds_PduInstance.size == 1 &&
+	this.rba_Nds_PduInstance.select(e|e.rba_Nds_PduRef.rba_Nds_Length != null && e.rba_Nds_PduRef.rba_Nds_Length > 0).size > 0 &&
+	this.rba_Nds_PduInstance.select(e|e.rba_Nds_BitPosition != null && e.rba_Nds_BitPosition > 0).size > 0)
+	ERROR this.shortName + " --> " +this.rba_Nds_PduInstance.rba_Nds_PduRef.shortName + ": PDU offset + PDU length should be less than or equal to the frame length":
+	this.rba_Nds_PduInstance.select(e|e.rba_Nds_PduRef.rba_Nds_Length * 8 + e.rba_Nds_BitPosition <= this.rba_Nds_Length *8 ).size>0
+;
+
+context rba_Nds_Frame
+if( this.rba_Nds_Length != null && this.rba_Nds_Length > 0 && this.rba_Nds_PduInstance.size > 0 &&
+	this.rba_Nds_PduInstance.select(e|e.rba_Nds_BitPosition != null && e.rba_Nds_BitPosition > 0).size > 0)
+	ERROR this.shortName + ": PDU offsets should be unique for a frame":
+	rba_Nds_CheckUniqueOffsetForPDU(this)
+;
+
+context rba_Nds_Frame
+if( this.rba_Nds_Length != null && this.rba_Nds_Length > 0 && this.rba_Nds_PduInstance.size > 1 )
+	ERROR this.shortName + ": Some PDUs are configured more than once in this frame. A PDU should be configured at once only in a frame.":
+	rba_Nds_CheckPDUListMultipleConf(this)
+;
+/* Receive frame */
+
+context rba_Nds_CanReceiveFrame
+	ERROR this.shortName + ": CanFrameTriggeringRef should be configured.":
+	this.rba_Nds_CanFrameTriggeringRef != null && this.rba_Nds_CanFrameTriggeringRef.toString().length > 0
+;
+
+context rba_Nds_CanReceiveFrame
+	ERROR this.shortName + ": FrameProcessingMode (Polling or Interrupt) should be configured.":
+	this.rba_Nds_FrameProcessingMode != null && this.rba_Nds_FrameProcessingMode.length > 0
+;
+
+context rba_Nds_CanReceiveFrame
+	ERROR this.shortName + ": CanReceivePduLinkage should be configured for each CanReceiveFrame.":
+	this.rba_Nds_CanReceivePduLinkage != null
+;
+
+/* Transmit frame */
+
+context rba_Nds_CanTransmitFrame
+	ERROR this.shortName + ": CanFrameTriggeringRef should be configured.":
+	this.rba_Nds_CanFrameTriggeringRef != null && this.rba_Nds_CanFrameTriggeringRef.toString().length > 0
+;
+
+context rba_Nds_CanTransmitFrame
+	ERROR this.shortName + ": FrameProcessingMode (Polling or Interrupt) should be configured.":
+	this.rba_Nds_FrameProcessingMode != null && this.rba_Nds_FrameProcessingMode.length > 0
+;
+
+context rba_Nds_CanTransmitFrame
+	ERROR this.shortName + ": CanTransmitPduLinkage should be configured for each CanTransmitFrame.":
+	this.rba_Nds_CanTransmitPduLinkage != null
+;
+
+context rba_Nds_CanFrameTriggering
+	ERROR this.shortName + ": CanIdentifierType (CAN_STANDARD or CAN_EXTENDED) should be configured for this frame.":
+	this.rba_Nds_CanIdentifierType != null && this.rba_Nds_CanIdentifierType.toString().length > 0
+;
+
+context rba_Nds_CanFrameTriggering
+	ERROR this.shortName + ": FrameRef should be configured for this frame.":
+	this.rba_Nds_FrameRef != null && this.rba_Nds_FrameRef.toString().length > 0
+;
+
+/* frameTriggering should be done for each frame */
+
+context rba_Nds_Frame
+	WARNING this.shortName + ": Not configured in any of the frameTriggering. Each frame should be configured in the frameTriggering.":
+	rba_Nds_chkFrameInTriggerig(this)
+;

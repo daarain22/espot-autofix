@@ -1,0 +1,567 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmCore_DslDsd_GenUtils$
+* $Variant___:AR40.9.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import java::lang;
+import bsw::PduRModule;
+import bsw::DcmModule;
+import bsw::EcuCModule;
+
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Model_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValGen_Utils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+extension templates::emfUtils;
+extension templates::mathlib;
+
+/* a list to hold an array of integers */
+List[Long] getIndexList() :
+let list = {1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768,65536,
+131072,262144,524288,1048576,2097152,4194304,8388608,
+16777216,33554432,67108864,134217728,268435456,536870912,1073741824,2147483648}:
+list
+;
+
+
+/* utility to add two digits */
+Integer addTwoNos(Integer numOne, Integer numTwo):
+/* let numThree = 1; */
+numTwo >= 0 ? numOne.toString().asInteger()+getIndexList().get(numTwo) : numOne.toString().asInteger()
+/*numOne.toString().asInteger()+ powerOf(2,numTwo)*/
+;
+
+Integer addAgain(Integer num1, Integer num2):
+num1.toString().asInteger()+num2.toString().asInteger()
+;
+
+/* utility to check whether OsTimer is on or off */
+String getOsTimerAsBool(String osTimer):
+    switch(osTimer){
+        case "AutosarSpecific" : getTrue()
+        case "ProjectSpecific" : getTrue()
+        case "CyclicCount" : getFalse()
+        default : getFalse()
+    }
+;
+
+/* utility to get RxPduId */
+Integer getRoeResumedRxPduId(DcmConfigSet this):
+getprotocolRxList(this) != null && getprotocolRxList(this).size > 0 ? ((DcmDslProtocolRx)getprotocolRxList(this).
+get(0)).dcmDslProtocolRxPduId : 0
+;
+
+List getprotocolRxList(DcmConfigSet this):
+dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.contains(DcmDslMainConnection) ? dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx : null
+/*.select(dcmDslProtocolRx|dcmDslProtocolRx
+.roeRequestRxpduId)*/
+;
+
+/* returns SidTabId for the Roe SidTable */
+Integer getRoeSidTableIdx(Dcm this):
+getRoeSidTableList(this).size > 0 ? ((DcmDsdServiceTable)getRoeSidTableList(this).get(0)).dcmDsdSidTabId : 0
+;
+
+/* returns All the Sid table which has roe in its short name */
+List getRoeSidTableList(Dcm this):
+dcmConfigSet.dcmDsd.dcmDsdServiceTable.select(
+dcmDsdServiceTable|dcmDsdServiceTable.shortName.toLowerCase().contains(
+"roe"))
+;
+
+
+/* returns true if sidFunc starts with Dcm_Dcm else false */
+Boolean isDcm_Dcm_InSidFunc(DcmDsdService this):
+    GetServiceHandler(this).toString().startsWith("Dcm_Dcm");
+
+
+
+/* returns the TxPduId from Pdur module. i.e. handle id from pdur */
+Integer getTxPduId(Pdu pdu):
+    ((Ecu)pdu.parent.parent.parent).pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.selectFirst(e|e.pduRSrcPduRef == pdu) != null?
+    ((Ecu)pdu.parent.parent.parent).pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.selectFirst(e|e.pduRSrcPduRef == pdu).pduRSourcePduHandleId : 255
+;
+
+/* this extension returns whether KWP protocol is present in the entire configuration or not based
+*  on checking whether protocolId contains KWP in it
+*/
+Boolean isKwpEnabled(List[DcmDslProtocolRow] protocolRow):
+    protocolRow.exists(e|e.dcmDslProtocolID.contains("KWP"))
+;
+Boolean isKlineEnabled(List[DcmDslProtocolRow] protocolRow):
+    protocolRow.exists(e|e.dcmDslProtocolID.contains("KLINE"))
+;
+
+cached List[DcmDslKWPTimings] getUniqueKwpTiming(List[DcmDslKWPTimings] kwpList):
+let uniqueKwpTiming = {}:
+/* uniqueKwpTiming.add(kwpList.first())-> */
+kwpList.collect(e|isPresentInList(e,uniqueKwpTiming))->
+uniqueKwpTiming
+;
+
+/* checks whether kwptime is present in uniqueList */
+Boolean isPresentInList(DcmDslKWPTimings kwptime, List[DcmDslKWPTimings] uniqueList):
+    (uniqueList.select(e|(kwptime != null) && (e.p2MaxDefaultTime*1000000 == kwptime.p2MaxDefaultTime*1000000) && (e.p3MaxDefaultTime*1000000 == kwptime.p3MaxDefaultTime*1000000)).size > 0 )?
+    (true ): (kwptime != null ? uniqueList.add(kwptime): false)-> false
+;
+
+cached List[DcmDslKWPTimings] getUniqueKwpLimitTiming(List[DcmDslKWPTimings] kwpList):
+let uniqueKwpTiming = {}:
+/* uniqueKwpTiming.add(kwpList.first())-> */
+kwpList.collect(e|isLimitTimePresentInList(e,uniqueKwpTiming))->
+uniqueKwpTiming
+;
+
+/* checks whether kwp limit time is present in uniqueList */
+Boolean isLimitTimePresentInList(DcmDslKWPTimings kwptime, List[DcmDslKWPTimings] uniqueList):
+    (uniqueList.select(e|(kwptime != null) && (e.p2MaxLimitTime*1000000 == kwptime.p2MaxLimitTime*1000000) && (e.p3MaxLimitTime*1000000 == kwptime.p3MaxLimitTime*1000000)).size > 0 )?
+    (true ): (kwptime != null ? uniqueList.add(kwptime): false)-> false
+;
+
+cached List[DcmDslKWPTimings] getUniqueKwpTimingForLimitParam(List[DcmDslKWPTimings] kwpList):
+let uniqueKwpTiming = {}:
+/* uniqueKwpTiming.add(kwpList.first())-> */
+kwpList.collect(e|isPresentLimitParamInList(e,uniqueKwpTiming))->
+uniqueKwpTiming
+;
+
+/* checks whether kwptime is present in uniqueList */
+Boolean isPresentLimitParamInList(DcmDslKWPTimings kwptime, List[DcmDslKWPTimings] uniqueList):
+    (uniqueList.select(e|(kwptime != null) && (e.p2MaxLimitTime*1000000 == kwptime.p2MaxLimitTime*1000000) && (e.p3MaxLimitTime*1000000 == kwptime.p3MaxLimitTime*1000000)).size > 0 )?
+    (true ): (kwptime != null ? uniqueList.add(kwptime): false)-> false
+;
+
+/* returns index of kwpTiming in uniqueList */
+Integer getIndex(List[DcmDslKWPTimings] uniqueList,DcmDslKWPTimings kwpTiming):
+uniqueList.indexOf(uniqueList.selectFirst(e|(e.p2MaxDefaultTime*1000000 == kwpTiming.p2MaxDefaultTime*1000000) && (e.p3MaxDefaultTime*1000000 == kwpTiming.p3MaxDefaultTime*1000000)))
+;
+
+/* returns index of kwpLimitTiming in uniqueList */
+Integer getIndexKwpLimitTimeIndex(List[DcmDslKWPTimings] uniqueList,DcmDslKWPTimings kwpTiming):
+uniqueList.indexOf(uniqueList.selectFirst(e|(e.p2MaxLimitTime*1000000 == kwpTiming.p2MaxLimitTime*1000000) && (e.p3MaxLimitTime*1000000 == kwpTiming.p3MaxLimitTime*1000000)))
+;
+
+
+
+List[Integer] getSecurityLevelInAscending(DcmDspSecurity this):
+    let security = {}:
+    security.add(0.toString().asInteger())->
+    security.addAll(this.dcmDspSecurityRow.dcmDspSecurityLevel.sortBy(e|e))
+;
+
+Integer getDefaultP2StarMax(DcmConfigSet this):
+    extractMantissaFrmFloatValue(dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == 1).get(0).dcmDspSessionP2StarServerMax * 1000000)
+;
+
+Integer getDefaultP2Max(DcmConfigSet this):
+    extractMantissaFrmFloatValue(dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == 1).get(0).dcmDspSessionP2ServerMax * 1000000)
+;
+
+Integer getRoeTimeout(DcmConfigSet this):
+if ( this.dcmDsl.dcmDslDiagResp != null ) then
+    ((this.dcmDsl.dcmDslDiagResp.dcmDslDiagRespMaxNumRespPend * getDefaultP2StarMax() ) + getDefaultP2Max())
+else
+    (getDefaultP2Max())
+;
+
+/* Fetches Unique Premeption level list */
+cached List[Integer] getPreempList(DcmDslProtocol this):
+this.dcmDslProtocolRow.dcmDslProtocolPriority.toSet().toList().sortBy(e|e)
+;
+
+/* preemption based protocol Index */
+Integer getPreempIndex(DcmDslProtocolRow this):
+let preemplist = getPreempList((DcmDslProtocol)this.parent):
+preemplist.indexOf(this.dcmDslProtocolPriority)
+;
+Boolean getROEconfigured(List[DcmDslProtocolRow] ListRoe):
+ListRoe.dcmDslConnection.dcmDslMainConnection.select(e| e != null && e.dcmDslROEConnectionRef != null).size>0 ? true : false
+;
+Boolean getRDPIconfigured(List[DcmDslProtocolRow] ListRDPI):
+ListRDPI.dcmDslConnection.dcmDslMainConnection.select(e|e!=null && e.dcmDslPeriodicTranmissionConRef != null).size>0 ? true : false
+;
+
+
+cached List[DcmDslProtocolRow] getROEList(DcmDslProtocol this):
+    let row = dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")):
+    row.size >0?row:null
+;
+
+List[DcmDslConnection] getROEConnectionList(DcmDslProtocol this):
+    getROEList() != null && !getROEList().isEmpty ?
+    ((List)(getROEList().dcmDslConnection)):null
+;
+
+DcmDslProtocol getProtFromConn(DcmDslConnection this):
+    ((DcmDslProtocol)(this.parent.parent))
+;
+
+Boolean isReferred(DcmDslConnection con,List[DcmDslConnection] this):
+    this.select(e|e.dcmDslMainConnection!=null && e.dcmDslMainConnection.dcmDslROEConnectionRef!=null && e.dcmDslMainConnection.dcmDslROEConnectionRef.shortName.compareTo(con.dcmDslResponseOnEvent.shortName)==0).size > 0 ?true:false
+;
+
+Integer getIndexOfConnReferred(List[DcmDslConnection] this):
+    let RoeConList = this.first().getProtFromConn().getROEConnectionList():
+    let elem = RoeConList.selectFirst(e|e.isReferred(this)):
+    elem !=null ? getProtFromConn().getROEList().indexOf((DcmDslProtocolRow)(elem.parent)):0
+;
+/* RDPI */
+cached List[DcmDslProtocolRow] getRDPIList(DcmDslProtocol this):
+    let row = dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")):
+    row.size >0?row:null
+;
+
+List[DcmDslConnection] getRDPIConnectionList(DcmDslProtocol this):
+    getRDPIList().size > 0?
+    ((List)(getRDPIList().dcmDslConnection)):null
+;
+
+
+Boolean isRDPIReferred(DcmDslConnection con,List[DcmDslConnection] this):
+    this.selectFirst(e|e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef == con.dcmDslPeriodicTransmission)
+        != null?true:false
+;
+
+Integer getIndexOfRDPIConnReferred(List[DcmDslConnection] this):
+    let RdpiConList = this.first().getProtFromConn().getRDPIConnectionList():
+    let elem = RdpiConList.selectFirst(e|e.isRDPIReferred(this)):
+    (getProtFromConn().getRDPIList().indexOf((DcmDslProtocolRow)(elem.parent)) + this.ROEConList())
+;
+Integer ROEConList(List[DcmDslConnection] this):
+if (this.first().getProtFromConn().getROEConnectionList() != null) then
+    this.first().getProtFromConn().getROEConnectionList().size
+else
+    0
+;
+cached List[DcmDslProtocolRow] getProtList(DcmDslProtocol this):
+    /* let ProtList = dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab): */
+    /* ProtList.size>0?ProtList:null */
+    dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab)
+;
+
+List[DcmDslConnection] getConList(DcmDslProtocol this):
+    getProtList().size > 0 ?
+    ((List)(getProtList().dcmDslConnection)):null
+;
+Boolean isFound(DcmDslConnection this,List[DcmDslConnection] list):
+    (list.selectFirst(e|e.dcmDslPeriodicTransmission == this.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef))
+        != null?true:false
+;
+
+Integer getBufferSizeRdpi(List[DcmDslConnection] this):
+    let RConList = this.first().getProtFromConn().getConList():
+    let elem = RConList.selectFirst(e|e.isFound(this)):
+    ((DcmDslProtocolRow)(elem.parent)).dcmDslProtocolTxBufferID.dcmDslBufferSize
+;
+
+Integer getBufferSizeRoe(List[DcmDslConnection] this):
+    let RConList = this.first().getProtFromConn().getConList():
+    let elem = RConList.select(e|e.parent.dcmDslProtocolIsParallelExecutab==false).dcmDslMainConnection.select(e|e.dcmDslROEConnectionRef!=null && e.dcmDslROEConnectionRef.shortName.compareTo(this.first().dcmDslResponseOnEvent.shortName)==0).first():
+    (elem != null)? elem.parent.parent.dcmDslProtocolTxBufferID.dcmDslBufferSize:0
+;
+
+String GetPduConfiguredInPdur(Pdu pdu):
+    pdu != null ? getHandleId(pdu,((Autosar)pdu.eRootContainer).ecu.pduR) : null
+;
+
+String getHandleId(Pdu pdu, PduR pdur):
+if  pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.select(e|e.pduRSrcPduRef == pdu).size>0 then
+    pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.selectFirst(e|e.pduRSrcPduRef == pdu).shortName
+else null
+;
+
+PduR getPduR(DcmDsl this):
+    ((Autosar)(eRootContainer)).ecu.pduR
+;
+cached Boolean getSchConfig(DcmDsd this):
+this.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size>0 ? true : false
+;
+
+String GetDidExtendName(DcmDspDid this):
+this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined ? "dynamicalConfig_"+this.dcmDspDidIdentifier.convertDecimalToHex().replaceAll("0x","") : "Did_extendedConfig_"+this.dcmDspDidIdentifier.convertDecimalToHex().replaceAll("0x","")
+;
+
+Boolean CheckPrio(DcmDslProtocol this):
+(1 == this.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslProtocolPriority.toSet().size)
+;
+
+String FindCommunicationMode(Integer CommunicationMode):
+switch(CommunicationMode.Hex().toString())
+{
+case "0x0" :"EnableRxTxNorm"
+case "0x1": "EnableRxDisableTxNorm"
+case "0x2": "DisableRxEnableTxNorm"
+case "0x3": "DisableRxTxNormal"
+case "0x4": "EnableRxTxNm"
+case "0x5": "EnableRxDisableTxNm"
+case "0x6": "DisableRxEnableTxNm"
+case "0x7": "DisableRxTxNm"
+case "0x8": "EnableRxTxNormNm"
+case "0x9": "EnableRxDisableTxNormNm"
+case "0xA": "DisableRxEnableTxNormNm"
+case "0xB": "DisableRxTxNormalNm"
+default : "EnableRxTxNorm"
+}
+;
+
+String PassCommunicationMode(Integer CommunicationMode):
+switch(CommunicationMode.Hex().toString())
+{
+case "0x0":"DCM_ENABLE_RX_TX_NORM"
+case "0x1": "DCM_ENABLE_RX_DISABLE_TX_NORM"
+case "0x2": "DCM_DISABLE_RX_ENABLE_TX_NORM"
+case "0x3": "DCM_DISABLE_RX_TX_NORMAL"
+case "0x4": "DCM_ENABLE_RX_TX_NM"
+case "0x5": "DCM_ENABLE_RX_DISABLE_TX_NM"
+case "0x6": "DCM_DISABLE_RX_ENABLE_TX_NM"
+case "0x7": "DCM_DISABLE_RX_TX_NM"
+case "0x8": "DCM_ENABLE_RX_TX_NORM_NM"
+case "0x9": "DCM_ENABLE_RX_DISABLE_TX_NORM_NM"
+case "0xA": "DCM_DISABLE_RX_ENABLE_TX_NORM_NM"
+case "0xB": "DCM_DISABLE_RX_TX_NORM_NM"
+default : "DCM_ENABLE_RX_TX_NORM"
+}
+;
+
+/* Get the maximum size of UINT8 PID/DID signal configured */
+Integer GetSizeOfDidOrPidUINT8Signal(DcmDsp this):
+if (GetSizeOfDidSignalUINT8(this).first().toInt() >= GetSizeOfPidSignalUINT8(this).first().toInt()) then
+    GetSizeOfDidSignalUINT8(this).first().toInt()
+else
+    GetSizeOfPidSignalUINT8(this).first().toInt()
+;
+
+/* Get the maximum size of UINT16 PID/DID signal configured */
+Integer GetSizeOfDidOrPidUINT16Signal(DcmDsp this):
+if (GetSizeOfDidSignalUINT16(this).first().toInt() >= GetSizeOfPidSignalUINT16(this).first().toInt()) then
+    GetSizeOfDidSignalUINT16(this).first().toInt()
+else
+    GetSizeOfPidSignalUINT16(this).first().toInt()
+;
+
+/* Get the maximum size of UINT32 PID/DID signal configured */
+Integer GetSizeOfDidOrPidUINT32Signal(DcmDsp this):
+if (GetSizeOfDidSignalUINT32(this).first().toInteger() >= GetSizeOfPidSignalUINT32(this).first().toInteger()) then
+    GetSizeOfDidSignalUINT32(this).first().toInteger()
+else
+    GetSizeOfPidSignalUINT32(this).first().toInteger()
+;
+
+/* Get the maximum size of SINT8 PID/DID signal configured */
+Integer GetSizeOfDidOrPidSINT8Signal(DcmDsp this):
+if (GetSizeOfDidSignalSINT8(this).first().toInt() >= GetSizeOfPidSignalSINT8(this).first().toInt()) then
+    GetSizeOfDidSignalSINT8(this).first().toInt()
+else
+    GetSizeOfPidSignalSINT8(this).first().toInt()
+;
+
+/* Get the maximum size of SINT16 PID/DID signal configured */
+Integer GetSizeOfDidOrPidSINT16Signal(DcmDsp this):
+if (GetSizeOfDidSignalSINT16(this).first().toInt() >= GetSizeOfPidSignalSINT16(this).first().toInt()) then
+    GetSizeOfDidSignalSINT16(this).first().toInt()
+else
+    GetSizeOfPidSignalSINT16(this).first().toInt()
+;
+
+/* Get the maximum size of SINT32 PID/DID signal configured */
+Integer GetSizeOfDidOrPidSINT32Signal(DcmDsp this):
+if (GetSizeOfDidSignalSINT32(this).first().toInt() >= GetSizeOfPidSignalSINT32(this).first().toInt()) then
+    GetSizeOfDidSignalSINT32(this).first().toInt()
+else
+    GetSizeOfPidSignalSINT32(this).first().toInt()
+;
+
+/* Get the maximum size of UINT8 DID signal configured */
+List[Integer] GetSizeOfDidSignalUINT8(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT8")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT8")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/8
+else 1
+};
+/* Get the maximum size of UINT8 PID signal configured */
+List[Integer] GetSizeOfPidSignalUINT8(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                        (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("UINT8"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                                              e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                                                dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                                          (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("UINT8"))).
+                                                                                            sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/8
+else
+/* FC_VariationPoint_END */
+1
+};
+
+/* Get the maximum size of UINT16 DID signal configured */
+List[Integer] GetSizeOfDidSignalUINT16(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT16")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null &&  e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT16")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/16
+else 1
+};
+/* Get the maximum size of UINT16 PID signal configured */
+List[Integer] GetSizeOfPidSignalUINT16(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                         (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("UINT16"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                        e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                          dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                    (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("UINT16"))).
+                                                                      sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/16
+else
+/* FC_VariationPoint_END */
+1
+};
+
+/* Get the maximum size of UINT32 DID signal configured */
+List[Integer] GetSizeOfDidSignalUINT32(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT32")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null &&  e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("UINT32")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/32
+else 1
+};
+/* Get the maximum size of UINT32 PID signal configured */
+List[Integer] GetSizeOfPidSignalUINT32(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                        (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("UINT32"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                        e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                          dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                   ( e.dcmDspPidDataType != null &&e.dcmDspPidDataType.toUpperCase().matches("UINT32"))).
+                                                                      sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/32
+else
+/* FC_VariationPoint_END */
+1
+};
+
+/* Get the maximum size of SINT8 DID signal configured */
+List[Integer] GetSizeOfDidSignalSINT8(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT8")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null &&  e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT8")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/8
+else 1
+};
+/* Get the maximum size of SINT8 PID signal configured */
+List[Integer] GetSizeOfPidSignalSINT8(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                         (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT8"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                        e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                          dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                    (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT8"))).
+                                                                      sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/8
+else
+/* FC_VariationPoint_END */
+1
+};
+
+/* Get the maximum size of SINT16 DID signal configured */
+List[Integer] GetSizeOfDidSignalSINT16(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT16")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT16")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/16
+else 1
+};
+/* Get the maximum size of SINT16 PID signal configured */
+List[Integer] GetSizeOfPidSignalSINT16(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                         (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT16"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                        e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                          dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                  ( e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT16"))).
+                                                                      sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/16
+else
+/* FC_VariationPoint_END */
+1
+};
+
+/* Get the maximum size of SINT32 DID signal configured */
+List[Integer] GetSizeOfDidSignalSINT32(DcmDsp this):
+{
+if ((!this.dcmDspDid.isEmpty)&&(!this.dcmDspDid.dcmDspDidSignal.isEmpty) &&
+    (this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataType != null && e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT32")).size>0)) then
+this.dcmDspDid.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null &&  e.dcmDspDidDataRef.dcmDspDataType!= null &&
+                                        e.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("SINT32")).
+                                          dcmDspDidDataRef.sortBy(e|e.dcmDspDataSize).last().dcmDspDataSize/32
+else 1
+};
+/* Get the maximum size of SINT32 PID signal configured */
+List[Integer] GetSizeOfPidSignalSINT32(DcmDsp this):
+{
+/* FC_VariationPoint_START */
+if ((!this.dcmDspPid.isEmpty && this.dcmDspPid.select(e|e.dcmDspPidUsed != false && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).size>0) &&
+    (this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                             e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                               dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                         (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT32"))).size>0)) then
+this.dcmDspPid.select(e|e.dcmDspPidUsed != false &&
+                        e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0).
+                          dcmDspPidData.dcmDspPidService01.select(e|e.dcmDspPidDataUsePortRB.toUpperCase().matches("USE_DATA_SENDER_RECEIVER")&&
+                                                                    (e.dcmDspPidDataType != null && e.dcmDspPidDataType.toUpperCase().matches("SINT32"))).
+                                                                      sortBy(e|e.parent.dcmDspPidDataSize).last().parent.dcmDspPidDataSize/32
+else
+/* FC_VariationPoint_END */
+1
+};
+
+
+
+
+

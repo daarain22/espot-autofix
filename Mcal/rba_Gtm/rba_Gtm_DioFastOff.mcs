@@ -1,0 +1,160 @@
+;============================================================================
+;
+;             Copyright © Robert Bosch GmbH, 2015
+; Robert Bosch GmbH hereby grants to licensee the non-exclusive
+; and non-transferable right to use the software and accompanying
+; documentation for the sole purpose of testing designs delivered
+; by Robert Bosch GmbH to licensee.
+;
+; THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY WARRANTY,
+; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+; OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+; NON-INFRINGEMENT. IN NO EVENT SHALL ROBERT BOSCH GMBH BE LIABLE
+; FOR ANY DIRECT OR INDIRECT DAMAGES, INJURY OR OTHER LIABILITY,
+; ARISING OUT OR IN CONNECTION WITH THE SOFTWARE.
+; ROBERT BOSCH GMBH SHALL NOT BE LIABLE FOR THE ACCURACY OF THE
+; DESIGNS TESTED WITH THE AID OF THE SOFTWARE.
+;
+;============================================================================
+;----------------------------------------------------------------------------
+; File           : TestCd_rba_Gtm_DioFastOff.mcs
+;------------------------------------------------------------------------------
+; Author         : Andreas Geﬂ, CDG-SMT/ESS2
+; Created        : 02.2015
+;------------------------------------------------------------------------------
+; Description    : MCS channel programm to set an ATOM output to a DIO level
+;                  r0 occupied: TIM write address for fast shut-off
+;                  r1 occupied: ATOM write address for fast shut-off
+;                  r2 scratch
+;                  r3 semi-constant: holds the currently requested output state
+;                  r4 scratch
+;                  r5 constant: RAM base address
+;                  r6 ARU address (either TIM or ATOM)
+;                  r7 scratch: mostly RAM addresses
+;------------------------------------------------------------------------------
+
+;*****************************************
+; function DioFastOff
+;*****************************************
+DioFastOff:
+    ; initially read TIM input level
+    movl   r7   adrReadTim_OFFS          ; adrReadTim channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to adrReadTim offset
+    mrdi   r6   (r7)                     ; load value to r6
+    mov    r0   r6                       ; copy address to r1 for fast access
+    nardi  r2   r2                       ; discard read values, only acb is of interest
+    jbs    sta  SAT DioFastOff_TimOk     ; check if valid data was received (indicated by sta.SAT = 1)
+    ; indicate an error as the TIM should have seen an event by this point of time
+    movl   r7   swtTimInit_OFFS          ; swtTimInit channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to stFastOff offset
+    movl   r2   0xFF
+    mwri   r2   (r7)
+	movl   acb  0x0                      ; pre-load acb to have a defined status
+DioFastOff_TimOk:
+    ; store initial TIM input level
+    andl   acb   0x1                     ; mask lower bit (reflects the TIM input level)
+    mn_svtri(acb, r7, stTim)             ; normally '0' expected if no error occured
+
+    ; load ATOM write address, will also be used in Main!
+    movl   r7   adrWriteAtom_OFFS        ; adrWriteAtom channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to adrWriteAtom offset
+    mrdi   r6   (r7)                     ; load value to r6
+    mov    r1   r6                       ; copy address to r1 for fast access
+
+    ; --------------------------
+    ;           Main
+    ; --------------------------
+DioFastOff_Main:
+    mov    r6   r1                       ; adjust r6
+    mn_irv1(r4, r2, cntMain)
+    ; read requested DIO value
+    movl   r7   stOutSoll_OFFS           ; stOutSoll channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to stOutSoll offset
+    mrdi   r3   (r7)                     ; load value to r3
+    andl   r3   0x1                      ; mask lower bit
+    mov    acb  r3                       ; adjust acb
+    xorl   acb  0x1                      ; invert to generate desired level (see SOMI mode in manual)
+    awri   r7   r7                       ; set new level through ATOM
+    mov    r4   TBU_TS0                  ; get TBU_TS0 timestamp
+    ; check if active level has just been set (stOutSoll != zero)
+    ; in this case the TIM input scan needs to be done after a certain (optional) delay time
+    atul   r3   0
+    ; if stOutSoll == stOutIdle no check needs to be done (jump back to main)
+    jbs    sta  Z  DioFastOff_Main
+
+    ; in 'follower' mode wait for the specified delay time
+    ; take captured TBU_TS0 and add tiDlyTicks
+    ; if the delay time is '0' waiting is not necessary because the mode is 'shunt'
+    movl   r7   tiDlyTicks_OFFS          ; tiDlyTicks channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to tiDlyTicks offset
+    mrdi   r2   (r7)                     ; load value to r2
+    jbs    sta  Z  DioFastOff_ScanTimEntry    ; directly jump to ScanTim in case of mode 'shunt'
+    add    r2   r4                       ; overflow masking not necessary because register width is 24 bit
+    ; now wait for TBU_TS0 to reach the calculated time
+DioFastOff_DelayLoop:
+    atu    r2   TBU_TS0
+    jbc    sta  CY  DioFastOff_DelayLoop  ; jump back if the result is not negative
+
+    ; --------------------------
+    ;         ScanTim
+    ; --------------------------
+DioFastOff_ScanTimEntry:
+    ; now continuously check the TIM level until the DIO signal is switched to idle again
+    ; if the TIM level is invalid, immediately switch to idle and report back the error
+    mov    r6   r0
+DioFastOff_ScanTimLoop:
+    mn_irv1(r4, r2, cntScanTim)
+    nardi  r2   r2                       ; discard read values, only acb is of interest
+    ; check if valid data was received (indicated by sta.SAT = 1)
+    jbs    sta  SAT  DioFastOff_ValidTimData
+    ; if not the previously read TIM level is still valid, load level to acb
+    movl    r7  stTim_OFFS
+    add     r7  r5
+    mrdi    acb  (r7)
+    mov     r2   TBU_TS0                 ; get TS0 timestamp
+DioFastOff_ValidTimData:
+    andl   acb   0x1                     ; mask lower bit (reflects the TIM input level)
+    mn_svtri(acb, r7, stTim)
+    mn_svtri(r2,  r7, tiTimGpr0)
+
+    ; now check the feed-back input level, '0' is good, '1' is error
+    movl   r2   0x0                      ; use r2 as compare register
+    atu    r2   acb                      ; compare the two
+    ; if TIM input == 0 there is no problem, continue scanning
+    ; Hint: depending on MCS mode, branching may take longer to execute; so the shut-off path is linear
+    jbs    sta  Z  DioFastOff_Continue
+
+    ; wrong feed-back value, set output to idle and set appropriate error flag
+    movl   acb  0x1                      ; load '1' to acb to generate idle level (see SOMI mode in manual)
+    ; load ATOM write address to r6 (TIM is not needed anymore), copy from r1
+    mov    r6   r1
+    awri   r7   r7                       ; set new level through ATOM
+    ; indicate a fast switch off through stFastOff
+    movl   r7   stFastOff_OFFS           ; stFastOff channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to stFastOff offset
+    movl   r2   0x1
+    mwri   r2   (r7)
+    ; store TBU_TS0 timestamp to RAM to estimate switch-off time
+    movl    r4  tiFastOff_OFFS
+    add     r4  r5
+    mwri    TBU_TS0  (r4)
+    ; now wait for the error state to be cleared in order not to accept new output activations before
+    ; the error is acknowledged by user SW
+DioFastOff_ErrorWait:
+    mrdi   r2   (r7)
+    jbc    sta  Z  DioFastOff_ErrorWait
+    ; output is switched off, wait for new output level requests
+    jmp    DioFastOff_Main
+
+DioFastOff_Continue:
+    ; read requested DIO value
+    movl   r7   stOutSoll_OFFS           ; stOutSoll channel-internal offset
+    add    r7   r5                       ; add pre-loaded channel offset to stOutSoll offset
+    mrdi   r3   (r7)                     ; load value to r3
+    andl   r3   0x1                      ; mask lower bit
+    ; compare stOutSoll against stOutIdle
+    atul   r3   0
+    ; if stOutSoll != stOutIdle then continue scanning
+    jbc    sta  Z  DioFastOff_ScanTimLoop
+    ; if stSoll == stOutIdle than switch off (goto main)
+    jmp    DioFastOff_Main

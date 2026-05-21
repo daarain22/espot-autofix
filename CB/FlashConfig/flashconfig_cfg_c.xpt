@@ -1,0 +1,289 @@
+«IMPORT bsw»
+«IMPORT bsw::rba_FlashConfigModule»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::flashConfig::common::flashconfig_util»
+
+
+«REM»«EXTENSION rba_CBConf::rba_cbconf_gen»«ENDREM»
+
+«DEFINE Root FOR Autosar»
+«FILE "flashConfig_Cfg.c"-»
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ ***************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Filename__:$
+ * $Author____:$
+ * $Function__:$
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $FDEF______:$
+ *
+ * List of changes
+ * $History$
+ ***************************************************************************************************
+ </RBHead>*/
+
+«Copyright_getComment()»
+
+
+#include "Std_Types.h"
+#include "FlashConfig.h"
+#include "CBFlashBlock.h"
+#include "CBFlashSubBlock.h"
+«REM»include the configared header files«ENDREM»
+«LET this.rba_FlashConfig AS flashConfig-»
+«FOREACH flashConfig.rba_FlashConfigGeneral.rba_FlashConfigIncludeHeader AS headerFile -»
+«IF !((headerFile.toString().toLowerCase().compareTo("std_types.h")==0) ||
+      (headerFile.toString().toLowerCase().compareTo("flashconfig.h")==0)||
+      (headerFile.toString().toLowerCase().compareTo("cbflashblock.h")==0)||
+      (headerFile.toString().toLowerCase().compareTo("cbflashsubblock.h")==0))-»
+#include "«headerFile.toString()»"
+«ENDIF-»
+«ENDFOREACH-»
+«ENDLET-»
+
+«LET this.rba_FlashConfig.rba_UserConfiguration.rba_UserConfigItem AS UserConfigItem -»
+«IF this.rba_BootCtrl.getChildByName("rba_BootCtrl_ScComCfg")!=null»
+«LET this.rba_BootCtrl.rba_BootCtrl_ScComCfg AS ScComCfg -»
+«LET this.mcu.mcuRbCpuConfiguration.mcuRbCpuType AS cpuType-»
+«IF cpuType.toUpperCase().contains("JDP")-»
+«LET createCBPwrComUnitJDPUserConfigItems(this,UserConfigItem,ScComCfg) AS temp»
+«ENDLET-»
+«ELSE»
+«LET createCBPwrComUnitIFXUserConfigItems(this,UserConfigItem,ScComCfg) AS temp»
+«ENDLET-»
+«ENDIF-»
+«LET createCBPwrPortPinUserConfigItems(this,UserConfigItem,ScComCfg) AS temp1»
+«ENDLET-»
+«LET createCBPwrChipTypeUserConfigItem(this,UserConfigItem,ScComCfg) AS temp2»
+«ENDLET-»
+«ENDLET-»
+«REM»«UserConfigItem.add(createUserConfigItem("CBPwr_QspiHwUnitBaseAddress","uint32",false,ScComCfg.rba_BootCtrl_ScComBaseAdr1.Hex().toString()))»
+«ScComCfg.rba_BootCtrl_ScComBaseAdr1.Hex()»«ENDREM»
+«ENDLET-»
+«ENDIF-»
+«ENDLET-»
+
+«LET this.rba_FlashConfig AS flashConfig -»
+
+«IF flashConfig.getChildByName("rba_FlashBlockContainer")!=null-»
+«IF isDrive(this)==false-»
+/*All the Flash blocks configared*/
+«FOREACH flashConfig.rba_FlashBlockContainer AS flashBlock -»
+CBFlashBlock_Config_t* «flashBlock.shortName.toString()»;
+«ENDFOREACH»
+«ENDIF-»
+«ENDIF-»
+
+«IF flashConfig.getChildByName("rba_FlashDriverType")!=null-»
+/**
+ * List of all known flash Driver types
+ */
+FlashConfig_FlashDriverType_t FlashConfig_flashDriverTypes[]=
+{
+«FOREACH flashConfig.rba_FlashDriverType AS flashDriver -»
+	{FLASHCONFIG_FLASHDRIVERTYPE_«flashDriver.shortName.toString().toUpperCase()»,«getNullForDriveConfiguration(this,"&"+flashDriver.shortName.toString())»},
+«ENDFOREACH»
+};
+«ENDIF-»
+
+«IF flashConfig.getChildByName("rba_FlashVerificationAlgorithm")!=null-»
+/**
+ * List of all known validator Driver types
+ */
+FlashConfig_ValidatorTypes_t FlashConfig_validatorTypes[«flashConfig.rba_FlashVerificationAlgorithm.size»]=
+{
+«FOREACH flashConfig.rba_FlashVerificationAlgorithm AS verficationAlgo -»
+	{FLASHCONFIG_VALIDATOR_«verficationAlgo.shortName.toString().toUpperCase()»,«getNullForDriveConfiguration(this,"&"+verficationAlgo.shortName.toString())»},
+«ENDFOREACH»
+};
+«ENDIF-»
+
+«ENDLET»
+
+«LET this.rba_FlashConfig AS flashConfig -»
+«FOREACH flashConfig.rba_FlashBlockContainer AS flashBlock -»
+/*«flashBlock.shortName.toString()» : The ERASE Sub blocks configared*/
+«IF flashBlock.getChildByName("rba_FlashEraseSubBlockContainer")!=null-»
+CBFlashSubBlock_ProgConfig_t «flashBlock.shortName.toString()»SubEraseBlocks[] __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+	«REM»«FOREACH flashBlock.rba_FlashEraseBlockNameRef AS EraseSubBlock SEPARATOR ","  -»«ENDREM»
+	«FOREACH flashBlock.rba_FlashEraseSubBlockContainer AS EraseSubBlock -»
+	{«EraseSubBlock.getChildByName("rba_FlashEraseSubBlockStartAddress")»,CALC_LENGTH(«EraseSubBlock.getChildByName("rba_FlashEraseSubBlockStartAddress")»,«EraseSubBlock.getChildByName("rba_FlashEraseSubBlockEndAddress")»),FLASHCONFIG_FLASHDRIVERTYPE_«EraseSubBlock.rba_FlashEraseSubBlockFlashDriverRef.shortName.toUpperCase()»,«getNullForDriveConfiguration(this,"&"+EraseSubBlock.rba_FlashEraseSubBlockFlashDriverRef.shortName.toString())»,0,NULL_PTR,NULL_PTR},
+	«ENDFOREACH»
+
+};
+«ENDIF-»
+
+/*«flashBlock.shortName.toString()» : The Programming Sub blocks configared*/
+«IF flashBlock.getChildByName("rba_FlashProgrammingSubBlockContainer")!=null-»
+CBFlashSubBlock_ProgConfig_t «flashBlock.shortName.toString()»SubProgramBlocks[] __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+	«FOREACH flashBlock.rba_FlashProgrammingSubBlockContainer AS progSubBlock -»
+	«IF isDecompressionSupported(this)-»
+	{«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockStartAddress")»,CALC_LENGTH(«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockStartAddress")»,«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockEndAddress")»),FLASHCONFIG_FLASHDRIVERTYPE_«progSubBlock.rba_FlashProgrammingSubBlockFlashDriverRef.shortName.toUpperCase()»,«getNullForDriveConfiguration(this,"&"+progSubBlock.rba_FlashProgrammingSubBlockFlashDriverRef.shortName.toString())»,FLASHCONFIG_FLASHDRIVERTYPE_«progSubBlock.rba_FlashProgrammingSubBlockCompressedFlashDriverRef.shortName.toUpperCase()»,«getNullForDriveConfiguration(this,"&"+progSubBlock.rba_FlashProgrammingSubBlockCompressedFlashDriverRef.shortName.toString())»,NULL_PTR},
+	«ELSE-»
+	{«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockStartAddress")»,CALC_LENGTH(«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockStartAddress")»,«progSubBlock.getChildByName("rba_FlashProgrammingSubBlockEndAddress")»),FLASHCONFIG_FLASHDRIVERTYPE_«progSubBlock.rba_FlashProgrammingSubBlockFlashDriverRef.shortName.toUpperCase()»,«getNullForDriveConfiguration(this,"&"+progSubBlock.rba_FlashProgrammingSubBlockFlashDriverRef.shortName.toString())»,0,NULL_PTR,NULL_PTR},
+	«ENDIF-»
+	«ENDFOREACH»
+};
+«ENDIF-»
+
+/*«flashBlock.shortName.toString()» : The Verification Sub blocks configared*/
+«IF flashBlock.getChildByName("rba_FlashSubBlockVerificationConfigListContainer")!=null-»
+«FOREACH flashBlock.rba_FlashSubBlockVerificationConfigListContainer AS VerificationConfigList -»
+«IF VerificationConfigList.getChildByName("rba_FlashSubBlockVerificationConfigContainer")!=null-»
+CBFlashSubBlock_VerificationConfig_t «VerificationConfigList.shortName.toString()»[]  __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+	«FOREACH VerificationConfigList.rba_FlashSubBlockVerificationConfigContainer AS VerificationConfig -»
+	{«VerificationConfig.getChildByName("rba_FlashSubBlockVerificationConfigStartAddress")»,CALC_LENGTH(«VerificationConfig.getChildByName("rba_FlashSubBlockVerificationConfigStartAddress")»,«VerificationConfig.rba_FlashSubBlockVerificationConfigEndAddress.toString()»),NULL_PTR,(void*)FLASHCONFIG_USERTYPES_«VerificationConfig.rba_FlashSubBlockVerificationOptionalParameterRef.shortName.toString().toUpperCase()»},
+	«ENDFOREACH»
+};
+«ENDIF»
+«ENDFOREACH-»
+«ENDIF-»
+
+/*«flashBlock.shortName.toString()» : The VerificationList configared*/
+«IF flashBlock.getChildByName("rba_FlashSubBlockVerificationConfigListContainer")!=null-»
+CBFlashBlock_VerificationConfigList_t «flashBlock.shortName.toString()»Validations[]  __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+	«FOREACH flashBlock.rba_FlashSubBlockVerificationConfigListContainer AS VerificationConfigList -»
+	{«VerificationConfigList.shortName.toString()», sizeof(«VerificationConfigList.shortName.toString()») / sizeof(CBFlashSubBlock_VerificationConfig_t), -1 , FLASHCONFIG_VALIDATOR_«VerificationConfigList.rba_FlashSubBlockVerificationAlgorithmRef.shortName.toString().toUpperCase()» },
+	«ENDFOREACH»
+};
+«ENDIF-»
+
+/*«flashBlock.shortName.toString()» : The Validation Marker configared*/
+«IF flashBlock.getChildByName("rba_FlashConfigValidMarkerContainer")!=null-»
+CBMarker_Marker_t «flashBlock.shortName.toString()»ValidationMarker[] __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+	«FOREACH flashBlock.rba_FlashConfigValidMarkerContainer AS validationMarker -»
+	{(uint32)«validationMarker.getChildByName("rba_FlashConfigMarkerStartAddress")»,256,NULL_PTR,«"&"+getRefSubBlockNameForValidationMarker(validationMarker)»},
+	«ENDFOREACH»
+};
+«ENDIF-»
+/*«flashBlock.shortName.toString()» : The Invalidation Marker configared*/
+«IF flashBlock.getChildByName("rba_FlashConfigInvalidMarkerContainer")!=null-»
+CBMarker_Marker_t «flashBlock.shortName.toString()»InvalidationMarker[] __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+«REM»«FOREACH flashBlock.rba_FlashEraseBlockNameRef AS EraseSubBlock SEPARATOR ","  -»«ENDREM»
+	«FOREACH flashBlock.rba_FlashConfigInvalidMarkerContainer AS invalidationMarker -»
+	{(uint32)«invalidationMarker.getChildByName("rba_FlashConfigMarkerStartAddress")»,32,NULL_PTR,«"&"+getRefSubBlockNameForInvalidationMarker(invalidationMarker)»},
+	«ENDFOREACH»
+};
+«ENDIF-»
+«ENDFOREACH»
+
+«IF flashConfig.getChildByName("rba_UserConfiguration") !=null-»
+«IF flashConfig.rba_UserConfiguration.rba_UserConfigItem.size!=0-»
+«FOREACH flashConfig.rba_UserConfiguration.rba_UserConfigItem  AS ConfigItem-»
+«IF ConfigItem.rba_UserConfigItemIsArray-»
+«ConfigItem.rba_UserConfigItemType»	«ConfigItem.shortName.toString()»[] __attribute__ ((asection(".FlashConfigAll","f=aw")))= «ConfigItem.rba_UserConfigItemValue»;
+«ELSE-»
+«ConfigItem.rba_UserConfigItemType»	«ConfigItem.shortName.toString()» __attribute__ ((asection(".FlashConfigAll","f=aw")))= «ConfigItem.rba_UserConfigItemValue»;
+«ENDIF-»
+«ENDFOREACH-»
+«ENDIF-»
+«ENDIF-»
+
+«IF flashConfig.getChildByName("rba_UserConfiguration") !=null-»
+FlashConfig_UserConfigItem_t  FlashConfig_AllUserConfigurationItems[] __attribute__ ((asection(".FlashConfigAll","f=aw")))=
+{
+«FOREACH flashConfig.rba_UserConfiguration.rba_UserConfigItem  AS ConfigItem-»
+	{FLASHCONFIG_USERTYPES_«ConfigItem.shortName.toString().toUpperCase()»,sizeof(«ConfigItem.shortName.toString()»),sizeof(«ConfigItem.shortName.toString()»)/sizeof(«ConfigItem.rba_UserConfigItemType»),(void*)&«ConfigItem.shortName.toString()»},
+«ENDFOREACH-»
+
+} ;
+«ENDIF-»
+
+FlashConfig_Config_t FlashConfig_AllSoftwareBlocks  __attribute__ ((asection(".FlashConfigStart","f=aw")))={
+			«this.rba_FlashConfig.rba_FlashBlockContainer.size»,
+			«IF flashConfig.getChildByName("rba_UserConfiguration") !=null-»
+			«this.rba_FlashConfig.rba_UserConfiguration.rba_UserConfigItem.size»,
+			«ELSE-»
+			0,
+			«ENDIF-»
+			«IF flashConfig.getChildByName("rba_UserConfiguration") !=null-»
+			&FlashConfig_AllUserConfigurationItems[0],
+			«ELSE-»
+			NULL_PTR,
+			«ENDIF-»
+			{
+			«FOREACH flashConfig.rba_FlashBlockContainer AS flashBlock -»
+				 {
+				  «IF flashBlock.rba_FlashSubBlockVerificationConfigListContainer.size!=0-»
+				  «flashBlock.shortName.toString()»Validations,
+				  sizeof( «flashBlock.shortName.toString()»Validations) / sizeof(CBFlashBlock_VerificationConfigList_t),
+				  «ELSE-»
+				  NULL_PTR,
+				  0,
+				  «ENDIF-»
+				  «IF flashBlock.rba_FlashEraseSubBlockContainer.size!=0-»
+				  «flashBlock.shortName.toString()»SubEraseBlocks,
+				  sizeof( «flashBlock.shortName.toString()»SubEraseBlocks) / sizeof(CBFlashSubBlock_ProgConfig_t),
+				  «ELSE-»
+				  NULL_PTR,
+				  0,
+				  «ENDIF-»
+				  «IF flashBlock.rba_FlashProgrammingSubBlockContainer.size!=0-»
+				  «flashBlock.shortName.toString()»SubProgramBlocks,
+				  sizeof( «flashBlock.shortName.toString()»SubProgramBlocks) / sizeof(CBFlashSubBlock_ProgConfig_t),
+				  «ELSE-»
+				  NULL_PTR,
+				  0,
+				  «ENDIF-»
+				  «IF flashBlock.rba_FlashConfigInvalidMarkerContainer.size!=0-»
+				  «flashBlock.shortName.toString()»InvalidationMarker,
+				  sizeof( «flashBlock.shortName.toString()»InvalidationMarker) / sizeof(CBMarker_Marker_t),
+				  «ELSE-»
+				  NULL_PTR,
+				  0,
+				  «ENDIF-»
+				  «IF flashBlock.rba_FlashConfigValidMarkerContainer.size!=0-»
+				  «flashBlock.shortName.toString()»ValidationMarker,
+				  sizeof( «flashBlock.shortName.toString()»ValidationMarker) / sizeof(CBMarker_Marker_t),
+				  «ELSE-»
+				  NULL_PTR,
+				  0,
+				  «ENDIF-»
+				  «flashBlock.rba_FlashBlockLogicalMemoryType»,
+				  CBFLASHBLOCK_UNKNOWN,
+				  NULL_PTR,
+				  0,
+				  0
+				 },
+			«ENDFOREACH-»
+			}
+		};
+«ENDLET»
+
+/*******************************************************************************************************************************/
+«LET this.rba_FlashConfig AS flashConfig-»
+
+«ENDLET-»
+
+
+
+«ENDFILE»
+«ENDDEFINE»

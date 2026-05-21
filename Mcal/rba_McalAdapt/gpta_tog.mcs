@@ -1,0 +1,98 @@
+;============================================================================
+;
+;             Copyright © Robert Bosch GmbH, 2009
+; Robert Bosch GmbH hereby grants to licensee the non-exclusive
+; and non-transferable right to use the software and accompanying
+; documentation for the sole purpose of testing designs delivered
+; by Robert Bosch GmbH to licensee.
+;
+; THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY WARRANTY,
+; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+; OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+; NON-INFRINGEMENT. IN NO EVENT SHALL ROBERT BOSCH GMBH BE LIABLE
+; FOR ANY DIRECT OR INDIRECT DAMAGES, INJURY OR OTHER LIABILITY,
+; ARISING OUT OR IN CONNECTION WITH THE SOFTWARE.
+; ROBERT BOSCH GMBH SHALL NOT BE LIABLE FOR THE ACCURACY OF THE
+; DESIGNS TESTED WITH THE AID OF THE SOFTWARE.
+;
+;============================================================================
+; File           : gpta_tog.mcs
+; Project        : GTM
+;------------------------------------------------------------------------------
+; Author         : Andreas Geﬂ, CDG-SMT/ESA1
+; Created        : 05.2012
+; Last modified  : 11.05.2012
+;------------------------------------------------------------------------------
+; Description    : MCS channel programm for TOG evaluation
+;                  r5 holds the channel data offset, do not modify
+;------------------------------------------------------------------------------
+
+;*****************************************
+; local macros
+;*****************************************
+Gpta_TogEval_Func:
+    movl    r7  adrTimAru_OFFS          ; adrTimAru internal offset
+    add     r7  r5                      ; add pre-loaded channel offset to adrTimAru offset
+    mrdi    r6  (r7)                    ; initialise r6 with TIM ARU read address
+    ; now wait for TIM data, i.e. wait for a trigger edge
+    ardi    r0  r1                      ; read data from TIM<x>_CH<y> (*r6)
+                                        ; TIM is configured to capture TBU0 to both registers
+    ; do nothing with the first timestamp besides placing it in r4
+    mov     r4  r0                      ; move timestamp to r4 (r1 = r0!)
+
+Gpta_TogEval_Init:
+    ; now wait for TIM data, i.e. wait for a trigger edge
+    ardi    r0  r1                      ; read data from TIM<x>_CH<y> (*r6)
+                                        ; TIM is configured to capture TBU0 to both registers
+    ; increment ini invocation counter
+    mov     r7  r5
+    addl    r7  cntInvInit_OFFS
+    mrdi    r3  (r7)                    ; read invocation counter (cntInvInit)
+    addl    r3  1                       ; increase
+    mwri    r3  (r7)                    ; and store back to RAM (cntInvInit)
+
+    ; calculate pulse duration, substact previously captured value from current one
+    ; r4 holds the last timestamp
+    sub     r1  r4                      ; result is in r1
+    mov     r4  r0                      ; move timestamp to r4 (r1 = r0!)
+
+    ; check if a low pulse has been captured: the captured edge must be a rising one
+    jbc     acb 0 Gpta_TogEval_Init     ; jump if bit ACB.0 is clear (i.e. it was a falling edge)
+    ; if it was a rising one store low pulse to RAM
+    mov     r7  r5
+    addl    r7  tiLoTimeTicks_OFFS
+    mwri    r1  (r7)                    ; store pulse duration to tiLoTimeTicks
+
+Gpta_TogEval_Main:
+    ardi    r0  r1                      ; read data from TIM<x>_CH<y> (*r6)
+                                        ; TIM is configured to capture TBU0 to both registers
+    ; increment invocation counter
+    mov     r7  r5
+    addl    r7  cntInv_OFFS
+    mrdi    r3  (r7)                    ; read invocation counter (cntInv)
+    addl    r3  1                       ; increase
+    mwri    r3  (r7)                    ; and store back to RAM (cntInv)
+
+    ; calculate pulse duration, substact previously captured value from current one
+    ; r4 holds the last timestamp
+    sub     r1  r4                      ; result is in r1
+    mov     r4  r0                      ; move timestamp to r4 (r1 = r0!)
+
+    ; now check if a high or a low time has been captured
+    jbs     acb 0 Gpta_TogEval_LoTi     ; jump if bit ACB.0 is set
+
+    ; bit is 0, thus a high time has been captured
+    mov     r7  r5
+    addl    r7  tiHiTimeTicks_OFFS
+    mwri    r1  (r7)                    ; store pulse duration to tiHiTimeTicks
+    ; as a high pulse has been detected trigger evaluation interrupt
+    ; set sta.1 (IRQ bitfield) to trigger IRQ (also keep sta.0 = 1 (EN bitfield))
+    movl    sta  0x3
+    jmp     Gpta_TogEval_Main           ; jump and wait for next TIM trigger edge
+
+Gpta_TogEval_LoTi:
+    ; bit is 1, thus a low time has been captured
+    mov     r7  r5
+    addl    r7  tiLoTimeTicks_OFFS
+    mwri    r1  (r7)                    ; store pulse duration to tiLoTimeTicks
+    jmp     Gpta_TogEval_Main           ; jump and wait for next TIM trigger edge

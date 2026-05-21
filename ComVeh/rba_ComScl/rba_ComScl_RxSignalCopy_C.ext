@@ -1,0 +1,101 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:EXT$
+* $Name______:rba_ComScl_RxSignalCopy_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+extension rba_ComScl_Cc_Util;
+extension rba_Nds_PduEcuUtil;
+extension rba_Nds_Util;
+extension rba_Nds_SignalGroupCommUtil;
+
+/* If the ComScl is nodebased, return the can receive pdus by the transmitter. Else return all can receive pdus. */
+List[rba_Nds_ReceivePdu] rba_ComScl_getCanReceivePdusTransmitter(rba_Nds rbaNds, String transmitter):
+    if(rba_Nds_isRxSrcGenTypeNodeBased()) then (
+        rbaNds.rba_Nds_getEcuReceivePdusCanTransmitter(transmitter)
+    ) else (
+        rbaNds.rba_Nds_getEcuReceivePdusCan()
+    )
+;
+
+List[rba_Nds_ReceivePdu] rba_ComScl_getAllReceivePdusTransmitter(rba_Nds rbaNds, String transmitter):
+    if(rba_Nds_isRxSrcGenTypeNodeBased()) then (
+        rbaNds.rba_Nds_getEcuReceivePdusTransmitter(transmitter)
+    ) else (
+        rbaNds.rba_Nds_getEcuReceivePdus()
+    )
+;
+
+/* If the ComScl is nodebased, return the can transmit pdus by the transmitter. Else return all can transmit pdus. */
+List[rba_Nds_ReceivePdu] rba_ComScl_getLinReceivePdusTransmitter(rba_Nds rbaNds, String transmitter):
+    if(rba_Nds_isRxSrcGenTypeNodeBased()) then (
+        rbaNds.rba_Nds_getEcuReceivePdusLinTransmitter(transmitter)
+    ) else (
+        rbaNds.rba_Nds_getEcuReceivePdusLin()
+    )
+;
+
+/*
+Function Name: rba_Nds_PrintUpdatePduFlags
+Description  : The function prints the code fragment and inserts transmitter and PDU name passed as arguments
+Parameters   : 1.  transmitter
+               2.  rba_Nds_ReceivePdu
+Returns      : string
+*/
+String rba_Nds_PrintUpdatePduFlags(String transmitter, rba_Nds_ReceivePdu rbaNdsRxPdu):
+(
+         "/* Update PDU flags */" +
+         "{" +
+         "    uint32 l_Flags;" +
+         "    /* Init local flags variable */" +
+         "    l_Flags = g_ComScl_RxPduFlags" + (transmitter == null ? "" : transmitter) + "[RxPduFlagsId_" + rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name + "];" +
+         "    /* Reset flags: Timeout, DLC, CHK, AC, Indication */" +
+         "    ComScl_ResBit(l_Flags, (C_ComSclFlag_TO | C_ComSclFlag_DLC | C_ComSclFlag_CHK | C_ComSclFlag_AC | C_ComSclFlag_Indication));" +
+         "    /* No data corruption? */" +
+         "    if ((l_TransferData_Producer & (C_ComSclFlag_TransferCHK|C_ComSclFlag_TransferAC)) == 0)" +
+         "    {" +
+         "        /* Set Indication and RxOnceEval flag for use in SCL */" +
+         "        ComScl_SetBit(l_Flags, (C_ComSclFlag_Indication|C_ComSclFlag_RxOnceEval));" +
+         "    }" +
+         "    /* Transfer error flags and set RxOnceUnEval flag */" +
+         "    ComScl_SetBit(l_Flags, ((l_TransferData_Producer & (C_ComSclFlag_TransferCHK | C_ComSclFlag_TransferAC | C_ComSclFlag_TransferDLC)) | C_ComSclFlag_RxOnceUnEval));" +
+         "    /* Write PDU flags */" +
+         "    g_ComScl_RxPduFlags" + (transmitter == null ? "" : transmitter) + "[RxPduFlagsId_" + rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name + "] = (uint8)l_Flags;" +
+         "}"
+)
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

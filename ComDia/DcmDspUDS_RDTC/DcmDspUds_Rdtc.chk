@@ -1,0 +1,57 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Rdtc$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_rdtc::DcmDspUds_Rdtc_ValUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_rdtc::DcmDspUds_Rdtc_Val_Msgs;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+extension templates::mathlib;
+
+
+/* DcmDspUds_Val_12*/
+context DcmDspReadDTC if(isSubFunctionConBoschSubLevels()) ERROR boschRDTCNotConfigured() : isRDTCConfigured((DcmConfigSet)parent.parent)
+;
+
+/* DcmDspUds_Val_19*/
+context DcmDspReadDTCRow if((isRDTCConfigured((DcmConfigSet)parent.parent.parent))) WARNING isServHandlerDiff() : checkServHandler()
+;
+/* DcmDspUds_Val_20*/
+context DcmDspReadDTCRow if(isRDTCConfigured((DcmConfigSet)parent.parent.parent)) ERROR isServHandlerNotConfig() : checkServHandlerConfig()
+;
+
+context DcmDspReadDTC ERROR "Duplicate SubFunction in ReadDTC service configuration is not allowed. Please configure unique subfunction values." : if dcmDspReadDTCRow.dcmDspDTCInfoSubFuncLevel.toSet().size != dcmDspReadDTCRow.size then false else true;
+
+/*  Atleast one RDTC Row should be configured for RDTC service 0x19 */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 25) && (GetServiceHandler().contains("Dcm_DcmReadDTCInformation"))) ERROR ConfigureRDTCRowFor19() : IsRDTCRowConfigForRDTC()
+;
+
+/* Paged buffer support for RDTC service */
+/*IF paged buffer support for RDTC is enabled, DcmDspPaged buffer should also be configured and enabled*/
+context DcmDsp if ((this.dcmDspRdtcPagedBufferEnabled != null) && (this.dcmDspRdtcPagedBufferEnabled == true)) ERROR "If paged buffer support for RDTC service is enabled, it is mandatory to configure DcmConfigSet->DcmPageBuffer->DcmPagedBufferEnabled " :
+			((((DcmConfigSet)this.parent).dcmPageBufferCfg == null) || (((DcmConfigSet)this.parent).dcmPageBufferCfg.dcmPagedBufferEnabled == false)) ? false : true
+;
+
+
+/*IF paged buffer support for RDTC service "Dcm_DcmReadDTCInformation" is enabled, DCM RDTCservice has to be configured in one of the service tables */
+context DcmDsp if ((this.dcmDspRdtcPagedBufferEnabled != null) && (this.dcmDspRdtcPagedBufferEnabled == true)) ERROR "Paged buffer support for RDTC service is available, provided that DCM RDTC service(Dcm_DcmReadDTCInformation) is configured in one of the service tables, Please Configure DCM RDTC service in atleast one of the service tables" :
+			((((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmReadDTCInformation"))).size>0) ? true : false
+;

@@ -1,0 +1,109 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«EXTENSION rba_Nds_CcUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_MathUtil»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«REM»EXTENSION BLOCK«ENDREM»
+
+«REM»
+    Print the DGS TransmitSignalProcessing: input conditions /output strategies.
+    cntRxSigProc: number of TransmitSignalProcessing associated to this NetworkPortSignal
+«ENDREM»
+«DEFINE PrintCc_TransmitSignalProcessing(Integer cntTxSigProc) FOR rba_Nds_TransmitSignalProcessing»
+    «LET rba_Nds_getTransmitSignalEvaluations(this) AS listTxSigEvaluations»
+    «REM» Print error comment, if signal is refrred by more than one TransmitSignalEvaluation «ENDREM»
+    «IF listTxSigEvaluations.size > 1»
+        // Error: The SignalProcessing «this.shortName» is referred by several TransmitSignalEvaluations
+        «FOREACH listTxSigEvaluations AS txSigEval»
+            //  «txSigEval.shortName»
+        «ENDFOREACH»
+    «ENDIF»
+    «REM» If one signal evaluation exists, print the evaluation. «ENDREM»
+    «IF listTxSigEvaluations.exists(e | e != null)»
+        «LET listTxSigEvaluations.first() AS txSigEvaluations»
+        «LET this.rba_Nds_getSclMessageName() AS txNetSignalName»
+        «LET this.rba_Nds_getSignalMappingName(0, cntTxSigProc) + "_Tx" AS sigMappingKey»
+        /* TransmitSignalEvaluations */
+
+        «REM» QualifierSignalValues «ENDREM»
+        «FOREACH txSigEvaluations.rba_Nds_Cc_TransmitSignalEvaluation.select(e |e.rba_Nds_Cc_QualifierSignalValues != null).rba_Nds_Cc_QualifierSignalValues AS qualSigVal ITERATOR i»
+            «LET qualSigVal.rba_Nds_Cc_InputEvaluationCriteria.rba_Nds_Cc_QualifierTransmitApplicationPortRef AS applRep»
+
+            if («EXPAND PrintCc_InputEvaluationCriteria FOR applRep»)
+            «REM»if («qualSigVal.rba_Nds_Cc_InputEvaluationCriteria.rba_Nds_Cc_QualifierTransmitApplicationPortRef.shortName»)«ENDREM»
+            «REM»if («condition.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_BooleanExpression»)«ENDREM»
+            {
+                /* QualifierSignalValues «qualSigVal.parent.shortName» */
+                «LET qualSigVal.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_OutputType AS outType»
+                «IF outType.rba_Nds_Cc_ValueOutput != null»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValueStrategy AS outValStrat»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValue AS outValue»
+                    «LET this.rba_Nds_getSignalMappingName(0, 0) + "_Tx" AS sigMappingKey»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput(outValStrat, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET» «ENDLET» «ENDLET»
+                «ELSEIF outType.rba_Nds_Cc_NetworkRepresentationOutput != null»
+                    «LET outType.rba_Nds_Cc_NetworkRepresentationOutput.rba_Nds_Cc_NetworkRepresentationRef AS netRepr»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput("Min NetworkRepresentation",netRepr.rba_Nds_getMinNetValue(), netRepr.shortName, null) FOR this»
+                    «ENDLET»
+                «ELSE»
+                    // ERROR: no ValueOutput and no NetworkRepresentationOutput is assigned to this OutputStrategy
+                «ENDIF»
+                «ENDLET»
+            } else
+            «ENDLET»
+        «ENDFOREACH»
+        «ENDLET»«ENDLET»«ENDLET»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+«DEFINE PrintCc_InputEvaluationCriteria FOR rba_Nds_TransmitSignalApplicationPort»
+    «FOREACH this.rba_Nds_ApplicationRepresentation AS appRepr ITERATOR i»
+        «LET appRepr.rba_Nds_getMinAppValue() AS min»
+        «LET appRepr.rba_Nds_getMaxAppValue() AS max»
+        «IF !i.firstIteration»
+            ||
+        «ENDIF»
+        «IF min == max»
+            («this.rba_Nds_Name» == «min»)
+        «ELSE»
+            («this.rba_Nds_Name» >= «min») &&
+            («this.rba_Nds_Name» <= «max»)
+        «ENDIF»
+        «ENDLET»
+        «ENDLET»
+    «ENDFOREACH»
+«ENDDEFINE»
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

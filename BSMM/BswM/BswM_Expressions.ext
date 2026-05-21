@@ -1,0 +1,831 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\BswM$
+ * $Class_____:EXT$
+ * $Name______:BswM_Expressions$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+/*
+ *    Description: BswM Expressions
+ *
+ */
+
+import bsw;
+import bsw::BswMModule;
+import bsw::CanSMModule;
+import bsw::ComMModule;
+import bsw::LinSMModule;
+import bsw::LinIfModule;
+import bsw::EcuMModule;
+import bsw::EthSMModule;
+import bsw::FrSMModule;
+import bsw::SdModule;
+import emf;
+
+// include the I/O stdlib in order to define the method "info" - see below
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension templates::mathlib;
+extension BSMM::BswM::scripts::BswM_Genutils;
+
+/*
+ * Return the corresponding Logical operator in the expression
+ * Only two operands are allowed incase the LogicalOperator is "BSWM_NAND"
+ */
+
+String BswM_Expressions_GetLogicalOp(BswMLogicalExpression opr):
+    switch(opr.bswMLogicalOperator)
+    {
+       case "BSWM_AND" : " && "
+       case "BSWM_OR"  : " || "
+       case "BSWM_XOR" : " ^ "
+       case "BSWM_NAND": " && " /* As there is no direct operator for NAND in C, it is implemented as " !(op1 && op2) " */
+       default: "ERROR- LOGICAL OPERATOR NOT CONFIGURED FOR " + opr.shortName
+    }
+;
+
+
+/*
+ * Return the corresponding Condition Value either BswMBswMode/BswMModeDeclaration in the mode condition
+ */
+String BswM_Expressions_GetConditionValue(BswMConditionValue mconval):
+    if(mconval.bswMBswMode != null) then
+        mconval.bswMBswMode.bswMBswRequestedMode.toString()
+
+    else if(mconval.bswMModeDeclaration != null) then
+        "RTE_MODE_"     +
+        mconval.bswMModeDeclaration.bswMModeValueRef.toString().BswM_Genutils_String_trimEnd().BswM_Genutils_String_getEnd() +
+        "_"              +
+        BswM_Genutils_String_getEnd(mconval.bswMModeDeclaration.bswMModeValueRef.toString())
+
+;
+
+
+/*
+ * Return the corresponding condition type in the mode condition
+ */
+String BswM_Expressions_GetConditionType(BswMModeCondition mcon):
+    switch(mcon.bswMConditionType)
+    {
+       case "BSWM_EQUALS": "  ==  "
+       case "BSWM_EQUALS_NOT": "  !=  "
+       default: "ERROR- BswMConditionType NOT CONFIGURED FOR " + mcon.shortName
+    }
+;
+
+
+/*
+ * Return the Negation operator if the Logical operator is NAND
+ * As there is no direct operator for NAND in C, it is implemented as " !(op1 && op2) "
+ */
+String BswM_Is_LogicalOperator_NAND(BswMLogicalExpression LogExp):
+    if(LogExp.bswMLogicalOperator == "BSWM_NAND") then
+        "!"
+    else
+        " "
+;
+
+
+/*
+ * Returns the global variable(associated with each Mode request port type)which stores the state of the Mode request ports
+ */
+
+String BswM_Expressions_EvaluateModeRequestPort(EObject ModeSource) :
+    switch(ModeSource.metaType.name)
+    {
+        case BswM_BswMCanSMIndication() :
+
+               "BswM_Prv_CanSMChnState_aen[" + "BSWM_IDX_" + ((BswMCanSMIndication)ModeSource).bswMCanSMChannelRef.shortName.toUpperCase() + "]"
+
+          case BswM_BswMComMIndication() :
+
+               "BswM_Prv_ComMChnMode_aen["  + "BSWM_IDX_" + ((BswMComMIndication)ModeSource).bswMComMChannelRef.shortName.toUpperCase()  + "]"
+
+        case BswM_BswMComMPncRequest() :
+
+             "BswM_Prv_ComMPncMode_aen["  + "BSWM_IDX_" + ((BswMComMPncRequest)ModeSource).bswMComMPncRef.shortName.toUpperCase()  + "]"
+
+        case BswM_BswMDcmComModeRequest() :
+
+             "BswM_Prv_DcmComMode_aen["  + "BSWM_IDX_DCM" + ((BswMDcmComModeRequest)ModeSource).bswMDcmComMChannelRef.shortName.toUpperCase()  + "]"
+
+        case BswM_BswMDcmCommunicationCtrlModeRequest() :
+
+             " "
+
+        case BswM_BswMDcmApplicationUpdatedindication() :
+
+             "BswM_Prv_DcmAppUpdInd_b"
+
+        case BswM_BswMEcuMIndication() :
+
+             "BswM_Prv_EcuMMode_u8"
+
+        case BswM_BswMEcuMWakeupSource() :
+
+             "BswM_Prv_EcuMWakeup_au8["  + "BSWM_IDX_"  + ((BswMEcuMWakeupSource)ModeSource).bswMEcuMWakeupSrcRef.shortName.toUpperCase() + "]"
+
+        case BswM_BswMEthSMIndication() :
+
+             "BswM_Prv_EthSMChnState_aen["     + "BSWM_IDX_"   + ((BswMEthSMIndication)ModeSource).bswMEthSMChannelRef.shortName.toUpperCase() + "]"
+
+        case BswM_BswMFrSMIndication() :
+
+             "BswM_Prv_FrSMChnState_aen["     + "BSWM_IDX_"   + ((BswMFrSMIndication)ModeSource).bswMFrSMChannelRef.shortName.toUpperCase() + "]"
+
+        case BswM_BswMGenericRequest() :
+
+             "BswM_Prv_ModeReq_auo["    + "BSWM_IDX_"   + ((BswMGenericRequest)ModeSource).parent.parent.shortName.toUpperCase() + "]"
+
+        case BswM_BswMLinSMIndication() :
+
+             "BswM_Prv_LinSmChnMode_aen["     + "BSWM_IDX_"   + ((BswMLinSMIndication)ModeSource).bswMLinSMChannelRef.shortName.toUpperCase() + "]"
+
+        case BswM_BswMLinScheduleIndication() :
+
+             "BswM_Prv_LinSmSchMode_au8["    + "BSWM_IDX_LINSMSCH_"   + ((BswMLinScheduleIndication)ModeSource).bswMLinScheduleRef.parent.linSmNetworkIndex.toString()  + "]"
+
+        case BswM_BswMLinTpModeRequest() :
+
+             "BswM_Prv_LinTpChnMode_aen["    + "BSWM_IDX_"   + ((BswMLinTpModeRequest)ModeSource).bswMLinTpChannelRef.shortName.toUpperCase() + "]"
+
+        case BswM_BswMNvMRequest() :
+
+             "BswM_Prv_NvMCrntBlkMode_aen["  + "BSWM_IDX_"   + ((BswMNvMRequest)ModeSource).bswMNvMBlockRef.shortName.toUpperCase()        + "]"
+
+        case BswM_BswMNvMJobModeIndication():
+
+             "BswM_Prv_NvMCrntJbMode_aen["   + "BSWM_IDX_"   + ((BswMNvMJobModeIndication)ModeSource).bswMNvmService.toUpperCase()                      + "]"
+
+        case BswM_BswMSdClientServiceCurrentState() :
+
+             "BswM_Prv_StateSdClientService_aen["  + "BSWM_IDX_"   + ((BswMSdClientServiceCurrentState)ModeSource).bswMSdClientMethodsRef.shortName.toUpperCase()        + "]"
+
+        case BswM_BswMSdConsumedEventGroupCurrentState() :
+
+             "BswM_Prv_StateSdConsumedEventGroup_aen["  + "BSWM_IDX_"   + ((BswMSdConsumedEventGroupCurrentState)ModeSource).bswMSdConsumedEventGroupRef.shortName.toUpperCase()        + "]"
+
+        case BswM_BswMSdEventHandlerCurrentState() :
+
+             "BswM_Prv_StateSdEventHandler_aen["  + "BSWM_IDX_"   + ((BswMSdEventHandlerCurrentState)ModeSource).bswMSdEventHandlerRef.shortName.toUpperCase()        + "]"
+        case BswM_BswMBswModeNotification() :
+
+             "BswM_Prv_ModeReq_auo["    + "BSWM_IDX_" + ((BswMBswModeNotification)ModeSource).parent.parent.shortName.toUpperCase() + "]"
+
+        case BswM_BswMSwcModeNotification() :
+
+             "BswM_Prv_ModeReq_auo["    + "BSWM_IDX_" + ((BswMSwcModeNotification)ModeSource).parent.parent.shortName.toUpperCase() + "]"
+
+        case BswM_BswMSwcModeRequest() :
+
+             "BswM_Prv_ModeReq_auo["    + "BSWM_IDX_" + ((BswMSwcModeRequest)ModeSource).parent.parent.shortName.toUpperCase() + "]"
+
+        case BswM_BswMWdgMRequestPartitionReset() :
+
+               " "
+
+          default:
+
+              ModeSource.metaType.name
+
+    }
+
+;
+
+/*
+ * Returns the global variable(associated with each Mode request port type)which stores the type of the Mode request ports
+ */
+
+String BswM_Expressions_EvaluateModeRequestPortType(EObject ModeSource) :
+    switch(ModeSource.metaType.name)
+    {
+        case BswM_BswMCanSMIndication() :
+
+               "BswM_Prv_CanSMStateInfo_ast[" + "BSWM_IDX_" + ((BswMCanSMIndication)ModeSource).bswMCanSMChannelRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+          case BswM_BswMComMIndication() :
+
+               "BswM_Prv_ComMModeInfo_ast["  + "BSWM_IDX_" + ((BswMComMIndication)ModeSource).bswMComMChannelRef.shortName.toUpperCase()  + "].ModeReqVld_bl"
+
+        case BswM_BswMComMPncRequest() :
+
+             "BswM_Prv_ComMPncModeInfo_ast["  + "BSWM_IDX_" + ((BswMComMPncRequest)ModeSource).bswMComMPncRef.shortName.toUpperCase()  + "].ModeReqVld_bl"
+
+        case BswM_BswMDcmComModeRequest() :
+
+             "BswM_Prv_DcmComModeInfo_ast["  + "BSWM_IDX_DCM" + ((BswMDcmComModeRequest)ModeSource).bswMDcmComMChannelRef.shortName.toUpperCase()  + "].ModeReqVld_bl"
+
+        case BswM_BswMDcmCommunicationCtrlModeRequest() :
+
+             " "
+
+        case BswM_BswMDcmApplicationUpdatedindication() :
+
+             "BswM_Prv_DcmAppUpdIndModeInfo_st.ModeReqVld_bl"
+
+        case BswM_BswMEcuMIndication() :
+
+             "BswM_Prv_EcuMModeInfo_st.ModeReqVld_bl"
+
+        case BswM_BswMEcuMWakeupSource() :
+
+             "BswM_Prv_EcuMWakeupInfo_ast["  + "BSWM_IDX_"  + ((BswMEcuMWakeupSource)ModeSource).bswMEcuMWakeupSrcRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMEthSMIndication() :
+
+             "BswM_Prv_EthSMStateInfo_ast["     + "BSWM_IDX_"   + ((BswMEthSMIndication)ModeSource).bswMEthSMChannelRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMFrSMIndication() :
+
+             "BswM_Prv_FrSMStateInfo_ast["     + "BSWM_IDX_"   + ((BswMFrSMIndication)ModeSource).bswMFrSMChannelRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMGenericRequest() :
+
+             "BswM_Prv_ModeReqInfo_ast["    + "BSWM_IDX_"   + ((BswMGenericRequest)ModeSource).parent.parent.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMLinSMIndication() :
+
+             "BswM_Prv_LinSmModeInfo_ast["     + "BSWM_IDX_"   + ((BswMLinSMIndication)ModeSource).bswMLinSMChannelRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMLinScheduleIndication() :
+
+             "BswM_Prv_LinSmSchInfo_ast["    + "BSWM_IDX_LINSMSCH_"   + ((BswMLinScheduleIndication)ModeSource).bswMLinScheduleRef.parent.linSmNetworkIndex.toString()  + "].ModeReqVld_bl"
+
+        case BswM_BswMLinTpModeRequest() :
+
+             "BswM_Prv_LinTpModeInfo_ast["    + "BSWM_IDX_"   + ((BswMLinTpModeRequest)ModeSource).bswMLinTpChannelRef.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMNvMRequest() :
+
+             "BswM_Prv_NvMCrntBlkModeInfo_ast["  + "BSWM_IDX_"   + ((BswMNvMRequest)ModeSource).bswMNvMBlockRef.shortName.toUpperCase()        + "].ModeReqVld_bl"
+
+        case BswM_BswMNvMJobModeIndication():
+
+             "BswM_Prv_NvMCrntJbModeInfo_ast["   + "BSWM_IDX_"   + ((BswMNvMJobModeIndication)ModeSource).bswMNvmService.toUpperCase()               + "].ModeReqVld_bl"
+
+        case BswM_BswMSdClientServiceCurrentState():
+
+             "BswM_Prv_SdClientServiceInfo_ast["   + "BSWM_IDX_"   + ((BswMSdClientServiceCurrentState)ModeSource).bswMSdClientMethodsRef.shortName.toUpperCase()    + "].ModeReqVld_bl"
+
+        case BswM_BswMSdConsumedEventGroupCurrentState():
+
+             "BswM_Prv_SdConsumedEventGroupInfo_ast["   + "BSWM_IDX_"   + ((BswMSdConsumedEventGroupCurrentState)ModeSource).bswMSdConsumedEventGroupRef.shortName.toUpperCase()    + "].ModeReqVld_bl"
+
+        case BswM_BswMSdEventHandlerCurrentState():
+
+             "BswM_Prv_SdEventHandlerInfo_ast["   + "BSWM_IDX_"   + ((BswMSdEventHandlerCurrentState)ModeSource).bswMSdEventHandlerRef.shortName.toUpperCase()    + "].ModeReqVld_bl"
+        case BswM_BswMBswModeNotification() :
+
+             "BswM_Prv_ModeReqInfo_ast["  + "BSWM_IDX_" + ((BswMBswModeNotification)ModeSource).parent.parent.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMSwcModeNotification() :
+
+             "BswM_Prv_ModeReqInfo_ast["  + "BSWM_IDX_" + ((BswMSwcModeNotification)ModeSource).parent.parent.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMSwcModeRequest() :
+
+             "BswM_Prv_ModeReqInfo_ast["  + "BSWM_IDX_" + ((BswMSwcModeRequest)ModeSource).parent.parent.shortName.toUpperCase() + "].ModeReqVld_bl"
+
+        case BswM_BswMWdgMRequestPartitionReset() :
+
+             " "
+
+        default:
+
+            ModeSource.metaType.name
+
+    }
+
+;
+
+/*
+ * return the condition which checks for the corresponding Network-id/Schedule-id/Block-id
+ * The NetworkType/Schedule Type/Block Type is an input parameter to the calc_rule function
+ * This function accepts any Mode source as input,the type being EObject
+ */
+String BswM_Expressions_GetNetworkID(EObject ModeSource) :
+
+
+      switch(ModeSource.metaType.name)
+      {
+
+        case BswM_BswMCanSMIndication() :
+
+             BswM_Expressions_GetID( ((BswMCanSMIndication)ModeSource).bswMCanSMChannelRef  )    +  " == "  +  "Network"
+
+        case BswM_BswMComMIndication() :
+
+             BswM_Expressions_GetID( ((BswMComMIndication)ModeSource).bswMComMChannelRef  )	      +  " == "  +  "Network"
+
+        case BswM_BswMComMPncRequest() :
+
+             BswM_Expressions_GetID( ((BswMComMPncRequest)ModeSource).bswMComMPncRef  )	      +  " == "  +  "PNC"
+
+        case BswM_BswMDcmComModeRequest() :
+
+             BswM_Expressions_GetID( ((BswMDcmComModeRequest)ModeSource).bswMDcmComMChannelRef  )	  +  " == "  +  "Network"
+
+        case BswM_BswMDcmCommunicationCtrlModeRequest() :
+
+             " "
+
+        case BswM_BswMDcmApplicationUpdatedindication() :
+
+             " "
+
+        case BswM_BswMEcuMIndication() :
+
+             " "
+
+        case BswM_BswMEcuMWakeupSource() :
+
+             BswM_Expressions_GetID( ((BswMEcuMWakeupSource)ModeSource).bswMEcuMWakeupSrcRef  )		+  " == "  +  "IdxEcuMAllWakSrc_u8"
+
+        case BswM_BswMEthSMIndication() :
+
+             BswM_Expressions_GetID( ((BswMEthSMIndication)ModeSource).bswMEthSMChannelRef  )    +  " == "   +  "Network"
+
+        case BswM_BswMFrSMIndication() :
+
+             BswM_Expressions_GetID( ((BswMFrSMIndication)ModeSource).bswMFrSMChannelRef  )      +  " == "   +  "Network"
+
+        case BswM_BswMGenericRequest() :
+            (
+             if( ((BswMGenericRequest)ModeSource).bswMModeRequesterId != null) then
+             ((BswMGenericRequest)ModeSource).bswMModeRequesterId.toString()  +  " == "   +  "Requesting_user"
+             else
+             "BSWM_CFG_USERID_"+((BswM_BswMGenericRequest)ModeSource).bswMRbGenericReqUserRef.shortName.toUpperCase()    +  " == "   +  "Requesting_user"
+            )
+        case BswM_BswMLinSMIndication() :
+
+             BswM_Expressions_GetID( ((BswMLinSMIndication)ModeSource).bswMLinSMChannelRef  )    +  " == "   +  "Network"
+
+        case BswM_BswMLinScheduleIndication() :
+
+             ((BswMLinScheduleIndication)ModeSource).bswMLinScheduleRef.parent.linSmNetworkIndex.toString() + " == "   + "Network"
+
+        case BswM_BswMLinTpModeRequest() :
+
+             BswM_Expressions_GetID( ((BswMLinTpModeRequest)ModeSource).bswMLinTpChannelRef  )   +  " == "   +  "Network"
+
+        case BswM_BswMNvMRequest() :
+
+             "NvMConf_NvMBlockDescriptor_" + ((BswMNvMRequest)ModeSource).bswMNvMBlockRef.shortName     + " == "   + "Block"
+
+        case BswM_BswMNvMJobModeIndication() :
+
+             "BSWM_" + ((BswMNvMJobModeIndication)ModeSource).bswMNvmService.toUpperCase()       + " == "   + "ServiceId"
+
+        case BswM_BswMSdClientServiceCurrentState() :
+
+             BswM_Expressions_GetID( ((BswMSdClientServiceCurrentState)ModeSource).bswMSdClientMethodsRef  )      +  " == "   +  "SdClientServiceHandleId"
+
+        case BswM_BswMSdConsumedEventGroupCurrentState() :
+
+             BswM_Expressions_GetID( ((BswMSdConsumedEventGroupCurrentState)ModeSource).bswMSdConsumedEventGroupRef  )      +  " == "   +  "SdConsumedEventGroupHandleId"
+
+        case BswM_BswMSdEventHandlerCurrentState() :
+
+             BswM_Expressions_GetID( ((BswMSdEventHandlerCurrentState)ModeSource).bswMSdEventHandlerRef  )      +  " == "   +  "SdEventHandlerHandleId"
+
+        case BswM_BswMBswModeNotification() :
+
+             "BSWM_CFG_USERID_"+((BswMBswModeNotification)ModeSource).parent.parent.shortName.toUpperCase()  +  " == "   +  "Requesting_user"
+
+        case BswM_BswMSwcModeNotification() :
+
+             "BSWM_CFG_USERID_"+((BswMSwcModeNotification)ModeSource).parent.parent.shortName.toUpperCase()  +  " == "   +  "Requesting_user"
+
+        case BswM_BswMSwcModeRequest() :
+
+             "BSWM_CFG_USERID_"+((BswMSwcModeRequest)ModeSource).parent.parent.shortName.toUpperCase()          +  " == "   +  "Requesting_user"
+
+        case BswM_BswMWdgMRequestPartitionReset() :
+
+             " "
+
+        default :
+
+            " "
+
+      }
+
+;
+/* Seperate EXTENSION to access the canSMNetworkIndex for BswMCanSMIndication */
+String BswM_Expressions_GetID( CanSMManagerNetwork CanSMChannelRef ) :
+    CanSMChannelRef.canSMNetworkIndex.toString()
+;
+String BswM_Expressions_GetID( BswMCanSMChannelRef CanSMChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMCanSMChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the comMChannelId for BswMComMIndication and  BswMDcmComModeRequest */
+String BswM_Expressions_GetID( ComMChannel ComMChannelRef ) :
+    ComMChannelRef.comMChannelId.toString()
+;
+String BswM_Expressions_GetID( BswMComMChannelRef ComMChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMCanSMChannelRef */
+	/* To avoid error */
+		" "
+;
+String BswM_Expressions_GetID( BswMDcmComMChannelRef DcmComMNetwork ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMDcmComMChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the comMPncId for BswMComMPncRequest */
+String BswM_Expressions_GetID( ComMPnc ComMPncRef ) :
+    ComMPncRef.comMPncId.toString()
+;
+String BswM_Expressions_GetID( BswMComMPncRef ComMPncRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMComMPncRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the ecuMWakeupSourceId for BswMEcuMWakeupSource */
+String BswM_Expressions_GetID( EcuMWakeupSource EcuMWakeupSrcRef ) :
+    EcuMWakeupSrcRef.ecuMWakeupSourceId.toString()
+;
+String BswM_Expressions_GetID( BswMEcuMWakeupSrcRef EcuMWakeupSrcRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMEcuMWakeupSrcRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the linSmNetworkIndex for BswMLinSMIndication */
+String BswM_Expressions_GetID( LinSMChannel LinSMChannelRef ) :
+    LinSMChannelRef.linSmNetworkIndex.toString()
+;
+String BswM_Expressions_GetID( BswMLinSMChannelRef LinSMChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMLinSMChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the linIfChannelId for BswMLinTpModeRequest */
+String BswM_Expressions_GetID( LinIfChannel LinTpChannelRef ) :
+    LinTpChannelRef.linIfChannelId.toString()
+;
+String BswM_Expressions_GetID( BswMLinTpChannelRef LinTpChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMLinTpChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the ethSMNetworkIndex for BswMEthSMIndication */
+String BswM_Expressions_GetID( EthSMNetwork EthSMChannelRef ) :
+    EthSMChannelRef.ethSMNetworkIndex.toString()
+;
+String BswM_Expressions_GetID( BswMEthSMChannelRef EthSMChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMEthSMChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the frSMClusterIndex for BswMFrSMIndication */
+String BswM_Expressions_GetID( FrSMCluster FrSMChannelRef ) :
+    FrSMChannelRef.frSMClusterIndex.toString()
+;
+String BswM_Expressions_GetID( BswMFrSMChannelRef FrSMChannelRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMFrSMChannelRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the sdClientServiceHandleId for BswMSdClientServiceCurrentState */
+String BswM_Expressions_GetID( SdClientService SdClientMethodsRef ) :
+    SdClientMethodsRef.sdClientServiceHandleId.toString()
+;
+String BswM_Expressions_GetID( bsw::BswM::BswMConfig::BswMArbitration::BswMModeRequestPort::BswMModeRequestSource::BswMSdClientServiceCurrentState::BswMSdClientMethodsRef SdClientMethodsRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMSdClientMethodsRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the sdConsumedEventGroupHandleId for BswMSdConsumedEventGroupCurrentState */
+String BswM_Expressions_GetID( SdConsumedEventGroup SdConsumedEventGroupRef ) :
+    SdConsumedEventGroupRef.sdConsumedEventGroupHandleId.toString()
+;
+String BswM_Expressions_GetID( bsw::BswM::BswMConfig::BswMArbitration::BswMModeRequestPort::BswMModeRequestSource::BswMSdConsumedEventGroupCurrentState::BswMSdConsumedEventGroupRef SdConsumedEventGroupRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMSdConsumedEventGroupRef */
+	/* To avoid error */
+		" "
+;
+/* Seperate EXTENSION to access the sdEventHandlerHandleId for BswMSdEventHandlerCurrentState */
+String BswM_Expressions_GetID( SdEventHandler SdEventHandlerRef ) :
+    SdEventHandlerRef.sdEventHandlerHandleId.toString()
+;
+String BswM_Expressions_GetID( BswMSdEventHandlerRef SdEventHandlerRef ) :
+	/* Place holder for BswM_Expressions_GetID for type BswMSdEventHandlerRef */
+	/* To avoid error */
+		" "
+;
+
+/* Return the meta type of ConfSetting */
+String BswM_BswMConfSetting() :
+       "bsw::ConfSetting"
+
+;
+
+/* Return the meta type of Action */
+String BswM_BswMAction() :
+       "bsw::BswMModule::BswMAction"
+
+;
+
+/* Return the meta type of Action List */
+String BswM_BswMActionList() :
+       "bsw::BswMModule::BswMActionList"
+
+;
+
+/* Return the meta type of Rule */
+String BswM_BswMRule() :
+       "bsw::BswMModule::BswMRule"
+
+;
+
+/* Return the meta type of Logical expression */
+String BswM_BswMLogicalExpression() :
+       "bsw::BswMModule::BswMLogicalExpression"
+
+;
+
+/* Meta type of Mode request type - BswMBswModeNotification */
+String BswM_BswMBswModeNotification() :
+        "bsw::BswMModule::BswMBswModeNotification"
+
+;
+
+/* Meta type of Mode request type - BswMCanSMIndication */
+String BswM_BswMCanSMIndication() :
+        "bsw::BswMModule::BswMCanSMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMComMIndication */
+String BswM_BswMComMIndication() :
+        "bsw::BswMModule::BswMComMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMComMPncRequest */
+String BswM_BswMComMPncRequest() :
+        "bsw::BswMModule::BswMComMPncRequest"
+
+;
+
+/* Meta type of Mode request type - BswMDcmComModeRequest */
+String BswM_BswMDcmComModeRequest() :
+        "bsw::BswMModule::BswMDcmComModeRequest"
+
+;
+
+/* Meta type of Mode request type - BswMDcmCommunicationCtrlModeRequest */
+String BswM_BswMDcmCommunicationCtrlModeRequest() :
+        "bsw::BswMModule::BswMDcmCommunicationCtrlModeRequest"
+
+;
+
+/* Meta type of Mode request type - BswMDcmApplicationUpdatedindication */
+String BswM_BswMDcmApplicationUpdatedindication() :
+        "bsw::BswMModule::BswMDcmApplicationUpdatedIndication"
+
+;
+
+/* Meta type of Mode request type - BswMEcuMIndication */
+String BswM_BswMEcuMIndication() :
+        "bsw::BswMModule::BswMEcuMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMEcuMWakeupSource */
+String BswM_BswMEcuMWakeupSource() :
+        "bsw::BswMModule::BswMEcuMWakeupSource"
+
+;
+
+/* Meta type of Mode request type - BswMEthSMIndication */
+String BswM_BswMEthSMIndication() :
+        "bsw::BswMModule::BswMEthSMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMFrSMIndication */
+String BswM_BswMFrSMIndication() :
+        "bsw::BswMModule::BswMFrSMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMGenericRequest */
+String BswM_BswMGenericRequest() :
+        "bsw::BswMModule::BswMGenericRequest"
+
+;
+
+/* Meta type of Mode request type - BswMLinSMIndication */
+String BswM_BswMLinSMIndication() :
+        "bsw::BswMModule::BswMLinSMIndication"
+
+;
+
+/* Meta type of Mode request type - BswMLinScheduleIndication */
+String BswM_BswMLinScheduleIndication() :
+        "bsw::BswMModule::BswMLinScheduleIndication"
+
+;
+
+/* Meta type of Mode request type - BswMLinTpModeRequest */
+String BswM_BswMLinTpModeRequest() :
+        "bsw::BswMModule::BswMLinTpModeRequest"
+
+;
+
+/* Meta type of Mode request type - BswMNvMRequest */
+String BswM_BswMNvMRequest() :
+        "bsw::BswMModule::BswMNvMRequest"
+
+;
+
+/* Meta type of Mode request type - BswMNvMJobModeIndication */
+String BswM_BswMNvMJobModeIndication() :
+        "bsw::BswMModule::BswMNvMJobModeIndication"
+
+;
+
+/* Meta type of Mode request type - BswMSdClientServiceCurrentState */
+String BswM_BswMSdClientServiceCurrentState() :
+        "bsw::BswMModule::BswMSdClientServiceCurrentState"
+
+;
+
+/* Meta type of Mode request type - BswMSdConsumedEventGroupCurrentState */
+String BswM_BswMSdConsumedEventGroupCurrentState() :
+        "bsw::BswMModule::BswMSdConsumedEventGroupCurrentState"
+
+;
+
+/* Meta type of Mode request type - BswMSdEventHandlerCurrentState */
+String BswM_BswMSdEventHandlerCurrentState() :
+        "bsw::BswMModule::BswMSdEventHandlerCurrentState"
+
+;
+/* Meta type of Mode request type - BswMSwcModeNotification */
+String BswM_BswMSwcModeNotification() :
+        "bsw::BswMModule::BswMSwcModeNotification"
+
+;
+
+/* Meta type of Mode request type - BswMSwcModeRequest */
+String BswM_BswMSwcModeRequest() :
+        "bsw::BswMModule::BswMSwcModeRequest"
+
+;
+
+/* Meta type of Mode request type - BswMWdgMRequestPartitionReset */
+String BswM_BswMWdgMRequestPartitionReset() :
+        "bsw::BswMModule::BswMWdgMRequestPartitionReset"
+
+;
+
+/* Meta type of Available action type - BswMUserCallout */
+String BswM_BswMUserCallout() :
+        "bsw::BswMModule::BswMUserCallout"
+
+;
+
+/* Meta type of Available action type - BswMTriggerStartUpPhase2 */
+String BswM_BswMTriggerStartUpPhase2() :
+        "bsw::BswMModule::BswMTriggerStartUpPhase2"
+;
+
+/* Meta type of Available action type - BswMTriggerSlaveRTEStop */
+String BswM_BswMTriggerSlaveRTEStop() :
+        "bsw::BswMModule::BswMTriggerSlaveRTEStop"
+;
+
+
+/*
+ * Generate the function name for the corresponding rule
+ * A prefix is added to ensure uniqueness across all the module
+ */
+String BswM_Generate_Rule_Function(String RuleFun) :
+       "FUNC(void, BSWM_CODE)  " + "BswM_Rule_" + RuleFun + "( void )"
+;
+
+/*
+ * Generate the function name for the corresponding ActionList
+ * A prefix is added to ensure uniqueness across all the module
+ */
+String BswM_Generate_ActionList_Function(String ActionListFun) :
+       "FUNC(void, BSWM_CODE)  " + "BswM_ActionList_" +  ActionListFun + "( void )"
+;
+
+/*
+ * Generate the function name for the corresponding Action
+ * A prefix is added to ensure uniqueness across all the module
+ */
+String BswM_Generate_Action_Function(String ActionFun) :
+       "FUNC(void, BSWM_CODE)  " + "BswM_Action_" +  ActionFun + "( P2VAR(Std_ReturnType, AUTOMATIC, BSWM_APPL_DATA) action_RetVal_pu8 )"
+;
+
+/*
+ * Generate the macro name for the corresponding logical expression
+ * A prefix is added to ensure uniqueness across all the module
+ */
+String BswM_Generate_LogExo_Macro(String Logexp) :
+      "BSWMLOGEXP_" +  Logexp.toUpperCase()
+;
+
+/*
+ * Generate the macro name for the corresponding Mode values in the logical expression
+ * A prefix is added to ensure uniqueness across all the module
+ */
+String BswM_Generate_ModeValue_Macro(String Logexp) :
+      "BSWMMODEVALUE_" +  Logexp.toUpperCase()
+;
+
+/* return the array name with the index for the corresponding rule */
+String BswM_Genutils_GetRuleState(Integer RuleIndex) :
+       "BswM_Prv_RuleState[" + RuleIndex + "]"
+;
+
+/* return the name of the literal */
+String BswM_LevelCount() :
+       "BswM_LevelCount"
+;
+
+/* return the name of the literal */
+String BswM_AL_RefToSelf() :
+       "BswM_AL_RefToSelf"
+;
+
+/* return the name of the literal */
+Integer BswM_Hierarchy_Limit() :
+       	7
+;
+
+/* return the macro name with the suffix of core Id passsed */
+String BswM_StrtRte_GetCoreID(Integer CoreId) :
+       "BSWM_IDX_STRTRTE_CORE" + CoreId
+;
+
+/* return the macro name with the suffix of core Id passsed */
+String BswM_StopRte_GetCoreID(Integer CoreId) :
+       "BSWM_IDX_STOPRTE_CORE" + CoreId
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     31.10.2014 PMR1KOR
+ *   CSCRM00709566- Generic Request user-id table
+ * 
+ * AR40.6.0.0; 2     18.07.2014 PMR1KOR
+ *   CSCRM00690938- Bugfix for Errata 4164
+ * 
+ * AR40.6.0.0; 1     06.06.2014 PMR1KOR
+ *   CSCRM00631842: To Do Points
+ * 
+ * AR40.6.0.0; 0     28.03.2014 GJR1KOR
+ *   renamed version to AR40.6.0.0
+ * 
+ * AR40.6.0.0_PRE; 0     25.03.2014 SIH6KOR
+ *   CSCRM00555475 - remaining RTE implementation part1
+ * 
+ * AR40.5.0.0; 1     11.12.2013 SIH6KOR
+ *   CSCRM00460443 [BSMM] BswM_TriggerStartUpPhase2 and 
+ *   BswM_TriggerSlaveRTEStop. 
+ *   
+ * 
+ * AR40.5.0.0; 0     11.11.2013 GJR1KOR
+ *   oAW type fix for BswMSdClientMethodsRef and BswMSdConsumedEventGroupRef
+ * 
+ * AR40.4.0.0; 3     24.10.2013 CMS2SI
+ *   CSCRM00567299: null pointer exceptions removed, FS updated: Configuration 
+ *   hints on internal view only, HTML Report generator updated
+ * 
+ * AR40.4.0.0; 2     28.06.2013 GJR1KOR
+ *   CSCRM00526020 - Updates for ServiceDiscovery Interface
+ * 
+ * AR40.4.0.0; 1     23.06.2013 CMS2SI
+ *   Added new report generator
+ *   Removal of EcucValuesCollections from ParamDef
+ *   Removal of obsolete path settings in oaw
+ *   Changes after informal review with EMT
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

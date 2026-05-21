@@ -1,0 +1,172 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_LoTpRxToUp_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«IMPORT bsw::PduRModule»
+
+«REM» Add the following files from templates «ENDREM»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::templates::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::mathlib»
+
+«REM»
+The main xPand in this template. Called in Pdur_PBcfg_c.xpt
+Structure for CanTpRxToUp
+Involves routes with CanTp as source«ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+«DEFINE loTpRx_To_Up FOR PduR -»«LET PduR_getLoTpBswModulesName() AS BswModList -»«
+    IF BswModList.exists(e|e != null) »
+        «FOREACH BswModList AS pdurbswmod ITERATOR i»
+            «EXPAND printLoTpRxToUpTable(pdurbswmod.shortName) FOR this»
+        «ENDFOREACH»
+    «ENDIF»
+«ENDLET»«ENDDEFINE»
+
+
+
+«DEFINE printLoTpRxToUpTable(String modulename) FOR PduR»«LET PduR_getAllSortedLoTpOwnedSrcPdus(modulename) AS RPlist -»
+«IF RPlist.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+#if defined ( PDUR_CONFIG_SINGLE_TPRX )
+#define PduR_«modulename»RxToUp   NULL_PTR
+#else
+static CONST( PduR_RT_LoTpRxToUp, PDUR_CONST ) PduR_«modulename»RxToUp[] = {«
+FOREACH RPlist AS routingPath ITERATOR iter -»
+«REM»Check if any padders have to be inserted«ENDREM»«
+    IF routingPath.PduR_calculateLoTpPadder(modulename) != null -»«
+            EXPAND addInvalidHandler(routingPath.PduR_calculateLoTpPadder(modulename),modulename,routingPath.shortName)»«
+    ENDIF»
+    «REM»Dcm is the destination«ENDREM»«LET PduR_getUpDestModuleName(routingPath.PduR_destPdu()) AS modname»«
+        IF (!routingPath.PduR_isMulticastRouteExists()) && modname != null && modname != ""-»
+        «element().setProperty(up_tpStartOfReception(), ((List[String])element().getProperty(up_tpStartOfReception())).add("PduR_RF_"+modname+"_StartOfReception_Func")) -»
+        «element().setProperty(up_tpProvideRxBuf(), ((List[String])element().getProperty(up_tpProvideRxBuf())).add("PduR_RF_"+modname+"_CopyRxData_Func")) -»
+        «element().setProperty(up_tpRxIndication(), ((List[String])element().getProperty(up_tpRxIndication())).add("PduR_RF_"+modname+"_TpRxIndication_Func")) -»
+    {«PduR_getUpDestModuleId(routingPath.PduR_destPdu()) -», (PduR_upTpStartOfReceptionFP) PduR_RF_«modname»_StartOfReception,(PduR_upTpProvideRxBufFP) PduR_RF_«modname»_CopyRxData,(PduR_upTpRxIndicationFP)«
+    " PduR_RF_"+modname+"_TpRxIndication" -» }«
+        ELSEIF routingPath.PduR_isGatewayTpRoute() -»«
+            LET PduR_getLoTpBswModulesName() AS srcmodname »«
+            FOREACH srcmodname.shortName AS losrcmodname ITERATOR iter »«
+            IF routingPath.PduR_OwnerLoTpPduSrcHandleId(losrcmodname) != null && PduR_isTPFifo(routingPath) -»
+            «element().setProperty(up_tpStartOfReception(), ((List[String])element().getProperty(up_tpStartOfReception())).add("PduR_GF_Tp_StartOfReception_Func")) -»
+            «element().setProperty(up_tpProvideRxBuf(), ((List[String])element().getProperty(up_tpProvideRxBuf())).add("PduR_GF_Tp_CopyRxData_Func")) -»
+            «element().setProperty(up_tpRxIndication(), ((List[String])element().getProperty(up_tpRxIndication())).add("PduR_GF_Tp_RxIndication_Func")) -»
+    {  «routingPath.PduR_gwTpId()», (PduR_upTpStartOfReceptionFP) PduR_GF_Tp_StartOfReception,(PduR_upTpProvideRxBufFP) PduR_GF_Tp_CopyRxData,(PduR_upTpRxIndicationFP)«
+    " PduR_GF_Tp_RxIndication" -» }«
+            ENDIF»«
+            ENDFOREACH -»«
+            ENDLET -»«
+        ENDIF»«ENDLET»«
+        IF iter.lastIteration -»
+    /*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ELSE -»
+,   /*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ENDIF»«
+ENDFOREACH »
+};
+#endif  /* PDUR_CONFIG_SINGLE_TPRX */
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk »
+«ENDIF»
+«ENDLET»«ENDDEFINE»
+
+
+«REM»This Define block is used to insert the Invalid Handlers. The number of IHs added is equal to
+Source handle Id of Current path - Src Handle Id of previous path«ENDREM»
+«DEFINE addInvalidHandler(Integer index,String modName,String rp) FOR Object»«IF index < 0 -»«ERROR "RP -> PDUR_IH_"+rp+"Rx_RxIndication -> "+index»«ELSEIF index > 0»
+«element().setProperty(up_tpStartOfReception(), ((List[String])element().getProperty(up_tpStartOfReception())).add("PDUR_IH_"+modName+"Rx_StartOfReception_Func")) -»
+«element().setProperty(up_tpProvideRxBuf(), ((List[String])element().getProperty(up_tpProvideRxBuf())).add("PDUR_IH_"+modName+"Rx_CopyRxData_Func")) -»
+«element().setProperty(up_tpRxIndication(), ((List[String])element().getProperty(up_tpRxIndication())).add("PDUR_IH_"+modName+"Rx_RxIndication_Func")) -»
+    { 0 ,(PduR_upTpStartOfReceptionFP) PDUR_IH_«modName»Rx_StartOfReception,(PduR_upTpProvideRxBufFP) PDUR_IH_«modName»Rx_CopyRxData,«
+    "(PduR_upTpRxIndicationFP) PDUR_IH_"+modName+"Rx_RxIndication}," -»«
+    EXPAND addInvalidHandler(index-1,modName,rp) FOR this -»«
+ENDIF»
+«ENDDEFINE»
+
+
+«REM»Change Parameter Request is not Supported from PduR
+«REM»The defined block is for the Change Parameter request feature«END REM»
+«DEFINE dcmRxToLoTp FOR PduR -»
+«IF PduR_isChangeParamSupportConfigured() -»
+
+#if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0)
+«
+EXPAND templates::PduR::PbCfg_C::PduR_LoTpRxToUp_PBcfg_c::Xpand_dcmRxToLoTp FOR this -»
+
+#endif /* #if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0) */
+
+«ENDIF»
+«ENDDEFINE»
+
+
+«DEFINE Xpand_dcmRxToLoTp FOR PduR -»
+«REM»Get all the Sorted DcmRxPduID«END REM»«
+IF Dcm_Aspects_getSizeOfDcmRxPduIDSorted() > 0 -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+#if defined ( PDUR_CONFIG_SINGLE_TPRX )
+#define PduR_dcmRxToLoTp   NULL_PTR
+#else
+static CONST( PduR_RT_DcmRxToLoTp, PDUR_CONST ) PduR_dcmRxToLoTp[] = {
+«FOREACH Dcm_Aspects_getSizeOfDcmRxPduIDSorted() AS DcmRxPduID ITERATOR iter -»«
+FOREACH PduR_getAllDcmOwnedDestPdus() AS routingPath ITERATOR iter1 -»«
+    IF ( ! routingPath.PduR_isMulticastRouteExists()) && Dcm_Aspects_dcmRxPduIds(routingPath.PduR_destPdu()) != null && (Dcm_Aspects_dcmRxPduIds(routingPath.PduR_destPdu()) == DcmRxPduID) -»«
+     IF CanTp_Aspects_doesCanTpOwnSrcPdu(routingPath)  && PduR_isCanTpChangeParamSupport(ecu().pduR) -»
+      {«routingPath.pduRSrcPdu.pduRSourcePduHandleId», PDUR_CANTP } /*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/ «
+     ELSEIF FrTp_Aspects_doesFrTpOwnSrcPdu(routingPath.pduRSrcPdu.pduRSrcPduRef) && PduR_isFrTpChangeParamSupport(ecu().pduR) -»
+      {«routingPath.pduRSrcPdu.pduRSourcePduHandleId»,PDUR_FRTP } /*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/ «
+     ELSE -»
+      { 0,PDUR_NONE  } /*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/ «
+     ENDIF -»«
+    ENDIF -»«
+ENDFOREACH -»«REM»For loop of PduR_getAllDcmOwnedDestPdus()«END REM»«
+    IF iter.lastIteration -»«
+    ELSE -»,
+    «ENDIF -»
+«ENDFOREACH -»«REM»For loop of Dcm_Aspects_getSizeOfDcmRxPduIDSorted()«END REM»
+};
+#endif  /* PDUR_CONFIG_SINGLE_TPRX */
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk »«
+ENDIF»«
+ENDDEFINE»«ENDREM»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00755480	[PduR] Limitation of gateway multicast tp to upper layers(e.g 
+*   Dcm)
+*   CSCRM00708816	[PduR] Remove the Gateway multicast TP limitation
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

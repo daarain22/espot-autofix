@@ -1,0 +1,157 @@
+import system::cancommunication;
+import system::fibexcore::coretopology;
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::cantopology;
+import system::lincommunication;
+import system::lintopology;
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_EcuPdus;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_EcuPdus::rba_Nds_ReceivePdu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_EcuPdus::rba_Nds_TransmitPdu;
+
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension templates::EcuExtractor;
+
+/***************************************************************************************************/
+/*                     creates the NDS Receive PDU container                                       */
+/***************************************************************************************************/
+
+create rba_Nds_EcuPdus CreateRbaNdsEcuPdu(List[PhysicalChannel] PhysicalChannel_AR, EcuInstance ecu):
+
+    /* Generic all Pdu Triggerings: And reject elements that have no iPdu (mismatched AR3.22 -> 4.02 update) assigned */
+    let AllPduTriggerings_NDS = PhysicalChannel_AR.pduTriggerings.reject(e|e.iPdu == null):
+    let AllPduTriggerings_Multiplex = getPduTriggeringsMultiplex(PhysicalChannel_AR):
+    let AllPduTriggerings_NonMultiplex = getPduTriggeringsNonMultiplex(PhysicalChannel_AR):
+    /* identify elements NPdu elements, that are assigned to the EcuInstance */
+    let RxNPdu_NDS = PhysicalChannel_AR.frameTriggerings.select(e|e.isUsedByEcu4Rx(ecu)).frame.getNPduList_Frame():
+    let TxNPdu_NDS = PhysicalChannel_AR.frameTriggerings.select(e|e.isUsedByEcu4Tx(ecu)).frame.getNPduList_Frame():
+    let RxPduTriggering_NDS = AllPduTriggerings_NDS.select(e|e.isUsedByEcu4Rx(ecu)):
+    let TxPduTriggering_NDS = AllPduTriggerings_NDS.select(e|e.isUsedByEcu4Tx(ecu)):
+
+    this.setShortName("rba_Nds_EcuPdus")->
+    /* Receive Pdu큦 */
+    /* generic approach */
+    this.rba_Nds_ReceivePdus.addAll((RxPduTriggering_NDS.reject(e|e.iPdu.metaType==DcmIPdu)).createRbaNdsRxEcuPdu())->
+    this.rba_Nds_ReceivePdus.addAll(RxNPdu_NDS.createRbaNdsRxEcuPdu())->
+    info("...... Rx")->
+    /* Transmit Pdu큦 */
+    /* generic approach */
+    this.rba_Nds_TransmitPdus.addAll((TxPduTriggering_NDS.reject(e|e.iPdu.metaType==DcmIPdu)).createRbaNdsTxEcuPdu())->
+    this.rba_Nds_ReceivePdus.addAll(TxNPdu_NDS.createRbaNdsTxEcuPdu())->
+    info("...... Tx")->
+    null
+;
+
+/***************************************************************************************************/
+/*                   creates the NDS Receive PDU container                                         */
+/***************************************************************************************************/
+
+create rba_Nds_ReceivePdu createRbaNdsRxEcuPdu(PduTriggering RxPduTriggering_AR):
+
+	let MyPduName = RxPduTriggering_AR.iPdu:
+
+    this.setShortName(getShortNamePreFix("ReceivePdu") + MyPduName.shortName)->
+    this.setAttributeReference("rba_Nds_Name", MyPduName.shortName)->
+	this.setAttributeReference("rba_Nds_PduUserCallout", "")->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(MyPduName.shortName)))->
+
+    this.rba_Nds_ReceiveSignalNetworkPorts.addAll(RxPduTriggering_AR.getISignalToIPduMapping4ISignals_PduTriggering().createRbaNdsReceiveSignalPort())->
+    this.rba_Nds_ReceiveSignalGroupNetworkPorts.addAll(RxPduTriggering_AR.getISignalToIPduMapping4ISignalGroups_PduTriggering().createRbaNdsReceiveSignalGroupPort())->
+    null
+;
+
+/* these are the Pdu큦 used in diagnostic context -> assigned to TP */
+create rba_Nds_ReceivePdu createRbaNdsRxEcuPdu(NPdu RxNPdu_AR):
+
+    this.setShortName(getShortNamePreFix("ReceivePdu") + RxNPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", RxNPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduUserCallout", "")->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(RxNPdu_AR.shortName)))->
+    null
+;
+
+/*************************************/
+/* creates the NDS SignalNetworkPort */
+/* container for Receive Signals     */
+/*************************************/
+
+create rba_Nds_ReceiveSignalNetworkPort createRbaNdsReceiveSignalPort(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("ReceiveSignalNetworkPort") + ISignalToIPduMapping_AR.shortName)->
+    this.setContainerReference("rba_Nds_SignalInstanceRef", ISignalToIPduMapping_AR.getProperty("rbaNdsSignalInstance"))->
+    null
+;
+
+/*************************************************/
+/* creates the NDS ReceiveSignalGroupNetworkPort */
+/* container for Receive SignalGroups            */
+/*************************************************/
+
+create rba_Nds_ReceiveSignalGroupNetworkPort createRbaNdsReceiveSignalGroupPort(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("ReceiveSignalGroupNetworkPort") + ISignalToIPduMapping_AR.shortName)->
+    this.setContainerReference("rba_Nds_SignalGroupInstanceRef", ISignalToIPduMapping_AR.getProperty("rbaNdsSignalGroupInstance"))->
+    null
+;
+
+/***************************************************************************************************/
+/*                     creates the NDS Transmit PDU container                                      */
+/***************************************************************************************************/
+
+create rba_Nds_TransmitPdu createRbaNdsTxEcuPdu(PduTriggering TxPduTriggering_AR):
+
+    let MyPduName = TxPduTriggering_AR.iPdu:
+
+    this.setShortName(getShortNamePreFix("TransmitPdu") + MyPduName.shortName)->
+    this.setAttributeReference("rba_Nds_Name", MyPduName.shortName)->
+    this.setAttributeReference("rba_Nds_PduStartDelay", "")->
+	this.setAttributeReference("rba_Nds_PduUserCallout", "")->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(MyPduName.shortName)))->
+
+    this.rba_Nds_TransmitSignalNetworkPorts.addAll(TxPduTriggering_AR.getISignalToIPduMapping4ISignals_PduTriggering().createRbaNdsTransmitSignalPort())->
+    this.rba_Nds_TransmitSignalGroupNetworkPorts.addAll(TxPduTriggering_AR.getISignalToIPduMapping4ISignalGroups_PduTriggering().createRbaNdsTransmitSignalGroupPort())->
+    null
+;
+
+/* these are the Pdu큦 used in diagnostic context -> assigned to TP */
+create rba_Nds_TransmitPdu createRbaNdsTxEcuPdu(NPdu TxNPdu_AR):
+
+    this.setShortName(getShortNamePreFix("TransmitPdu") + TxNPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", TxNPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduStartDelay", "")->
+    this.setAttributeReference("rba_Nds_PduUserCallout", "")->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(TxNPdu_AR.shortName)))->
+    null
+;
+
+/**********************************/
+/* creates the NDS Include Signal */
+/* container for Transmit Signals */
+/**********************************/
+
+create rba_Nds_TransmitSignalNetworkPort createRbaNdsTransmitSignalPort(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("TransmitSignalNetworkPort") + ISignalToIPduMapping_AR.shortName)->
+    //this.setContainerReference("rba_Nds_SignalInstanceRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus.rba_Nds_DataTransport.rba_Nds_UniqueDataPdu.reject(e|e==null).rba_Nds_SignalInstances, "SignalInstance", (String)(ISignal_AR.shortName)))->
+    this.setContainerReference("rba_Nds_SignalInstanceRef", ISignalToIPduMapping_AR.getProperty("rbaNdsSignalInstance"))->
+    null
+;
+
+/***************************************/
+/* creates the NDS Include SignalGroup */
+/* container for Transmit SignalGroups */
+/***************************************/
+
+create rba_Nds_TransmitSignalGroupNetworkPort createRbaNdsTransmitSignalGroupPort(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("TransmitSignalGroupNetworkPort") + ISignalToIPduMapping_AR.shortName)->
+    //this.setContainerReference("rba_Nds_SignalGroupInstanceRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus.rba_Nds_DataTransport.rba_Nds_UniqueDataPdu.reject(e|e==null).rba_Nds_SignalInstances, "SignalGroupInstance", (String)(ISignalGroup_AR.shortName)))->
+    this.setContainerReference("rba_Nds_SignalGroupInstanceRef", ISignalToIPduMapping_AR.getProperty("rbaNdsSignalGroupInstance"))->
+    null
+;

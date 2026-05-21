@@ -1,0 +1,179 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:CHK$
+* $Name______:Com_Validate_ComConfig_Var1$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ /**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartool.bsw.validator.com_r30
+ *    Package/Class Name                    :    templates/com/validator/com_validate_comconfig_var1.chk
+ *    Current Version                    :    1.0
+ *    Author(s)                           :    Jagadeesh Panchakshari (RBIN/EMT2)
+ *    Date Created                    :    15 March 2008
+ *    Modifications                   :
+ *
+ *
+ *
+ */
+import bsw;
+import bsw::ComModule;
+/* Include the following files */
+extension templates::Com::common::Com_ModelUtils;
+extension templates::Com::common::Com_Validate_ValMsgs;
+extension templates::Com::common::Com_Validate_Constraints;
+extension templates::Com::common::Com_Validate_ValUtils;
+/* All validation checks related to ComConfig are done here */
+
+context Com
+    ERROR "ComConfig is not present":
+        comConfig != null
+;
+
+context Com
+    ERROR "Com General is not present":
+        comGeneral != null
+        ;
+
+context ComGeneral
+    if ((comSupportedIPduGroups != null) && (comSupportedIPduGroups.toString().length >0))
+    ERROR "the Maximum number of Ipdu groups that can be configured is 65536:"+
+    "Please change the value of the parameter ComSupportedIPduGroups accordingly":
+        comSupportedIPduGroups <= 65536
+        ;
+
+
+context ComConfig
+    ERROR "comTimeBase is not present":
+    Com_CheckComTimeBaseConf()
+     ;
+
+
+context ComConfig
+    ERROR "Only one Instance of container ComTimeBase should be present and all the parameters must be configured":
+        Com_CheckifTimebaseConfigured()
+        ;
+
+context ComConfig
+    ERROR  Com_valMessageComConfigSignalSize():
+        Com_Config_signalSizeNotZero()
+        ;
+/* FC_VariationPoint_START */
+// PTT482_VAL_02
+// removed for 160 afterwards
+// PTT482_VAL_04
+//context ComConfig
+//    ERROR  Com_valMessageComConfigTxIPduSize():
+//        Com_Config_txIPduSizeNotZero();
+// PTT482_VAL_05
+//context ComConfig
+//    ERROR  Com_valMessageComConfigRxIPduSize():
+//        comConfig_rxIPduSizeNotZero();
+/* FC_VariationPoint_END */
+
+context ComConfig
+    ERROR Com_valMessageComConfigIPduGroupSize():
+        Com_Config_IPduGroupSizeNotZero()
+        ;
+/* FC_VariationPoint_START */
+// PTT482_VAL_07
+//context ComConfig
+//    ERROR  Com_valMessageComConfigTxIPduGroupSize():
+//        comConfig_txIPduGroupSizeNotZero();
+// PTT482_VAL_08
+//context ComConfig
+//    ERROR  Com_valMessageComConfigRxIPduGroupSize():
+//        comConfig_rxIPduGroupSizeNotZero();
+// PTT482_VAL_09
+//context ComConfig
+//    ERROR    Com_valMessageComConfigTransTrueSize():
+//        comConfig_transmissionTrueIPduSizeNotZero();
+// PTT482_VAL_10
+//context ComConfig
+//    ERROR    Com_valMessageComConfigTransFalseSize():
+//        comConfig_transmissionFalseIPduSizeNotZero();
+/* FC_VariationPoint_END */
+
+context ComConfig
+    if Com_getComSignal().size > 0
+        ERROR Com_valMessagesComSignalShortName():
+            Com_getComSignal().forAll(e|e.shortName.Com_checkForNullOrEmpty())
+            ;
+
+
+// try to collect all the shortname presence validations over here
+context ComConfig
+    if Com_getComSignal().size > 0
+        ERROR Com_valMessagesShortNameUniqueness():
+            Com_checkComSignalShortNameUniqueness(Com_getComSignal().select(e|e.shortName.Com_checkForNullOrEmpty()))
+            ;
+context ComConfig
+    if Com_getComSignalGroup().size > 0
+        ERROR Com_valMessagesSignalGroupShortNameUniqueness():
+            Com_checkComSignalGroupShortNameUniqueness(Com_getComSignalGroup().select(e|e.shortName.Com_checkForNullOrEmpty()))
+            ;
+
+
+context ComConfig
+    if Com_collectSignalGroupsUnderRxIPdus().size != 0
+ERROR "Rx signal group/s are configured but there are no rx group signals.There should be atleast one rx group signal":
+    Com_collectGroupSignalsUnderRxIPdus().size != 0
+    ;
+
+context ComConfig
+    if Com_collectSignalGroupsUnderTxIPdus().size != 0
+ERROR "Tx signal group/s are configured but there are no tx group signals.There should be atleast one tx group signal":
+    Com_collectGroupSignalsUnderTxIPdus().size != 0
+    ;
+
+
+context ComGeneral
+    if comCommonIPduTxPeriodFeature != null && comCommonIPduTxPeriodFeature 
+ERROR "The Com Tx period features /ComCommonIPduTxPeriodFeature/ and /ComTxModeCyclePeriodCalibration/ cannot be enabled together,"+
+ " Please only use one of them":
+    this.parent.Com_getTxPeriodicFactorCalibrationSwitchStatus() == false
+    ;
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

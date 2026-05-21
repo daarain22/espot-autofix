@@ -1,0 +1,1958 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:EXT$
+* $Name______:Com_ModelUtils$
+* $Variant___:AR40.18.0.2$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.validator.Com
+ *    Package/Class Name                    :    templates.Com.common
+ *    Current Version                    :    1.0
+ *    Author(s)                           :    Jagadeesh. P (RBEI/EMT2)
+ *    Date Created                    :    8-March-2008
+ *
+ *    Description:    Contains Utils used for model navigation
+ *
+ *
+ *
+ *
+ */
+/* Define the workspace */
+import bsw;
+import bsw::ComModule;
+import emf;
+/* Include the following files */
+
+extension templates::mathlib;
+extension templates::Com::common::Com_Validate_ValUtils;
+extension templates::Com::common::Com_ModelConstants;
+extension templates::Com::common::Com_GenerateCodeFileConstants;
+extension templates::Com::common::Com_GenUtils;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+
+Boolean Com_checkForNullOrEmpty(String string):
+string != null && string.length > 0
+;
+
+/* RxComIPdus related items */
+cached List[ComIPdu] Com_cachedRxIPdus(ComConfig this):
+    comIPdu != null ? comIPdu.select(ipdu|ipdu.Com_isReceived()).sortBy(e|Com_checkIfGwSrcIpdu(e)):{}
+;
+
+/* This function will keep all the Rx Pdus with Gateway signals/Signal groups at the lowest Ids.
+This step is needed to keep the size of the below Array of structures to a less number
+1. Com_GwSigConfig
+2. Com_GwGrpSigConfig
+NOTE: This same function is used in Generation of Ids
+1. in _cfg.c file for array of Rx Ipdu structures generations
+2. in _cfg.h file for Rx Ipdu enum generation
+3. in_id.ext file for filling the handle id's of rx pdus in ecucvalues file
+*/
+Integer Com_checkIfGwSrcIpdu (ComIPdu this):
+Com_ReturnValueForBooleanFrPdu(Com_checkIfSignalsOfPduAreGw(),Com_checkIfSignalGroupsOfPduAreGw())
+;
+
+/* Place the Pdus in the below order
+1. Pdus with only signal Gw mappings          -- Prio 1
+1. Pdus with both signal & SigGrp Gw mappings -- Prio 2
+1. Pdus with only SigGrp Gw mappings          -- Prio 3
+1. Pdus with no Gw mappings                   -- Prio 4
+*/
+Integer Com_ReturnValueForBooleanFrPdu(Boolean sigval, Boolean sigGrpval):
+(sigval == true) ?
+        ((sigGrpval == true) ? 2 :1)
+:((sigGrpval== true) ? 3 : 4 )
+;
+
+/* FC_VariationPoint_START */
+Boolean Com_isSignalTypeFloat32 (ComSignal this):
+this.comSignalType.toString() == Com_MODEL_FLOAT32()
+;
+
+Boolean Com_isGroupSignalTypeFloat32 (ComGroupSignal this):
+this.comSignalType.toString() == Com_MODEL_FLOAT32()
+;
+
+
+Boolean Com_isSignalTypeFloat (ComSignal this):
+(this.comSignalType.toString() == Com_MODEL_FLOAT32()) || Com_IsSignalFloat64()
+;
+
+Boolean Com_isGroupSignalTypeFloat (ComGroupSignal this):
+(this.comSignalType.toString() == Com_MODEL_FLOAT32()) || Com_IsGroupSignalFloat64()
+;
+/* FC_VariationPoint_END */
+cached List[ComIPdu] Com_TxIPduWthTrigTransCalloutConfigured(ComConfig this):
+Com_cachedTxIPdus().select(e|Com_checkStringForNull(e.comIPduTriggerTransmitCallout) )
+;
+
+private cached List[ComIPdu] Com_TxIPduWthSendCalloutConfigured(ComConfig this):
+Com_cachedTxIPdus().select(e|Com_checkStringForNull(e.comIPduCallout) )
+;
+
+cached List[String] Com_TxIPduCallouts(ComConfig this):
+let ComPduList = Com_TxIPduWthSendCalloutConfigured():
+let trigTransCallout = (Com_TxIPduWthTrigTransCalloutConfigured().size>0 ? Com_TxIPduWthTrigTransCalloutConfigured().comIPduTriggerTransmitCallout:{}):
+ComPduList.size > 0 ? ComPduList.comIPduCallout.addAll(trigTransCallout).trim() : {}
+;
+
+List[String] Com_RxIPduWthCalloutConfigured(ComConfig this):
+(Com_cachedRxIPdus().select(e|Com_checkStringForNull(e.comIPduCallout))).comIPduCallout.trim().toSet()
+;
+
+List[String] Com_TxAndRxCommonCalloutList (ComConfig this):
+let txpduCallout = (Com_cachedTxIPdus().select(e| Com_checkStringForNull(e.comIPduCallout))).comIPduCallout.trim().toSet():
+let rxpduCallout = (Com_cachedRxIPdus().select(e| Com_checkStringForNull(e.comIPduCallout))).comIPduCallout.trim().toSet():
+(txpduCallout.size != 0) && (rxpduCallout.size != 0) ?
+txpduCallout.intersect(rxpduCallout)
+:{}
+;
+
+List[ComIPdu] Com_cachedRxIPduswithSignalGroup(ComConfig this):
+    Com_cachedRxIPdus().select(ipdu | ipdu.Com_GetComIPduSignalGroupRef().size > 0)
+    /*comIPdu.select(ipdu|((ipdu.Com_isReceived()) && (ipdu.comIPduSignalGroupRef.size != 0)))*/
+
+;
+
+List[ComSignalGroup] Com_cachedRxIPduswithSignalGroupsSorted(ComConfig this):
+    Com_cachedRxIPdus().select(ipdu | ipdu.Com_GetComIPduSignalGroupRef().size > 0).Com_GetComIPduSignalGroupRef().
+    sortBy(e|e.comHandleId)
+    /*comIPdu.select(ipdu|((ipdu.Com_isReceived()) && (ipdu.comIPduSignalGroupRef.size != 0)))*/
+
+;
+cached ComIPdu Com_getIPduForThisSignalGroup(ComSignalGroup this):
+let ipdus =(((ComConfig)parent)).Com_getComIPdu()   :
+ipdus.selectFirst(e|e.Com_GetComIPduSignalGroupRef().contains(this))
+;
+
+cached ComSignalGroup Com_fetchComSignalGroup(ComGroupSignal this):
+((ComSignalGroup)parent)
+;
+/* TxComIPdus related items */
+cached List[ComIPdu] Com_cachedTxIPdus(ComConfig this):
+        comIPdu != null ? comIPdu.select(ipdu|ipdu.Com_isSent()).sortBy(e|e.Com_getComIPduHandleId()):{}
+;
+
+cached List[ComIPdu] Com_cachedTxCyclicPdus(ComConfig this):
+  Com_cachedTxIPdus().select(e|e.Com_isTimePeriodFactorEnabled()).sortBy(e|e.comIPduHandleId)
+;
+
+cached List[ComIPdu] Com_cachedRxTimeoutPdus(ComConfig this):
+  Com_cachedRxIPdus().select(e|e.Com_getRxIPduTimeOutfactor() != 0).sortBy(e|e.comIPduHandleId)
+;
+
+Boolean Com_isTruePeriodic (ComIPdu this):
+    (Com_comTxModeTrueConf() &&  (comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==Com_MODEL_PERIODIC() ||
+    comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==Com_MODEL_MIXED())
+    && (comTxIPdu.comTxModeTrue.comTxMode.comTxModeTimePeriod != null))
+;
+
+Boolean Com_isFalsePeriodic (ComIPdu this):
+    (Com_comTxModeFalseConf() &&  (comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==Com_MODEL_PERIODIC() ||
+    comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==Com_MODEL_MIXED())
+    && (comTxIPdu.comTxModeFalse.comTxMode.comTxModeTimePeriod != null))
+;
+
+private boolean Com_isTimePeriodFactorEnabled(ComIPdu this) :
+    Com_isTruePeriodic() || Com_isFalsePeriodic()
+;
+
+
+/* TxComIPdus related items */
+List[ComIPdu] Com_cachedTxIPdusWithOutNoneMode(ComConfig this):
+    Com_cachedTxIPdus().select(e|e.Com_getNONEModeStatus()!= Com_CODEFILE_MODE_INVALID())
+;
+
+cached List[ComIPdu] Com_cachedTxIPduswithSignalGroup(ComConfig this):
+    Com_cachedTxIPdus().select(ipdu | ipdu.Com_GetComIPduSignalGroupRef().size > 0)
+    /*comIPdu.select(ipdu|((ipdu.Com_isSent()) && (ipdu.comIPduSignalGroupRef.size != 0)))*/
+;
+
+cached List[ComSignal] Com_CollectSignalsUnderThisIpdu(ComIPdu this, ComSignal signal):
+    let signalList = Com_GetComIPduSignalRef():
+    signalList.select(e| (signalList.indexOf(e)) > (signalList.indexOf(signal)))
+;
+cached List[ComGroupSignal] Com_CollectGrpSignalsUnderThisIpdu(ComIPdu this, ComGroupSignal grpsig):
+let grpsignalList = (Com_checkGroupSignalExist()? Com_GetComIPduSignalGroupRef().Com_getComGroupSignal():{}):
+grpsignalList.select(e|(grpsignalList.indexOf(e))>(grpsignalList.indexOf(grpsig)))
+;
+
+/* Check for individual ComIPdu for direction SEND */
+Boolean Com_isSent(ComIPdu this):
+this != null && comIPduDirection.toString() == Com_MODEL_SEND()
+;
+
+/* Check for individual ComIPdu for direction RECEIVE */
+Boolean Com_isReceived(ComIPdu this):
+this != null && comIPduDirection.toString()==(Com_MODEL_RECEIVE())
+;
+
+private cached List[ComIPdu] Com_cachedComTransmissionTrue(Com this):
+comConfig.comIPdu.select(ipdu|ipdu.comTxIPdu != null &&
+    ipdu.comTxIPdu.comTxModeTrue != null)
+;
+
+private cached List[ComIPdu] Com_cachedComTransmissionFalse(Com this):
+comConfig.comIPdu.select(ipdu|ipdu.comTxIPdu != null &&
+    ipdu.comTxIPdu.comTxModeFalse != null)
+;
+
+cached List[ComSignal] Com_cachedSignalsWithUpdatebitAndTimeout(ComIPdu this):
+    Com_GetComIPduSignalRef().select(sig|((sig.comUpdateBitPosition.Com_CheckComUpdateBitPositionConf()) && (Com_CheckNonZeroReal(sig.comTimeout))))
+;
+
+cached List[ComSignalGroup] Com_cachedSignalGroupsWithUpdatebitAndTimeout(ComIPdu this):
+    Com_GetComIPduSignalGroupRef().select(sig|((sig.comUpdateBitPosition.Com_CheckComUpdateBitPositionConf()) && (Com_CheckNonZeroReal(sig.comTimeout))))
+;
+
+cached List[ComSignal] Com_cachedSignalWithFilterConfigured (ComConfig this):
+Com_getComSignal().select(e|e.comFilter.Com_CheckSignalFilterConfigured())
+;
+
+cached List[ComGroupSignal] Com_cachedGrpSignalWithFilterConfigured (ComConfig this):
+Com_getComSignalGroup().Com_getComGroupSignal().select(e|e.comFilter.Com_CheckGroupSignalFilterConfigured())
+;
+
+
+cached List[ComSignal] Com_cachedSignalFilterMaskNewEquals(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|e.comFilter.Com_SignalmaskNewEqualsX())
+;
+
+cached List[ComGroupSignal] Com_cachedGroupSignalFilterMaskNewEqualsUnderSignalGroup(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|e.comFilter.Com_GroupSignalmaskNewEqualsX())
+;
+
+cached List[ComSignal] Com_cachedSignalFilterMaskNewDiffers(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e| e.comFilter.Com_SignalmaskNewDiffersX())
+;
+
+cached List[ComGroupSignal] Com_cachedGroupSignalFilterMaskNewDiffersUnderSignalGroup(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e| e.comFilter.Com_GroupSignalmaskNewDiffersX())
+;
+
+cached List[ComSignal] Com_cachedSignalFilterNewIsWithinPOS(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e| (e.comFilter.Com_SignalfilterNewIsWithin() && !e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComSignal] Com_cachedSignalFilterNewIsWithinNEG(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e| (e.comFilter.Com_SignalfilterNewIsWithin() && e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComSignal] Com_cachedSignalFilterNewIsOutsidePOS(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|(e.comFilter.Com_SignalfilterNewIsOutside() && !e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComSignal] Com_cachedSignalFilterNewIsOutsideNEG(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|(e.comFilter.Com_SignalfilterNewIsOutside() && e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComGroupSignal] Com_cachedGrpSignalFilterNewIsWithinPOS(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(e.comFilter.Com_GroupSignalfilterNewIsWithin() && !e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComGroupSignal] Com_cachedGrpSignalFilterNewIsWithinNEG(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(e.comFilter.Com_GroupSignalfilterNewIsWithin() && e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComGroupSignal] Com_cachedGrpSignalFilterNewIsOutsidePOS(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(e.comFilter.Com_GroupSignalfilterNewIsOutside() && !e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComGroupSignal] Com_cachedGrpSignalFilterNewIsOutsideNEG(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(e.comFilter.Com_GroupSignalfilterNewIsOutside() && e.Com_CheckIfSignedSignal()))
+;
+
+cached List[ComSignal] Com_cachedSignalsFilterNewPOS(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|((!e.Com_CheckIfSignedSignal()) && e.comFilter.Com_SignalfilterNewIsWithinOutside()))
+;
+
+cached List[ComSignal] Com_cachedSignalsFilterNewNEG(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|((e.Com_CheckIfSignedSignal()) && e.comFilter.Com_SignalfilterNewIsWithinOutside()))
+;
+
+
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsNewIsWithinOutsidePOS(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(!e.Com_CheckIfSignedSignal() && e.comFilter.Com_GroupSignalfilterNewIsWithinOutside()))
+;
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsNewIsWithinOutsideNEG(ComConfig this):
+Com_cachedGrpSignalWithFilterConfigured().select(e|(e.Com_CheckIfSignedSignal() && e.comFilter.Com_GroupSignalfilterNewIsWithinOutside()))
+;
+
+
+cached List[ComSignal] Com_cachedSignalFilterMaskX(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|e.comFilter.Com_Signalmaskx())
+;
+
+cached List[ComSignal] Com_cachedSignalFilterOneEveryN(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(e|e.comFilter.Com_Signaloneeveryn())
+;
+
+
+
+cached List[ComSignal] Com_cachedSignalFilterMaskdNewDiffersOld(ComConfig this):
+Com_cachedSignalWithFilterConfigured().select(sig|sig.comFilter.Com_SignalfilterMaskdNewDiffersOld())
+;
+
+/* This functions returns a list of Triggered_On_Change signals which are not of Signal type FLOAT64 */
+cached List[ComSignal] Com_cachedAllSignalsWithTrigOnChng(ComConfig this):
+Com_cachedTxIPdus().Com_GetComIPduSignalRef().select(sig|sig.Com_checkifTrigOnChange())
+;
+/* FC_VariationPoint_START */
+Boolean Com_IsSignalFloat64(ComSignal this):
+this.comSignalType == Com_MODEL_FLOAT64()
+;
+
+Boolean Com_IsGroupSignalFloat64(ComGroupSignal this):
+this.comSignalType == Com_MODEL_FLOAT64()
+;
+/* FC_VariationPoint_END */
+cached List[ComGroupSignal] Com_cachedGroupSignalFilterMaskdNewDiffersOldUnderSignalGroup(ComSignalGroup this):
+Com_getComGroupSignal().select(grpsig|grpsig.comFilter.Com_CheckGroupSignalFilterConfigured() && grpsig.comFilter.Com_GroupSignalfilterMaskdNewDiffersOld())
+;
+
+/* This functions returns a list of Triggered_On_Change group signals except FLOAT64 */
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsWthTrigOnChng(ComConfig this):
+Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().select(grpsig| grpsig.Com_getEffectiveTransferPropery())
+;
+
+private cached List[ComGroupSignal] Com_cachedGroupSignalFilterMaskXUnderSignalGroup(ComSignalGroup this):
+Com_getComGroupSignal().select(grpsig|grpsig.comFilter.Com_CheckGroupSignalFilterConfigured() && grpsig.comFilter.Com_GroupSignalmaskx())
+;
+
+
+cached List[ComGroupSignal] Com_cachedGroupSignalOneEveryNUnderSignalGroup(ComSignalGroup this):
+Com_getComGroupSignal().select(grpsig |grpsig.comFilter.Com_CheckGroupSignalFilterConfigured() && grpsig.comFilter.Com_GroupSignaloneeveryn())
+;
+
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsFilterMaskdNewDiffersOldUnderSignalGroup(ComConfig this):
+let list = {}:
+Com_getComSignalGroup().forAll(e|e.Com_iterateForMaskdNewDiffersOld(list))->
+list
+;
+private Void Com_iterateForMaskdNewDiffersOld(ComSignalGroup this, List[ComGroupSignal] list):
+list.addAll(Com_cachedGroupSignalFilterMaskdNewDiffersOldUnderSignalGroup())->
+true
+;
+
+
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsFilterMaskXUnderSignalGroup(ComConfig this):
+let list = {}:
+Com_getComSignalGroup().forAll(e|e.Com_iterateForMaskX(list))->
+list
+;
+
+private Void Com_iterateForMaskX(ComSignalGroup this, List[ComGroupSignal] list):
+list.addAll(Com_cachedGroupSignalFilterMaskXUnderSignalGroup())->
+true
+;
+
+
+
+cached List[ComGroupSignal] Com_cachedAllGroupSignalsOneEveryNUnderSignalGroup(ComConfig this):
+let list = {}:
+Com_getComSignalGroup().Com_iterateForOneEveryN(list)->
+list
+;
+
+private Void Com_iterateForOneEveryN(ComSignalGroup this, List[ComGroupSignal] list):
+list.addAll(Com_cachedGroupSignalOneEveryNUnderSignalGroup())->
+true
+;
+
+/* Checks if the signal is a send signal */
+cached Boolean Com_isSendSignal(ComSignal this):
+((ComConfig)parent).Com_cachedTxIPdus().Com_GetComIPduSignalRef().contains(this)
+;
+
+/* Checks if the signal is a receive signal */
+cached Boolean Com_isReceiveSignal(ComSignal this):
+((ComConfig)parent).Com_cachedRxIPdus().Com_GetComIPduSignalRef().contains(this)
+;
+
+Boolean Com_isSignalTypeUint8N(ComSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_N())
+;
+
+Boolean Com_isSignalArrayType(ComSignal this):
+Com_isSignalTypeUint8N()||Com_isSignalTypeUint8DYN()
+;
+cached Boolean Com_isSignalTypeUint8DYN(ComSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_DYN())
+;
+
+Boolean Com_isGroupSignalTypeUint8N(ComGroupSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_N())
+;
+
+Boolean Com_isGroupSignalTypeUint8DYN(ComGroupSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8_DYN())
+;
+
+Boolean Com_isGroupSignalArrayType (ComGroupSignal this):
+Com_isGroupSignalTypeUint8N() || Com_isGroupSignalTypeUint8DYN()
+;
+
+cached Boolean Com_isSendSignal_SigGrp(ComSignalGroup this):
+((ComConfig)parent).Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().contains(this)
+;
+
+cached Boolean Com_isSendSignal_GrpSig(ComGroupSignal this):
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().contains(this)
+;
+
+cached Boolean Com_isReceiveSignal_SigGrp(ComSignalGroup this):
+((ComConfig)parent).Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().contains(this)
+;
+
+cached Boolean Com_isReceiveSignal_GrpSig(ComGroupSignal this):
+Com_getComConfigFromAnyLevel().Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().contains(this)
+;
+
+/* FC_VariationPoint_START */
+/*
+cached List[ComGroupSignal] collectGroupSignals(ComIPdu this):
+let signalGroupList = this.Com_GetComIPduSignalGroupRef():
+signalGroupList.comGroupSignal
+;*/
+/* FC_VariationPoint_END */
+cached List[ComGroupSignal] Com_collectAllGroupSignalsUnderTxNRxIPdus(ComConfig this):
+let rxGroupSignal = Com_cachedRxIPdus().select(e|e.Com_checkGroupSignalExist()).Com_GetComIPduSignalGroupRef().Com_getComGroupSignal():
+let txGroupSignal = Com_cachedTxIPdus().select(e|e.Com_checkGroupSignalExist()).Com_GetComIPduSignalGroupRef().Com_getComGroupSignal():
+let list = {}:
+list.addAll(txGroupSignal)->
+list.addAll(rxGroupSignal) ->
+list
+;
+
+/* FC_VariationPoint_START */
+/*
+cached List[ComGroupSignal] collectAllGroupSignalsUnderTxNRxIPdus(ComConfig this):
+Com_collectGroupSignalsUnderTxIPdus().addAll(Com_collectGroupSignalsUnderRxIPdus())
+;
+*/
+/* FC_VariationPoint_END */
+cached List[ComGroupSignal] Com_collectGroupSignalsUnderTxIPdus(ComConfig this):
+Com_cachedTxIPdus().select(e|e.Com_checkGroupSignalExist()).Com_GetComIPduSignalGroupRef().Com_getComGroupSignal()
+;
+
+cached List[ComGroupSignal] Com_collectGroupSignalsUnderRxIPdus(ComConfig this):
+Com_collectSignalGroupsUnderRxIPdus().Com_getComGroupSignal()
+.sortBy(e|e.comHandleId)
+;
+
+cached List[ComSignalGroup] Com_collectAllSignalGroupsUnderTxNRxIPdus(ComConfig this):
+Com_collectSignalGroupsUnderTxIPdus().
+    addAll(Com_collectSignalGroupsUnderRxIPdus())
+;
+cached List[ComSignalGroup] Com_collectSignalGroupsUnderTxIPdus(ComConfig this):
+Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef()
+;
+
+cached List[ComSignalGroup] Com_collectSignalGroupsUnderRxIPdus(ComConfig this):
+Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().sortBy(e|e.comHandleId)
+;
+
+cached List[ComSignal] collectAllSignalsUnderTxNRxIPdus(ComConfig this):
+Com_collectSignalsUnderTxIPdus().addAll(Com_collectSignalsUnderRxIPdus())
+;
+
+cached List[ComSignal] Com_collectSignalsUnderTxIPdus(ComConfig this):
+Com_cachedTxIPdus().Com_GetComIPduSignalRef()
+;
+
+/* This is root function to generate rx signal id's; with the modified logic, all the rx signal which are gatewayed occur first
+ followed by other signals; Points to be noted in the below function with regard to sorting Rx Ipdus according to the Gw pdu order
+ 1. This Rx pdus with Gw signals are placed first
+ 2. Within the Rx pdus, the Rx Gw signals are placed first
+  */
+cached List[ComSignal] Com_collectSignalsUnderRxIPdus(ComConfig this):
+Com_cachedRxIPdus().Com_GetComIPduSignalRef().sortBy(e|e.comHandleId)
+;
+
+/* The below function will return a value which is a weighted average of a gw signal + Pdu id
+Sort parameter : (PduId*2)+ Gwvalue
+Here Gwvalue = 1 For Gw signal
+             = 2 For Non-Gw signal
+PDU1 (ID 0)
+      signal    Gw signal | Val calc | Id Assigned |
+    -> SIG1     Yes              1          0
+    -> SIG2     No               2          2
+    -> SIG3     Yes              1          1
+
+PDU2(Id 1)
+    -> SIG1     No               4           4
+    -> SIG2     No               4           5
+    -> SIG3     Yes              3           3
+ */
+Integer Com_ReturnValueForBoolean(Boolean boolval, Integer pduId):
+boolval ? ((pduId*2)+1) : ((pduId*2)+2)
+;
+
+Integer Com_checkIfGwSignal (ComSignal sig, Integer pduId):
+let GwSignalList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(Com_getComGwSourceSignalList(sig.parent))) :
+Com_ReturnValueForBoolean(GwSignalList.comGwSignalRef.contains(sig),pduId)
+;
+
+Integer Com_checkIfGwSignalGrp (ComSignalGroup siggrp, Integer pduId):
+Com_ReturnValueForBoolean(Com_checkIfSignalGrpisGw(siggrp),pduId)
+;
+
+Integer Com_checkIfGwGrpSignal (ComGroupSignal grpsig, Integer pduId):
+Com_ReturnValueForBoolean(Com_checkIfGrpSignalisGw(grpsig),pduId)
+;
+
+/* Checks if the Group signal has a matching destination, otheriwse the Group signal should not be considered as a Gw Signal */
+Boolean Com_checkIfGrpSignalisGw(ComGroupSignal this):
+Com_getComConfigFromAnyLevel().Com_getComGwSrcGrpSignalListGwOnly().contains(this)
+;
+
+Boolean Com_checkIfSignalGrpisGw(ComSignalGroup this):
+let GwSignalList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(this.parent.Com_getComGwSourceSignalList())) :
+(GwSignalList.comGwSignalRef.contains(this)) ||
+(this.comGroupSignal.exists(e|GwSignalList.comGwSignalRef.contains(e)))
+;
+
+cached Boolean Com_RxSigDataInvalid(ComConfig this):
+Com_cachedRxIPdus().Com_GetComIPduSignalRef().size >0 &&
+    Com_cachedRxIPdus().Com_GetComIPduSignalRef().exists(e|e.comDataInvalidAction != null && e.comDataInvalidAction.toString().length != 0)
+;
+
+cached Boolean Com_RxSigGrpDataInvalid(ComConfig this):
+    Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().size >0 &&
+    Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().exists(e|e.comDataInvalidAction != null && e.comDataInvalidAction.toString().length != 0)
+;
+
+Boolean Com_TxDataInvalid(ComConfig this):
+(
+Com_cachedTxIPdus().Com_GetComIPduSignalRef().size >0 &&
+Com_cachedTxIPdus().Com_GetComIPduSignalRef().exists(e| (Com_CheckInitInvalidValueConfigured(e.comSignalDataInvalidValue)))
+)
+;
+Boolean Com_comTxGrpSigDataInvalid(ComConfig this):
+(
+Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().size >0 &&
+    Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().exists(e|Com_CheckInitInvalidValueConfigured(e.comSignalDataInvalidValue))
+)
+;
+
+Boolean Com_filterNotAlways(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+comFilterAlgorithm.toString().length != 0 &&
+    comFilterAlgorithm.toString() !=Com_MODEL_ALWAYS()
+;
+
+/* On the Tx side, filter needs to be considered for TMS if it is other than ALWAYS & NEVER */
+Boolean Com_CheckSignalFilterConfigured(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null && comFilterAlgorithm.toString().length>0
+;
+
+/* On the Tx side, filter needs to be considered for TMS if it is other than ALWAYS & NEVER */
+Boolean Com_CheckGroupSignalFilterConfigured(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null && comFilterAlgorithm.toString().length>0
+;
+
+
+Integer Com_getFilterVal(ComSignal this):
+Com_CheckSignalFilterConfigured(comFilter) ? Com_filterAlgorithm():10
+;
+
+Boolean Com_filterEvaluationReq(ComIPdu this):
+Com_GetComIPduSignalRef().exists(e|Com_CheckSignalFilterConfigured(e.comFilter)) ||
+    Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().exists(e|e.comFilter.Com_CheckGroupSignalFilterConfigured())
+;
+
+Boolean Com_filterEvaluationReq(ComSignalGroup this):
+    Com_getComGroupSignal().exists(e|e.comFilter.Com_CheckGroupSignalFilterConfigured())
+;
+
+
+private Boolean Com_SignalmaskNewEqualsX(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_EQUALS_X()
+;
+
+private Boolean Com_SignalmaskNewDiffersX(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_X()
+;
+
+Boolean Com_SignalfilterMaskdNewDiffersOld(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_MASKED_OLD()
+;
+
+
+Boolean Com_SignalfilterNewIsWithin(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_WITHIN()
+;
+
+Boolean Com_SignalfilterNewIsOutside(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_OUTSIDE()
+;
+
+private Boolean Com_SignalfilterNewIsWithinOutside(bsw::Com::ComConfig::ComSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_WITHIN()) || (comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_OUTSIDE())
+;
+
+Boolean Com_Signalmaskx(bsw::Com::ComConfig::ComSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_X()) || (comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_EQUALS_X())
+;
+
+Boolean Com_Signaloneeveryn(bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_ONE_EVERY_N()
+;
+
+Boolean Com_Signalalways_never(bsw::Com::ComConfig::ComSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_ALWAYS()) || (comFilterAlgorithm.toString() == Com_MODEL_NEVER())
+;
+
+Boolean Com_GroupSignalfilterAlways(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+comFilterAlgorithm.toString().length != 0 &&
+    comFilterAlgorithm.toString()==(Com_MODEL_ALWAYS())
+;
+
+private Boolean Com_GroupSignalmaskNewEqualsX(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_EQUALS_X()
+;
+
+private Boolean Com_GroupSignalmaskNewDiffersX(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_X()
+;
+
+Boolean Com_GroupSignalfilterMaskdNewDiffersOld(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_MASKED_OLD()
+;
+
+
+Boolean Com_GroupSignalfilterNewIsWithin(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_WITHIN()
+;
+
+Boolean Com_GroupSignalfilterNewIsOutside(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_OUTSIDE()
+;
+
+private Boolean Com_GroupSignalfilterNewIsWithinOutside(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_WITHIN()) || (comFilterAlgorithm.toString() == Com_MODEL_NEW_IS_OUTSIDE())
+;
+
+Boolean Com_GroupSignalmaskx(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_DIFFERS_X()) || (comFilterAlgorithm.toString() == Com_MODEL_MASKED_NEW_EQUALS_X())
+;
+
+Boolean Com_GroupSignaloneeveryn(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterAlgorithm.toString() == Com_MODEL_ONE_EVERY_N()
+;
+
+Boolean Com_GroupSignalalways_never(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+(comFilterAlgorithm.toString() == Com_MODEL_ALWAYS()) || (comFilterAlgorithm.toString() == Com_MODEL_NEVER())
+;
+
+
+Boolean Com_isSignalListNonZero(ComConfig this):
+Com_isTxSignalListNonZero() || Com_isRxSignalListNonZero()
+;
+
+Boolean Com_isTxSignalListNonZero(ComConfig this):
+Com_collectSignalsUnderTxIPdus().size != 0
+;
+
+Boolean Com_isRxSignalListNonZero(ComConfig this):
+Com_collectSignalsUnderRxIPdus().size != 0
+;
+
+Boolean Com_isSignalGroupListNonZero(ComConfig this):
+Com_isTxSignalGroupListNonZero() || Com_isRxSignalGroupListNonZero()
+;
+
+Boolean Com_isTxSignalGroupListNonZero(ComConfig this):
+Com_collectSignalGroupsUnderTxIPdus().size != 0
+;
+
+Boolean Com_isRxSignalGroupListNonZero(ComConfig this):
+Com_collectSignalGroupsUnderRxIPdus().size != 0
+;
+
+Boolean Com_isGroupSignalListNonZero(ComConfig this):
+Com_isTxGroupSignalListNonZero() || Com_isRxGroupSignalListNonZero()
+;
+
+Boolean Com_isRxGroupSignalListNonZero(ComConfig this):
+Com_collectGroupSignalsUnderRxIPdus().size != 0
+;
+
+Boolean Com_isTxGroupSignalListNonZero(ComConfig this):
+Com_collectGroupSignalsUnderTxIPdus().size != 0
+;
+
+Boolean Com_isTxIPduListNonZero(ComConfig this):
+Com_cachedTxIPdus().size != 0
+;
+
+Boolean Com_isRxIPduListNonZero(ComConfig this):
+Com_cachedRxIPdus().size != 0
+;
+
+Boolean isTransmTrueIPdusListNotZero(Com this):
+Com_cachedComTransmissionTrue().size != 0
+;
+
+Boolean isTransmFalseIPdusListNotZero(Com this):
+Com_cachedComTransmissionFalse().size != 0
+;
+
+Boolean Com_isIPduGroupListNonZero(Com this):
+comConfig.Com_getComIPduGroup().size > 0
+;
+
+Integer Com_TotalSizeofLengthOneRxGrpSignal(Com this):
+Com_fetchRxGroupSignalsWithLengthOne(comConfig) != null ?
+(Com_fetchRxGroupSignalsWithLengthOne(comConfig).size + Com_SizeofAllRxGrpSigUINT8_N(comConfig)):
+(0 + Com_SizeofAllRxGrpSigUINT8_N(comConfig))
+;
+Integer Com_TotalSizeofLengthOneTxGrpSignal(Com this):
+Com_fetchTxGroupSignalsWithLengthOne(comConfig) != null ?
+(Com_fetchTxGroupSignalsWithLengthOne(comConfig).size + Com_SizeofAllTxGrpSigUINT8_N(comConfig)):
+(0 + Com_SizeofAllTxGrpSigUINT8_N(comConfig))
+;
+
+Integer Com_TotalSizeofLengthOneDeffrdRxGrpSignal(Com this):
+Com_fetchRxDeffrdGroupSignalsWithLengthOne(comConfig) != null ?
+(Com_fetchRxDeffrdGroupSignalsWithLengthOne(comConfig).size + Com_SizeofAllRxDeffrdGrpSigUINT8_N(comConfig)):
+(0 + Com_SizeofAllRxDeffrdGrpSigUINT8_N(comConfig))
+;
+
+Integer Com_TotalSizeofLengthOneSignal(ComConfig this):
+Com_fetchSignalsWithLengthOne().size>0 ?
+(Com_fetchSignalsWithLengthOne().size + Com_SizeofAllUINT8_N()):
+(0 + Com_SizeofAllUINT8_N())
+;
+cached List[ComSignal] Com_fetchSignalsWithLengthOne(ComConfig this):
+let list = {}:
+list.addAll(Com_collectSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_SINT8_BOOLEAN())) ->
+list
+;
+
+cached List[ComSignal] Com_fetchSignalsWithLengthTwo(ComConfig this):
+let list = {}:
+list.addAll(Com_collectSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT16_SINT16())) ->
+list
+;
+
+cached List[ComSignal] Com_fetchSignalsWithLengthFour(ComConfig this):
+let list = {}:
+list.addAll(Com_collectSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT32_SINT32()
+|| e.Com_isSignalTypeFloat32() )) ->
+/* FC_VariationPoint_END */
+list
+;
+
+cached List[ComSignal] Com_fetchSignalsWithUINT8_N(ComConfig this):
+let list = {}:
+list.addAll(Com_collectSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_N()))->
+list
+;
+
+cached List[ComGroupSignal] Com_fetchRxGroupSignalsWithLengthOne(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_SINT8_BOOLEAN())
+    .sortBy(grpsig|!(grpsig.Com_fetchComSignalGroup().Com_checkDeferredProcessing())))->
+        list
+;
+cached List[ComGroupSignal] Com_fetchRxDeffrdGroupSignalsWithLengthOne(ComConfig this):
+Com_fetchRxGroupSignalsWithLengthOne().select(e|e.Com_fetchComSignalGroup().Com_checkDeferredProcessing())
+;
+
+cached List[ComGroupSignal] Com_fetchRxGroupSignalsWithLengthTwo(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT16_SINT16())
+    .sortBy(grpsig|!(grpsig.Com_fetchComSignalGroup().Com_checkDeferredProcessing()))) ->
+        list
+;
+cached List[ComGroupSignal] Com_fetchRxDeffrdGroupSignalsWithLengthTwo(ComConfig this):
+Com_fetchRxGroupSignalsWithLengthTwo().select(e|e.Com_fetchComSignalGroup().Com_checkDeferredProcessing())
+;
+
+cached List[ComGroupSignal] Com_fetchRxGroupSignalsWithLengthFour(ComConfig this):
+let list = {}:
+/* FC_VariationPoint_START */
+list.addAll(Com_collectGroupSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT32_SINT32() ||
+(e.Com_isGroupSignalTypeFloat32())).sortBy(grpsig|!(grpsig.Com_fetchComSignalGroup().Com_checkDeferredProcessing()))) -> list
+/* FC_VariationPoint_END */
+;
+cached List[ComGroupSignal] Com_fetchRxDeffrdGroupSignalsWithLengthFour(ComConfig this):
+Com_fetchRxGroupSignalsWithLengthFour().select(e|e.Com_fetchComSignalGroup().Com_checkDeferredProcessing())
+;
+
+cached List[ComGroupSignal] Com_fetchRxGroupSignalsWithUINT8_N(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderRxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_N())
+    .sortBy(grpsig|!(grpsig.Com_fetchComSignalGroup().Com_checkDeferredProcessing())))->
+        list
+;
+/* FC_VariationPoint_START */
+cached List[ComGroupSignal] Com_fetchTxGroupSignalsWithFloat64(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderTxIPdus().select(e|e.Com_IsGroupSignalFloat64())) ->
+list
+;
+/* FC_VariationPoint_END */
+cached List[ComGroupSignal] Com_fetchRxDeffrdGroupSignalsWithUINT8_N(ComConfig this):
+Com_fetchRxGroupSignalsWithUINT8_N().select(e|e.Com_fetchComSignalGroup().Com_checkDeferredProcessing())
+;
+
+cached List[ComGroupSignal] Com_fetchTxGroupSignalsWithLengthOne(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderTxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_SINT8_BOOLEAN())) ->
+list
+;
+
+cached List[ComGroupSignal] Com_fetchTxGroupSignalsWithLengthTwo(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderTxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT16_SINT16())) ->
+list
+;
+
+cached List[ComGroupSignal] Com_fetchTxGroupSignalsWithLengthFour(ComConfig this):
+let list = {}:
+/* FC_VariationPoint_START */
+list.addAll(Com_collectGroupSignalsUnderTxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT32_SINT32() ||
+e.Com_isGroupSignalTypeFloat32())) ->
+/* FC_VariationPoint_END */
+list
+;
+
+cached List[ComGroupSignal] Com_fetchTxGroupSignalsWithUINT8_N(ComConfig this):
+let list = {}:
+list.addAll(Com_collectGroupSignalsUnderTxIPdus().select(e|e.comSignalType.Com_isDatatypeUINT8_N()))->
+list
+;
+
+
+
+private cached Integer Com_SizeofAllUINT8_N(ComConfig this):
+let list = Com_fetchSignalsWithUINT8_N().comSignalLength.select(e|e != null && e.toString().length !=0):
+Com_calculateRecursiveSize(this,list)
+;
+
+private cached Integer Com_SizeofAllRxGrpSigUINT8_N(ComConfig this):
+let list = Com_fetchRxGroupSignalsWithUINT8_N().comSignalLength.select(e|e != null && e.toString().length !=0):
+Com_calculateRecursiveSize(this,list)
+;
+
+private cached Integer Com_SizeofAllRxDeffrdGrpSigUINT8_N(ComConfig this):
+let list = Com_fetchRxDeffrdGroupSignalsWithUINT8_N().comSignalLength.select(e|e != null && e.toString().length !=0):
+Com_calculateRecursiveSize(this,list)
+;
+
+private Integer Com_calculateRecursiveSize(ComConfig this, List[Integer] list):
+list != null?
+(setProperty(this,"SizeofSig",0)->
+list.forAll(e|Com_recurseForSize(e,this)) ->
+getProperty(this,"SizeofSig")):
+0
+;
+
+private cached Integer Com_SizeofAllTxGrpSigUINT8_N(ComConfig this):
+let list = Com_fetchTxGroupSignalsWithUINT8_N().comSignalLength.select(e|e != null && e.toString().length !=0):
+Com_calculateRecursiveSize(this,list)
+;
+
+
+private Boolean Com_recurseForSize(Integer length, ComConfig com):
+setProperty(com,"SizeofSig",((Integer)getProperty(com, "SizeofSig"))+length) ->
+true
+;
+
+
+Boolean Com_isDatatypeUINT8_SINT8_BOOLEAN(ComSignalType this):
+this != null  && (
+(this.toString()==(Com_MODEL_UINT8()))
+  ||(this.toString()==(Com_MODEL_SINT8()))
+     ||(this.toString()==(Com_MODEL_BOOLEAN())))
+;
+
+Boolean Com_isDatatypeUINT8_N(ComSignalType this):
+this != null &&
+ this.toString()==(Com_MODEL_UINT8_N())
+;
+
+Boolean Com_isDatatypeUINT8_DYN(ComSignalType this):
+this != null &&
+ this.toString()==(Com_MODEL_UINT8_DYN())
+;
+
+Boolean Com_isDatatypeUINT16_SINT16(ComSignalType this):
+this != null &&(
+(this.toString()==(Com_MODEL_UINT16()))
+ || (this.toString()==(Com_MODEL_SINT16())))
+;
+
+Boolean Com_isDatatypeUINT32_SINT32(ComSignalType this):
+this != null &&(
+ (this.toString()==(Com_MODEL_UINT32()))
+  ||(this.toString()==(Com_MODEL_SINT32())))
+;
+
+
+
+List[Integer] Com_ExpandUINT8_NSignal(ComSignal this):
+let list = {}:
+Com_recurseToFillZeroes(this.Com_GetBitSize(), 0, list)->
+list
+;
+
+List[ComIPdu] Com_getListOfTxDynamicIpdus (ComConfig this):
+    comIPdu != null ? comIPdu.select(ipdu|(ipdu.Com_isSent())&& (ipdu.Com_isDynamicIpdu())):{}
+;
+
+List[ComIPdu] Com_getListOfRxDynamicIpdus (ComConfig this):
+    comIPdu != null ? comIPdu.select(ipdu|(ipdu.Com_isReceived())&& (ipdu.Com_isDynamicIpdu())):{}
+;
+
+Integer Com_getSizeofRxDynSignalArray(ComConfig this):
+setProperty(this,"ArraySize",0)->
+Com_getListOfDynamicRxSignal().forAll(e|setProperty(this,"ArraySize",((Integer)getProperty(this,"ArraySize"))+e.Com_GetBitSize())-> true) ->
+getProperty(this,"ArraySize")
+;
+
+List[Integer] Com_ExpandUINT8_DYNSignal(ComSignal this):
+let list = {}:
+Com_recurseToFillZeroes(this.Com_GetBitSize(), 0, list)->
+list
+;
+
+List[Integer] Com_ExpandUINT8_NSignal(ComGroupSignal this):
+let list = {}:
+Com_recurseToFillZeroes(this.Com_GetBitSize(), 0, list)->
+list
+;
+
+private Void Com_recurseToFillZeroes(Integer length, Integer loopIndex, List[Integer] list):
+length > loopIndex ?
+(list.add(0)-> Com_recurseToFillZeroes(length, loopIndex+1, list)) : false
+;
+
+Integer Com_CalcIndex(ComSignal this):
+Com_Indexsignal()+Com_fetchSignalsWithLengthOne((ComConfig)parent).size
+;
+
+Integer Com_CalcTxIndex(ComGroupSignal this):
+Com_IndexTxGrpsignal(this)+Com_fetchTxGroupSignalsWithLengthOne((ComConfig)parent.parent).size
+;
+Integer Com_CalcRxIndex(ComGroupSignal this):
+Com_IndexRxGrpsignal(this)+Com_fetchRxGroupSignalsWithLengthOne((ComConfig)parent.parent).size
+;
+
+private Integer Com_ReturnIndexof(ComSignal this):
+Com_fetchSignalsWithUINT8_N((ComConfig)parent).indexOf(this)
+;
+
+private Integer Com_ReturnTxIndexof(ComGroupSignal this):
+Com_fetchTxGroupSignalsWithUINT8_N((ComConfig)parent.parent).indexOf(this)
+;
+private Integer Com_ReturnRxIndexof(ComGroupSignal this):
+Com_fetchRxGroupSignalsWithUINT8_N((ComConfig)parent.parent).indexOf(this)
+;
+
+private Integer Com_Indexsignal(ComSignal sig):
+let list = Com_fetchSignalsWithUINT8_N((ComConfig)sig.parent):
+list != null && list.size != 0?
+(setProperty(sig,"indexOfSig",0)->
+list.forAll(e|Com_recurseForIndex(Com_ReturnIndexof(sig),e.Com_GetBitSize(),list.indexOf(e),sig)) ->
+getProperty(sig,"indexOfSig")):
+0
+;
+
+List[ComSignal] Com_getListOfDynamicRxSignal(ComConfig this):
+Com_cachedRxIPdus().Com_GetComIPduSignalRef().select(e|e.Com_isSignalTypeUint8DYN())
+;
+
+Integer Com_getDynSignalIndex(ComSignal sig):
+let list = Com_getListOfDynamicRxSignal((ComConfig)sig.parent):
+list != null && list.size != 0?
+(setProperty(sig,"indexOfSig",0)->
+list.forAll(e|Com_recurseForIndex(Com_ReturnIndexofDynSig(sig),e.Com_GetBitSize(),list.indexOf(e),sig)) ->
+getProperty(sig,"indexOfSig")):
+0
+;
+
+Integer Com_ReturnIndexofDynSig(ComSignal this):
+Com_getListOfDynamicRxSignal((ComConfig)parent).indexOf(this)
+;
+
+private Integer Com_IndexTxGrpsignal(ComGroupSignal sig):
+let list = Com_fetchTxGroupSignalsWithUINT8_N((ComConfig)sig.parent.parent):
+list != null && list.size != 0?
+(setProperty(sig,"indexOfSig",0)->
+list.forAll(e|Com_recurseForGrpSigIndex(Com_ReturnTxIndexof(sig),e.Com_GetBitSize(),list.indexOf(e),sig)) ->
+getProperty(sig,"indexOfSig")):
+0
+;
+private Integer Com_IndexRxGrpsignal(ComGroupSignal sig):
+let list = Com_fetchRxGroupSignalsWithUINT8_N((ComConfig)sig.parent.parent):
+list != null && list.size != 0?
+(setProperty(sig,"indexOfSig",0)->
+list.forAll(e|Com_recurseForGrpSigIndex(Com_ReturnRxIndexof(sig),e.Com_GetBitSize(),list.indexOf(e),sig)) ->
+getProperty(sig,"indexOfSig")):
+0
+;
+
+private Boolean Com_recurseForIndex(Integer index, Integer length, Integer indexInList, ComSignal sig):
+index > indexInList ?
+(setProperty(sig,"indexOfSig",((Integer)getProperty(sig,"indexOfSig"))+length)-> true) : false
+;
+
+private Boolean Com_recurseForGrpSigIndex(Integer index, Integer length, Integer indexInList, ComGroupSignal sig):
+index > indexInList ?
+(setProperty(sig,"indexOfSig",((Integer)getProperty(sig,"indexOfSig"))+length)-> true) : false
+;
+
+
+cached Boolean Com_isMixedPhaseShiftEnabled(ComConfig this):
+Com_cachedTxIPdus().exists(e|(e.comTxIPdu != null && e.comTxIPdu.comTxModeTrue != null && e.comTxIPdu.comTxModeTrue.comTxMode != null
+    && e.comTxIPdu.comTxModeTrue.comTxMode.Com_checkTxTrueModeMixedPhaseShift())) ||
+Com_cachedTxIPdus().exists(e|(e.comTxIPdu != null && e.comTxIPdu.comTxModeFalse != null && e.comTxIPdu.comTxModeFalse.comTxMode != null
+    && e.comTxIPdu.comTxModeFalse.comTxMode.Com_checkTxFalseModeMixedPhaseShift()))
+;
+
+
+private Boolean Com_checkTxTrueModeMixedPhaseShift(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this):
+(this != null) && comTxModeMode.toString()==(Com_MODEL_MIXED_PHASE_SHIFT())
+;
+private Boolean Com_checkTxFalseModeMixedPhaseShift(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this):
+(this != null) && comTxModeMode.toString()==(Com_MODEL_MIXED_PHASE_SHIFT())
+;
+
+Boolean isGroupSignalGwSource(ComGroupSignal grpsig, ComConfig comconfig):
+comconfig.comSignalGroup.comGroupSignal.contains(grpsig)
+;
+
+
+Boolean Com_isNotificationSignalCallBackConf(String this):
+this != null  && Com_checkStringNullOrEmptyString(this)
+;
+
+Boolean Com_isNotificationErrorCallBackSigConf(ComSignal this):
+this != null  && Com_checkStringNullOrEmptyString(comErrorNotification)
+;
+
+Boolean Com_isNotificationErrorCallBackSigGrpConf(ComSignalGroup this):
+this != null && Com_checkStringNullOrEmptyString(comErrorNotification)
+;
+
+/* FC_VariationPoint_START */
+Boolean Com_getReadRxIPduLengthStatus (Com this):
+comGeneral.comReadRxIPduLength != null ?
+comGeneral.comReadRxIPduLength :false
+;
+
+Boolean Com_getCalibrationSwitchStatus (Com this):
+comGeneral.comIPduControlViaCalibration != null ?
+comGeneral.comIPduControlViaCalibration :false
+;
+
+Boolean Com_getTxPeriodicFactorCalibrationSwitchStatus (Com this):
+comGeneral.comTxModeCyclePeriodCalibration != null ?
+comGeneral.comTxModeCyclePeriodCalibration :false
+;
+
+Boolean Com_getRxTimeoutCalibrationSwitchStatus (Com this):
+comGeneral.comRxIpduTimeoutCalibration != null ?
+comGeneral.comRxIpduTimeoutCalibration :false
+;
+
+/* Null check is not required, as default is already given as false */
+Boolean Com_getComTxIPduDeferredProcessing (Com this):
+comGeneral.comTxIPduDeferredProcessing
+;
+
+/* FC_VariationPoint_END */
+/* Getter functions for Optional parameters */
+
+Integer Com_getComSignalFilterMask (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterMask != null && comFilterMask.toString().length >0 ?
+comFilterMask
+:0
+;
+
+Integer Com_getComGroupSignalFilterMask (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterMask != null && comFilterMask.toString().length >0 ?
+comFilterMask
+:0
+;
+
+Integer Com_getComSignalFilterMax (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterMax != null && comFilterMax.toString().length >0 ?
+comFilterMax
+:0
+;
+Integer Com_getComGroupSignalFilterMax (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterMax != null && comFilterMax.toString().length >0 ?
+comFilterMax
+:0
+;
+
+Integer Com_getComSignalFilterMin (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterMin != null && comFilterMin.toString().length >0 ?
+comFilterMin
+:0
+;
+
+Integer Com_getComGroupSignalFilterMin (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterMin != null && comFilterMin.toString().length >0 ?
+comFilterMin
+:0
+;
+
+
+
+Integer Com_getComSignalFilterOffset (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterOffset != null && comFilterOffset.toString().length >0 ?
+comFilterOffset
+:0
+;
+
+Integer Com_getComGroupSignalFilterOffset (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterOffset != null && comFilterOffset.toString().length >0 ?
+comFilterOffset
+:0
+;
+
+Integer Com_getComSignalFilterPeriod (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterPeriod != null && comFilterPeriod.toString().length >0 ?
+comFilterPeriod
+:0
+;
+
+Integer Com_getComGroupSignalFilterPeriod (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterPeriod != null && comFilterPeriod.toString().length >0 ?
+comFilterPeriod
+:0
+;
+
+Integer Com_getComSignalFilterX (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterX != null && comFilterX.toString().length >0 ?
+comFilterX
+:0
+;
+
+Integer Com_getGroupSignalComFilterX (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterX != null && comFilterX.toString().length >0 ?
+comFilterX
+:0
+;
+boolean Com_checkComSignalFilterMaskConf (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterMask != null && comFilterMask.toString().length >0 && comFilterMask >-1
+;
+boolean Com_checkComGroupSignalFilterMaskConf (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterMask != null && comFilterMask.toString().length >0 && comFilterMask >-1
+;
+
+boolean Com_checkComSignalFilterOffsetConf (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterOffset != null && comFilterOffset.toString().length >0 && comFilterOffset > -1
+;
+
+boolean Com_checkComGroupSignalFilterOffsetConf (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterOffset != null && comFilterOffset.toString().length >0 && comFilterOffset > -1
+;
+boolean Com_checkComSignalFilterPeriodConf (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterPeriod != null && comFilterPeriod.toString().length >0 && comFilterPeriod > -1
+;
+boolean Com_checkComGroupSignalFilterPeriodConf (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterPeriod != null && comFilterPeriod.toString().length >0 && comFilterPeriod > -1
+;
+
+boolean Com_checkComSignalFilterXConf (bsw::Com::ComConfig::ComSignal::ComFilter this):
+comFilterX != null && comFilterX.toString().length >0 && comFilterX > -1
+;
+boolean Com_checkComGroupSignalFilterXConf (bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+comFilterX != null && comFilterX.toString().length >0 && comFilterX > -1
+;
+
+
+cached Real Com_GetComSignalDataInvalidValue(ComSignal this):
+let InvVal = comSignalDataInvalidValue:
+InvVal != null && InvVal.toString().length > 0 && InvVal > Com_defaultForInitValue() ? InvVal
+:0
+;
+
+Real Com_PrintDataInvalidValueforFloat(ComGroupSignal this):
+let RealVal = Com_GetComSignalDataInvalidValue():
+RealVal != Com_defaultForInitValue()?RealVal :0.0
+;
+
+Real Com_PrintDataInvalidValueforFloat(ComSignal this):
+let RealVal = Com_GetComSignalDataInvalidValue():
+RealVal != Com_defaultForInitValue()?RealVal :0.0
+;
+
+Real Com_PrintDataInitValueforFloat(ComGroupSignal this):
+let RealVal = Com_GetComSignalInitValue():
+RealVal != Com_defaultForInitValue()?RealVal :0.0
+;
+
+Real Com_PrintDataInitValueforFloat(ComSignal this):
+let RealVal = Com_GetComSignalInitValue():
+RealVal != Com_defaultForInitValue()?RealVal :0.0
+;
+
+
+cached Real Com_GetComSignalInitValue(ComSignal this):
+let InitVal = comSignalInitValue:
+InitVal != null && InitVal.toString().length > 0 && InitVal > Com_defaultForInitValue() ? InitVal
+:0
+;
+/*The function toInt() is used for signed integere conversion, while toInteger() is used for unsigned integer conversion */
+Integer Com_PrintComSignalDataInvalidValue(ComSignal this):
+let RealVal = Com_GetComSignalDataInvalidValue():
+comSignalType.Com_isDatatypeUINT8_N() ? Com_getU8NPackedValue(RealVal)
+:(
+    RealVal !=  Com_defaultForInitValue()?
+    (
+        Com_getIntegerValue(this.comSignalType,RealVal)
+    )
+     :0
+ )
+;
+/*The function toInt() is used for signed integere conversion, while toInteger() is used for unsigned integer conversion */
+Integer Com_PrintComSignalInitValue(ComSignal this):
+let RealVal = Com_GetComSignalInitValue():
+comSignalType.Com_isDatatypeUINT8_N() ? Com_getU8NPackedValue(RealVal)
+:(
+    RealVal !=  Com_defaultForInitValue()?
+    (
+        Com_getIntegerValue(this.comSignalType,RealVal)
+    )
+    :0
+ )
+;
+
+
+cached Real Com_GetComSignalDataInvalidValue(ComGroupSignal this):
+let InvVal = comSignalDataInvalidValue:
+InvVal != null && InvVal.toString().length > 0 && InvVal > Com_defaultForInitValue() ? InvVal
+:0
+;
+
+/*The function toInt() is used for signed integere conversion, while toInteger() is used for unsigned integer conversion */
+Integer Com_PrintComSignalDataInvalidValue(ComGroupSignal this):
+let RealVal = Com_GetComSignalDataInvalidValue():
+comSignalType.Com_isDatatypeUINT8_N() ? Com_getU8NPackedValue(RealVal)
+:(
+    RealVal != Com_defaultForInitValue()?
+    (
+        Com_getIntegerValue(this.comSignalType,RealVal)
+    )
+    :0
+ )
+;
+/*The function toInt() is used for signed integere conversion, while toInteger() is used for unsigned integer conversion */
+Integer Com_PrintComSignalInitValue(ComGroupSignal this):
+let RealVal = Com_GetComSignalInitValue():
+comSignalType.Com_isDatatypeUINT8_N() ? Com_getU8NPackedValue(RealVal)
+:(
+    RealVal != Com_defaultForInitValue()?
+    (
+        Com_getIntegerValue(this.comSignalType,RealVal)
+    )
+    :0
+ )
+;
+cached Real Com_GetComSignalInitValue(ComGroupSignal this):
+let InitVal = comSignalInitValue:
+InitVal != null && InitVal.toString().length > 0 && InitVal > Com_defaultForInitValue() ? InitVal
+:0
+;
+
+Integer Com_getIntegerValue (ComSignalType type, Real realval):
+(type.toString().toUpperCase() != Com_MODEL_UINT32()) ? realval.toInt() : realval.toInteger()
+;
+
+cached Integer Com_PrintComUpdateBitPosition (ComSignal this):
+comUpdateBitPosition.Com_CheckComUpdateBitPositionConf() ?
+comUpdateBitPosition
+:"COM_UPDATE_MAX"
+;
+
+cached Integer Com_PrintComUpdateBitPosition (ComSignalGroup this):
+comUpdateBitPosition.Com_CheckComUpdateBitPositionConf() ?
+comUpdateBitPosition
+:"COM_UPDATE_MAX"
+;
+
+Integer Com_getComUpdateBitPosition (ComSignal this):
+comUpdateBitPosition.Com_CheckComUpdateBitPositionConf() ?
+comUpdateBitPosition
+:-1
+;
+
+Integer Com_getComUpdateBitPositionSigGrp (ComSignalGroup this):
+comUpdateBitPosition.Com_CheckComUpdateBitPositionConf() ?
+comUpdateBitPosition
+:-1
+;
+
+
+Boolean Com_CheckComUpdateBitPositionConf (Integer int):
+int != null && int.toString().length >0 && int > -1
+;
+
+Boolean Com_CheckComBitSizeConf (ComSignal this):
+comBitSize != null && comBitSize.toString().length >0
+;
+
+Boolean Com_CheckComBitSizeConf (ComGroupSignal this):
+comBitSize != null && comBitSize.toString().length >0
+;
+
+Boolean Com_CheckComSignalLengthConf (ComSignal this):
+comSignalLength != null && comSignalLength.toString().length >0 &&
+comSignalLength >0
+;
+
+Boolean Com_CheckComSignalLengthConf (ComGroupSignal this):
+comSignalLength != null && comSignalLength.toString().length >0
+&& comSignalLength >0
+;
+
+Boolean Com_CheckComIPduGroupRefConf(ComIPdu this):
+comIPduGroupRef != null && comIPduGroupRef.size >0
+;
+
+Boolean Com_CheckComIPduHandleIdConf(ComIPdu this):
+comIPduHandleId != null && comIPduHandleId.toString().length >0
+;
+
+Integer Com_getComIPduHandleId(ComIPdu this):
+Com_CheckComIPduHandleIdConf()? comIPduHandleId :-1
+;
+
+Boolean Com_CheckComMinimumDelayTimeConf(ComTxIPdu this):
+comMinimumDelayTime != null && comMinimumDelayTime.toString().length >0
+;
+
+cached Boolean Com_checkComIPduSignalGroupRef(ComIPdu this):
+comIPduSignalGroupRef != null && comIPduSignalGroupRef.size >0
+;
+
+cached List[ComSignalGroup] Com_GetComIPduSignalGroupRef(ComIPdu this):
+Com_checkComIPduSignalGroupRef() ? comIPduSignalGroupRef :{}
+;
+
+cached List[ComSignal] Com_GetComIPduSignalRef(ComIPdu this):
+comIPduSignalRef != null && comIPduSignalRef.size >0 ?
+comIPduSignalRef
+:{}
+;
+
+
+String Com_GetComDataInvalidAction(ComSignal this):
+comDataInvalidAction != null && comDataInvalidAction.toString().length > 0 ?
+comDataInvalidAction.toString()
+:""
+;
+
+String Com_GetComDataInvalidAction(ComSignalGroup this):
+comDataInvalidAction != null && comDataInvalidAction.toString().length > 0 ?
+comDataInvalidAction.toString()
+:""
+;
+
+String Com_GetComRxDataTimeoutAction(ComSignalGroup this):
+comRxDataTimeoutAction != null && comRxDataTimeoutAction.toString().length > 0 ?
+comRxDataTimeoutAction.toString()
+:""
+;
+
+String Com_GetComRxDataTimeoutAction(ComSignal this):
+comRxDataTimeoutAction != null && comRxDataTimeoutAction.toString().length > 0 ?
+comRxDataTimeoutAction.toString()
+:""
+;
+
+Boolean Com_getComConfigurationUseDet(ComGeneral this):
+comConfigurationUseDet != null && comConfigurationUseDet.toString().length >0 ?
+comConfigurationUseDet
+:false
+;
+
+Boolean Com_getComTxScheduledInDiffTimebase(ComGeneral this):
+((comTxScheduledInDiffTimebase != null )&& (comTxScheduledInDiffTimebase.toString().length >0 ))?
+comTxScheduledInDiffTimebase
+:false
+;
+
+Boolean Com_getComRTESpecificSymbolicNames(ComGeneral this):
+((comRTESpecificSymbolicNames != null )&& (comRTESpecificSymbolicNames.toString().length >0 ))?
+comRTESpecificSymbolicNames
+:false
+;
+
+Boolean Com_getComProvideIpduStatusAPI(ComGeneral this):
+comProvideIpduStatusAPI != null && comProvideIpduStatusAPI.toString().length >0 ?
+comProvideIpduStatusAPI
+:false
+;
+
+Boolean Com_getComMulticoreSwitch(ComGeneral this):
+comMultiCoreSwitch != null && comMultiCoreSwitch.toString().length >0 ?
+comMultiCoreSwitch
+:false
+;
+
+List[ComIPdu] Com_getComIPdu (ComConfig this):
+ComIPdu != null &&  comIPdu.size > 0? comIPdu :{}
+;
+
+Boolean Com_CheckComIPduGroupConf(ComConfig this):
+comIPduGroup != null && comIPduGroup.size >0
+;
+
+List[ComIPduGroup] Com_getComIPduGroup(ComConfig this):
+Com_CheckComIPduGroupConf() ? comIPduGroup :{}
+;
+
+List[ComIPduGroup] Com_getComIPduGroupGroupRef(ComIPduGroup this):
+comIPduGroupGroupRef != null && comIPduGroupGroupRef.size >0 ? comIPduGroupGroupRef :{}
+;
+
+Boolean Com_CheckComTimeBaseConf(ComConfig this):
+comTimeBase != null && comTimeBase.size >0
+;
+
+List[ComTimeBase] Com_getComTimeBase(ComConfig this):
+Com_CheckComTimeBaseConf() ? comTimeBase :{}
+;
+
+List[ComSignal] Com_getComSignal(ComConfig this):
+Com_CheckComSignalConf() ? comSignal :{}
+;
+
+List[ComSignalGroup] Com_getComSignalGroup(ComConfig this):
+Com_CheckComSignalGroupConf() ? comSignalGroup :{}
+;
+
+cached List[ComGroupSignal] Com_getComGroupSignal(ComSignalGroup this):
+Com_CheckComGroupSignalConf() ? comGroupSignal :{}
+;
+
+cached List[Integer] Com_collectAllSizeOfTxComGroupSignal(ComConfig this):
+let list = {}:
+!Com_CheckComSignalGroupConf() ? {} :
+Com_collectSignalGroupsUnderTxIPdus().forAll(e|Com_collectSizeOfComGroupSignal(list,e))->
+list
+;
+
+cached List[Integer] Com_collectAllSizeOfRxComGroupSignal(ComConfig this):
+let list = {}:
+!Com_CheckComSignalGroupConf() ? {} :
+Com_collectSignalGroupsUnderRxIPdus().forAll(e|Com_collectSizeOfComGroupSignal(list,e))->
+list
+;
+
+Boolean Com_collectSizeOfComGroupSignal(List[Integer] list, ComSignalGroup this):
+!Com_CheckComGroupSignalConf() ? true :
+list.add(comGroupSignal.size)->true
+;
+
+Boolean Com_CheckComSignalConf(ComConfig this):
+comSignal != null && comSignal.size >0
+;
+
+Boolean Com_CheckComSignalGroupConf(ComConfig this):
+comSignalGroup != null && comSignalGroup.size >0
+;
+cached Boolean Com_CheckComGroupSignalConf(ComSignalGroup this):
+comGroupSignal != null && comGroupSignal.size >0
+;
+
+Boolean Com_checkGroupSignalExist(ComIPdu this):
+Com_GetComIPduSignalGroupRef().size >0 && Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().size>0
+;
+
+/* Signal Gateway related code */
+Boolean Com_isGatewayListNonZero(ComConfig this):
+Com_getListOfGwMappings().size >0
+;
+
+cached List[ComGwMapping] Com_getListOfGwMappings (ComConfig this):
+comGwMapping != null && comGwMapping.size >0 ?
+comGwMapping
+:{}
+;
+
+/* Check if All the GwMappings->ComGwSource have ComGwSignal configured */
+cached Boolean Com_checkComGwSourceSignalsConfigured(ComConfig this):
+Com_isGatewayListNonZero() && Com_getListOfGwMappings().comGwSource.forAll(e|e.comGwSignal != null)
+;
+
+
+/* Get the list of Source Gateway signals */
+cached List Com_getComGwSourceSignalList(ComConfig this):
+Com_checkComGwSourceSignalsConfigured() ?
+Com_getListOfGwMappings().comGwSource.comGwSignal
+:{}
+;
+
+/* List of Signals which are part of two types of Pdus
+1. Rx signals part of Rx Ipdus with only Signal mappings
+2. Rx signals part of Rx Ipdus with both signal and Signal group mappings
+Note: This list could contains Rx signals which are not part of Gateway
+ */
+cached List[ComSignal] Com_getComGwSrcSignalList(ComConfig this):
+Com_cachedRxGwIPdusWithSignalMappings().size>0 ? Com_cachedRxGwIPdusWithSignalMappings().Com_GetComIPduSignalRef().
+sortBy(e|e.comHandleId) :{}
+;
+
+cached List[ComGroupSignal] Com_getComGwSrcGrpSignalList(ComConfig this):
+Com_cachedRxGwIPdusWithGrpSignalMappings().size>0 ?
+(Com_cachedRxGwIPdusWithGrpSignalMappings().Com_GetComIPduSignalGroupRef().comGroupSignal.sortBy(e|e.comHandleId))
+:{}
+;
+
+cached ComIPdu Com_getIPduForThisComSignal(ComSignal this):
+let ipdus = (((ComConfig)parent)).Com_getComIPdu() :
+ipdus.selectFirst(e|e.Com_GetComIPduSignalRef().contains(this))
+;
+
+/* Get the list of GwSource containers */
+cached List[ComGwSource] Com_getComGwSourceList(ComConfig this):
+Com_checkComGwSourceSignalsConfigured() ? Com_getListOfGwMappings().comGwSource:{}
+;
+
+/* Get ComSignal for a ComGwSource */
+cached ComSignal Com_getSrcComSignalFromRef(ComGwSource this):
+Com_getComConfigFromAnyLevel().comSignal.selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+
+cached ComSignalGroup Com_getSrcComSignalGroupFromRef(ComGwSource this):
+Com_getComConfigFromAnyLevel().comSignalGroup.selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+cached ComGroupSignal Com_getSrcComGrpSignalFromRef(ComGwSource this):
+Com_getComConfigFromAnyLevel().comSignalGroup.Com_getComGroupSignal().selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+
+/* Get ComGwSource for a ComSignal */
+cached ComGwSource Com_getComGwSrcFrmComSignal(ComSignal this):
+Com_getComConfigFromAnyLevel().Com_getComGwSourceList().selectFirst(e|e.comGwSignal.comGwSignalRef.shortName == this.shortName)
+;
+
+
+/* Get ComSignal for a ComGwDestination */
+cached ComSignal Com_getDestComSignalFromRef(ComGwDestination this):
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalRef().
+selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+
+/* Get ComSignal for a ComGwDestination */
+cached ComSignalGroup Com_getDestComSignalGroupFromRef(ComGwDestination this):
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().
+selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+
+/* Get ComSignal for a ComGwDestination */
+cached ComGroupSignal Com_getDestComGroupSignalFromRef(ComGwDestination this):
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().
+selectFirst(e|e.shortName == this.comGwSignal.comGwSignalRef.shortName)
+;
+
+/* Get the List of ComGwMapping with Single ComGwDestination */
+cached List[ComGwMapping] Com_getListOfComGwMappingwithSingleComGwDestination(ComConfig this):
+Com_isGatewayListNonZero() ?
+Com_getListOfGwMappings().select(e|e.comGwDestination.size == 1)
+:{}
+;
+
+/* Get the List of single ComGwDestinations */
+cached List[ComGwDestination] Com_getListOfSingleComGwDestinations(ComConfig this):
+Com_getListOfComGwMappingwithSingleComGwDestination().size >0 ?
+Com_getListOfComGwMappingwithSingleComGwDestination().comGwDestination.select(e|e != null)
+:{}
+;
+
+/* Check if All the GwMappings->ComGwDestination have ComGwSignal configured */
+cached Boolean Com_checkComGwDestinationSignalConfigured(ComConfig this):
+Com_getListOfSingleComGwDestinations().forAll(e|(e!= null) && (e.comGwSignal != null))
+;
+
+
+/* Get the list of all Gateway Destination signals */
+cached List[ComSignal] Com_getComGwDestinationSignalList(ComConfig this):
+Com_checkComGwDestinationSignalConfigured() ?
+Com_getListOfSingleComGwDestinations().comGwSignal.comGwSignalRef.select(e|Com_collectSignalsUnderTxIPdus().contains(e))
+:{}
+;
+
+/* Get the list of all Gateway Destination signal groups */
+cached List[ComSignalGroup] Com_getComGwDestinationSignalGroupList(ComConfig this):
+Com_checkComGwDestinationSignalConfigured() ?
+Com_getListOfSingleComGwDestinations().comGwSignal.comGwSignalRef.select(e|Com_collectSignalGroupsUnderTxIPdus().contains(e)).
+addAll(Com_getComGwDestinationGroupSignalList().Com_fetchComSignalGroup())
+:{}
+;
+
+cached List[ComGroupSignal] Com_getComGwDestinationGroupSignalList(ComConfig this):
+Com_checkComGwDestinationSignalConfigured() ?
+Com_getListOfSingleComGwDestinations().comGwSignal.comGwSignalRef.select(e|Com_collectGroupSignalsUnderTxIPdus().contains(e))
+:{}
+;
+
+/* Get the list of Destination Gateway IPdus */
+cached List[ComIPdu]  Com_getComGwDestinationIPduList(ComConfig this):
+let TxPduList = {}:
+(
+if Com_getComGwDestinationSignalList().size>0  then
+TxPduList.addAll(Com_getComGwDestinationSignalList().Com_getIPduForThisComSignal())
+)->
+(
+if Com_getComGwDestinationSignalGroupList().size>0  then
+TxPduList.addAll(Com_getComGwDestinationSignalGroupList().Com_getIPduForThisSignalGroup())
+)->
+(
+if Com_getComGwDestinationGroupSignalList().size>0  then
+TxPduList.addAll(Com_getComGwDestinationGroupSignalList().Com_fetchComSignalGroup().Com_getIPduForThisSignalGroup())
+)->
+TxPduList
+;
+
+/* This function to be called to fetch the Destination Group signals mapped in a Signal group */
+List[ComGroupSignal] Com_getListOfGwSrcGrpSiginSigGrp(ComSignalGroup this):
+let comconfig = Com_getComConfigFromAnyLevel():
+let GwSrcList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(comconfig.Com_getComGwSourceSignalList())):
+let GwDestSigGrp =
+(GwSrcList.comGwSignalRef.contains(this) ?
+comconfig.Com_getComGwSourceList().selectFirst(e|e.comGwSignal.comGwSignalRef == this).Com_getComGwDestinationSignalGrpFromGwSrc()
+:null):
+/* Checks
+1. If SignalGroup destination exists
+2. If any group signal within the signal group is not mapped manually
+3. If there are correctly mapped indidual tx group signals
+*/
+GwDestSigGrp != null && (comconfig.Com_collectSignalGroupsUnderTxIPdus().contains(GwDestSigGrp)) &&(this.Com_checkIfGrpSignalWithinSigGrpIsManuallyMapped() != true)
+&& this.Com_getGwListOfSrcGrpSigPerSigGrp(GwDestSigGrp).size >0 ?
+this.Com_getGwListOfSrcGrpSigPerSigGrp(GwDestSigGrp)
+:{}
+;
+/* Checks if any group signal within the signal group is not mapped manually */
+Boolean Com_checkIfGrpSignalWithinSigGrpIsManuallyMapped(ComSignalGroup this):
+let GwSrcList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(Com_getComConfigFromAnyLevel().Com_getComGwSourceSignalList())):
+GwSrcList.comGwSignalRef.exists(e|this.Com_getComGroupSignal().contains(e))
+;
+
+List[ComGroupSignal] Com_getListOfDestGwGrpSiginSigGrp(ComSignalGroup this):
+let comconfig = Com_getComConfigFromAnyLevel():
+let GwSrcList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(comconfig.Com_getComGwSourceSignalList())):
+let GwDestSigGrp =
+(GwSrcList.comGwSignalRef.contains(this) ?
+comconfig.Com_getComGwSourceList().selectFirst(e|e.comGwSignal.comGwSignalRef == this).Com_getComGwDestinationSignalGrpFromGwSrc()
+:null):
+/* First block: If Signal group mapping, Then find an appropriate Group signal */
+GwDestSigGrp != null && this.Com_getGwListOfDestGrpSigPerSigGrp(GwDestSigGrp).size >0 ?
+this.Com_getGwListOfDestGrpSigPerSigGrp(GwDestSigGrp)
+:{}
+;
+
+/* List of Gw Group signals which are Gatewayed via SignalGroup mapping */
+cached List[ComGroupSignal] Com_cachedListOfGwGrpSigFromSigGrpMappings(ComConfig this):
+let GrpSigList = {}:
+Com_collectSignalGroupsUnderRxIPdus().forAll(e|(GrpSigList.addAll(Com_getListOfGwSrcGrpSiginSigGrp(e)))->true)->
+GrpSigList
+;
+
+cached List[ComSignalGroup] Com_cachedListOfGwSigGrpFromSigGrpMappings(ComConfig this):
+let comconfig = Com_getComConfigFromAnyLevel():
+let GwSrcList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(comconfig.Com_getComGwSourceSignalList())):
+GwSrcList.comGwSignalRef.select(e|Com_collectSignalGroupsUnderRxIPdus().contains(e))
+
+;
+
+/* Here destSigGrp is Tx Sig grp
+        this is Rx Sig grp
+ */
+Integer Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(ComSignalGroup this, ComSignalGroup destSigGrp):
+this.comGroupSignal.size < destSigGrp.comGroupSignal.size ?
+this.comGroupSignal.size
+:destSigGrp.comGroupSignal.size
+;
+
+/* This function will return the matching ComGroupSignal on the Tx Side*/
+List[ComGroupSignal] Com_getGwListOfDestGrpSigPerSigGrp(ComSignalGroup this, ComSignalGroup destSigGrp):
+let DestGrpSigList = {}:
+let iter = 0:
+let GrpSigLimit = Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(destSigGrp):
+(this.comGroupSignal.size > GrpSigLimit) ?
+(
+/* Same function(Com_getMappedGwGrpSigSrcDestForGrpSig) is used to get the Dest group signals
+ In case Src number of Grp signals > Dest number of Grp signals, then the matching has to be done from Destination end */
+destSigGrp.comGroupSignal.select(e|e.Com_getMappedGwGrpSigSrcDestForGrpSig(this,iter,DestGrpSigList) != null)
+)
+:
+(
+/* In case Src number of Grp signals < Dest number of Grp signals, then the matching has to be done from Source end */
+this.comGroupSignal.forAll(e|DestGrpSigList.add(e.Com_getMappedGwGrpSigSrcDestForGrpSig(destSigGrp,iter,DestGrpSigList))->true)->
+DestGrpSigList
+)
+;
+
+/* This function will return the matching ComGroupSignal on the Tx Side*/
+List[ComGroupSignal] Com_getGwListOfSrcGrpSigPerSigGrp(ComSignalGroup this, ComSignalGroup destSigGrp):
+let SrcGrpSigList = {}:
+let iter = 0:
+let GrpSigLimit = Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(destSigGrp):
+(this.comGroupSignal.size > GrpSigLimit) ?
+(
+/* Same function(Com_getMappedGwGrpSigSrcDestForGrpSig) is used to get the Src group signals
+ In case Src number of Grp signals > Dest number of Grp signals, then the matching has to be done from Destination end */
+destSigGrp.comGroupSignal.forAll(e|SrcGrpSigList.add(e.Com_getMappedGwGrpSigSrcDestForGrpSig(this,iter,SrcGrpSigList))->true)->
+SrcGrpSigList
+)
+:
+(
+/* In case Src number of Grp signals < Dest number of Grp signals, then the matching has to be done from Source end */
+this.comGroupSignal.select(e|e.Com_getMappedGwGrpSigSrcDestForGrpSig(destSigGrp,iter,SrcGrpSigList) != null)
+)
+
+;
+
+/* This function is used interchangebly to get the mapped entity for both Src Grp signal and Dest Grp signals
+Case 1: If  GwSrcGrp signal (Rx Group signal) and a Gw Destination Signal group (Tx Signal group) is passed
+The function will retun a corresponding Tx Group signal
+Case 2: If  GwDestGrp signal (Tx Group signal) and a Gw Src Signal group (Rx Signal group) is passed
+The function will retun a corresponding Rx Group signal
+ */
+ComGroupSignal Com_getMappedGwGrpSigSrcDestForGrpSig (ComGroupSignal this, ComSignalGroup destSigGrp, Integer elementNum,
+List[ComGroupSignal] DestGrpSigList):
+let IterLimit = Com_fetchComSignalGroup().Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(destSigGrp):
+let destGrpSigElemList = destSigGrp.comGroupSignal.select(destGrpsig|(destGrpsig.comSignalType == this.comSignalType)
+&& (destGrpsig.Com_GetBitSize() == this.Com_GetBitSize())):
+let destGrpSigElem = ((elementNum < destGrpSigElemList.size)? destGrpSigElemList.get(elementNum):null):
+(destGrpSigElem != null) ?
+(
+    (!DestGrpSigList.contains(destGrpSigElem)) ?  destGrpSigElem
+: Com_getMappedGwGrpSigSrcDestForGrpSig(this,destSigGrp,elementNum+1,DestGrpSigList)
+)
+:null
+;
+
+List[ComGroupSignal] Com_getListOfSrcDestGrpSignalsPerSigGrpPair(ComSignalGroup this, ComSignalGroup destSigGrp):
+let GrpSigList = {}:
+GrpSigList.addAll(this.Com_getGwListOfSrcGrpSigPerSigGrp(destSigGrp))->
+GrpSigList.addAll(this.Com_getGwListOfDestGrpSigPerSigGrp(destSigGrp))
+;
+
+
+ComGroupSignal Com_getDestGwGrpSigForSrcGrpSigUnique (ComGroupSignal this):
+let SigGrp  = this.Com_fetchComSignalGroup():
+let comconfig = Com_getComConfigFromAnyLevel():
+let GwDestSigGrp =
+(comconfig.Com_getComGwSourceList().selectFirst(e|e.comGwSignal.comGwSignalRef == SigGrp).Com_getComGwDestinationSignalGrpFromGwSrc()):
+let GrpSigLimit = SigGrp.Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(GwDestSigGrp):
+let GrpSigList = Com_getListOfSrcDestGrpSignalsPerSigGrpPair(SigGrp,GwDestSigGrp):
+let SrcGrpSigListId = GrpSigList.indexOf(this):
+GrpSigList.get(SrcGrpSigListId + GrpSigLimit)
+;
+
+
+/* This function will perform 2 operations for a Gw Grp signal
+1.Check if there is a direct mapping --> Return it
+2.If no, Fetch the mapping from Com_getGwGrpSigDest
+*/
+ComGroupSignal Com_getGwGrpSigDestGrpSig(ComGroupSignal this):
+let comconfig = Com_getComConfigFromAnyLevel(this):
+((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(comconfig.Com_getComGwSourceSignalList())).comGwSignalRef.contains(this) ?
+(
+comconfig.Com_getComGwSourceList().selectFirst(e|e.comGwSignal.comGwSignalRef == this).Com_getComGwDestinationGrpSignalFromGwSrc()
+)
+:/* Fetch the Group signal from Signal group */
+(
+this.Com_getDestGwGrpSigForSrcGrpSigUnique()
+)
+;
+
+/* This List gives a list of Group signals which are aprt of Gateway
+i.e:
+                SigGrp-Rx  SigGrp-Tx    Inference
+Num of Grp Sig  4           4           All Grp Signals are gatewayed
+Num of Grp Sig  5           4           4 Grp Signals are gatewayed
+Num of Grp Sig  3           5           3 Grp Signals are gatewayed
+
+This API will give a list of 11 group signals
+*/
+cached List[ComGroupSignal] Com_getComGwSrcGrpSignalListGwOnly(ComConfig this):
+let GwSignalList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(this.Com_getComGwSourceSignalList())) :
+Com_getComGwSrcGrpSignalList().select(e|(GwSignalList.comGwSignalRef.contains(e)) ||
+(Com_cachedListOfGwGrpSigFromSigGrpMappings().contains(e)))
+;
+
+/* Returns the Gw destination from ComGw Source */
+bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal Com_getComGwDestination(ComGwSource GwSrc):
+GwSrc.parent.comGwDestination.first().comGwSignal
+;
+
+/* Returns the signal which is referred as a destination gw signal wit respect to a Gw source*/
+ComSignal Com_getComGwDestinationSignalFromGwSrc (ComGwSource GwSrc):
+(ComSignal)GwSrc.Com_getComGwDestination().comGwSignalRef
+;
+
+/* Returns the signal which is referred as a destination gw signal wit respect to a Gw source*/
+ComSignalGroup Com_getComGwDestinationSignalGrpFromGwSrc (ComGwSource GwSrc):
+(ComSignalGroup)GwSrc.Com_getComGwDestination().comGwSignalRef
+;
+
+/* Returns the signal which is referred as a destination gw signal wit respect to a Gw source*/
+ComGroupSignal Com_getComGwDestinationGrpSignalFromGwSrc (ComGwSource GwSrc):
+(ComGroupSignal)GwSrc.Com_getComGwDestination().comGwSignalRef
+;
+
+ComGroupSignal  Com_getTxGrpSigFromSigRef (ComGwSource this):
+Com_getComConfigFromAnyLevel().Com_collectGroupSignalsUnderTxIPdus().selectFirst(e|e == this.Com_getComGwDestinationGrpSignalFromGwSrc())
+;
+
+/* Checks if the signal is a destination gw signal */
+Boolean Com_IsComGwSrcSignal( ComSignal sig):
+((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(sig.parent.Com_getComGwSourceSignalList())).comGwSignalRef.contains(sig)
+;
+
+/* RxComIPdus related items */
+cached List[ComIPdu] Com_cachedRxGwIPdus(ComConfig this):
+   Com_cachedRxIPdus().size>0 ? Com_cachedRxIPdus().select(e|Com_checkIfSignalsOfPduAreGw(e) || Com_checkIfSignalGroupsOfPduAreGw(e)):{}
+;
+
+cached List[ComIPdu] Com_cachedRxGwIPdusWithSignalMappings(ComConfig this):
+   Com_cachedRxGwIPdus().size>0 ? Com_cachedRxGwIPdus().select(e|Com_checkIfSignalsOfPduAreGw(e)):{}
+;
+
+/* This function returns the number of non- Gw Group signals which are part of Ipdus with lower id rx Ipdus
+This offset will be added in the code when accessing Com_GwGrpSigConfig */
+Integer Com_getNumOfGrpSigWithNoGw(ComConfig this):
+Com_cachedRxGwIPdusWithOnlySignalMappings().Com_GetComIPduSignalGroupRef().size > 0 ?
+(Com_cachedRxGwIPdusWithOnlySignalMappings().Com_GetComIPduSignalGroupRef().comGroupSignal.size)
+:0
+;
+
+cached List[ComIPdu] Com_cachedRxGwIPdusWithOnlySignalMappings(ComConfig this):
+   Com_cachedRxGwIPdus().size>0 ? Com_cachedRxGwIPdus().select(e|(Com_checkIfSignalsOfPduAreGw(e))
+   && (!Com_checkIfSignalGroupsOfPduAreGw(e))):{}
+;
+
+cached List[ComIPdu] Com_cachedRxGwIPdusWithGrpSignalMappings(ComConfig this):
+   Com_cachedRxGwIPdus().size>0 ? Com_cachedRxGwIPdus().select(e|Com_checkIfSignalGroupsOfPduAreGw(e)):{}
+;
+
+/* List of Signals referred under gateway Ipdus
+cached List[ComSignal] Com_cachedRxSigGwSigRef(ComConfig this):
+   Com_cachedRxGwIPdus().size>0 ? Com_cachedRxGwIPdus().Com_GetComIPduSignalRef().select(e|e.Com_IsComGwSrcSignal):{}
+;
+*/
+/* It is ensured that this function is only called for GwIpdus */
+cached List[ComSignal] Com_getlistOfGwSignalPerPdu (ComIPdu this):
+let GwSignalList = ((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(this.parent.Com_getComGwSourceSignalList())) :
+Com_GetComIPduSignalRef().select(e|GwSignalList.comGwSignalRef.contains(e))
+;
+
+cached List[ComSignalGroup] Com_getlistOfGwSignalGrpsPerPdu (ComIPdu this):
+Com_GetComIPduSignalGroupRef().select(e|e.Com_checkIfSignalGrpisGw())
+;
+
+cached List[ComGroupSignal] Com_getlistOfGwGrpSignalsPersiggrp (ComSignalGroup this):
+comGroupSignal.select(e|e.Com_checkIfGrpSignalisGw())
+;
+
+ComSignal Com_getFirstGwSignalOfPdu (ComIPdu this):
+Com_getlistOfGwSignalPerPdu().first()
+;
+
+Boolean Com_checkIfSignalsOfPduAreGw(ComIPdu this):
+((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(this.parent.Com_getComGwSourceSignalList())).
+comGwSignalRef.exists(e|(Com_GetComIPduSignalRef().size> 0)&& (Com_GetComIPduSignalRef().contains(e)))
+;
+
+Boolean Com_checkIfSignalGroupsOfPduAreGw(ComIPdu this):
+((List[bsw::Com::ComConfig::ComGwMapping::ComGwSource::ComGwSignal])(this.parent.Com_getComGwSourceSignalList())).comGwSignalRef.
+exists(e|(Com_GetComIPduSignalGroupRef().size> 0) && ((Com_GetComIPduSignalGroupRef().contains(e))||(Com_GetComIPduSignalGroupRef().comGroupSignal.contains(e))))
+;
+
+Boolean Com_checkTPIpduType(ComIPdu this):
+comIPduType.toString() == Com_MODEL_TP()
+;
+
+Boolean Com_checkCancelTransmitSupport(ComIPdu this):
+comTxIPdu != null && comTxIPdu.comTxIPduCancelTransmitSupport != null && comTxIPdu.comTxIPduCancelTransmitSupport
+;
+
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.2; 0     24.09.2015 BSH4KOR
+*   CSCRM00977787	[Com] Cycle time shall be calibratable for Rx frames too
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00514070;CSCRM00892826;CSCRM00882158;CSCRM00878614;CSCRM00874884;CSCRM0
+*   0880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     03.04.2015 BSH4KOR
+*   CSCRM00823946;CSCRM00827954;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM0
+*   0835835
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   CSCRM00688823	[Com]  Support Signal Gateway according to 4.0.3
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+*   CSCRM00721506	[CUBAS] ComSrv:EcucParamDef improvements regarding 
+*   PostBuildSelectable support, only AR4.0
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

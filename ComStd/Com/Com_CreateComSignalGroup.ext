@@ -1,0 +1,684 @@
+/*
+* BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import system::cancommunication;
+import system::cantopology;
+import system::fibex4multiplatform;
+import system::fibexcore::corecommunication;
+import system::fibexcore::corecommunication::timing;
+import fibexcore::coretopology;
+import fibexcore::corecommunication;
+import constants;
+
+import system::datamapping;
+import dataprototypes;
+import swcinternalbehavior::dataelements;
+import portinterface;
+import basetypes;
+import AUTOSAR_Com::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs::Com;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComSignalGroup;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComSignalGroup::ComGroupSignal;
+
+extension Ecuc_CreateEcuc;
+extension Com_CreateCom;
+extension templates::EcuExtractor;
+extension Com_CreateComSignalCallBack;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+// Fetch all the ISignalGroup from ISignalToPduMappings in the IPdu and create ComSignalGroup for those configured ISignalGroup
+boolean getSignalGroup(ComIPdu comIPdu,ComConfig comConfig,ISignalIPdu iSignalpdu, String pduDirection, String protocol):
+    let iSignalPduMappingGroupList = iSignalpdu.iSignalToPduMappings.select(e|e.iSignalGroup != null && e.iSignalGroup.systemSignalGroup != null):
+    if(!iSignalPduMappingGroupList.isEmpty) then
+    (
+      iSignalPduMappingGroupList.signalGroupCreation(comConfig,comIPdu,iSignalpdu,pduDirection, protocol)
+    )->
+
+    true
+;
+
+
+private void signalGroupCreation(ISignalToIPduMapping iSignalToIPduMapping, ComConfig comConfig, ComIPdu comIPdu, ISignalIPdu iSignalpdu, String pduDirection, String protocol):
+
+    let isignalGroup = iSignalToIPduMapping.iSignalGroup:
+    (
+        if(comConfig.ComSignalGroups.forAll(e|e.shortName != isignalGroup.shortName)) then
+         (
+
+	            if(pduDirection==("RECEIVE"))  then
+	            (
+
+	                let rxSignalGroupList = ((List[ISignalGroup]) getMap(List[ISignalGroup],"RxSignalGroupList")):
+	                if(rxSignalGroupList.contains(isignalGroup) || checkMethod(isignalGroup)) then
+	                (
+                         let comSignalGroup1 = ComSignalGroupCreation(isignalGroup, iSignalToIPduMapping, comIPdu,iSignalpdu,comConfig, pduDirection, protocol):
+	                     comConfig.ComSignalGroups.add(comSignalGroup1)->
+	                     if (comSignalGroup1.ComGroupSignals.isEmpty) then (
+                               error("ISignalGroup Name : " + isignalGroup.shortName + ":: ISignalToIPduMapping:"+ iSignalToIPduMapping.shortName +" :: Error Message : This Receive ISignalGroup might not have ISignal or SignalPorts are not configured for this ISignals" )
+                         )
+	                )
+	               /* else
+	                (
+	                     if(checkMethod(isignalGroup)) then
+	                     (
+	                        comConfig.ComSignalGroups.add(ComSignalGroupCreation(isignalGroup, iSignalToIPduMapping, comIPdu,iSignalpdu,comConfig, pduDirection, protocol))
+	                     )
+	                ) */
+	             )
+	             else
+	             (
+	                let comSignalGroup2 = ComSignalGroupCreation(isignalGroup, iSignalToIPduMapping, comIPdu,iSignalpdu,comConfig, pduDirection, protocol):
+	               comConfig.ComSignalGroups.add(comSignalGroup2)->
+
+	               if (comSignalGroup2.ComGroupSignals.isEmpty) then (
+                         error("ISignalGroup Name : " + isignalGroup.shortName + ":: ISignalToIPduMapping:"+ iSignalToIPduMapping.shortName +" :: Error Message : This Transmit ISignalGroup might not have ISignal." )
+                    )
+	             )
+        )
+    )
+;
+
+/*
+ creates ComSignalGroup Container
+*/
+create ComSignalGroup this ComSignalGroupCreation(ISignalGroup isignalGroup, ISignalToIPduMapping iSignalToIPduMapping, ComIPdu comIPdu,ISignalIPdu iSignalpdu,ComConfig comConfig, String pduDirection, String protocol):
+    let iSignalList = isignalGroup.iSignals:
+    let senderReceiverList = ((List[SenderReceiverToSignalGroupMapping])getMap(List[SenderReceiverToSignalGroupMapping],"SenderReceiverToSignalGroupMapping")):
+    let signalGroupName = createShortNameForSignals(isignalGroup.shortName, pduDirection, protocol):
+    createComTimeoutFromSignalPort(this,isignalGroup)->
+
+    (if(getMap(Integer,"ReceiveCountforSignalGroup") == null) then
+	    (
+	    	setMap(Integer,"ReceiveCountforSignalGroup",0)
+	    )
+    )->
+
+    (
+	    if(getMap(Integer,"TransmitCountforSignalGroup") == null) then
+	    (
+	    	setMap(Integer,"TransmitCountforSignalGroup",0)
+	    )
+    )->
+
+    (
+	    if(senderReceiverList!=null) then
+	    (
+		    let senderReceiverToSignalGroupMapping1 = senderReceiverList.selectFirst(senderReceiverToSignaGroupMapping|senderReceiverToSignaGroupMapping.signalGroup == isignalGroup.systemSignalGroup):
+
+		    if(senderReceiverToSignalGroupMapping1 !=null) then
+		    (
+		        let targetDataPrototype = (SenderReceiverInterface)senderReceiverToSignalGroupMapping1.dataElement.targetDataPrototype:
+		        if(targetDataPrototype != null )then
+		        (
+		            let interface = (SenderReceiverInterface)senderReceiverToSignalGroupMapping1.dataElement.targetDataPrototype.eContainer:
+		             if(!interface.invalidationPolicies.isEmpty ) then
+		             (
+			                let var1 =   interface.invalidationPolicies.selectFirst(invalidationPolicy|invalidationPolicy.dataElement==targetDataPrototype):
+			                if(var1!=null) then
+			                (
+			                         let handleInvalid = var1.handleInvalid:
+			                         if(handleInvalid.toString()=="KEEP") then
+			                          (
+			                                 createComDataInvalidAction(this, "NOTIFY")
+			                          )
+			                          else if(handleInvalid.toString()=="REPLACE") then
+			                          (
+			                                createComDataInvalidAction(this, "REPLACE")
+			                          )
+			               )
+		              )
+		       )
+		    )
+	    )
+    )->
+
+    setShortName(signalGroupName)->
+  //  setAttributeValue(this, "ComHandleId", comConfig.ComSignalGroups.size)->
+   (
+	     if(pduDirection.matches("RECEIVE"))   then (
+
+	      setAttributeValue(this,"ComHandleId",getMap(Integer,"ReceiveCountforSignalGroup"))->
+	      setMap(Integer,"ReceiveCountforSignalGroup",getMap(Integer,"ReceiveCountforSignalGroup") + 1)
+
+	    )
+	    else if(pduDirection.matches("SEND")) then (
+
+	       setAttributeValue(this,"ComHandleId",getMap(Integer,"TransmitCountforSignalGroup"))->
+	       setMap(Integer,"TransmitCountforSignalGroup",getMap(Integer,"TransmitCountforSignalGroup") + 1)
+
+	    )
+    )->
+
+
+
+
+     (
+
+      if(iSignalToIPduMapping.isSetUpdateIndicationBitPosition())
+        then(
+          setAttributeValue(this,"ComUpdateBitPosition", iSignalToIPduMapping.updateIndicationBitPosition)
+            )
+         else
+	        (
+	         returnErrorMessage("updateIndicationBitPosition",ISignalToIPduMapping.name,iSignalToIPduMapping.shortName,"ComUpdateBitPosition",ComSignalGroup.name,this.shortName)
+	        )
+    )->
+
+    (if(!iSignalList.isEmpty)  then
+    (
+            iSignalList.groupSignalCreation(this, iSignalToIPduMapping,iSignalpdu,pduDirection,protocol)
+    ))->
+    setContainerReference(comIPdu,"ComIPduSignalGroupRef", this)->
+	setContainerReference(this,"ComSystemTemplateSignalGroupRef",iSignalToIPduMapping)->
+    //setContainerReference(this,"ComSystemTemplateSignalGroupRef", createProxy(iSignalToIPduMapping))->
+    createComNotification(this, getComNotificationCbkName(pduDirection, signalGroupName))->
+    createComErrorNotification(this, getComErrorNotificationCbkName(pduDirection,signalGroupName))->
+
+
+	(if (this.ComTimeout != null) then
+	(
+    	createComTimeoutNotification(this, getComTimeoutNotificationCbkName(pduDirection,isignalGroup.shortName))
+	))->
+
+    (if (this.ComInvalidNotification != null && this.ComInvalidNotification == "NOTIFY") then
+    (
+    	createComInvalidNotification(this, getComInvalidNotificationCbkName(pduDirection, isignalGroup.shortName))
+    ))->
+	createComFirstTimeout(this)->
+
+    (
+        if(iSignalToIPduMapping.isSetTransferProperty())
+        then(
+		        if(iSignalToIPduMapping.transferProperty.toString()==("PENDING"))
+		        then(
+		                setAttributeValue(this,"ComTransferProperty", "PENDING")
+		            )
+		       else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED"))
+		        then(
+		        		// Currently no mapping available for TRIGGERED, so it is configured for TRIGGERED_ON_CHANGE
+		                setAttributeValue(this,"ComTransferProperty", "TRIGGERED")
+		        )
+		            else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-ON-CHANGE"))
+		        then(
+		                setAttributeValue(this,"ComTransferProperty", "TRIGGERED_ON_CHANGE")
+		            )
+					// TRIGGERED,  TRIGGERED-ON-CHANGE-WITHOUT-REPETITION and TRIGGERED-WITHOUT-REPETITION available in System but not mapping available in BSW
+		            else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-ON-CHANGE-WITHOUT-REPETITION"))
+		        then(
+		 				setAttributeValue(this,"ComTransferProperty", "TRIGGERED_ON_CHANGE")
+		            )
+		            else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-WITHOUT-REPETITION"))
+		        then(
+		 				setAttributeValue(this,"ComTransferProperty", "TRIGGERED_ON_CHANGE")
+		            )
+            )
+            else(
+                returnErrorMessage("TransferProperty",ISignalToIPduMapping.name,iSignalToIPduMapping.shortName,"ComTransferProperty",ComSignalGroup.name,this.shortName)
+            )
+
+    ) ->
+    setComSignalGroupInMap(this, pduDirection)
+
+
+;
+
+private setComSignalGroupInMap(ComSignalGroup comSignalGroup, String direction):
+    if (direction == "RECEIVE") then (
+        getMap(ComSignalGroup, "ComSignalGroupRx").add(comSignalGroup)
+    ) else (
+        getMap(ComSignalGroup, "ComSignalGroupTx").add(comSignalGroup)
+    )
+;
+
+
+private setComGroupSignalInMap(ComGroupSignal comGroupSignal, String direction):
+    if (direction == "RECEIVE") then (
+        getMap(ComGroupSignal, "ComGroupSignalRx").add(comGroupSignal)
+    ) else (
+        getMap(ComGroupSignal, "ComGroupSignalTx").add(comGroupSignal)
+    )
+;
+
+
+
+private create ComDataInvalidAction this createComDataInvalidAction(ComSignalGroup comSignalGroup, String action):
+	setValue(action)->
+	comSignalGroup.setComDataInvalidAction(this)
+;
+
+private create ComFirstTimeout this createComFirstTimeout(ComSignalGroup comSignalGroup):
+	setValue(0)->
+	comSignalGroup.setComFirstTimeout(this)
+;
+
+private boolean groupSignalCreation(ISignal signal,ComSignalGroup comSignalGroup,ISignalToIPduMapping iSignalToIPduMapping,ISignalIPdu iSignalpdu, String pduDirection,String protocol):
+    if(pduDirection==("RECEIVE")) then
+    (
+        let rxSignalList = ((List[ISignal])getMap(List[ISignal],"RxSignalList")):
+        if(rxSignalList.contains(signal)) then
+        (
+             comSignalGroup.ComGroupSignals.add(ComGroupSignalCreation(comSignalGroup,signal,iSignalpdu,pduDirection,protocol))->
+             true
+        )
+        else
+        (
+             true
+        )
+    )
+    else
+    (
+          comSignalGroup.ComGroupSignals.add(ComGroupSignalCreation(comSignalGroup,signal,iSignalpdu,pduDirection,protocol))
+    )->
+    true
+ ;
+
+
+
+/*
+creates ComGroupSignalContainer
+*/
+create ComGroupSignal this ComGroupSignalCreation(ComSignalGroup comSignalGroup,ISignal signal,ISignalIPdu iSignalpdu,String pduDirection,String protocol):
+    let iSignalToIPduMapping = getISignalIPduMapping(signal,iSignalpdu):
+    let signalName = createShortNameForSignals(signal.shortName,pduDirection,protocol):
+    (
+        if(iSignalToIPduMapping!=null )
+        then(
+                setParametersByISignalToIPduMapping(iSignalToIPduMapping, iSignalpdu, this)
+            )
+    )->
+     (
+    if (signal.networkRepresentationProps != null && !(signal.networkRepresentationProps.SwDataDefPropsVariants.isEmpty) &&
+                signal.networkRepresentationProps.SwDataDefPropsVariants.first().baseType.baseTypeDefinition != null)
+    then
+    (
+          createComSignalType(this,(BaseTypeDirectDefinition)signal.networkRepresentationProps.SwDataDefPropsVariants.first().baseType.baseTypeDefinition)
+    )
+    )->
+
+    setShortName(signalName)->
+    setAttributeValue(this, "ComHandleId", comSignalGroup.ComGroupSignals.size)->
+    createComSignalInitValue(this,signal)->
+    (
+      if(signal.isSetLength())
+            then
+                (
+                setAttributeValue(this, "ComSignalLength", signal.length)->
+                setAttributeValue(this, "ComBitSize", signal.length)
+                )
+      else
+      (
+			  returnErrorMessage("Length",ISignal.name,signal.shortName,"ComSignalLength",ComGroupSignal.name,this.shortName)->
+			    returnErrorMessage("Length",ISignal.name,signal.shortName,"ComBitSize",ComGroupSignal.name,this.shortName)
+      )
+    )->
+    (
+        if (signal.networkRepresentationProps != null && !(signal.networkRepresentationProps.SwDataDefPropsVariants.isEmpty) &&
+                signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue != null)
+                             then
+                                 (
+
+                                    if (NumericalValueSpecification.isInstance(signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue))
+                                    then(
+	                                        if(((NumericalValueSpecification)signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue).value.isSetMixed())
+	                                        then
+	                                        (
+	                                            setAttributeValue(this, "ComSignalDataInvalidValue",
+	                                            ((NumericalValueSpecification)signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue).value.getMixedText())
+
+	                                        )
+	                                        else
+	                                        (
+	                                         returnErrorMessage("invalidValue",ISignal.name,signal.shortName,"ComSignalDataInvalidValue",ComGroupSignal.name,this.shortName)
+	                                        )
+                                        )
+
+                                    else if (TextValueSpecification.isInstance(signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue))
+                                     then(
+		                                     if(((TextValueSpecification)signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue).isSetValue())
+		                                     then
+		                                        (
+		                                            setAttributeValue(this, "ComSignalDataInvalidValue",
+		                                            ((TextValueSpecification)signal.networkRepresentationProps.SwDataDefPropsVariants.first().invalidValue).value)
+		                                        )
+		                                        else(
+		                                         returnErrorMessage("invalidValue",ISignal.name,signal.shortName,"ComSignalDataInvalidValue",ComGroupSignal.name,this.shortName)
+		                                        )
+                                         )
+                                      )
+    )->
+
+     // The below change is only applicable for 2015.2
+     //setContainerReference(this,"ComSystemTemplateSystemSignalRef", createProxy(iSignalToIPduMapping))->
+     setContainerReference(this,"ComSystemTemplateSystemSignalRef",iSignalToIPduMapping)->
+     setComGroupSignalInMap(this, pduDirection)
+;
+
+private Void createComSignalInitValue(ComGroupSignal comGroupSignal, ISignal signal):
+    if (signal.initValue != null ) then
+        (
+            if (NumericalValueSpecification.isInstance(signal.initValue))
+            then
+                (
+	                if(((NumericalValueSpecification)signal.initValue).value.isSetMixed())
+	                then
+	                (
+	                    setAttributeValue(comGroupSignal, "ComSignalInitValue", ((NumericalValueSpecification)signal.initValue).value.getMixedText())
+	                )
+	                else
+	                (
+	                   returnErrorMessage("initValue",ISignal.name,signal.shortName,"ComSignalInitValue",ComGroupSignal.name,comGroupSignal.shortName)
+	                )
+                )
+
+            else if (TextValueSpecification.isInstance(signal.initValue))
+            then(
+	                if(((TextValueSpecification)signal.initValue).isSetValue())
+	                 then
+	                (
+	                    setAttributeValue(comGroupSignal, "ComSignalInitValue", ((TextValueSpecification)signal.initValue).value)
+
+	                ) else
+	                (
+	                   returnErrorMessage("initValue",ISignal.name,signal.shortName,"ComSignalInitValue",ComGroupSignal.name,comGroupSignal.shortName)
+	                )
+                )
+         )
+;
+
+private ISignalToIPduMapping  getISignalIPduMapping(ISignal iSignal, ISignalIPdu iSignalpdu) :
+    let iSignalIPduMapping = iSignalpdu.iSignalToPduMappings.selectFirst(iSignalToIPduMapping|(iSignalToIPduMapping.iSignal.shortName)==(iSignal.shortName)):
+    iSignalIPduMapping
+;
+
+private boolean setParametersByISignalToIPduMapping(ISignalToIPduMapping iSignalToIPduMapping,ISignalIPdu iSignalpdu,ComGroupSignal comGroupSignal):
+    let ipduTimingSpecifications=iSignalpdu.iPduTimingSpecifications:
+    (
+        if(iSignalToIPduMapping.isSetStartPosition())
+        then(
+                setAttributeValue(comGroupSignal, "ComBitPosition", iSignalToIPduMapping.startPosition)
+            )
+            else
+	                (
+	                   returnErrorMessage("startPosition",ISignal.name,signal.shortName,"ComBitPosition",ComGroupSignal.name,comGroupSignal.shortName)
+	                )
+    )->
+    /*(
+        if(iSignalToIPduMapping.transferProperty.toString()==("PENDING"))
+        then(
+                setAttributeValue(comGroupSignal,"ComTransferProperty", "PENDING")
+            )
+           else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED"))
+        then(
+                setAttributeValue(comGroupSignal,"ComTransferProperty", "TRIGGERED")
+            )
+        //   TRIGGERED-ON-CHANGE,   TRIGGERED-ON-CHANGE-WITHOUT-REPETITION and TRIGGERED-WITHOUT-REPETITION are available in System but there is no match available in BSW
+           else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-ON-CHANGE"))
+        then(
+
+            )
+            else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-ON-CHANGE-WITHOUT-REPETITION"))
+        then(
+
+            )
+            else if(iSignalToIPduMapping.transferProperty.toString()==("TRIGGERED-WITHOUT-REPETITION"))
+        then(
+
+            )
+    )-> */
+    (
+     if(iSignalToIPduMapping.isSetPackingByteOrder())
+        then(
+
+        if ((iSignalToIPduMapping.packingByteOrder.toString()).contains("MOST-SIGNIFICANT-BYTE-FIRST"))
+        then(
+                 setAttributeValue(comGroupSignal, "ComSignalEndianness", "BIG_ENDIAN")
+            )
+        else if((iSignalToIPduMapping.packingByteOrder.toString()).contains("MOST-SIGNIFICANT-BYTE-LAST"))
+        then(
+                setAttributeValue(comGroupSignal, "ComSignalEndianness", "LITTLE_ENDIAN")
+            )
+      	)
+  		else
+            (
+                returnErrorMessage("PackingByteOrder",ISignalToIPduMapping.name,iSignalToIPduMapping.shortName,"ComSignalEndianness",ComGroupSignal.name,comGroupSignal.shortName)
+            )) ->
+    ipduTimingSpecifications.CheckFilterConditionForGroupSignal(iSignalToIPduMapping,comGroupSignal)
+    ;
+
+private Void CheckFilterConditionForGroupSignal(IPduTiming iPduTiming,ISignalToIPduMapping iSignalToIPduMapping,ComGroupSignal comGroupSignal):
+    let transmissionDeclaration=iPduTiming.transmissionModeDeclaration:
+    (
+        if(transmissionDeclaration !=null && transmissionDeclaration.transmissionModeConditions !=null)
+        then(
+                callFilterCreation(transmissionDeclaration, iSignalToIPduMapping, comGroupSignal)
+            )
+    )
+;
+
+private Void callFilterCreation(TransmissionModeDeclaration transmissionDeclaration, ISignalToIPduMapping iSignalToIPduMapping,ComGroupSignal comGrpsignal):
+    let transmissionModeList = transmissionDeclaration.transmissionModeConditions:
+    let Filtertrue= (List[TransmissionModeCondition])transmissionModeList.select(transmissionMode|transmissionMode.iSignalInIPdu.shortName == iSignalToIPduMapping.shortName):
+    if(!Filtertrue.isEmpty)
+    then(
+        Filtertrue.comFilterCreation(comGrpsignal)
+        )
+;
+
+/*
+Create the ComFilter Container
+*/
+private create ComFilter this comFilterCreation(TransmissionModeCondition transmissionModeCondition, ComGroupSignal comGrpsignal):
+    let dataFilter=transmissionModeCondition.dataFilter:
+    setShortName("ComFilter")->
+
+    if(dataFilter != null)then(
+    (
+        if(dataFilter.isSetDataFilterType())
+        then(
+            setAttributeValue(this, "ComFilterAlgorithm", dataFilter.dataFilterType.toString().replaceAll("-","_"))
+            )
+          else
+	        (
+	        returnErrorMessage("dataFilterType",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterAlgorithm",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetMask())
+        then(
+            setAttributeValue(this, "ComFilterMask", dataFilter.mask)
+            )
+            else
+	        (
+	         returnErrorMessage("mask",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterMask",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetMax())
+        then(
+            setAttributeValue(this, "ComFilterMax", dataFilter.max)
+            )
+         else
+	        (
+	         returnErrorMessage("max",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterMax",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetMin())
+        then(
+            setAttributeValue(this, "ComFilterMin", dataFilter.min)
+            )
+        else
+	        (
+	         returnErrorMessage("min",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterMin",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetPeriod())
+        then(
+            setAttributeValue(this, "ComFilterPeriod", dataFilter.period)
+            )
+         else
+	        (
+	         returnErrorMessage("period",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterPeriod",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetOffset())
+        then(
+            setAttributeValue(this, "ComFilterOffset", dataFilter.offset)
+            )
+        else
+	        (
+	         returnErrorMessage("offset",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterOffset",ComFilter.name,this.shortName)
+	        )
+    )->
+    (
+        if(dataFilter.isSetX())
+        then(
+            setAttributeValue(this, "ComFilterX", dataFilter.x)
+            )
+         else
+	        (
+	         returnErrorMessage("x",ISignalToIPduMapping.name,transmissionModeCondition.iSignalInIPdu.shortName,"ComFilterX",ComFilter.name,this.shortName)
+	        )
+    ))->
+    comGrpsignal.setComFilter(this)
+;
+
+private create ComNotification this createComNotification(ComSignalGroup comSignalGroup, String callBackName):
+	setValue(callBackName)->
+	comSignalGroup.setComNotification(this)
+;
+
+private create ComErrorNotification this createComErrorNotification(ComSignalGroup comSignalGroup, String callBackName):
+	setValue(callBackName)->
+	comSignalGroup.setComErrorNotification(this)
+;
+
+private create ComTimeoutNotification this createComTimeoutNotification(ComSignalGroup comSignalGroup, String callBackName):
+	setValue(callBackName)->
+	comSignalGroup.setComTimeoutNotification(this)
+;
+
+private create ComInvalidNotification this createComInvalidNotification(ComSignalGroup comSignalGroup, String callBackName):
+	setValue(callBackName)->
+	comSignalGroup.setComInvalidNotification(this)
+;
+
+
+String createShortNameForSignals(String signalName,String direction,String protocol):
+    let gateway = getMap(Boolean,"isGateway"):
+    if (gateway != null && gateway) then (
+        if (direction == "RECEIVE") then (
+            signalName + "_" + protocol + "_Rx"
+        )
+        else (
+            signalName + "_" + protocol + "_Tx"
+        )
+    )
+    else
+    (
+        signalName
+    )
+;
+
+create  ComSignalType this createComSignalType(ComGroupSignal comGroupSignal,BaseTypeDirectDefinition definition):
+  let baseTypeEncoding = definition.baseTypeEncoding:
+  let baseTypeSize = definition.baseTypeSize:
+
+  (
+  if(baseTypeSize == null || baseTypeSize == "") then
+  (
+      if (baseTypeEncoding == "BOOLEAN") then
+      (
+        setValue("BOOLEAN")
+      )
+  )
+  else if(baseTypeSize != null) then
+  (
+          (
+                if(baseTypeSize <= 8) then
+                (
+                   if(baseTypeEncoding == "2C")  then (
+                       setValue("SINT8")
+                   )
+                   else if(baseTypeEncoding == "NONE" || baseTypeEncoding == null) then
+                   (
+                       setValue("UINT8")
+                   )
+                 )
+          )->
+         (
+         if(baseTypeSize>8 && baseTypeSize <= 16) then
+         (
+             if(baseTypeEncoding == "2C") then
+             (
+             setValue("SINT16")
+             )
+             else if(baseTypeEncoding == "NONE" || baseTypeEncoding == null) then
+             (
+             setValue("UINT16")
+             )
+         )
+         )->
+          (
+          if(baseTypeSize > 16 && baseTypeSize <= 32) then
+          (
+             if(baseTypeEncoding == "2C") then
+             (
+             setValue("SINT32")
+             )
+             else if(baseTypeEncoding == "NONE" || baseTypeEncoding == null) then
+             (
+             setValue("UINT32")
+             )
+             else if(baseTypeEncoding == "IEEE754") then
+             (
+             setValue("FLOAT32")
+             )
+           )
+          )->
+
+            if(baseTypeSize > 32 && baseTypeSize <= 64) then
+            (
+              if(baseTypeEncoding == "IEEE754") then
+              (
+                setValue("FLOAT64")
+              )
+           )
+		)
+    )->
+   comGroupSignal.setComSignalType(this)
+;
+
+   create ComTimeout this createComTimeoutFromSignalPort(ComSignalGroup comsignalgroup, ISignalGroup isignalGroup):
+
+    let portList = isignalGroup.getReferencingObjects().typeSelect(ISignalTriggering).iSignalPorts:
+    let portMap = (List)getMap(List[ISignalPort], isignalGroup.shortName):
+
+
+    if (!portList.isEmpty && !portMap.isEmpty) then
+    (
+
+        let port = portMap.selectFirst(e|portList.contains(e)):
+
+        if (port != null && port.isSetTimeout()) then (
+
+           setValue(port.timeout)->
+           comsignalgroup.setComTimeout(this)
+
+        )
+
+    )
+     else if((isignalGroup.systemSignalGroup.adminData != null && (!isignalGroup.systemSignalGroup.adminData.sdgs.isEmpty)))then
+        (
+
+        setAttributeValue(comsignalgroup,"ComTimeout",isignalGroup.systemSignalGroup.adminData.sdgs.selectFirst(e|"ALIVETIMEOUT" == e.gid.toUpperCase()).sdgContentsType.eContents.first().gid)
+        )
+
+
+;
+

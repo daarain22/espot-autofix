@@ -1,0 +1,1041 @@
+# list with one list element per generated file
+# Variable names can be used and will be evaluated
+@FilesToGen = (
+   # DTRDoc ==> later MSR Report Format
+   {
+    FILE => $docu_out . "dtr_report.txt" ,
+    FIX  => "Overview over diagnostic test results for DSM MDG1C:\n"
+             ."=================================================\n"
+             .'Signature of table version DSM_xTabVersion: ::$$PtHash{CRC}::' ."\n"
+             ."=================================================\n",
+    LOOPS =>
+    [
+     { # DTR List:
+      LOOP_ID =>   "* 200 *",
+      LOOPCONTROL =>  '(sort {${a}  cmp ${b}}
+                        keys %{$$PtHash{Out}->{DTR}} )',
+
+
+      LOOPHEAD =>  "DTR_Name  \n"
+                 . "       Description \n"
+                 . "       Assigned check \n"
+                 . "       Number of Elements \n"
+                 . "       DTR conversion method  \n"
+                 . "       Compu Method Number of CAN interface \n"
+                 . "       Scaling factor \n"
+                 . "       Scaling offset \n\n\n",
+
+      LOOPBODY =>  '::$LOOP::  ' . "\n"
+                 . '       Description:                '
+                 . '::$$PtHash{Out}->{DTR}->{$LOOP}->{DESC}:: ' . "\n"
+
+                 . '       Belongs to check:           '
+                 . '::$$PtHash{Out}->{DTR}->{$LOOP}->{Check}:: ' . "\n"
+
+                 . '       Number of elements:         '
+                 . '::$$PtHash{Out}->{DTR}->{$LOOP}->{SIZE}:: ' . "\n"
+
+                 . '       Result reference number:    '
+                 . '::$$PtHash{Out}->{DTR}->{$LOOP}->{Number}:: ' . "\n"
+
+                 . '       DTR conversion method:      '
+                 . '::$$PtHash{Out}->{DTR}->{$LOOP}->{COMPU_METH}:: ' . "\n"
+
+                 . '       Nr. of Compu Method on CAN: '
+                 . '::$$PtHash{Out}->{DTR_COMP}->{
+                              $$PtHash{Out}->{DTR}->{$LOOP}->{COMPU_METH}
+                                                 }->{DESTINATION}:: ' . "\n"
+
+                 . '       Scaling factor set value:   '
+                 . '::$$PtHash{Out}->{DTR_COMP}->{
+                              $$PtHash{Out}->{DTR}->{$LOOP}->{COMPU_METH}
+                                                 }->{SET_FACTOR}:: ' . "\n"
+
+                 . '       Scaling factor real:        '
+                 . 'mantissa: ::my $fac; my $str = "";
+                          $fac =
+                          $$PtHash{Out}->{DTR_COMP}->{
+                          $$PtHash{Out}->{DTR}->{$LOOP}->{COMPU_METH}
+                                             }->{FACTOR};
+                          $str = int($fac / 16);
+                          $str .= "\n                                   normalisation exponent: ";
+                          $str .= int($fac) % 16;
+                          $str .= "\n                                   resulting factor: ";
+                          $str .= (int($fac / 16)) / (2**(int($fac) % 16));
+                          return $str; :: ' . "\n"
+
+                 . '       Scaling offset:             '
+                 . '::$$PtHash{Out}->{DTR_COMP}->{
+                              $$PtHash{Out}->{DTR}->{$LOOP}->{COMPU_METH}
+                                                 }->{OFFSET}:: ' . "\n"
+
+                 . " \n",
+
+      LOOPFOOTER => "\n=========================================================================\n",
+     },
+    ]
+   }, # DTRReport
+
+   #############################################################################################
+   # DTR_AUTO_CONF.C ==> Definition of DTR references
+   {
+    FILE => $source_out . "dtr_auto_conf.c",
+    FIX  => "/* Definition of DTR references  */\n"
+    .       '#include "common.h"' . "\n"
+    .       '#include "dtr_inf.h"' . "\n\n"
+    .       "\n\n"
+    .       '__PRAGMA_USE__dsm__1_5ms__constant__x16__START'."\n"
+    .       'const uint16 DTR_numElements = ::$$PtHash{Out}->{DTR_DATA}->{ELEMENT_COUNT}::;'  ."\n"
+    .       'const uint16 DTR_numSizeCAN = ::$$PtHash{Out}->{DTR_SIZE}->{SIZE_CAN}::;'. "\n"
+    .       'const uint16 DTR_numSizeKLine = ::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::;'  . "\n"
+    .       '__PRAGMA_USE__dsm__1_5ms__constant__x16__END'."\n"
+    .       "\n\n",
+    LOOPS =>
+    [
+     { # first loop: one constant per DTR
+      LOOP_ID =>   "* 201 *",
+      LOOPCONTROL =>  '(sort {${a}  cmp ${b}}
+                        keys %{$$PtHash{Out}->{DTR}} )',
+
+      LOOPHEAD =>  "/* One constant definition per DTR Element */\n"
+      .            '__PRAGMA_USE__dsm__1_5ms__constant__s16__START'."\n",
+
+      LOOPBODY =>  'const DSM_DTRType ::$LOOP:: = '
+                 . '{::$$PtHash{Out}->{DTR}->{$LOOP}->{Number}::} ;' . "\n",
+
+      LOOPFOOTER => "__PRAGMA_USE__dsm__1_5ms__constant__s16__END\n\n",
+     },
+
+     { # loop: scaling offsets
+      LOOP_ID =>   "* 205 *",
+      LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_COMP_ARR}})',
+
+
+      LOOPHEAD =>  "/* One constant definition per DTR compu method that is used */\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n"
+                  .'const sint16 DTR_xOffset[] = { ' . "\n  ",
+
+      LOOPBODY =>  '      ::$$PtHash{Out}->{DTR_COMP}->{$LOOP}->{OFFSET}::'
+                  ." \n, ",
+
+      LOOPFOOTER => "      0};\n"
+      .             "__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n\n",
+     },
+
+
+
+     { # loop: scaling factors
+      LOOP_ID =>   "* 206 *",
+      LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_COMP_ARR}})',
+
+
+      LOOPHEAD =>  "/* One constant definition per DTR compu method that is used */\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n"
+                  .'const uint16 DTR_xFactor[] = { ' . "\n  ",
+
+      LOOPBODY =>  '      ::$$PtHash{Out}->{DTR_COMP}->{$LOOP}->{FACTOR}::'
+                  ." \n, ",
+
+      LOOPFOOTER => "      0};\n"
+      .             "__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n\n",
+     },
+
+
+     { # loop: CAN ISO scaling identifier
+      LOOP_ID =>   "* 207 *",
+      LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_COMP_ARR}})',
+
+
+      LOOPHEAD =>  "/* One constant definition per DTR Compu method with assigned ISO compu Id(UaSID) */\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr8__START\n"
+                  .'const uint8 DTR_numCANCompuId[] = { ' . "\n  ",
+
+      LOOPBODY =>  '      ::$$PtHash{Out}->{DTR_COMP}->{$LOOP}->{DESTINATION}::'
+                  ." \n, ",
+
+      LOOPFOOTER => "      0};\n"
+      .             "__PRAGMA_USE__dsm__1_5ms__constant__arr8__END\n\n",
+     },
+
+
+
+     { # loop: array with compu method reference
+      LOOP_ID =>   "* 208 *",
+      LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_ARR}} )',
+
+      LOOPHEAD =>  "/* One constant definition per DTR Element with number of compu method */\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr8__START\n"
+                  .'const uint8 DTR_numCompu[] = { ' . "\n ",
+
+
+      LOOPBODY =>  '        ::$$PtHash{Out}->{DTR_COMP}->{
+                              $$PtHash{Out}->{DTR}->{
+                                                    $LOOP->{NAME_RAW}
+                                                    }->{COMPU_METH}
+                                                 }->{REF_NUM}:: ' . "\n,",
+
+      LOOPFOOTER => "       0};\n"
+      .             "__PRAGMA_USE__dsm__1_5ms__constant__arr8__END\n\n"
+                   ."\n\n",
+     },
+    ]
+   }, # End DTR_AUTO_CONF.C
+
+
+
+
+   #############################################################################################
+   # DTR_AUTO_PUB.H ==> Definition of DTR references prototypes
+   {
+    FILE => $header_out . "dtr_auto_pub.h",
+    FIX  => "/* Definition of DTR references prototypes */\n"
+    .       "#ifndef _DTR_AUTO_PUB_H\n"
+    .       "#define _DTR_AUTO_PUB_H\n\n"
+    .       "\n\n"
+    .       "/* external references for enumerator constants of DSM objects */\n",
+    LOOPS =>
+    [
+     { # first loop: one constant per DTR
+      LOOP_ID =>   "* DTR_DTRIdExtern_publish *",
+      LOOPCONTROL =>  '(sort {${a}  cmp ${b}}
+                        keys %{$$PtHash{Out}->{DTR}} )',
+
+      LOOPHEAD =>  "/* One constant definition per DTR Element */\n"
+      .            "__PRAGMA_USE__dsm__1_5ms__constant__s16__START\n",
+
+      LOOPBODY =>  'extern const DSM_DTRType ::$LOOP::;' . "\n",
+
+      LOOPFOOTER => "__PRAGMA_USE__dsm__1_5ms__constant__s16__END\n\n",
+     },
+     { # second loop: one #define per DTR
+      LOOP_ID =>   "* DTR_DTRIds_define *",
+      LOOPCONTROL =>  '(sort {${a}  cmp ${b}}
+                        keys %{$$PtHash{Out}->{DTR}} )',
+
+      LOOPHEAD =>  "/* One define per DTR Element */\n",
+
+      LOOPBODY =>  '#define ::$LOOP::_ID   ::$$PtHash{Out}->{DTR}->{$LOOP}->{Number}::u' . "\n",
+
+      LOOPFOOTER => "\n#endif\n\n",
+     },
+    ]
+   }, # End DTR_AUTO_PUB.H
+
+
+
+
+
+####################################################################################################
+# Verbal conversions for the available test results for selection within calibration
+####################################################################################################
+
+   {
+    FILE => $pavast_out . "dtr_auto_pavast.xml",
+    FIX  =>
+################################# fix text #####################
+'<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE MSRSW PUBLIC "-//MSR//DTD MSR SOFTWARE DTD:V2.2.2:RB17:LAI:IAI:XML:MSRSW.DTD//EN" "msrsw_v222_rb17.xml.dtd">
+<MSRSW><SHORT-NAME>dtr_auto</SHORT-NAME>
+  <CATEGORY>PaVaSt</CATEGORY>
+  <ADMIN-DATA>
+     <LANGUAGE>en</LANGUAGE>
+     <DOC-REVISIONS>
+        <DOC-REVISION>
+          <REVISION-LABEL>0.6.0</REVISION-LABEL>
+          <STATE>generated</STATE>
+          <DATE>2002-01-07</DATE>
+          <MODIFICATIONS>
+             <MODIFICATION>
+                <CHANGE>generated by DSM script</CHANGE>
+                <REASON>configuration dependent elements</REASON>
+             </MODIFICATION>
+          </MODIFICATIONS>
+        </DOC-REVISION>
+     </DOC-REVISIONS>
+  </ADMIN-DATA>
+  <INTRODUCTION>
+     <P>Contains all automatic generated data specification definitions
+        necessary for dtr functions </P>
+  </INTRODUCTION>
+  <SW-SYSTEMS>
+     <SW-SYSTEM>
+        <LONG-NAME>EDC/ME(D) 17</LONG-NAME>
+        <SHORT-NAME>MEDC17</SHORT-NAME>
+        <INTRODUCTION>
+          <P>-</P>
+          <NOTE NOTE-TYPE="CAUTION">
+             <P>Do not edit, automatic generated file may be overwritten by new make. Change DSM configuration instead</P>
+          </NOTE>
+          <P></P>
+        </INTRODUCTION>
+        <SW-DATA-DICTIONARY-SPEC>
+          <DESC>diagnostic test results verbal conversion</DESC>
+           <SW-VARIABLES>
+',
+########################################## end of fixed intro for "dtr_auto_pavast.xml" #############
+    LOOPS =>
+    [
+      { # DTR test values DTR_ValTst.<DTR_Element>
+
+       LOOP_ID =>   "* 210 *",
+       LOOPCONTROL =>'(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'             <SW-VARIABLE>
+                <SHORT-NAME>DTR_valTst</SHORT-NAME><DESC>Diagnostic test result values</DESC>
+                <CATEGORY>STRUCTURE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                </SW-DATA-DEF-PROPS>
+                <SW-VARIABLES>
+',
+
+       LOOPBODY =>
+'                 <SW-VARIABLE>
+                     <SHORT-NAME>::$LOOP->{NAME}::</SHORT-NAME><DESC>measured value for ::$LOOP->{NAME}::</DESC>
+                     <CATEGORY>VALUE</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                        <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                        <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                        <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                        <SW-CODE-SYNTAX-REF>Var_u16</SW-CODE-SYNTAX-REF>
+                        <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                        <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                     </SW-DATA-DEF-PROPS>
+                  </SW-VARIABLE>
+',
+
+       LOOPFOOTER =>
+'                </SW-VARIABLES>
+             </SW-VARIABLE>
+',
+      },
+      { # DTR lower limits DTR_valLoLim.<DTR_Element>
+
+       LOOP_ID =>   "* 211 *",
+       LOOPCONTROL =>'(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'             <SW-VARIABLE>
+                <SHORT-NAME>DTR_valLoLim</SHORT-NAME><DESC>Diagnostic test result - lower limit</DESC>
+                <CATEGORY>STRUCTURE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                </SW-DATA-DEF-PROPS>
+                <SW-VARIABLES>
+',
+
+       LOOPBODY =>
+'                 <SW-VARIABLE>
+                     <SHORT-NAME>::$LOOP->{NAME}::</SHORT-NAME><DESC>lower limit for ::$LOOP->{NAME}::</DESC>
+                     <CATEGORY>VALUE</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                        <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                        <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                        <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                        <SW-CODE-SYNTAX-REF>Var_u16</SW-CODE-SYNTAX-REF>
+                        <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                        <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                     </SW-DATA-DEF-PROPS>
+                  </SW-VARIABLE>
+',
+
+       LOOPFOOTER =>
+'                </SW-VARIABLES>
+             </SW-VARIABLE>
+',
+      },
+      { # DTR test values DTR_valUpLim.<DTR_Element>
+
+       LOOP_ID =>   "* 212 *",
+       LOOPCONTROL =>'(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'             <SW-VARIABLE>
+                <SHORT-NAME>DTR_valUpLim</SHORT-NAME><DESC>Diagnostic test result - upper limit</DESC>
+                <CATEGORY>STRUCTURE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                </SW-DATA-DEF-PROPS>
+                <SW-VARIABLES>
+',
+
+       LOOPBODY =>
+'                 <SW-VARIABLE>
+                     <SHORT-NAME>::$LOOP->{NAME}::</SHORT-NAME><DESC>upper limit for ::$LOOP->{NAME}::</DESC>
+                     <CATEGORY>VALUE</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                        <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                        <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                        <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                        <SW-CODE-SYNTAX-REF>Var_u16</SW-CODE-SYNTAX-REF>
+                        <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                        <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                     </SW-DATA-DEF-PROPS>
+                  </SW-VARIABLE>
+',
+
+       LOOPFOOTER =>'                </SW-VARIABLES>
+             </SW-VARIABLE>
+',
+      },
+
+      { # large fixed part inserted as header
+        # DFC assigned to DTR DTR_DFC.<DTR_Element>
+
+       LOOP_ID =>   "* 213 *",
+       LOOPCONTROL =>'(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'         </SW-VARIABLES>
+          <SW-CALPRMS>
+              <SW-CALPRM>
+                 <SHORT-NAME>DTR_numCANTstId_CA</SHORT-NAME><DESC>DTR number of Test Identifier</DESC>
+                 <CATEGORY>VALUE_BLOCK</CATEGORY>
+                 <SW-DATA-DEF-PROPS>
+                    <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                    <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                    <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                    <SW-CALPRM-AXIS-SET>
+                    <SW-CALPRM-AXIS>
+                    <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                    <SW-AXIS-INDIVIDUAL>
+                       <SW-AXIS-GENERIC>
+                         <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                         <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_CAN}::</SW-NUMBER-OF-AXIS-POINTS>
+                       </SW-AXIS-GENERIC>
+                    </SW-AXIS-INDIVIDUAL>
+                    </SW-CALPRM-AXIS>
+                    </SW-CALPRM-AXIS-SET>
+                    <SW-CODE-SYNTAX-REF>ValA_Wu8</SW-CODE-SYNTAX-REF>
+                    <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                    <SW-RECORD-LAYOUT-REF>ValA_Wu8</SW-RECORD-LAYOUT-REF>
+                 </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_numCANOBDId_CA</SHORT-NAME><DESC>DTR number of OBD Identifier</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                         <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_CAN}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Wu8</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Wu8</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xAsgnCANRslt_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                         <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_CAN}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Wu16</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DTR_Verb</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xAsgnKLineRslt_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                      <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Wu16</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DTR_Verb</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xKLineTstId_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                      <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Wu8</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Wu8</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xKLineCmpnId_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                      <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Wu8</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Wu8</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xKLineOffset_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>sint16</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                      <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Ws16</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DFC_OneToOne</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Ws16</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+              <SW-CALPRM>
+              <SHORT-NAME>DTR_xKLineFactor_CA</SHORT-NAME><DESC>DTR assign test result</DESC>
+              <CATEGORY>VALUE_BLOCK</CATEGORY>
+              <SW-DATA-DEF-PROPS>
+                 <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                 <SW-BASE-TYPE-REF>sint16</SW-BASE-TYPE-REF>
+                 <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                 <SW-CALPRM-AXIS-SET>
+                 <SW-CALPRM-AXIS>
+                 <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                 <SW-AXIS-INDIVIDUAL>
+                    <SW-AXIS-GENERIC>
+                      <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                      <SW-NUMBER-OF-AXIS-POINTS>::$$PtHash{Out}->{DTR_SIZE}->{SIZE_K}::</SW-NUMBER-OF-AXIS-POINTS>
+                    </SW-AXIS-GENERIC>
+                 </SW-AXIS-INDIVIDUAL>
+                 </SW-CALPRM-AXIS>
+                 </SW-CALPRM-AXIS-SET>
+                 <SW-CODE-SYNTAX-REF>ValA_Ws16</SW-CODE-SYNTAX-REF>
+                 <SW-COMPU-METHOD-REF>DTR_Fact</SW-COMPU-METHOD-REF>
+                 <SW-RECORD-LAYOUT-REF>ValA_Ws16</SW-RECORD-LAYOUT-REF>
+              </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>
+             <SW-CALPRM>
+                <SHORT-NAME>DTR_DFC</SHORT-NAME>
+                <DESC>DFC assigned to the DTR</DESC>
+                <CATEGORY>STRUCTURE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+                </SW-DATA-DEF-PROPS>
+                <SW-CALPRMS>
+',
+
+       LOOPBODY => '
+                  <SW-CALPRM>
+                     <SHORT-NAME>::$LOOP->{NAME}::_C</SHORT-NAME>
+                     <DESC>DFC assigned to ::$LOOP->{NAME}::</DESC>
+                     <CATEGORY>VALUE</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                        <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                        <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                        <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                        <SW-CODE-SYNTAX-REF>Val_Wu16</SW-CODE-SYNTAX-REF>
+                        <SW-COMPU-METHOD-REF>DFC_Verb</SW-COMPU-METHOD-REF>
+                        <SW-RECORD-LAYOUT-REF>Val_Wu16</SW-RECORD-LAYOUT-REF>
+                     </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>',
+
+       LOOPFOOTER =>
+'                </SW-CALPRMS>
+             </SW-CALPRM>
+',
+      },
+
+      { # large fixed part inserted as header
+        # loop for verbal conversion of DTR elements
+
+       LOOP_ID =>   "* 214 *",
+       LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'
+          </SW-CALPRMS>
+          <SW-SYSTEMCONSTS>
+             <SW-SYSTEMCONST>
+               <SHORT-NAME>DTR_FACTKLINE</SHORT-NAME>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                 <VF>::$$PtHash{DSM}->{DSM_CONF}->{DSM_CONF_DTR_FACT_KLINE}->{content}::</VF>
+               </SW-VALUES-PHYS>
+               <SW-DATA-DEF-PROPS>
+                 <SW-COMPU-METHOD-REF>OneToOne</SW-COMPU-METHOD-REF>
+               </SW-DATA-DEF-PROPS>
+             </SW-SYSTEMCONST>
+             <SW-SYSTEMCONST>
+               <SHORT-NAME>DTR_NUM_ELEMENTS</SHORT-NAME>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                 <VF>::$$PtHash{Out}->{DTR_DATA}->{ELEMENT_COUNT}::</VF>
+               </SW-VALUES-PHYS>
+               <SW-DATA-DEF-PROPS>
+                 <SW-COMPU-METHOD-REF>OneToOne</SW-COMPU-METHOD-REF>
+               </SW-DATA-DEF-PROPS>
+             </SW-SYSTEMCONST>
+          </SW-SYSTEMCONSTS>
+          <SW-COMPU-METHODS>
+             <SW-COMPU-METHOD>
+                <SHORT-NAME>DTR_Verb</SHORT-NAME><DESC>Verbal conversion table for DTR</DESC>
+                <CATEGORY>TAB_VERB</CATEGORY>
+                <SW-DISPLAY-FORMAT>%s</SW-DISPLAY-FORMAT>
+                <SW-UNIT-REF>NO-UNIT</SW-UNIT-REF>
+                <SW-COMPU-INTERNAL-TO-PHYS>
+                   <SW-COMPU-SCALES>
+',
+####################### end loop compu 1 head ##################
+
+      LOOPBODY =>
+####################### loop compu 1 body ################
+'
+                     <SW-COMPU-SCALE>
+                        <LOWER-LIMIT INTERVAL-TYPE="CLOSED">::
+                              $LOOP->{NUMBER}::</LOWER-LIMIT>
+                        <UPPER-LIMIT INTERVAL-TYPE="CLOSED">::
+                              $LOOP->{NUMBER}::</UPPER-LIMIT>
+                        <SW-COMPU-CONST>
+                           <VT>::$LOOP->{NAME}::</VT>
+                        </SW-COMPU-CONST>
+                     </SW-COMPU-SCALE>
+ ',
+######################## end loop compu 1 body #######################
+
+      LOOPFOOTER =>
+################### loop compu 1 footer (including fixed closing section of file) #########################
+'
+                     <SW-COMPU-SCALE>
+                        <LOWER-LIMIT INTERVAL-TYPE="CLOSED">65535</LOWER-LIMIT>
+                        <UPPER-LIMIT INTERVAL-TYPE="CLOSED">65535</UPPER-LIMIT>
+                        <SW-COMPU-CONST>
+                           <VT>DTR_Unused</VT>
+                        </SW-COMPU-CONST>
+                     </SW-COMPU-SCALE>
+                   </SW-COMPU-SCALES>
+                   <SW-COMPU-DEFAULT-VALUE>FALSE</SW-COMPU-DEFAULT-VALUE>
+                </SW-COMPU-INTERNAL-TO-PHYS>
+             </SW-COMPU-METHOD>
+          </SW-COMPU-METHODS>
+       </SW-DATA-DICTIONARY-SPEC>
+       <SW-COMPONENT-SPEC>
+          <SW-COMPONENTS>
+            <SW-FEATURE>
+                <SHORT-NAME>DTR</SHORT-NAME>
+                <CATEGORY>FCT</CATEGORY>
+                <SW-FEATURE-VARIANT>
+                  <SHORT-NAME>DTR</SHORT-NAME>
+                </SW-FEATURE-VARIANT>
+                <SW-FEATURE-OWNED-ELEMENTS>
+                   <SW-FEATURE-ELEMENTS>
+                      <SW-CALPRM-REFS>
+                         <SW-CALPRM-REF>DTR_numCANTstId_CA</SW-CALPRM-REF>
+                         <SW-CALPRM-REF>DTR_numCANOBDId_CA</SW-CALPRM-REF>
+                         <SW-CALPRM-REF>DTR_xAsgnCANRslt_CA</SW-CALPRM-REF>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_xAsgnKLineRslt_CA</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>OBD_PHYSMEDM_SY</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_xKLineTstId_CA</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>OBD_PHYSMEDM_SY</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_xKLineCmpnId_CA</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>OBD_PHYSMEDM_SY</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_xKLineOffset_CA</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>OBD_PHYSMEDM_SY</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_xKLineFactor_CA</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>OBD_PHYSMEDM_SY</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                         <SW-CALPRM-REF-SYSCOND>
+                           <SW-CALPRM-REF>DTR_DFC</SW-CALPRM-REF>
+                           <SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMBAS_CENSUPPDTR_SC</SW-SYSTEMCONST-CODED-REF>== 1</SW-SYSCOND>
+                         </SW-CALPRM-REF-SYSCOND>
+                      </SW-CALPRM-REFS>
+                      <SW-SYSTEMCONST-REFS>
+                        <SW-SYSTEMCONST-REF>DTR_FACTKLINE</SW-SYSTEMCONST-REF>
+                        <SW-SYSTEMCONST-REF>DTR_NUM_ELEMENTS</SW-SYSTEMCONST-REF>
+                      </SW-SYSTEMCONST-REFS>
+                      <SW-VARIABLE-REFS>
+                        <SW-VARIABLE-REF>DTR_valTst</SW-VARIABLE-REF>
+                        <SW-VARIABLE-REF>DTR_valLoLim</SW-VARIABLE-REF>
+                        <SW-VARIABLE-REF>DTR_valUpLim</SW-VARIABLE-REF>
+                     </SW-VARIABLE-REFS>
+                   </SW-FEATURE-ELEMENTS>
+                </SW-FEATURE-OWNED-ELEMENTS>
+                <SW-FEATURE-INTERFACES>
+                   <SW-FEATURE-INTERFACE>
+                      <SHORT-NAME>DTR_Ex</SHORT-NAME>
+                      <CATEGORY>EXPORT</CATEGORY>
+                   </SW-FEATURE-INTERFACE>
+                  <SW-FEATURE-INTERFACE>
+                    <SHORT-NAME>DTR_Im</SHORT-NAME>
+                      <CATEGORY>IMPORT</CATEGORY>
+                  </SW-FEATURE-INTERFACE>
+                </SW-FEATURE-INTERFACES>
+             </SW-FEATURE>
+          </SW-COMPONENTS>
+       </SW-COMPONENT-SPEC>
+'
+     },
+
+     { # Pacoin section for DTR_DFC.<DTR_Element> with large fixed parts as header
+
+       LOOP_ID =>   "* 215 *",
+       LOOPCONTROL =>'(@{$$PtHash{Out}->{DTR_ARR}})',
+
+       LOOPHEAD =>
+'      <SW-INSTANCE-SPEC>
+          <SW-INSTANCE-TREE><SHORT-NAME>MEDC17</SHORT-NAME>
+             <CATEGORY>TEST_INIT_VALUES</CATEGORY>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_numCANTstId_CA</SHORT-NAME>
+                <DESC>DTR number of Test Identifier</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS><SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS>
+                <SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VF>0</VF>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_numCANOBDId_CA</SHORT-NAME>
+                <DESC>DTR number of OBD Identifier</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS><SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS><SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>::
+                  my $ret;
+                  if ($$PtHash{Out}->{StandardConfig}->{DSM_STANDARD_CONFIG_DTR} == 1)
+                  {
+                      foreach my $value (@{$$PtHash{Out}->{DTR_numCANOBDId_CA}})
+                      {
+                          $ret .= "\n                  <VF>$value</VF>";
+                      }
+                  }
+                  else
+                  {
+                      $ret = "\n                  <VF>0</VF>";
+                  }
+                  return $ret;
+                  ::
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xAsgnCANRslt_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS><SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS>
+                <SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>::
+                  my $ret;
+                  if ($$PtHash{Out}->{StandardConfig}->{DSM_STANDARD_CONFIG_DTR} == 1)
+                  {
+                      foreach my $value (@{$$PtHash{Out}->{DTR_xAsgnCANRslt_CA}})
+                      {
+                          $ret .= "\n                  <VT>$value</VT>";
+                      }
+                  }
+                  else
+                  {
+                      $ret = "\n                  <VT>DTR_Unused</VT>";
+                  }
+                  return $ret;
+                  ::
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT></SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xAsgnKLineRslt_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS>
+                <SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS>
+                <SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VT>DTR_Unused</VT>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xKLineTstId_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS>
+                <SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS>
+                <SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VF>0</VF>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xKLineCmpnId_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS>
+                <SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS>
+                <SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VF>0</VF>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xKLineOffset_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS>
+                <SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS><SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VF>0</VF>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_xKLineFactor_CA</SHORT-NAME>
+                <DESC>DTR assign test result</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-INSTANCE-PROPS-VARIANTS>
+                <SW-INSTANCE-PROPS-VARIANT>
+                <SW-AXIS-CONTS><SW-AXIS-CONT>
+                <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                <SW-VALUES-PHYS>
+                  <VF>1.0</VF>
+                </SW-VALUES-PHYS>
+                </SW-AXIS-CONT>
+                </SW-AXIS-CONTS>
+                </SW-INSTANCE-PROPS-VARIANT>
+                </SW-INSTANCE-PROPS-VARIANTS>
+             </SW-INSTANCE>
+             <SW-INSTANCE>
+                <SHORT-NAME>DTR_DFC</SHORT-NAME>
+                <DESC>DFC assigned for the diagnostic test results</DESC>
+                <CATEGORY>STRUCTURE</CATEGORY>
+',
+
+       LOOPBODY =>
+'                  <SW-INSTANCE>
+                     <SHORT-NAME>::$LOOP->{NAME}::_C</SHORT-NAME>
+                     <DESC>DFC assigned to ::$LOOP->{NAME}::</DESC>
+                     <CATEGORY>VALUE</CATEGORY>
+                     <SW-INSTANCE-PROPS-VARIANTS>
+                       <SW-INSTANCE-PROPS-VARIANT>
+                          <SW-AXIS-CONTS>
+                             <SW-AXIS-CONT>
+                               <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                               <SW-VALUES-PHYS>
+                                  <VT>::
+                                    if($$PtHash{Out}->{SYSCONST}->{DSMBAS_CENSUPPDTR_SC} > 0)
+                                    {
+                                        return $$PtHash{Out}->{DTR_ARR}->[$LOOP->{NUMBER}]->{DTR_DFC};
+                                    }
+                                    else
+                                    {
+                                        # When DSMBAS_CENSUPPDTR_SC=0, it is as good as saying no fault is related to the DTR
+                                        return "DFC_Unused";
+                                    }
+                                  ::</VT>
+                               </SW-VALUES-PHYS>
+                             </SW-AXIS-CONT>
+                          </SW-AXIS-CONTS>
+                       </SW-INSTANCE-PROPS-VARIANT>
+                     </SW-INSTANCE-PROPS-VARIANTS>
+                  </SW-INSTANCE>
+',
+
+       LOOPFOOTER =>
+'             </SW-INSTANCE>
+          </SW-INSTANCE-TREE>
+       </SW-INSTANCE-SPEC>
+       <SW-COLLECTION-SPEC>
+         <SW-COLLECTIONS>
+         ::
+           my $retVal = "";
+           $retVal .= &processProCol("DTR_valUpLim");
+           $retVal .= &processProCol("DTR_valLoLim");
+           $retVal .= &processProCol("DTR_valTst");
+           if($$PtHash{Out}->{SYSCONST}->{DSMBAS_CENSUPPDTR_SC} > 0)
+           {
+               $retVal .= &processProCol("DTR_DFC");
+           }
+           return $retVal;
+         ::
+         </SW-COLLECTIONS>
+       </SW-COLLECTION-SPEC>
+    </SW-SYSTEM>
+  </SW-SYSTEMS>
+ <MATCHING-DCIS>
+  <MATCHING-DCI>
+   <SHORT-LABEL>PaVaSt</SHORT-LABEL>
+  </MATCHING-DCI>
+  <MATCHING-DCI>
+   <SHORT-LABEL>PaCo</SHORT-LABEL>
+  </MATCHING-DCI>
+  <MATCHING-DCI>
+   <SHORT-LABEL>ProCol</SHORT-LABEL>
+  </MATCHING-DCI>
+ </MATCHING-DCIS>
+</MSRSW>
+',
+     },
+    ]
+   }, # End   dtr_auto_pavast.xml
+
+
+############################# ADX part of dtr_auto_pavast.xml
+   {
+    FILE => $adx_out . "dtr_auto.adx",
+    FIX  =>
+'<?xml version=\'1.0\'?>
+<ADDRESS-CALCULATOR version=\'1.0\'>
+',
+    LOOPS =>
+    [
+     {
+       LOOP_ID =>   "DTR-ADX-DTR_valTst",
+       LOOPCONTROL =>  '(@{$$PtHash{Out}->{DTR_ARR}})',
+       LOOPHEAD =>
+#####################loop head ############################
+'           ::my $buf="";
+            $adxLoopIdx = 0;
+            return $buf;::',
+####################### end loop head #####################
+      LOOPBODY =>
+####################### loop body #########################
+'            ::my $buf="";
+             my $address = sprintf("%X",(2* $adxLoopIdx));
+             $buf = "
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DTR_valTst[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DTR_valTst.$LOOP->{NAME}</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DTR_valUpLim[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DTR_valUpLim.$LOOP->{NAME}</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DTR_valLoLim[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DTR_valLoLim.$LOOP->{NAME}</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+";
+             $adxLoopIdx++;
+             return $buf;::',
+######################## end loop body ####################
+      LOOPFOOTER =>
+'
+</ADDRESS-CALCULATOR>',
+     },
+    ]
+   }, # dtr_auto.adx
+
+);

@@ -1,0 +1,144 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_Scl_Dgs_Tx_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«EXTENSION rba_Nds_DgsUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_MathUtil»
+«REM»EXTENSION BLOCK«ENDREM»
+
+«REM»
+    Print the DGS TransmitSignalProcessing: input conditions /output strategies.
+    cntRxSigProc: number of TransmitSignalProcessing associated to this NetworkPortSignal
+«ENDREM»
+«DEFINE PrintDGS_TransmitSignalProcessing(Integer cntTxSigProc) FOR rba_Nds_TransmitSignalProcessing»
+    «LET rba_Nds_getTransmitSignalEvaluations(this) AS listTxSigEvaluations»
+    «IF listTxSigEvaluations.size > 1»
+        // Error: The SignalProcessing «this.shortName» is referred by several TransmitSignalEvaluations
+        «FOREACH listTxSigEvaluations AS txSigEval»
+            //  «txSigEval.shortName»
+        «ENDFOREACH»
+    «ENDIF»
+    «IF listTxSigEvaluations.exists(e | e != null)»
+        «LET listTxSigEvaluations.first() AS txSigEvaluations»
+        «LET this.rba_Nds_getSclMessageName() AS txNetSignalName»
+        «LET this.rba_Nds_getSignalMappingName(0, cntTxSigProc) + "_Tx" AS sigMappingKey»
+        /* TransmitSignalEvaluations */
+
+        «REM» FIdQuery «ENDREM»
+        «FOREACH txSigEvaluations.rba_Nds_Dgs_TransmitSignalEvaluation.select(e |
+            e.rba_Nds_Dgs_FIdQuery != null).rba_Nds_Dgs_FIdQuery AS fIdQuery ITERATOR i»
+            «IF fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria != null &&
+                fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_FIdName != null»
+                if (!DSM_GetDSCPermission(«fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_FIdName»))
+                {
+                    /* FidQuery «fIdQuery.parent.shortName» */
+                    «IF fIdQuery.rba_Nds_Dgs_OutputStrategy != null &&
+                        fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType != null»
+                        «IF fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput != null»
+                            «LET fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValueStrategy AS outValStrat»
+                            «LET fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValue AS outValue»
+                            «LET this.rba_Nds_getSignalMappingName(0, 0) + "_Tx" AS sigMappingKey»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput(outValStrat, outValue, sigMappingKey, null) FOR this»
+                            «ENDLET» «ENDLET» «ENDLET»
+                        «ELSEIF fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_NetworkRepresentationOutput != null»
+                            «LET fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.
+                                rba_Nds_Dgs_NetworkRepresentationOutput.rba_Nds_Dgs_NetworkRepresentationRef AS netRepr»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput("Min NetworkRepresentation",
+                                netRepr.rba_Nds_getMinNetValue(), netRepr.shortName, null) FOR this»
+                            «ENDLET»
+                        «ELSE»
+                            // ERROR: no ValueOutput and no NetworkRepresentationOutput is assigned to this OutputStrategy
+                        «ENDIF»
+
+                    «ENDIF»
+                } else
+            «ENDIF»
+        «ENDFOREACH»
+
+        «REM» Condition «ENDREM»
+        «FOREACH txSigEvaluations.rba_Nds_Dgs_TransmitSignalEvaluation.select(e |
+            e.rba_Nds_Dgs_Condition != null).rba_Nds_Dgs_Condition AS condition ITERATOR i»
+            «IF condition.rba_Nds_Dgs_InputEvaluationCriteria != null &&
+                condition.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_BooleanExpression != null»
+                if («condition.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_BooleanExpression»)
+                {
+                    /* Condition «condition.parent.shortName» */
+                    «IF condition.rba_Nds_Dgs_OutputStrategy != null &&
+                        condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType != null»
+                        «IF condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput != null»
+                            «LET condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValueStrategy AS outValStrat»
+                            «LET condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValue AS outValue»
+                            «LET this.rba_Nds_getSignalMappingName(0, 0) + "_Tx" AS sigMappingKey»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput(outValStrat, outValue, sigMappingKey, null) FOR this»
+                            «ENDLET» «ENDLET» «ENDLET»
+                        «ELSEIF condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_NetworkRepresentationOutput != null»
+                            «LET condition.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.
+                                rba_Nds_Dgs_NetworkRepresentationOutput.rba_Nds_Dgs_NetworkRepresentationRef AS netRepr»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Tx_C::Print_ValueOutput("Min NetworkRepresentation",
+                                netRepr.rba_Nds_getMinNetValue(), netRepr.shortName, null) FOR this»
+                            «ENDLET»
+                        «ELSE»
+                            // ERROR: no ValueOutput and no NetworkRepresentationOutput is assigned to this OutputStrategy
+                        «ENDIF»
+                    «ENDIF»
+                } else
+            «ENDIF»
+        «ENDFOREACH»
+        «ENDLET»«ENDLET»«ENDLET»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.16.0.0; 1     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes 
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into 
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes 
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into 
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+* 
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+* 
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

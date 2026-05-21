@@ -1,0 +1,508 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+ </RBHead>*/
+
+/*The includes will be moved to inf.h when the proper split of the posgov1 and posgov2 are done*/
+#include "delib_elecactrvdposngovrlib_inf.h"
+#define  CODE_SECTION 0
+#include "hesrv_macrodef.h"
+#undef    CODE_SECTION
+
+/**************************************************************************************************/
+
+#include "prfxxx_msg.h"
+#include "prfxxx_auto.h"
+#include "prfxxxVdPosnGovrbxxx_auto.h"
+#include "prfxxx_delib_elecactrvdposngovrbxxx_dat.h"
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_elecactrvdposngovrb1_dat.h"
+#endif //DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2
+
+
+/*This will have all the local structures untill vdposgov1 and vdposgov2 are split without depencencies*/
+#include "delib_elecactrvdposngovrinplib_dat.h"
+#include "delib_elecactrvdposngovr.h"
+#include "delib_elecactrvdposngovrinp.h"
+#include "delib_glbdefac_pub.h"
+#include "delib_elecactrvdposngovrlib.h"
+#include "delib_elecactrgovrlib.h"
+/*********************************************************************************/
+
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables  */
+/*                                                                                                */
+/**************************************************************************************************/
+
+/* MISRA RULE 8.5 VIOLATION: */
+ActrLib_VDPOSGOV1_stat PrfXXX_VDPosGov1staticBXXX;
+
+#if (ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)
+/*Ringbuffer (array) for average filter of uRaw*/
+#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+extern sint16 PrfXXX_uRawFilAryBXXX [DELIB_ELECACTR_AVRGFLTSIZ_FEAT];
+#endif
+
+#if(DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT>0)
+sint16 PrfXXX_duRawArrBXXX [DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT];
+#endif //DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT
+#endif //ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1) && (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0))
+
+extern ActrLib_VDPOSGOV2_msg PrfXXX_VDPosGov2msgBXXX;
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Process  */
+/*                                                                                                */
+/**************************************************************************************************/
+
+void PrfXXX_ElecActrVdPosnGovrBXXX_Proc(void)
+{
+
+    /******vdposngovr*******************************************************************************/
+    /*                                                                                                */
+    /*    Locals declaration                                                                          */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+    ActrLib_VDPOSGOV1_msg VDPosGov1msg;
+    ActrLib_VDPOSGOV1_mp VDPosGov1mp;
+#if (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1)
+#if(DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT>0)
+    sint16 duRawArrCopy[DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT];
+#endif //DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT
+#endif //ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT
+#if ((DELIB_DBG_SC > 0) && (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))
+    DELIB_GLBDEF_FIRCALC_MP_T_IMPL DELib_ElecFirMp;
+#endif
+
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Process Body                                                                          */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31))
+    {
+        /*#############################################################################################*/
+        /*####################################### MS Stuff ############################################*/
+        /* Position sensor connected to this ECU */
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+
+#if (HBR_FEAT == 1)
+        VDPosGov1msg.CJ230MSLOC = PrfXXXBXXX_O_P_MSLOC;
+#endif
+
+        VDPosGov1msg.HESrv_stMSid_loc = HESrv_stMSid;
+
+#if (CJ945CAL_FEAT == 1)
+        VDPosGov1msg.CJ945MSLOC = PrfXXXBXXX_O_P_CJ945_MSLOC;
+#endif
+
+#if (CJ945CAL_FEAT == 1)
+        if ((HESrv_stMSid == PrfXXXBXXX_O_P_CJ945_MSLOC) ||
+                (PrfXXXBXXX_O_P_CJ945_MSLOC) == HESRV_LOCAL)
+#elif(HBR_FEAT == 1)
+        if ((HESrv_stMSid == PrfXXXBXXX_O_P_MSLOC) ||
+                (PrfXXXBXXX_O_P_MSLOC) == HESRV_LOCAL)
+#else
+#error >>> do not know the location of the component
+#endif
+        {
+#endif //HESRV_HETYP_SY == HESRV_MASTERSLAVE
+            /*###################################### /MS Stuff ############################################*/
+            /*#############################################################################################*/
+#if (HBR_FEAT == 1)
+            VDPosGov1msg.sig_O_P_HBR = PrfXXXBXXX_O_P;
+            VDPosGov1msg.HbrCal = &PrfXXX_HbrCal;
+#endif
+
+#if (CJ945CAL_FEAT == 1)
+            VDPosGov1msg.sig_O_P_CJ945 = PrfXXXBXXX_O_P_CJ945;
+            VDPosGov1msg.pwm = &PrfXXX_Pwm;
+            #if(ECU_GENR_SY == 6)
+            VDPosGov1msg.swtDutyCycInv_C = PrfXXX_swtDutyCycInv_C;
+            #endif
+#endif
+
+#if (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1)
+            if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ADCSENSCAL_BP) ||
+                    SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_SENTCAL_BP) ||
+                    SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_PWMIN_BP) ||
+                    SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP) )
+            {
+#if(ADCSENSCAL_FEAT == 1)
+                /* Obtain the ADC module error                                                            */
+                //DDSensmsg.stADCFIDErr = DSM_GetDscPermission(Adc_GetFIdPRFX(PREBXX(module,_I_A));  Change when new DevLib is available!!!
+                PrfXXX_stADCErrBXXX = Adc_GetFIdPRFXMS(PrfXXX_stADCErr, PrfXXX_stADCErr,PrfXXXBXXX,_I_A);
+#endif //ADCSENSCAL_FEAT
+                /*****************************Fir filter calculation**************************/
+                if ( SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FILENA_BP))
+                {
+					 if( !SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_PLL) )
+                {
+                    /*Messages/interfaces*/
+                    DELib_ElecFirMsg.numArrSize = DELIB_ELECACTR_AVRGFLTSIZ_FEAT;
+#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+                    DELib_ElecFirMsg.nEng = Epm_nEng;
+                    DELib_ElecFirMsg.numCyl = Epm_numCyl;
+					DELib_ElecFirMsg.facFir_CA = PrfXXX_facFIR_CA;
+					DELib_ElecFirMsg.uRaw = PrfXXX_uRawBXXX;
+#endif /*(DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0) END*/
+
+                    DELib_GlbDef_FirCalcIMPL(
+#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+                            &PrfXXX_uRawFilAryBXXX [0], /*Stored Array*/
+#else
+                            NULL,
+#endif /*(DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0) END*/
+                            &DELib_ElecFirMsg, /*Messages*/
+#if (DELIB_DBG_SC > 0)
+                            &DELib_ElecFirMp, /*MP*/
+#else
+                            NULL,
+#endif /*DELIB_DBG_SC > 0 END*/
+#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+                            &PrfXXX_Fir_Cal, /*Calibration values*/
+                            &PrfXXX_uRawAryElecTmpBXXX [0], /*Median ordered array*/
+#else
+                            NULL,
+							NULL,
+#endif /*(DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0) END*/
+                            &PrfXXX_FirCalcBXXX,
+							&PrfXXX_FirReadBXXX
+                    );
+
+                    /*Measurement points*/
+                    /*Must be copied one by one, while AC generates the 2 structures in a different order,
+                     however structures are the same inside... This have to be solved later, then
+                     PrfXXX_FirBXXX_mp = (DELib_GlbDef_Fir_mp_t)(DELib_ElecFirMp);
+                     would work...   */
+#if (DELIB_DBG_SC > 0)
+                    PrfXXX_FirBXXX_mp.cntr_MP = DELib_ElecFirMp.cntr;
+                    PrfXXX_FirBXXX_mp.cntrZr_MP = DELib_ElecFirMp.cntrZr;
+                    PrfXXX_FirBXXX_mp.flgFirstRun_MP = DELib_ElecFirMp.flgFirstRun;
+                    PrfXXX_FirBXXX_mp.idxArr_MP = DELib_ElecFirMp.idxArr;
+                    PrfXXX_FirBXXX_mp.numArrSizeReal_MP = DELib_ElecFirMp.numArrSizeReal;
+                    PrfXXX_FirBXXX_mp.numRat_MP = DELib_ElecFirMp.numRat;
+                    PrfXXX_FirBXXX_mp.numSelMdn_MP = DELib_ElecFirMp.numSelMdn;
+                    PrfXXX_FirBXXX_mp.numStrtIdx_MP = DELib_ElecFirMp.numStrtIdx;
+                    PrfXXX_FirBXXX_mp.numUsdElms_MP = DELib_ElecFirMp.numUsdElms;
+                    PrfXXX_FirBXXX_mp.uRawAvrg_MP = DELib_ElecFirMp.uRawAvrg;
+                    PrfXXX_FirBXXX_mp.uRawFir_MP = DELib_ElecFirMp.uRawFir;
+                    PrfXXX_FirBXXX_mp.u_MP = DELib_ElecFirMp.uSnsr;
+#endif /*DELIB_DBG_SC > 0 END*/
+                    /*End of measurement points of FIR*/
+
+                    /*Determining the used filter size*/
+                    /*    #if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)    */
+                   	
+					  
+	       	       if (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_PTAFTERFIR_BP))
+		           {
+                       PrfXXX_uRawFIRFltdBXXX_mp = PrfXXX_FirCalcBXXX.uRawFir;
+   		               PrfXXX_uRawBXXX = SrvX_PT1S16(PrfXXX_FirCalcBXXX.uRawFir,&PrfXXX_uRawPT1StateBXXX,PrfXXX_tiRawFltBXXX, DT);                			   
+           	       }			
+                   else
+			       {
+			           PrfXXX_uRawBXXX = (PrfXXX_FirCalcBXXX.uRawFir);
+				
+			       }
+                    /*  #else
+                     PrfXXX_uRaw)) = (PrfXXX_FirCalcBXXX)).uRawAvrg);
+                     #endif*//*(DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0) END*/
+					}
+					else
+					{
+						PrfXXX_uRawBXXX = PrfXXX_uRawPT1FltdElecBXXX;
+					}
+				}
+				else
+				{
+					PrfXXX_uRawBXXX = PrfXXX_uRawPT1FltdElecBXXX;
+                }
+                /***********End of Fir filter calculation***********/
+            }
+#endif /*END OF (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1)*/
+
+#if (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1)
+            VDPosGov1msg.uRawmsg = &PrfXXX_uRawBXXX;
+#if(PLSTCMP_FEAT == 1)
+            VDPosGov1msg.uRawPlst = PrfXXX_uRawPlstBXXX;
+#endif //PLSTCMP_FEAT
+            VDPosGov1msg.rSensmsg = &PrfXXX_rSensBXXX;
+	    #if(DELIB_ELECACTR_PWMIN_FEAT >=1)
+	    VDPosGov1msg.rSensPWMINmsg = PrfXXX_rSensPWMINBXXX;
+	    #endif
+            VDPosGov1msg.sensCal = &PrfXXX_SensCal;
+            /* Write the result to the status message */
+            /* Necessary because the macro above does this only in case of 2 ECUs */
+            VDPosGov1msg.stADCFIDErr = &PrfXXX_stADCErrBXXX;
+            VDPosGov1msg.rTransfCur = PrfXXX_rTransfCurBXXX;
+            VDPosGov1msg.duRawmsg = &PrfXXX_duRawBXXX;
+#if(DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT>0)
+            VDPosGov1msg.duRawArr = PrfXXX_duRawArrBXXX;
+            VDPosGov1msg.duRawArrCopy = duRawArrCopy;
+            VDPosGov1msg.numduRawArrSize = DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT;
+#endif //DELIB_ELECACTR_AVRGSPDFLTSIZ_FEAT
+#endif //ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT
+            VDPosGov1msg.rActmsg = &PrfXXX_rActBXXX;
+			VDPosGov1msg.rActOld = &PrfXXX_rActOldBXXX;
+            VDPosGov1msg.frzVal = FId_PrfXXXFrzValBXXX;
+			VDPosGov1msg.tiDfltMov = &PrfXXX_tiDfltMovBXXX;
+            /* RCMS00781446: Autosar naming convention for DELib Labels.*/
+            VDPosGov1msg.ratActLinCur = PrfXXX_ratActLin_CUR;
+#if (TWINFLOW_FEAT == 0)
+            VDPosGov1msg.ratActPosnmsg = &PrfXXX_ratActPosnB1;
+#else
+            VDPosGov1msg.ratActPosnmsg = &PrfXXX_ratActPosnBXXX;
+#endif //TWINFLOW_FEAT
+            /* ##############################   PWMIN and FMIN - START   ##############################*/
+
+            VDPosGov1msg.stMon2msg = &PrfXXX_stMon2BXXX;
+			VDPosGov1msg.stMonGovr = &PrfXXX_stMonGovrBXXX;
+
+#if (POSGOVCAL_FEAT == 1)
+            VDPosGov1msg.rGovMaxmsg = &PrfXXX_rGovMaxBXXX;
+            VDPosGov1msg.rGovMinmsg = &PrfXXX_rGovMinBXXX;
+            VDPosGov1msg.posGovCal = &PrfXXX_PosGovCal;
+            VDPosGov1msg.rCoilComp = &PrfXXX_rCoilCompBXXX;
+            VDPosGov1msg.rEMFComp = PrfXXX_rEMFCompBXXX;
+            VDPosGov1msg.rGovDvtmsg = &PrfXXX_rGovDvtBXXX;
+            VDPosGov1msg.rGovActrmsg = &PrfXXX_rGovActrBXXX;
+            VDPosGov1msg.rGovDesVal = PrfXXX_rGovDesValBXXX;
+            VDPosGov1msg.rOutDRaw = &PrfXXX_rOutDRawBXXX;
+            VDPosGov1msg.rOutD = &PrfXXX_rOutDBXXX;
+            VDPosGov1msg.rOutI = &PrfXXX_rOutIBXXX;
+
+            VDPosGov1msg.rActrLimMsg = &PrfXXX_rActrLimBXXX;
+            VDPosGov1msg.ElecActrPIDGovr = &PrfXXX_PidGovrBXXX;
+            VDPosGov1msg.ElecActrPIDGovrCal = &PrfXXX_PidGovrCal;
+            VDPosGov1msg.dsm.fidfrzVal = FId_PrfXXXFrzValBXXX;
+
+#endif //POSGOVCAL_FEAT
+#if (LNRGOVRLMT_FEAT ==1)
+            VDPosGov1msg.ImGovrLrntCal = &PrfXXX_ImGovrLrntCalBXXX;
+#endif			
+#if (LNRGOVRLMT_FEAT ==0)
+      VDPosGov1msg.ImGovrLrntCal = NULL;
+#endif
+#if (ACTRTEMPMODELAVL_FEAT == 1)
+            VDPosGov1msg.rGovMinTemp = PrfXXX_rGovMinTempBXXX;
+            VDPosGov1msg.rGovMaxTemp = PrfXXX_rGovMaxTempBXXX;
+	    VDPosGov1msg.tArmtr = PrfXXX_tArmtrBXXX;
+#endif //ACTRTEMPMODELAVL_FEAT
+            VDPosGov1msg.facCorFltmsg = PrfXXX_facCorFltBXXX;
+            VDPosGov1msg.rHWE = &PrfXXX_rPsBXXX;
+            VDPosGov1msg.stMon3msg = PrfXXX_stMon3BXXX;
+            VDPosGov1msg.stMon = PrfXXX_stMonBXXX;
+            VDPosGov1msg.lrn_o_p_Ats = PrfXXXBXXX_LRN_O_P_ATS;
+            VDPosGov1msg.dtyCyc_o_p_Ats = PrfXXXBXXX_DTYCYC_O_P_ATS;
+            VDPosGov1msg.rActSignmsg = &PrfXXX_rActSignBXXX;
+            VDPosGov1msg.rCnv_CUR = PrfXXX_rCnv_CUR;
+	    VDPosGov1msg.rDflDtyCyc_CUR = PrfXXX_rDflDtyCyc_CUR;
+            VDPosGov1msg.rActrmsg = &PrfXXX_rActrBXXX;
+
+            VDPosGov1msg.rDesVal = PrfXXX_rDesValFltBXXX;
+        VDPosGov1msg.drDesVal = PrfXXX_drDesValBXXX;
+			VDPosGov1msg.drDesValFlt = PrfXXX_drDesValFltBXXX;
+            VDPosGov1msg.drActmsg = &PrfXXX_drActBXXX;
+
+#if(ETCACTRTST_FEAT == 1)
+            VDPosGov1msg.rTst_loc = PrfXXX_rTstBXXX;
+            VDPosGov1msg.stTst = PrfXXX_stTstBXXX;
+#endif //ETCACTRTST_FEAT
+#if(ETCACTROFSLRN_FEAT == 1)
+            VDPosGov1msg.stTstrOfsLrn = PrfXXX_stTstrOfsLrnBXXX;
+#endif //ETCACTROFSLRN_FEAT
+        VDPosGov1msg.stLimIniI = &PrfXXX_stLimIniIBXXX;
+        VDPosGov1msg.stIniI = PrfXXX_stIniIBXXX;
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+		VDPosGov1msg.NoiseCal = &PrfXXX_NoiseCal;
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+            /*******************************************************************************************/
+            /**************************** ASCET BYPASS for ActrElec_rGovActr ***************************/
+            /*******************************************************************************************/
+            /* If ASCET Bypass is active, the macro PRFXX(MODULE, BXX1PAR(_RGOVACTRBYP)) replaces the     */
+            /* variable VDPosGov1msg.rGovActrBypvalue with the value received from ASCET Bypass         */
+            VDPosGov1msg.rGovActrByp = 0x7fff;
+#if(BYPASS_SY == 1)
+            PRFXXX_RGOVACTRBYPBXXX
+#endif  //BYPASS_SY == 1
+            /* End of ASCET BYPASS for ActrElec_rGovActr                                               */
+
+            /*******************************************************************************************/
+            /*************************** ASCET BYPASS for ActrElec_rPs *********************************/
+            /*******************************************************************************************/
+            /* If ASCET Bypass is active, the macro PRFXX(MODULE, BXX1PAR(_RPSBYP)) replaces the          */
+            /* variable VDPosGovmsg.rPsByp with the value received from ASCET Bypass                   */
+            VDPosGov1msg.rPsByp = 0x7fff;
+#if(BYPASS_SY == 1)
+            PRFXXX_RPSBYPBXXX
+#endif  //BYPASS_SY == 1
+            /* End of ASCET BYPASS for ActrElec_rPs                                                    */
+
+            ActrLib_VDPosGov1(&VDPosGov1msg, &PrfXXX_VDPosGov2msgBXXX, &PrfXXX_Cal, &VDPosGov1mp,
+                    &PrfXXX_VDPosGov1staticBXXX, &PrfXXX_PwmOut, PrfXXX_swtConfC, PrfXXX_swtConf2C, DT);
+
+        PrfXXX_stLimIniIBXXX_mp = VDPosGov1mp.stLimIniI_mp;
+	#if(HBR_FEAT == 1)
+		PrfXXX_stHbrgSwtOnBXXX_mp = VDPosGov1mp.stHbrgSwtOn_mp;
+	#endif // HBR_FEAT == 1
+
+    #if (CJ945CAL_FEAT == 1 && ECU_GENR_SY == 6)
+		PrfXXX_rPsInvBXXX_mp = VDPosGov1mp.rPsInv_mp;
+    #endif
+#if (POSGOVCAL_FEAT == 1)
+            PrfXXX_rOutPBXXX_mp = VDPosGov1mp.rOutP_mp;
+			#if(DELIB_RQONE00469470_SC==1)
+			{
+				PrfXXX_rOutPBXXX = PrfXXX_rOutPBXXX_mp;
+			}
+			#endif
+            PrfXXX_rFrcBXXX_mp = VDPosGov1mp.rFrc_mp;
+#if (LNRGOVRLMT_FEAT ==1)
+			PrfXXX_rLrntOutBXXX_mp = VDPosGov1mp.rLrntOut_mp;
+#endif
+#endif //POSGOVCAL_FEAT
+            PrfXXX_rCnvBXXX_mp = VDPosGov1mp.rCnv_mp;
+
+            /*#############################################################################################*/
+            /*####################################### MS Stuff ############################################*/
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+        }
+        /* Position sensor connected to other ECU */
+else    {
+        /* No M/S CAN error exist */
+        if (DSM_GetDscPermission(FId_PrfXXXMSCANErrBXXX) != FALSE)
+        {
+            /* Write act. value of other ECU */
+            PrfXXX_rActBXXX = Com_rActPrfXXXBXXX;
+        }
+    }
+#endif //HESRV_HETYP_SY
+    /*####################################### /MS Stuff ############################################*/
+    /*#############################################################################################*/
+
+}
+
+}
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    INI task  */
+/*                                                                                                */
+/**************************************************************************************************/
+
+void PrfXXX_VdPosnGovrBXXX_Ini(void)
+{
+/* ststic - initialisation */
+#if (HBR_FEAT == 1)
+PrfXXX_VDPosGov1staticBXXX.stERHbrOn = FALSE;
+PrfXXX_VDPosGov1staticBXXX.stEFHbrOn = FALSE;
+#endif //(HBR_FEAT == 1)
+
+    /* reini - restart without reset - T15 off-on */
+    /* msg - initialisation */
+#if(HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_ELECACTR_MSERRCOM_FEAT == 1)
+    PrfXXX_stMSErrBXXX = 0;
+#endif
+#if (ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1)
+    PrfXXX_uRawBXXX = U_MIN;
+    PrfXXX_rSensBXXX = PRC_ZERO;
+    PrfXXX_stADCErrBXXX = 0;
+    PrfXXX_duRawBXXX = 0;
+#endif //ADCSENSCAL_FEAT == 1 || SENTCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1
+#if (POSGOVCAL_FEAT == 1)
+#if (LNRGOVRLMT_FEAT == 1)
+#endif
+    PrfXXX_rGovDvtBXXX = PRC_ZERO;
+    PrfXXX_rGovMaxBXXX = PRC_100;
+    PrfXXX_rGovMinBXXX = PRC_ZERO;
+    //PrfXXX_rGovDesLimMinBXXX = -PRC_100;
+    //PrfXXX_rGovDesLimMaxBXXX = PRC_200;
+    PrfXXX_rCoilCompBXXX = 0;
+    PrfXXX_rGovActrBXXX = PRC_ZERO;
+    PrfXXX_rOutDRawBXXX = 0;
+    PrfXXX_rOutDBXXX = 0;
+    PrfXXX_rOutIBXXX = 0;
+    PrfXXX_rActrLimBXXX = 0;
+    DELIB_ELECACTRPIDGOVR_IMPL_DELib_ElecActrPIDGov_ReIni(&PrfXXX_PidGovrBXXX);
+#endif //POSGOVCAL_FEAT
+    PrfXXX_rActBXXX = PRC_ZERO;
+    PrfXXX_tiDfltMovBXXX = PRC_ZERO;
+	PrfXXX_rActOldBXXX = PRC_ZERO;
+    PrfXXX_rActSignBXXX = PRC_ZERO;
+    PrfXXX_drActBXXX = 0;
+    PrfXXX_rActrBXXX = PRC_ZERO;
+    PrfXXX_rPsBXXX = DTY_CYC_MIN;
+#if (TWINFLOW_FEAT == 0)
+    PrfXXX_ratActPosnB1 = 0;
+#else
+    PrfXXX_ratActPosnBXXX = 0;
+#endif //TWINFLOW_FEAT
+    PrfXXX_stMon2BXXX = 0;
+    SrvB_PutBit(PrfXXX_stMon2BXXX, DELIB_ELECACTR_STMON2_CLSD_AT_ZERO_PRC_BP, SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_CLSD_AT_ZERO_PRC));
+
+#if ((DELIB_ELECACTR_PWMIN_FEAT >= 1) || (DELIB_ELECACTR_FMIN_FEAT >= 1))
+    if ((SrvB_GetBit(PrfXXX_swtConfC , ACTR_SWTCONF_PWMIN_BP)) ||
+            (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP)))
+    {
+        SrvB_SetBit(PrfXXX_stMon2BXXX , DELIB_ELECACTR_STMON2_PWMINTMR_BP);
+    }
+#endif //DELIB_ELECACTR_PWMIN_FEAT >= 1) || (DELIB_ELECACTR_FMIN_FEAT
+
+#if (HBR_FEAT == 1)
+    if (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_HBR_BP))
+    {
+			PrfXXX_numSigIDBXXX_mp = PrfXXXBXXX_O_P;
+    }
+#endif
+
+#if (CJ945CAL_FEAT == 1)
+    if (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_CJ945_BP))
+    {
+            PrfXXX_numSigIDBXXX_mp = PrfXXXBXXX_O_P_CJ945;
+    }			
+#endif
+
+}

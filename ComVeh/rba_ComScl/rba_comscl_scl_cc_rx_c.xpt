@@ -1,0 +1,424 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+«IMPORT bsw::rba_Nds_CcModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«EXTENSION rba_Nds_CcUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_MathUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_ReferencedUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«REM»EXTENSION BLOCK«ENDREM»
+
+«DEFINE PrintCc_ReceiveSignalProcessing(Integer cntRxSigProc) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET rba_Nds_getReceiveSignalEvaluations(this) AS listRxSigEvaluations»
+    «REM» Check, if signal processing is referred by more than one signal evaluation «ENDREM»
+    «IF listRxSigEvaluations.size > 1»
+        // Error: The SignalProcessing «this.shortName» is referred by several ReceiveSignalEvaluations
+        «FOREACH listRxSigEvaluations AS rxSigEval»
+            //  «rxSigEval.shortName»
+        «ENDFOREACH»
+    «ENDIF»
+    «IF listRxSigEvaluations.size > 0»
+        «LET listRxSigEvaluations.first() AS rxSigEvaluation»
+        «LET rxSigEvaluation.rba_Nds_Cc_getSigEvalDemReportings() AS demReportings»
+        «IF demReportings.size > 1»
+            «EXPAND PrintCc_ReceiveSignalProcessingSeveralDemEvents(cntRxSigProc, rxSigEvaluation) FOR this»
+        «ELSE»
+            «EXPAND PrintCc_ReceiveSignalProcessingOneDemEvent(cntRxSigProc, rxSigEvaluation) FOR this»
+        «ENDIF»
+        «ENDLET»«ENDLET»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+«REM»
+    Print the DGS ReceiveSignalProcessing: input conditions /output strategies.
+    cntRxSigProc: number of ReceiveSignalProcessing associated to this NetworkPortSignal
+«ENDREM»
+«DEFINE PrintCc_ReceiveSignalProcessingOneDemEvent(Integer cntRxSigProc, rba_Nds_Cc_ReceiveSignalEvaluations rxSigEvaluation) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET this.rba_Nds_getSclMessageName() AS rxNetSignalName»
+    «LET this.rba_Nds_getSignalMappingName(0, cntRxSigProc) + "_Rx" AS sigMappingKey»
+    «LET rxSigEvaluation.rba_Nds_getReceiveQualifierSignalValues() AS listQuaSigVal»
+    «LET rxSigEvaluation.rba_Nds_getSignalValues() AS listSignalValue»
+    /* ReceiveSignalEvaluations «rxSigEvaluation.shortName» */
+        «REM»
+             ----> QualifierSignalValues <----
+        «ENDREM»
+        «FOREACH listQuaSigVal AS quaSigVal ITERATOR i»
+            «LET quaSigVal.rba_Nds_Cc_InputEvaluationCriteria.rba_Nds_Cc_QualifierReceiveNetworkPortRef.rba_Nds_getSclMessageName() AS rxQualSignalName»
+            «LET quaSigVal.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET quaSigVal.rba_Nds_getInputValues() AS listInputValues»
+            «LET quaSigVal.rba_Nds_getInputValueType() AS inValueType»
+            «LET quaSigVal.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET quaSigVal.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «EXPAND PrintCc_InputEvaluationCriteria(rxQualSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                /* SignalQualifierCheck: «quaSigVal.parent.shortName» */
+                «LET quaSigVal.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_OutputType AS outType»
+                «IF outType.rba_Nds_Cc_ValueOutput != null»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValue AS outValue»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»
+                    «ENDLET»
+                «ELSE»
+                «REM» TODO: What to do with the application representation??? «ENDREM»
+                «REM» ANSWER: Use min value of the representation
+                              If Error, call  Dem_ReportErrorStatus(id, PREFAILED)
+                              else call Dem_ReportErrorStatus(id, PREPASSED) «ENDREM»
+                    «LET outType.rba_Nds_Cc_ApplicationRepresentationOutput.rba_Nds_Cc_ApplicationRepresentationRef AS appRep»
+                    «EXPAND Print_CcValueOutput(sigMappingKey, appRep) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+                «LET quaSigVal.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_DemReporting AS demReporting»
+                «IF demReporting != null-»
+                    «EXPAND PrintDemReportErrorStatus(demReporting.rba_Nds_Cc_DemEventName, false) FOR this-»
+                «ENDIF-»
+                «ENDLET»
+            }
+            else
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «REM»
+             ----> SignalValues <----
+        «ENDREM»
+        «FOREACH listSignalValue AS signalValue ITERATOR i»
+            «LET signalValue.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET signalValue.rba_Nds_getInputValues() AS listInputValues»
+            «LET signalValue.rba_Nds_getInputValueType() AS inValueType»
+            «LET signalValue.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET signalValue.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «EXPAND PrintCc_InputEvaluationCriteria(rxNetSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                /* SignalValueCheck: «signalValue.parent.shortName» */
+                «LET signalValue.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_OutputType AS outType»
+                «IF outType.rba_Nds_Cc_ValueOutput != null»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValue AS outValue»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»«ENDLET»
+                «ELSE»
+                    «REM» TODO: What to do with the application representation??? «ENDREM»
+                    «LET outType.rba_Nds_Cc_ApplicationRepresentationOutput.rba_Nds_Cc_ApplicationRepresentationRef AS appRep»
+                    «EXPAND Print_CcValueOutput(sigMappingKey, appRep) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+                «LET signalValue.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_DemReporting AS demReporting»
+                «IF demReporting != null»
+                    «EXPAND PrintDemReportErrorStatus(demReporting.rba_Nds_Cc_DemEventName, false) FOR this»
+                «ENDIF»
+                «ENDLET»
+            }
+            else
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+    «ENDLET»«ENDLET»«ENDLET»«ENDLET»
+«ENDDEFINE»
+
+«REM»
+    Print the DGS ReceiveSignalProcessing: input conditions /output strategies.
+    cntRxSigProc: number of ReceiveSignalProcessing associated to this NetworkPortSignal
+«ENDREM»
+«DEFINE PrintCc_ReceiveSignalProcessingSeveralDemEvents(Integer cntRxSigProc, rba_Nds_Cc_ReceiveSignalEvaluations rxSigEvaluation) FOR rba_Nds_ReceiveSignalProcessing»
+        «LET this.rba_Nds_getSclMessageName() AS rxNetSignalName»
+        «LET this.rba_Nds_getSignalMappingName(0, cntRxSigProc) + "_Rx" AS sigMappingKey»
+        «LET rxSigEvaluation.rba_Nds_getReceiveQualifierSignalValues() AS listQuaSigVal»
+        «LET rxSigEvaluation.rba_Nds_getSignalValues() AS listSignalValue»
+        «LET rxSigEvaluation.rba_Nds_Cc_getSigEvalDemReportings() AS demReportings»
+        /* ReceiveSignalEvaluations «rxSigEvaluation.shortName» */
+        «FOREACH demReportings AS demReporting»
+            boolean «EXPAND PrintL_isDemEventNameValid_B FOR demReporting»;
+        «ENDFOREACH»
+        /* Initialize with TRUE -> no error per default */
+        «FOREACH demReportings AS demReporting»
+            «EXPAND PrintL_isDemEventNameValid_B FOR demReporting» = (boolean) TRUE;
+        «ENDFOREACH»
+        «REM»
+             ----> QualifierSignalValues <----
+        «ENDREM»
+        «FOREACH listQuaSigVal AS quaSigVal ITERATOR i»
+            «LET quaSigVal.rba_Nds_Cc_InputEvaluationCriteria.rba_Nds_Cc_QualifierReceiveNetworkPortRef.rba_Nds_getSclMessageName() AS rxQualSignalName»
+            «LET quaSigVal.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET quaSigVal.rba_Nds_getInputValues() AS listInputValues»
+            «LET quaSigVal.rba_Nds_getInputValueType() AS inValueType»
+            «LET quaSigVal.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET quaSigVal.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «LET quaSigVal.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_DemReporting AS demReporting»
+            /* SignalQualifierCheck: «quaSigVal.parent.shortName» */
+            «EXPAND PrintCc_InputEvaluationCriteria(rxQualSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                «LET quaSigVal.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_OutputType AS outType»
+                «IF outType.rba_Nds_Cc_ValueOutput != null»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValue AS outValue»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»
+                    «ENDLET»
+                «ELSE»
+                «REM» TODO: What to do with the application representation??? «ENDREM»
+                «REM» ANSWER: Use min value of the representation
+                              If Error, call  Dem_ReportErrorStatus(id, PREFAILED)
+                              else call Dem_ReportErrorStatus(id, PREPASSED) «ENDREM»
+                    «LET outType.rba_Nds_Cc_ApplicationRepresentationOutput.rba_Nds_Cc_ApplicationRepresentationRef AS appRep»
+                    «EXPAND Print_CcValueOutput(sigMappingKey, appRep) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+                «IF demReporting != null-»
+                    «EXPAND PrintL_isDemEventNameValid_B FOR demReporting.rba_Nds_Cc_DemEventName» = (boolean) FALSE
+                «ENDIF-»
+            }
+            else {
+                «IF demReporting != null-»
+                    // No error occured, «demReporting.rba_Nds_Cc_DemEventName» is OK.
+                «ENDIF»
+            }
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «REM»
+             ----> SignalValues <----
+        «ENDREM»
+        «FOREACH listSignalValue AS signalValue ITERATOR i»
+            «LET signalValue.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET signalValue.rba_Nds_getInputValues() AS listInputValues»
+            «LET signalValue.rba_Nds_getInputValueType() AS inValueType»
+            «LET signalValue.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET signalValue.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «LET signalValue.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_DemReporting AS demReporting»
+             /* SignalValueCheck: «signalValue.parent.shortName» */
+            «EXPAND PrintCc_InputEvaluationCriteria(rxNetSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                «LET signalValue.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_OutputType AS outType»
+                «IF outType.rba_Nds_Cc_ValueOutput != null»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValue AS outValue»
+                    «LET outType.rba_Nds_Cc_ValueOutput.rba_Nds_Cc_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»«ENDLET»
+                «ELSE»
+                    «REM» TODO: What to do with the application representation??? «ENDREM»
+                    «LET outType.rba_Nds_Cc_ApplicationRepresentationOutput.rba_Nds_Cc_ApplicationRepresentationRef AS appRep»
+                    «EXPAND Print_CcValueOutput(sigMappingKey, appRep) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+                «LET signalValue.rba_Nds_Cc_OutputStrategy.rba_Nds_Cc_DemReporting AS demReporting»
+                «IF demReporting != null»
+                    «EXPAND PrintL_isDemEventNameValid_B FOR demReporting.rba_Nds_Cc_DemEventName» = (boolean) FALSE
+                «ENDIF»
+            }
+            else {
+                «IF demReporting != null»
+                    // No error occured, «demReporting.rba_Nds_Cc_DemEventName» is OK.
+                «ENDIF»
+            }
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «FOREACH demReportings AS demRep»
+            «EXPAND PrintReportErrorStatusBlock(demRep) FOR this»
+        «ENDFOREACH»
+        «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+«ENDDEFINE»
+«REM»
+    Print input conditions for a DGS ReceiveSignalEvaluation.
+    rxSignalName: name of the variable to be checked againt the input value, range, min, max
+    netRepr: NetworkRepresentation defining the min/max (rxSignalName >= min) && (rxSignalName <= max)
+    inputValues: list of input values (rxSignalName == inputValue[0])
+    minInValRange: list of input value range minimums (rxSignalName >= minInValRange[0])
+    maxInValRange: list of input value range maximums (rxSignalName <= maxInValRange[0])
+
+    minInValRange and maxInValRange must always have the same size.
+    netRepr shall only be != null, if inputValues and minInValRange are empty
+«ENDREM»
+«DEFINE PrintCc_InputEvaluationCriteria(String rxSignalName, rba_Nds_NetworkRepresentation netRepr,
+            List[String] inputValues, List[String] minInValRange, List[String] maxInValRange, String inValueType)
+            FOR rba_Nds_ReceiveSignalProcessing»
+    «IF inputValues.size > 0 || minInValRange.size > 0»
+        if (
+        «FOREACH inputValues AS value ITERATOR i»
+            «IF i.counter0 > 0»
+                ||
+            «ENDIF»
+            («rxSignalName» == «value»)
+        «ENDFOREACH»
+        «FOREACH minInValRange AS minInVal ITERATOR i»
+            «LET minInVal.rba_Nds_getRealOrIntegerForCode() AS min»
+            «LET maxInValRange.get(i.counter0).rba_Nds_getRealOrIntegerForCode() AS max»
+            «IF inputValues.size > 0»
+                ||
+            «ENDIF»
+            «IF min == max-»
+                («rxSignalName» == «min»)
+            «ELSE-»
+                ((«rxSignalName» >= «min») &&
+                 («rxSignalName» <= «max»))
+            «ENDIF-»
+            «ENDLET» «ENDLET»
+        «ENDFOREACH»
+    «ELSEIF netRepr != null»
+        if (
+        «LET netRepr.rba_Nds_getMinNetValue() AS min»
+        «LET netRepr.rba_Nds_getMaxNetValue() AS max»
+        «IF min == max»
+            («rxSignalName» == «min»)
+        «ELSE»
+            («rxSignalName» >= «min») &&
+            («rxSignalName» <= «max»)
+        «ENDIF»
+        «ENDLET» «ENDLET»
+    «ELSE»
+        /* Error: ValueInput and NetworkRepresentationInput are not defined */
+        if (false
+    «ENDIF»
+    )
+«ENDDEFINE»
+
+«REM»«DEFINE Print_CcValueOutput(String sigMappingKey, rba_Nds_ReceiveSignalGroupApplicationPort rbaNdsRxSignalGroupApplPort) FOR rba_Nds_ReceiveSignalProcessing»
+    «FOREACH rbaNdsRxSignalGroupApplPort.rba_Nds_ReceiveGroupSignalApplicationPort.rba_Nds_ApplicationRepresentation AS appRep»
+        «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, appRep.rba_Nds) FOR this»
+    «ENDFOREACH»
+«ENDDEFINE»«ENDREM»
+
+«DEFINE Print_CcValueOutput(String sigMappingKey, bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRep) FOR rba_Nds_ReceiveSignalProcessing»
+        «LET appRep.rba_Nds_getMinAppValue() AS minVal»
+        «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, minVal) FOR this»
+        «ENDLET»
+«ENDDEFINE»
+
+«DEFINE Print_CcValueOutput(String sigMappingKey, bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::
+                                                    rba_Nds_ReceiveGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRep) FOR rba_Nds_ReceiveSignalProcessing»
+        «LET appRep.rba_Nds_getMinAppValue() AS minVal»
+        «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, minVal) FOR this»
+        «ENDLET»
+«ENDDEFINE»
+«REM»
+    Update the state of the l_DsqStatus if necessary.
+    This line shall be printed if the value rba_Nds_Dgs_DsqQuality
+    exists in
+    rba_Nds_Dgs_QualifierSignalValues/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+    rba_Nds_Dgs_FIdQuery/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+    rba_Nds_Dgs_SignalValues/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+«ENDREM»
+
+«DEFINE PrintDemReportErrorStatus(String demEventName, Boolean noError) FOR rba_Nds_ReceiveSignalProcessing»
+    «IF noError»
+        Dem_ReportErrorStatus(«demEventName», DEM_EVENT_STATUS_PREPASSED);
+    «ELSE»
+        Dem_ReportErrorStatus(«demEventName», DEM_EVENT_STATUS_PREFAILED);
+    «ENDIF»
+«ENDDEFINE»
+
+«DEFINE PrintReportErrorStatusBlock(String demEventName) FOR rba_Nds_ReceiveSignalProcessing»
+    // Report Error status for «demEventName»
+    if(«EXPAND PrintL_isDemEventNameValid_B FOR demEventName») {
+        «EXPAND PrintDemReportErrorStatus(demEventName, true)»
+    } else {
+        «EXPAND PrintDemReportErrorStatus(demEventName, false)»
+    }
+«ENDDEFINE»
+
+«DEFINE PrintL_isDemEventNameValid_B FOR String»
+    l_is«this»Valid_B
+«ENDDEFINE»
+
+«DEFINE PrintPduEvaluationBlock FOR rba_Nds_ReceivePdu»
+    if(!ComScl_EvaluateRxPdu_«this.rba_Nds_PduRef.rba_Nds_Name»)
+    {
+    «FOREACH this.rba_Nds_ReceiveSignalNetworkPort.select(e|!e.rba_Nds_isGroupSignal()).
+                  sortBy(e|e.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_Name) AS rxSigNwPort»
+        /***************************************************************************/
+        /* SignalName  : «rxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_Name» */
+        /***************************************************************************/
+        «FOREACH rxSigNwPort.rba_Nds_getReceiveSignalProcessings() AS rxSigProcessing»
+            «LET rxSigProcessing.rba_Nds_getReceiveSignalEvaluations() AS listRxSigEvaluations»
+            «IF listRxSigEvaluations.size > 0»
+                «LET listRxSigEvaluations.first() AS rxSigEvaluation»
+                «LET rxSigEvaluation.rba_Nds_Cc_getSigEvalDemReportings() AS demReportings»
+                «FOREACH demReportings AS demReporting»
+                    «EXPAND PrintDemReportErrorStatus(demReporting, false) FOR rxSigProcessing»
+                «ENDFOREACH»
+                «ENDLET»
+                «ENDLET»
+            «ENDIF»
+            «ENDLET»
+        «ENDFOREACH»
+    «ENDFOREACH»
+    «LET this.rba_Nds_ReceiveSignalNetworkPort.select(e|e.rba_Nds_isGroupSignal()) AS rxSigGrpNwPorts»
+    «FOREACH this.rba_Nds_ReceiveSignalGroupNetworkPort AS rxSigGrpNwPort»
+        «LET rxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef AS signalList»
+        /***************************************************************************/
+        /* SignalGroup  : «rxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_Name» */
+        /***************************************************************************/
+        «FOREACH rxSigGrpNwPorts.select(e|signalList.contains(e.rba_Nds_getSignal())) AS rxGroupSigNwPort»
+            /* GroupSignal: «rxGroupSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_Name» */
+            «FOREACH rxGroupSigNwPort.rba_Nds_getReceiveSignalProcessings() AS rxSigProcessing»
+                «LET rxSigProcessing.rba_Nds_getReceiveSignalEvaluations() AS listRxSigEvaluations»
+                «IF listRxSigEvaluations.size > 0»
+                    «LET listRxSigEvaluations.first() AS rxSigEvaluation»
+                    «LET rxSigEvaluation.rba_Nds_Cc_getSigEvalDemReportings() AS demReportings»
+                    «FOREACH demReportings AS demReporting»
+                        «EXPAND PrintDemReportErrorStatus(demReporting, false) FOR rxSigProcessing»
+                    «ENDFOREACH»
+                    «ENDLET»
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+           «ENDFOREACH»
+        «ENDFOREACH»
+        «ENDLET»
+    «ENDFOREACH»
+    «ENDLET»
+    } else {
+     // Pdu evaluated properly
+    }
+«ENDDEFINE»
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

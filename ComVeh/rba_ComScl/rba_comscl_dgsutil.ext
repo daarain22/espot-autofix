@@ -1,0 +1,195 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:EXT$
+* $Name______:rba_ComScl_DgsUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw::rba_Nds_DgsModule;
+import bsw::rba_NdsModule;
+
+extension rba_Nds_DgsUtil;
+
+
+extension rba_Nds_SignalCommUtil;
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+cached List[String] getPavastPartNames(rba_Nds_Dgs_Msr this):
+    this.origins.getFunctionalComponentName().select(e|e!=null).toSet().toList()
+;
+
+cached List[String] getPavastPartNames(Autosar this):
+    rba_Nds_Dgs != null && rba_Nds_Dgs.rba_Nds_Dgs_Msr != null ? {rba_Nds_Dgs.rba_Nds_Dgs_Msr.getPavastPartNames()} : null
+;
+
+cached List[String] getXdiPartNames(rba_Nds_Dgs_PduMonitorings this):
+    this.origins.getFunctionalComponentName().select(e|e!=null).toSet().toList()
+;
+
+cached List[String] getXdiPartNames(Autosar this):
+    rba_Nds_Dgs != null && rba_Nds_Dgs.rba_Nds_Dgs_PduMonitorings != null ? rba_Nds_Dgs.rba_Nds_Dgs_PduMonitorings.getXdiPartNames() : null
+;
+
+/* FC name is based on split */
+String getFunctionalComponentName(String this):
+    let splitName = this.split("/"):
+    splitName.size > 1 ? splitName.get(splitName.size - 2) : null
+;
+
+/* FC name is based on split */
+String getNodeFromFunctionalComponentName(String this):
+    let splitName = this.split("ComScl_"):
+    splitName.size > 1 ? splitName.get(splitName.size - 1) : null
+;
+
+
+rba_Nds_Dgs_ReceivePduMonitoring rba_Nds_Dgs_getReceivePduMonitoring(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+   let rxPduMonitorings = rbaNdsReceivePdu.getReferrers().parent.typeSelect(rba_Nds_Dgs_ReceivePduMonitoring):
+   rxPduMonitorings.size > 0 ? rxPduMonitorings.first() : null
+;
+
+String rba_ComScl_Dgs_getDemEventName(rba_Nds_ReceivePdu rbaNdsReceivePdu, String failureType):
+    let PduMonitoring = rba_Nds_Dgs_getReceivePduMonitoring(rbaNdsReceivePdu):
+    PduMonitoring == null ?
+    (
+        null
+    ): (
+        PduMonitoring.rba_Nds_Dgs_FailureReporting.select(e|e.rba_Nds_Dgs_FailureType == failureType).rba_Nds_Dgs_DfcName
+    )
+;
+
+
+List[String] rba_ComScl_Dgs_getDebugVariables(String failureType):
+    switch(failureType) {
+        case "ALIVECOUNTER" : {"l_AliveCounter", "l_AliveCounterOld"}
+        case "CHECKSUM"     : {"0", "0"}
+        case "DLC"          : {"0", "0"}
+        case "TIMEOUT"      : {"0", "0"}
+        default : {"0", "0"}
+    }
+;
+
+Boolean rba_ComScl_Dgs_existsDlcProtection(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let PduMonitoring = rba_Nds_Dgs_getReceivePduMonitoring(rbaNdsReceivePdu):
+    PduMonitoring != null && PduMonitoring.rba_Nds_Dgs_FailureReporting.rba_Nds_Dgs_FailureType.exists(e|e == "DLC")
+;
+
+Boolean rba_ComScl_Dgs_existsTimeoutProtection(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let PduMonitoring = rba_Nds_Dgs_getReceivePduMonitoring(rbaNdsReceivePdu):
+    PduMonitoring != null && PduMonitoring.rba_Nds_Dgs_FailureReporting.rba_Nds_Dgs_FailureType.exists(e|e == "TIMEOUT")
+;
+
+cached String rba_ComScl_Dgs_getChecksumName(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let PduMonitoring = rbaNdsReceivePdu.rba_Nds_Dgs_getReceivePduMonitoring():
+    if(PduMonitoring != null && rbaNdsReceivePdu.rba_Nds_getSignalsChk().exists(e|e!=null)) then (
+        PduMonitoring.rba_Nds_Dgs_Checksum == null ? null : PduMonitoring.rba_Nds_Dgs_Checksum.rba_Nds_Dgs_Name
+    ) else (
+        null
+    )
+;
+
+List[String] rba_ComScl_Dgs_getChecksumParameter(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let PduMonitoring = rbaNdsReceivePdu.rba_Nds_Dgs_getReceivePduMonitoring():
+    if(PduMonitoring != null) then (
+        PduMonitoring.rba_Nds_Dgs_Checksum == null ? null : PduMonitoring.rba_Nds_Dgs_Checksum.rba_Nds_Dgs_Parameter
+    ) else (
+        null
+    )
+;
+
+rba_Nds_Dgs_TransmitPduMonitoring rba_Nds_Dgs_getTransmitPduMonitoring(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    if(rbaNdsTransmitPdu.rba_Nds_ExistsRbaNdsDgs()) then (
+        rbaNdsTransmitPdu.getReferrers().parent.typeSelect(rba_Nds_Dgs_TransmitPduMonitoring).first()
+    ) else (
+        null
+    )
+;
+
+
+cached String rba_ComScl_Dgs_getChecksumName(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    let PduMonitoring = rbaNdsTransmitPdu.rba_Nds_Dgs_getTransmitPduMonitoring():
+    if(PduMonitoring != null && rbaNdsTransmitPdu.rba_Nds_getSignalsChk().exists(e|e!=null)) then (
+        PduMonitoring.rba_Nds_Dgs_Checksum == null ? null : PduMonitoring.rba_Nds_Dgs_Checksum.rba_Nds_Dgs_Name
+    ) else (
+        null
+    )
+;
+
+List[String] rba_ComScl_Dgs_getChecksumParameter(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    let PduMonitoring = rbaNdsTransmitPdu.rba_Nds_Dgs_getTransmitPduMonitoring():
+    if(PduMonitoring != null) then (
+        PduMonitoring.rba_Nds_Dgs_Checksum == null ? null : PduMonitoring.rba_Nds_Dgs_Checksum.rba_Nds_Dgs_Parameter
+    ) else (
+        null
+    )
+;
+
+
+//TRANSMIT
+
+
+cached String rba_ComScl_Dgs_getCounterName(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    let PduMonitoring = rbaNdsTransmitPdu.rba_Nds_Dgs_getTransmitPduMonitoring():
+    if(PduMonitoring != null && rbaNdsTransmitPdu.rba_Nds_getSignalsAc().exists(e|e!=null)) then (
+        PduMonitoring.rba_Nds_Dgs_AliveCounter == null ? null : PduMonitoring.rba_Nds_Dgs_AliveCounter.rba_Nds_Dgs_Name
+    ) else (
+        null
+    )
+;
+
+List[String] rba_ComScl_Dgs_getCounterParameter(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    let PduMonitoring = rbaNdsTransmitPdu.rba_Nds_Dgs_getTransmitPduMonitoring():
+    if(PduMonitoring != null) then (
+        PduMonitoring.rba_Nds_Dgs_AliveCounter == null ? null : PduMonitoring.rba_Nds_Dgs_AliveCounter.rba_Nds_Dgs_Parameter
+    ) else (
+        null
+    )
+;
+
+
+/* Get the Dgs alivecounter of this receive pdu */
+bsw::rba_Nds_Dgs::rba_Nds_Dgs_PduMonitorings::rba_Nds_Dgs_ReceivePduMonitoring::rba_Nds_Dgs_AliveCounter rba_Nds_getDgsAliveCounter(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    let rxPduMonitorings = rbaNdsRxPdu.rba_Nds_getReceivePduMonitorings():
+    rxPduMonitorings.size > 0 ? rxPduMonitorings.first().rba_Nds_Dgs_AliveCounter : null
+;
+
+/* Get the Dgs alivecounter of this transmit pdu */
+bsw::rba_Nds_Dgs::rba_Nds_Dgs_PduMonitorings::rba_Nds_Dgs_TransmitPduMonitoring::rba_Nds_Dgs_AliveCounter rba_Nds_getDgsAliveCounter(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    let txPduMonitorings = rbaNdsTxPdu.rba_Nds_getTransmitPduMonitorings():
+    txPduMonitorings.size > 0 ? txPduMonitorings.first().rba_Nds_Dgs_AliveCounter : null
+;
+
+/* Get the Dgs checksum of this receive pdu */
+bsw::rba_Nds_Dgs::rba_Nds_Dgs_PduMonitorings::rba_Nds_Dgs_ReceivePduMonitoring::rba_Nds_Dgs_Checksum rba_Nds_getDgsChecksum(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    let rxPduMonitorings = rbaNdsRxPdu.rba_Nds_getReceivePduMonitorings():
+    rxPduMonitorings.size > 0 ? rxPduMonitorings.first().rba_Nds_Dgs_Checksum : null
+;
+
+/* Get the Dgs checksum of this transmit pdu */
+bsw::rba_Nds_Dgs::rba_Nds_Dgs_PduMonitorings::rba_Nds_Dgs_TransmitPduMonitoring::rba_Nds_Dgs_Checksum rba_Nds_getDgsChecksum(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    let txPduMonitorings = rbaNdsTxPdu.rba_Nds_getTransmitPduMonitorings():
+    txPduMonitorings.size > 0 ? txPduMonitorings.first().rba_Nds_Dgs_Checksum : null
+;
+/*<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

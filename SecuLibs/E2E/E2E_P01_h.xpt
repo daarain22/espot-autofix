@@ -1,0 +1,224 @@
+«REM»
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\E2E$
+ * $Class_____:XPT$
+ * $Name______:E2E_P01_h$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::E2EModule»
+
+«REM» Fixed copyright header for C and H files «ENDREM»
+«EXTENSION Copyright»
+
+«REM» Main template generator function «ENDREM»
+«DEFINE Generate FOR Autosar»
+
+«REM» Create file if Profile 1 is enabled. «ENDREM»
+«IF (e2E.e2ERbGeneral.e2ERbProfile1)-»
+
+«FILE "E2E_P01.h"-»
+«Copyright_getComment()-»
+
+#ifndef E2E_P01_H
+#define E2E_P01_H
+
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+*/
+/*
+ **********************************************************************************************************************
+ * Defines/Macros
+ **********************************************************************************************************************
+*/
+
+/*
+ **********************************************************************************************************************
+ * Type definitions
+ **********************************************************************************************************************
+*/
+«IF (e2E.e2ERbARconfiguration.e2ERbARVer == "AR_41")
+        || ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32") && (e2E.e2ERbARconfiguration.e2ERbRev == "Revision_3"))-»
+typedef enum
+{
+     E2E_P01_DATAID_BOTH,
+     E2E_P01_DATAID_ALT,
+     E2E_P01_DATAID_LOW,
+     E2E_P01_DATAID_NIBBLE
+} E2E_P01DataIDMode;
+«ELSE-»
+typedef enum
+{
+    E2E_P01_DATAID_BOTH,
+    E2E_P01_DATAID_ALT,
+    E2E_P01_DATAID_LOW
+} E2E_P01DataIDMode;
+«ENDIF-»
+
+«REM» Definition in case of AR 3.2 Rev1 and 4.0 Rev 1 and 2 «ENDREM»
+«IF ( ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32")&&(e2E.e2ERbARconfiguration.e2ERbRev == "Revision_1"))
+      ||
+      ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_40")
+        && ((e2E.e2ERbARconfiguration.e2ERbRev == "Revision_1")||(e2E.e2ERbARconfiguration.e2ERbRev == "Revision_2")))
+     )-»
+typedef enum
+{
+    E2E_P01STATUS_NONEWDATA     = 0x1,
+    E2E_P01STATUS_WRONGCRC      = 0x2,
+    E2E_P01STATUS_INITIAL       = 0x4,
+    E2E_P01STATUS_REPEATED      = 0x8,
+    E2E_P01STATUS_OK            = 0x10,
+    E2E_P01STATUS_OKSOMELOST    = 0x20,
+    E2E_P01STATUS_WRONGSEQUENCE = 0x40
+}  E2E_P01ReceiverStatusType;
+«REM» Definition in case of AR3.2 Rev 1 and 2, AR 4.0 Rev 3 and AR 4.1 Rev x, public interface change «ENDREM»
+«ELSE-»
+typedef enum
+{
+    E2E_P01STATUS_OK            = 0x0,
+    E2E_P01STATUS_NONEWDATA     = 0x1,
+    E2E_P01STATUS_WRONGCRC      = 0x2,
+    «IF (e2E.e2ERbARconfiguration.e2ERbARVer == "AR_41")
+         || ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32")
+               && ((e2E.e2ERbARconfiguration.e2ERbRev == "Revision_2")||(e2E.e2ERbARconfiguration.e2ERbRev == "Revision_3")))-»
+    E2E_P01STATUS_SYNC          = 0x3,
+    «ENDIF-»
+    E2E_P01STATUS_INITIAL       = 0x4,
+    E2E_P01STATUS_REPEATED      = 0x8,
+    E2E_P01STATUS_OKSOMELOST    = 0x20,
+    E2E_P01STATUS_WRONGSEQUENCE = 0x40
+} E2E_P01ReceiverStatusType;
+«ENDIF-»
+
+typedef struct
+{
+    uint16            DataLength;             /* length of data in bits */
+    uint16            DataID;                 /* sender Identifier */
+    E2E_P01DataIDMode DataIDMode;             /* two byte, low byte, alternating */
+    uint8             MaxDeltaCounterInit;    /* maximum allowed gap, init value */
+    uint16            CRCOffset;              /* bit offset in MSB order */
+    uint16            CounterOffset;          /* bit Offset in MSB order */
+    «IF ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32") && (e2E.e2ERbARconfiguration.e2ERbRev == "Revision_2"))-»
+    uint8             MaxNoNewOrRepeatedData; /* maximum of missing or repeated data */
+    uint8             SyncCounterInit;        /* number of data required for syncronization */
+    «ENDIF-»
+    «IF (e2E.e2ERbARconfiguration.e2ERbARVer == "AR_41")
+        || ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32") && (e2E.e2ERbARconfiguration.e2ERbRev == "Revision_3"))-»
+    uint16            DataIDNibbleOffset;     /* bit Offset in MSB order for Profile 1C */
+    uint8             MaxNoNewOrRepeatedData; /* maximum of missing or repeated data */
+    uint8             SyncCounterInit;        /* number of data required for syncronization */
+    «ENDIF-»
+} E2E_P01ConfigType;
+
+
+typedef struct
+{
+	uint8             Counter;
+} E2E_P01SenderStateType;
+
+
+typedef struct
+{
+	uint8                     LastValidCounter;
+	uint8                     MaxDeltaCounter;
+	boolean                   WaitForFirstData;
+	boolean                   NewDataAvailable;
+	uint8                     LostData;
+	E2E_P01ReceiverStatusType Status;
+	«IF (e2E.e2ERbARconfiguration.e2ERbARVer == "AR_41")
+    || ((e2E.e2ERbARconfiguration.e2ERbARVer == "AR_32")
+          && ((e2E.e2ERbARconfiguration.e2ERbRev == "Revision_2")||(e2E.e2ERbARconfiguration.e2ERbRev == "Revision_3")))-»
+    uint8                     SyncCounter;
+    uint8                     NoNewOrRepeatedDataCounter;
+    «ENDIF-»
+} E2E_P01ReceiverStateType;
+
+
+/*
+ **********************************************************************************************************************
+ * Variables
+ **********************************************************************************************************************
+*/
+
+/*
+ **********************************************************************************************************************
+ * External declarations
+ **********************************************************************************************************************
+*/
+
+/*
+ **********************************************************************************************************************
+ * Prototypes
+ **********************************************************************************************************************
+*/
+#define E2E_START_SEC_CODE
+#include "E2E_MemMap.h"
+
+extern Std_ReturnType E2E_P01Protect(const E2E_P01ConfigType * const Config_tp, E2E_P01SenderStateType * State_tp,
+                                     uint8 * Data_pu8);
+extern Std_ReturnType E2E_P01Check(const E2E_P01ConfigType * const Config_tp, E2E_P01ReceiverStateType * State_tp,
+                                   uint8 * Data_pu8);
+
+#define E2E_STOP_SEC_CODE
+#include "E2E_MemMap.h"
+
+/* E2E_P01_H */
+#endif
+«ENDFILE-»
+
+«ENDIF»
+«ENDDEFINE»
+
+«REM»
+/*<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     27.05.2015 ASS2FR
+ *    expand ConfigType and ReceiverStateType for AR 3.2 Revision 2
+ * 
+ * AR40.6.1.0; 1     26.02.2015 ASS2FR
+ *   update after review of expected test result, review protocol is 
+ *   Review15_0340_E2E_TST_AR40_6_1_0_0
+ * 
+ * AR40.6.1.0; 0     03.02.2015 ASS2FR
+ *   CSCRM00732411 : Support E2E Profile 1c, Provision of Concept and Prototype 
+ *   for
+ *   AR compatible configuration mechnism
+ * 
+ * AR40.6.0.0; 2     13.11.2014 ASS2FR
+ *   update profile 1 to AR-Spec 4.1
+ * 
+ * AR40.6.0.0; 1     08.10.2014 SW84FE
+ *   Profile 1c added 
+ *   Rev Configuration-Mechanism for Crc module Revision selection added
+ * 
+ * AR40.6.0.0; 0     07.10.2014 BRH4ABT
+ *   Initial version
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>*/
+
+/*<BASDKey>
+ **********************************************************************************************************************
+ * End of header file: $Name______:E2E_P01_h$
+ **********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

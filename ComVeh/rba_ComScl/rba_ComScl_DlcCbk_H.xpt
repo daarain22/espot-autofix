@@ -1,0 +1,193 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_DlcCbk_H$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION Util::rba_Nds_DgsUtil»
+«EXTENSION Util::Ecu::rba_Nds_FrameEcuUtil»
+«EXTENSION Util::rba_Nds_Util»
+«EXTENSION Util::rba_ComScl_Util»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»DEFINE BLOCK START«ENDREM»
+
+
+«REM»
+    FUNCTION     : PrintPduDlcCbkHdr
+    DESCRIPTION  : Based on RXPDUSRCGEN generates rba_ComScl_DlcCbk.h
+«ENDREM»
+«DEFINE PrintPduDlcCbkHdr FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased()»
+        «REM» if RXPDUSRCGEN = NODE_BASED  «ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS Nodename»
+            «REM»get all the Nodename s frm CanFrameTriggering -> Trasmitter and generate source files
+            for each Nodename s
+            «ENDREM-»
+            «EXPAND PrintPduDlcCbkHdrfile(Nodename) FOR this»
+        «ENDFOREACH»
+
+    «ELSE»
+        «REM» if RXPDUSRCGEN != NODE_BASED   «ENDREM»
+        «REM» Non NODEBASED functionality not yet provided «ENDREM-»
+        «REM» Enable below function to enable PDU BASED functionality «ENDREM-»
+        «EXPAND PrintPduDlcCbkHdrfile("") FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintPduDlcCbkHdrfile
+    DESCRIPTION  : prints the DlcCbk header file with function defines and macro defines
+    PARAMETERS   : NodeName
+«ENDREM»
+«DEFINE PrintPduDlcCbkHdrfile(String Nodename) FOR rba_Nds»
+    «REM» Print file header «ENDREM»
+    «rba_ComScl_getHeader("2014")»
+    «rba_ComScl_getHdrIncludeProt(Nodename, "COMSCL_APPL_DLCCBK_H")»
+    /* PRIVATE_INTERFACES:      */
+    /* PRIVATE_INTERFACES_END:  */
+
+    /* PUBLIC_INTERFACES:       */
+    #include "rba_Nds_CommonSettings.h"
+
+     «IF rba_Nds_isRxSrcGenTypeNodeBased()»
+    «FOREACH rba_Nds_getCanReceiveFramesTransmitter(Nodename).
+             sortBy(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name) AS frm-»
+        void DlcError_«frm.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name-»
+                   (PduIdType CanRxPduId, uint8 CanDlc);
+    «ENDFOREACH-»
+
+    #define DLC_CBK_«Nodename-» \
+    «FOREACH rba_Nds_getCanReceiveFramesTransmitter(Nodename)
+             .sortBy(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name) AS frm-»
+        DLC_CBK_CALL(«frm.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name-»)\
+    «ENDFOREACH»
+
+    #endif
+    «ELSE»
+     «FOREACH rba_Nds_getCanReceiveFrames(this).
+             sortBy(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name) AS frm-»
+        void DlcError_«frm.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name-»
+                   (PduIdType CanRxPduId, uint8 CanDlc);
+    «ENDFOREACH»
+
+    #define DLC_CBK_«Nodename-» \
+    «FOREACH rba_Nds_getCanReceiveFrames(this)
+             .sortBy(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name) AS frm-»
+        DLC_CBK_CALL(«frm.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name-»)\
+    «ENDFOREACH»
+    «REM» Print file footer «ENDREM»
+    #endif
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : NodeBasedGenerationSrc
+    DESCRIPTION  : override Function called from rba_Nds_dgs_aspects.xpt to generate DlcCbk.h file
+    PARAMETERS   : NodeName
+«ENDREM»
+«DEFINE NodeBasedGenerationSrc(String Nodename) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «LET (transmitter == null) ? ( "" ) :( "_" + transmitter ) AS nodeBased»
+    «rba_ComScl_getHeader()»
+    «rba_ComScl_getHdrIncludeProt(Nodename, "COMSCL_APPL_DLCCBK_H")»
+    /* MANDATORY_INTERFACES:      */
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "«rba_Nds_getFCPrefix()»«nodeBased»_DlcCbk.h"
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+    «FOREACH this.rba_Nds_getCanReceiveFramesTransmitter(Nodename)
+             .sortBy(e|e.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name) AS frm-»
+    void DlcError_«frm.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name-»
+    (PduIdType CanRxPduId, uint8 CanDlc)
+    {
+        PARAM_UNUSED(CanRxPduId) /*to avoid compiler warning*/
+        «LET frm.rba_Nds_CanReceivePduLinkage AS pduLink»
+        «LET pduLink.rba_Nds_ReceivePduRef AS recPdu»
+        «REM» Below caode has been commented as supporting function are absent«ENDREM»
+    «REM»
+        «IF recPdu.rba_Nds_ReceivePduMonitoring != null»
+        «EXPAND ComScl::rba_ComScl_DlcCbk_C::PrintDLCSetDLCalls(recPdu) FOR this»
+        «ENDIF»
+
+        «EXPAND rba_Nds_ComScl::rba_Nds_ComScl_DlcCbk_C::
+            ComScl_SetRxPduDLCErrorNodebased(recPdu.rba_Nds_PduRef,Nodename) FOR this-»
+        «EXPAND rba_Nds_ComScl::rba_Nds_ComScl_DlcCbk_C::
+            ComScl_SetRxPduDLCErrorNoTONodebased(recPdu.rba_Nds_PduRef,Nodename) FOR this-»
+    «ENDREM»
+        «ENDLET»
+        «ENDLET»
+    }
+    «ENDFOREACH»
+    #endif
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+
+
+«REM»DEFINE BLOCK END«ENDREM»
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*   CSCRM00711123	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 1     03.06.2014 BSH4KOR
+*   CSCRM00677464 	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 0     30.04.2014 BSH4KOR
+*   CSCRM00661364	Transfer the components rba_NDS and rba_ComScl from the GIT
+*   intoo BASD cm.
+*   CSCRM00662149	[ComStd]Integration tasks for April baseline
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

@@ -1,0 +1,463 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\WdgM$
+ * $Class_____:EXT$
+ * $Name______:WdgM_Genutils$
+ * $Variant___:AR40.6.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::WdgMModule;
+import bsw::EcuCModule;
+import bsw::McuModule;
+
+
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension templates::ConvertUtil;
+
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_GetSwitchVal
+Description: This Method returns STD_ON or STD_OFF based on the state input.
+***********************************************************************************************/
+String WdgM_Prv_GetSwitchVal(Boolean state) :
+if state
+then "STD_ON"
+else "STD_OFF"
+;
+
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_GetNextIndex
+Description: This Method returns addition of two numbers.
+***********************************************************************************************/
+int WdgM_Prv_GetNextIndex(int index , int size) :
+index + size
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_GetProduct
+Description: This Method returns multiplication of two numbers.
+***********************************************************************************************/
+int WdgM_Prv_GetProduct(Real input1 , int input2) :
+(input1*input2).toInteger()
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_GetTicks
+Description: This Method returns ticks corresponding to input seconds.
+***********************************************************************************************/
+int WdgM_Prv_GetTicks(Real inputSecs , Real SecPerTic) :
+(inputSecs/SecPerTic).toInteger()
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_dataPrintComma_u8
+Description: This method will return a comma if the current item is not the last in the list.
+			 This is useful for printing arrays where the elements are seperated by comma
+			 except the last element.
+***********************************************************************************************/
+String WdgM_Prv_dataPrintComma_u8( List list, Object item) :
+	list.indexOf(item) < (list.size - 1) ? ',' : ''
+;
+
+/***********************************************************************************************
+Function Name: WdgMInt_new
+Description: This Method returns new object.
+***********************************************************************************************/
+Object WdgMInt_new():
+	let o = new Object:
+	setProperty(o, "value", 0)->
+	o
+;
+
+/***********************************************************************************************
+Function Name: WdgMInt_add
+Description: This Method adds integer to property "value".
+***********************************************************************************************/
+Void WdgMInt_add(Object o, Integer value):
+	setProperty(o, "value", ((Integer)getProperty(o,"value")) + value)
+;
+
+
+/***********************************************************************************************
+Function Name: WdgMInt_getValue
+Description: This Method returns property of "value".
+***********************************************************************************************/
+Integer WdgMInt_getValue(Object o):
+	((Integer)getProperty(o, "value"))
+;
+
+
+/***********************************************************************************************
+Function Name: WdgMInt_setValue
+Description: This Method sets property of "value".
+***********************************************************************************************/
+Void WdgMInt_setValue(Object o, Integer value):
+	setProperty(o, "value", value)
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_IdGenerate
+Description: This Method calls all the Id Generators.
+***********************************************************************************************/
+Void WdgM_Prv_IdGenerate(Autosar this):
+	(ecu.wdgM != null ? WdgM_Prv_SEIdGenerate() : null)->
+	(ecu.wdgM != null ? WdgM_Prv_CPIdGenerate() : null)->
+	(ecu.wdgM != null ? WdgM_Prv_ModeIdGenerate() : null)->
+	(ecu.wdgM != null ? WdgM_Prv_WdgNameGenerate() : null)->
+	null
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_SEIdGenerate
+Description: This method will generate the unique Id for all the WdgM SEIDs.
+***********************************************************************************************/
+Void WdgM_Prv_SEIdGenerate(Autosar this):
+	let i = WdgMInt_new():
+	let list = ecu.wdgM.wdgMGeneral.wdgMSupervisedEntity.sortBy(e|e.shortName):
+	WdgMInt_setValue(i,0)->
+	list.forAll(e|e.setWdgMSupervisedEntityId(WdgMInt_getValue(i))->
+		                       WdgMInt_add(i,1)->
+		                       true
+		                    )
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_CPIdGenerate
+Description: This method will generate the unique Id for all the WdgM CPIDs.
+***********************************************************************************************/
+Void WdgM_Prv_CPIdGenerate(Autosar this):
+	let i = WdgMInt_new():
+	let list = ecu.wdgM.wdgMGeneral.wdgMSupervisedEntity.sortBy(e|e.shortName):
+	WdgMInt_setValue(i,0)->
+	list.wdgMCheckpoint.forAll(e|e.setWdgMCheckpointId(WdgMInt_getValue(i))->
+		                       WdgMInt_add(i,1)->
+		                       if WdgMInt_getValue(i) >= e.parent.wdgMCheckpoint.size then
+		                       {
+		                         WdgMInt_setValue(i,0)
+		                       }->
+		                       true
+		                    )
+;
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_ModeIdGenerate
+Description: This method will generate the unique Id for all the WdgM ModeIDs.
+***********************************************************************************************/
+Void WdgM_Prv_ModeIdGenerate(Autosar this):
+	let i = WdgMInt_new():
+	let list = ecu.wdgM.eContents.typeSelect(WdgMConfigSet).sortBy(e|e.shortName):
+	WdgMInt_setValue(i,0)->
+	list.wdgMMode.forAll(e|e.setWdgMModeId(WdgMInt_getValue(i))->
+		                       WdgMInt_add(i,1)->
+		                       if WdgMInt_getValue(i) >= e.parent.wdgMMode.size then
+		                       {
+		                         WdgMInt_setValue(i,0)
+		                       }->
+		                       true
+		                    )
+;
+
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_WdgNameGenerate
+Description: This method will generate the unique Id for all the WdgM Watchdogs.
+***********************************************************************************************/
+Void WdgM_Prv_WdgNameGenerate(Autosar this):
+	let i = WdgMInt_new():
+	let list = ecu.wdgM.wdgMGeneral.wdgMWatchdog.reject(e|e.wdgMWatchdogDeviceRef == null):
+	WdgMInt_setValue(i,0)->
+	list.forAll(e|e.setWdgMWatchdogName("WdgIfConf_WdgIfDevice_" + e.wdgMWatchdogDeviceRef.shortName).toString()->
+	                           WdgMInt_add(i,1)->
+		                       true
+		                    )
+;
+
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_WdgMConfigSetVaraintCheck
+Description: This function is to check the naming pattern followed for postbuild varaint.
+ *********************************************************************************************/
+List WdgM_Prv_WdgMConfigSetVaraintCheck(WdgM WdgMTemp):
+let retlist = {}:
+let postbuild = WdgMTemp.eContents.typeSelect(WdgMConfigSet).collect(e|e.shortName):
+    //return.info()->
+    postbuild.select(e|
+    /* Condition 1: check whether config name starts with the short name of  the configuration set container */
+    if(e.startsWith("WdgMConfigSet")) then {
+           /*Condition 2: Split the configset & check whether the second part of the configuration container is not null */
+           if(e.split("WdgMConfigSet").remove("")!= null) then {
+                     /*Condition 3: validate whether secon part contains only word character. [a-zA-Z_] */
+                    if(e.matches("(\\w)+")) then { retlist.add(0) } // End IF (True - Condition 3)--> Add {0} to the retlist
+                    else { retlist.add(e) } // End IF (False- Condition 3)--> Add {configset.shortname} to the retlist
+                    }// End IF (True- Condition 2)--> check for a word in the pbvariant. (Word should be any valid C-literal)
+           else { retlist.add(0) } // End IF (False- Condition 2)--> Postbuild variant is empty. Add {0} to the retlist
+           } // End IF (True- Condition 1)
+    else { retlist.add(e) } // End IF (False- Condition 1)does not start with correct name. Add {configset.shortname} to the retlist
+    )-> // end of select
+    /*From the retlist reject '0'(correct name has been configured) */
+    if(retlist.reject(e|e==0).size != 0) then { retlist.reject(e|e==0) } //retlist.size !=0 , incorrect names exist
+    else { retlist.reject(e|e==0).add("valid") } //retlist.size ==0 , correct names exist
+;
+
+
+/***********************************************************************************************
+Function Name: WdgM_Prv_GetConfigSetCName
+Description:   Calculates the post build config data set C name from the corresponding ECUC Values name
+               in dependency of the adjusted postbuild handling approach.
+               Old approach: returns the name of the post build data set without modification
+               New approach: returns the new name pattern
+                   WdgM_Config                 (only one postbuild data set exists)
+                   WdgM_Config_<variantSuffix> (multiple postbuild data sets exists)
+ParameterIn:
+mccInst:      MultipleConfigContainerInstance. The container passed here must be isMultipleConfigContainer() == true
+auto:         Autosar model to evaluate EcuC Values.
+
+Hints/Restrictions:
+              - No empty parameters are allowed to be passed.
+***********************************************************************************************/
+String WdgM_Prv_GetConfigSetCName(WdgMConfigSet mccInst, Autosar auto):
+let configSetValueShortName = mccInst.shortName:
+let configSetParamDefShortName = mccInst.fullQualifiedName.split("/").last():
+     //mccInst.fullQualifiedName.info()->
+    /* New approach of doing PostBuild selectable */
+   /*  Naming convention is WdgM_Config_PredefinedVariant.shortname
+    Based on Bosch Concept Lilly Fee is expanding all MCC container to "configSetParamDefShortName_PredefinedVariant.shortName"
+    Therefore replace "configSetParamDefShortName"  with "WdgM_Config"  */
+   if (auto.ecuC.ecucPostBuildVariants.postBuildVariantRef.size > 1) then
+       configSetValueShortName.replaceFirst(configSetParamDefShortName, "WdgM_Config")
+    /* Only one PostBuild selectable data set exists
+    Naming convention is WdgM_Config  */
+    else
+    "WdgM_Config"
+
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_IsModuleExistent
+Description: This function is to check the existence of a module.
+ParameterIn:
+moduleName:   Name of the module whose existence is to be checked
+auto:         Autosar model to evaluate EcuC Values.
+ *********************************************************************************************/
+Boolean WdgM_Prv_IsModuleExistent(Autosar this, String moduleName):
+this.getAllModules().select(e|e.name == moduleName).name.size > 0
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ValidateDeadlineSupervisionTimer
+Description: This function will do validation with respect to new tag wdgMRbDeadlineTimerSelection.
+ *********************************************************************************************/
+Boolean WdgM_Prv_ValidateDeadlineSupervisionTimer(Autosar this):
+
+((this.wdgM.eContents.typeSelect(WdgMConfigSet).wdgMMode.wdgMDeadlineSupervision.size != 0)? WdgM_Prv_SupervisionTimerCheck1(this) : true )
+;
+
+Boolean WdgM_Prv_SupervisionTimerCheck1(Autosar this):
+
+    let WdgM_Prv_SupervisionTimerSelection = this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection:
+    switch(WdgM_Prv_SupervisionTimerSelection)
+    {
+        case 'MCU_RB_TIMER':
+            (((WdgM_Prv_WdgMOsCounterCheck(this) == false) && (WdgM_Prv_IsMcuModuleExist(this) == false)) ?
+                         WdgM_Prv_ErrorMsgWdgMOsCnt_Mcu() : WdgM_Prv_SupervisionTimerCheck2(this))
+        case 'AUTOSAR_OS_TIMER':
+             true
+        case null:
+             true
+        default:
+	/* throw error message if invalid value is configured*/
+        WdgM_Prv_ErrorMsgSupervisionTimer()
+    }
+;
+
+Boolean WdgM_Prv_CheckTimerSelection(Autosar this):
+((this.wdgM.eContents.typeSelect(WdgMConfigSet).wdgMMode.wdgMDeadlineSupervision.size != 0)?
+((this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == "AUTOSAR_OS_TIMER") || (this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == null) ?
+true : false  ) : false )
+;
+
+/* Mcu module existance check is done only if WdgMOsCounter is not configured*/
+/* Throw error if WdgMOsCounter is configured when RBA_MCU is configured for Deadline supervision timer selection */
+Boolean WdgM_Prv_SupervisionTimerCheck2(Autosar this):
+    (WdgM_Prv_WdgMOsCounterCheck(this) ? WdgM_Prv_IsMcuModuleExist(this) : WdgM_Prv_ErrorWdgSOsCounterMsg1())
+;
+
+/*If WdgMOsCounter is not configured in all supervised entity then return as true or elase as false */
+Boolean WdgM_Prv_WdgMOsCounterCheck(Autosar this):
+let WdgMOsCounterCfgList = this.wdgM.wdgMGeneral.wdgMSupervisedEntity.collect(e|(e.wdgMOSCounter != null)):
+(WdgMOsCounterCfgList.exists(e|e == true) ? false: true)
+;
+
+/* Return true if Mcu module is exist */
+Boolean WdgM_Prv_IsMcuModuleExist(Autosar this):
+   (WdgM_Prv_IsModuleExistent(this,"Mcu")? WdgM_Prv_McuTimerInfoCheck(this) : WdgM_Prv_ErrorMsgMcuCheck())
+;
+
+/* checking whether F_MCU_SYSTIMER is configured in all postbuild config and frequency value is same in all post build config */
+Boolean WdgM_Prv_McuTimerInfoCheck(Autosar this):
+let RetList = this.mcu.eContents.typeSelect(McuModuleConfiguration).collect(e| WdgM_Prv_McuTimerRefPointCheck(e)):
+/* In the collected list check that whether false value exits or not
+   If value false exist in the list then do not call function 'WdgM_Prv_McuTimerFreqChecking'.
+   List will have flase value when F_MCU_SYSTIMER is not exist in one instance of postbuild config or more than one configuration of
+   F_MCU_SYSTIMER in postbuild config
+ */
+RetList.exists(e|e == false) ? false : WdgM_Prv_McuTimerFreqChecking(this)
+;
+
+/* This will check the no of configurations of F_MCU_SYSTIMER in post build configuration */
+Boolean WdgM_Prv_McuTimerRefPointCheck(McuModuleConfiguration Mcu_ConfigSet):
+let SizeOf_F_Mcu_SysTimer = Mcu_ConfigSet.mcuClockSettingConfig.mcuClockReferencePoint.select(e|e.shortName=="F_MCU_SYSTIMER").size:
+
+   /*if value of  SizeOf_F_Mcu_SysTimer is 0 or if it is > 1 then throw the error message and return as false
+      if value of SizeOf_F_Mcu_SysTimer is 1 then return as true
+    */
+
+   if(SizeOf_F_Mcu_SysTimer == 0) then
+        WdgM_Prv_ErrorMsgMcuTimerInfo_1(Mcu_ConfigSet.shortName)
+   else if (SizeOf_F_Mcu_SysTimer > 1) then
+        WdgM_Prv_ErrorMsgMcuTimerInfo_2(Mcu_ConfigSet.shortName)
+   else
+      true
+
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_McuTimerFreqChecking
+Description: This function will throw the error message when value of F_MCU_SYSTIMER timer is not configured with same value in all postbuild configuration
+ *********************************************************************************************/
+
+Boolean WdgM_Prv_McuTimerFreqChecking(Autosar this):
+let McuPostbuildCfg =  this.mcu.eContents.typeSelect(McuModuleConfiguration).collect(e|e.mcuClockSettingConfig.mcuClockReferencePoint.select(e|e.shortName == "F_MCU_SYSTIMER").mcuClockReferencePointFrequency):
+let NoOfSysTimer = McuPostbuildCfg.toSet():
+(NoOfSysTimer.size == 1 ? true : WdgM_Prv_ErrorMsgMcuTimerFreqInfo())
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorWdgSOsCounterMsg1
+Description: This function will throw the error message when WdgMOsCounter is configured when Rba Mcu timer is selected for
+Dealine supervision.
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorWdgSOsCounterMsg1():
+    throwError("Error: !!! 'WdgM Os Counter reference'(WdgMOsCounter) should not be configured in any of the 'Supervised Entity' since Deadline Supervision uses MCU timer interface interface [Option 'Mcu_Rb' selected for parameter 'Deadline Supervision timer interface selection'(WdgMRbDeadlineTimerSelection)] !!!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgMcuTimerCheck
+Description: This function will throw the error message when Mcu module is not available
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgMcuCheck():
+    throwError("Error: !!! MCU module is not available / not configured !!!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgMcuTimerInfo_1
+Description: This function will throw the error message when F_MCU_SYSTIMER is not configured in one of the postbuild configuration
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgMcuTimerInfo_1(String Mcu_PostBuild_Shorname):
+    throwError("Error: !!! 'F_MCU_SYSTIMER' should be configured as 'ClockReferencePoint' in Postbuild Configuration data set '"+Mcu_PostBuild_Shorname+"' of Mcu!!!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgMcuTimerInfo_2
+Description: This function will throw the error message when F_MCU_SYSTIMER is configured more than one in one of the postbuild configuration
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgMcuTimerInfo_2(String Mcu_PostBuild_Shorname):
+    throwError("Error: !!! Do not configure 'F_MCU_SYSTIMER' more than once as 'ClockReferencePoint' in Postbuild Configuration data set '"+Mcu_PostBuild_Shorname+"' of Mcu!!!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgSupervisionTimer
+Description: This function will throw the error message when invalid value is configured for tag wdgMSupervisionTimerSelection
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgSupervisionTimer():
+    throwError("Error: !!! Invalid value configured for tag Deadline Supervision timer interface selection !!!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgWdgMOsCnt_Mcu
+Description: This function will throw the error message when WdgMOsCounter is configured, Mcu module is not available  and Mcu timer is
+selected for Deadline supervision
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgWdgMOsCnt_Mcu():
+    throwError("Error: !!! 'WdgM Os Counter reference'(WdgMOsCounter) should not be configured in any of the 'Supervised Entity' since Deadline Supervision uses MCU timer interface [Option 'Mcu_Rb' selected for parameter 'Deadline Supervision timer interface selection'(WdgMRbDeadlineTimerSelection)] !!!
+                Also, MCU module is not available/ not configured !!")->
+    false
+;
+
+/**********************************************************************************************
+Function Name: WdgM_Prv_ErrorMsgMcuTimerFreqInfo
+Description: This function will throw the error message when Clock frequency of 'F_MCU_SYSTIMER' of Mcu is not same in all postbuild configuration
+ *********************************************************************************************/
+Boolean WdgM_Prv_ErrorMsgMcuTimerFreqInfo():
+    throwError("Error: !!! Clock frequency of 'F_MCU_SYSTIMER' is not same in all Postbuild Configuration data set of Mcu !!!
+               This case is not supported by Watchdog Manager")->
+    false
+;
+
+
+
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.1.0; 0     30.04.2015 ABI5KOR
+ *   CSCRM00631752: Updated to reduce locking period
+ * 
+ * AR40.6.0.0; 0     12.01.2015 JGU4KOR
+ *   CSCRM00726486: Support for Post Build Variation Criterion feature
+ * 
+ * AR40.5.1.0; 0     20.10.2014 JGU4KOR
+ *    CSCRM00668136: Activation of INPUT_VALIDATION1
+ * 
+ * AR40.2.0.0; 4     14.01.2013 SKH8KOR
+ *   Update for RTE disable
+ * 
+ * AR40.2.0.0; 3     31.12.2012 SKH8KOR
+ *   Update due to client server model , multicore suppoert update
+ * 
+ * AR40.2.0.0; 2     28.11.2012 SKH8KOR
+ *   Update for Multicore, RTE support update.
+ * 
+ * AR40.2.0.0; 1     03.10.2012 SKH8KOR
+ *   RTE Update
+ * 
+ * AR40.2.0.0; 0     24.09.2012 SKH8KOR
+ *   Varaint for Jan 2013 Release
+ * 
+ * AR40.1.0.0; 0     01.07.2012 PKU1KOR
+ *   PAC: WdgS checkin for July 2012 Release
+ * 
+ * AR40.0.2.0; 4     28.06.2012 PKU1KOR
+ *   
+ *   BASD Transfer June 2012
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

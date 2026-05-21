@@ -1,0 +1,454 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspObd_Obd$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::DcmModule;
+import bsw::DemModule;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValUtils;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValGen_Utils;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Model_Constants;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_GenUtils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+/* DcmDspOBD_Val_01*/
+context DcmConfigSet ERROR noGeneralInDcmModule(): dcmGeneral!=null;
+
+context DcmDslProtocolRow ERROR "Please configure DcmDslConnection for "+this.shortName: !this.dcmDslConnection.isEmpty;
+
+context DcmDslProtocolRow ERROR "Please configure dcmDslProtocolID for " +this.shortName: this.dcmDslProtocolID!=null;
+
+/*context DcmDslProtocol ERROR "OBD Protocol is not configured to use OBD services":
+(this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).size>0);*/
+
+context DcmDslProtocolRow if !(this.dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR "Please configure DcmDsdServiceTable for "+this.shortName :
+this.dcmDslProtocolSIDTable!=null;
+
+/********************************************************************/
+/*                                                                  */
+/*  VALIDATIONS FOR OBE MODE 1 and OBD MODE 2                       */
+/*                                                                  */
+/********************************************************************/
+
+
+/* Validation for OBD Mode1 */
+/* DcmDspOBD_Val_02*/
+/* Validation to check if OBD Service Mode$01 is configured if any other OBD Service is configured in the service table */
+context DcmDslProtocolRow if (this.dcmDslProtocolID.contains("OBD") && (this.dcmDslProtocolSIDTable.dcmDsdService.select
+                                            (e|(e.dcmDsdSidTabServiceId >= 2 &&
+                                            e.dcmDsdSidTabServiceId <= 10))).size >0)
+                                            ERROR Mode01IsNotConfigured():
+                                            ((this.dcmDslProtocolSIDTable.dcmDsdService.select
+                                            (e|e.dcmDsdSidTabServiceId == 1)).size > 0);
+
+/* DcmDspOBD_Val_04*/
+/* Validation to check if Tx Buffer is sufficient if PID is configured for Mode $01 */
+context DcmDsp  if((!this.dcmDspPid.isEmpty)&&
+!((((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).isEmpty))&&this.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0 && e.dcmDspPidUsed==true).size>0)
+ WARNING     SizeofBufferIsLessMode1()  :  isTxBufferSufficientMode1(this)
+;
+
+/* Validation to check if Tx Buffer is sufficient if PID is configured for Mode $01 and $02 */
+context DcmDsp  if((!this.dcmDspPid.isEmpty)&&
+!((((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).isEmpty))&&this.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0 && e.dcmDspPidUsed==true).size>0)
+ WARNING     SizeofBufferIsLessMode1Mode2() :  isTxBufferSufficientMode1Mode2(this)
+;
+/* Validation to check if Tx Buffer is sufficient if PID is configured only for Mode $02*/
+context DcmDsp  if((!this.dcmDspPid.isEmpty)&&
+!((((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).isEmpty))&& this.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")==0 && e.dcmDspPidUsed==true).size>0)
+ WARNING     SizeofBufferIsLessMode2()  :  isTxBufferSufficientMode2(this)
+;
+
+/* DcmDspOBD_Val_05*/
+/* Validation to check if PID is configured if Mode $01 service is configured in service table */
+context DcmDsd  if(this.dcmDsdServiceTable.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 1) && (GetServiceHandler(e).contains("Dcm_DcmObdMode01"))).size>0) ERROR isMode1serviceAndPidConfigured()  :  (((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size>0)?true:false
+;
+/* Validation to check if PID $02 is configured if Mode $02 service is configured in service table */
+context DcmDsd  if(this.dcmDsdServiceTable.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 2) && (GetServiceHandler(e).contains("Dcm_DcmObdMode02"))).size>0) ERROR isMode2serviceAndPidConfigured()  :  (((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true && e.dcmDspPidIdentifier == 2).size==1) ?true:false
+;
+
+/* DcmDspOBD_Val_06*/
+/* Validation to check if PidSize is configured as 0 */
+context DcmDspPid if(this.dcmDspPidUsed==true) ERROR    isPidSizeZero(this) : if(this.dcmDspPidSize == 0)then false else true
+;
+
+/* Validation to check if no data elements are configured for a PID */
+context DcmDspPid if(this.dcmDspPidUsed==true) ERROR    "Atleast one DcmDspPidData should be configured for the PID": this.dcmDspPidData.isEmpty?false:true
+;
+
+/* Validation to check if PidDataSize is configured as 0 */
+context DcmDspPid if(this.dcmDspPidUsed==true && !this.dcmDspPidData.isEmpty) ERROR isPidDataSizeZero(this) : this.dcmDspPidData.select(e|e.dcmDspPidDataSize==0).size>0?false:true
+;
+/* DcmDspOBD_Val_07*/
+/* Validation to check if supported PIDs are configured */
+context DcmDspPid   ERROR   isPidCorrect(this)  : if(this.dcmDspPidIdentifier == 0  ||
+                                                     this.dcmDspPidIdentifier == 32 ||
+                                                     this.dcmDspPidIdentifier == 64 ||
+                                                     this.dcmDspPidIdentifier == 96 ||
+                                                     this.dcmDspPidIdentifier == 128 ||
+                                                     this.dcmDspPidIdentifier == 160 ||
+                                                     this.dcmDspPidIdentifier == 192 ||
+                                                     this.dcmDspPidIdentifier == 224
+                                                     )then false else true
+;
+
+
+
+/* Validation to check if DcmDspPidService01 container is configured if DcmDspPidDataService is configured as DCM_SERVICE_01 or DCM_SERVICE_01_02 */
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && this.dcmDspPidUsed==true) ERROR "Please configure DcmDspPidData > DcmDspPidService01 container for all DcmDspPiddata of the PID 0x" +this.dcmDspPidIdentifier:
+this.dcmDspPidData.select(e|e.dcmDspPidService01!=null).size==this.dcmDspPidData.size? true:false
+;
+
+/* Validation to check if DcmDspPidService02 container is configured if DcmDspPidDataService is configured as DCM_SERVICE_02 or DCM_SERVICE_01_02 */
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true) ERROR "Please configure DcmDspPidData > DcmDspPidService02 container for all DcmDspPidData of the PID "+this.shortName:
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null).size==this.dcmDspPidData.size? true:false
+;
+
+/* DcmDspOBD_Val_09*/
+/* Validation to check if DcmDspPidDataReadFunc is not left unconfigured or configured as NULL_PTR is dcmDspPidDataUsePortRB is configured as USE_DATA_SYNCH_FNC */
+context DcmDspPidData   if(((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 &&((DcmDspPid)this.parent).dcmDspPidUsed==true)    ERROR    FunctionValNotConfigured(this) :
+(this.dcmDspPidService01!=null && (((this.dcmDspPidService01.dcmDspPidDataReadFnc==null)||
+                                                                                                   (this.dcmDspPidService01.dcmDspPidDataReadFnc.toString().compareTo("NULL_PTR")==0))&&
+                                                                                                   (this.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0)))?false:true
+;
+
+/* DcmDspOBD_Val_10*/
+/* Validation to check if Service $01 is configured if DcmDspPid is configured for MODE $01 */
+context DcmDsd WARNING isMode1serviceConfigured() : if((this.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 1).size ==0 &&
+                                                   ((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.size > 0 &&
+                                                   ((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size>0 ))then false else true
+;
+
+/* Validation to check if Service $02 is configured if DcmDspPid is configured for MODE $02 */
+context DcmDsd WARNING isMode2serviceConfigured() : if((this.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 2).size ==0 &&
+                                                   ((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.size > 0 &&
+                                                   ((DcmConfigSet)this.parent).dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size>0 ))then false else true
+;
+
+
+/* DcmDspOBD_Val_11*/
+/* Validation to check if DcmDspPidIdentifier is unique */
+context DcmDspPid ERROR DuplicatePid(this): isPIDConfiguredAlready(this)
+;
+
+
+/* DcmDspOBD_Val_03*/
+/* Validation to check if the PIDs for which data is provided by DEM has Dem API configured if the dcmDspPidDataUsePortRB is configured as USE_DATA_SYNCH_FNC */
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && this.dcmDspPidUsed==true) WARNING  DemAPIIsNotConfigured(this):
+                                                   if((this.dcmDspPidIdentifier ==1||
+                                                       this.dcmDspPidIdentifier ==2||
+                                                       this.dcmDspPidIdentifier ==28||
+                                                       this.dcmDspPidIdentifier ==33||
+                                                       this.dcmDspPidIdentifier ==48||
+                                                       this.dcmDspPidIdentifier ==49||
+                                                       this.dcmDspPidIdentifier ==65||
+                                                       this.dcmDspPidIdentifier ==77||
+                                                       this.dcmDspPidIdentifier ==78) &&
+                                                       this.dcmDspPidData.select(e|e.dcmDspPidService01!=null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0 && !e.dcmDspPidService01.dcmDspPidDataReadFnc.toString().contains("Dem_")).size>0
+                                                       )
+                                                       then false else true;
+
+/* Validation to check if the Data Size and Data Pos is in multiples of 8 if Mode 2 is supported */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true)
+ERROR "If the PID supports OBD Service $02 ,DcmDspPidDataPos and DcmDspPidDataSize(in bits) should be in multiples of 8." :(this.dcmDspPidDataPos.getReminder(8)==0 && this.dcmDspPidDataSize.getReminder(8)==0)?true:false
+;
+
+/* Validation to check if the size of PID is greater than or equal to the length of the data  configured at the last position- FOR MODE 1 AND MODE 2 */
+context DcmDspPid if (this.dcmDspPidUsed==true && !this.dcmDspPidData.isEmpty)ERROR"DcmDspPidSize should be greater or equal to the total size of the data configured":
+(this.dcmDspPidSize*8>=(this.dcmDspPidData.sortBy(e|e.dcmDspPidDataPos).last().dcmDspPidDataPos+this.dcmDspPidData.sortBy(e|e.dcmDspPidDataPos).last().dcmDspPidDataSize))
+;
+
+/* Validation to check if DcmDspPidSupportInfo configured is not referred in any DcmDspPidDataSupportInfoRef */
+context DcmDspPidSupportInfo if(((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true) ERROR "DcmDspPidSupportInfo is not referred in any DcmDspPidDataSupportInfoRef":
+((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null).select(e|e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef !=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.shortName.toString())==0).size>0?true:false
+;
+
+/* Validation to check if the DcmDspPidDataSupportInfo ShortName is unique */
+context DcmDspPidSupportInfo if(((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true)ERROR "DcmDspPidDataSupportInfo of 2 different PIDs cannot have the same ShortName":
+((DcmDsp)this.parent.parent).dcmDspPid.select(e|e.dcmDspPidIdentifier!=((DcmDspPid)this.parent).dcmDspPidIdentifier && e.dcmDspPidUsed==true && !e.dcmDspPidSupportInfo.isEmpty).dcmDspPidSupportInfo.select(e|e.shortName.toString().compareTo(this.shortName.toString())==0).size>0?false:true
+;
+
+/* Validation to check if DcmDspPidSupportInfo container is connfigured if atleast 1 DcmDspPidData has DcmDspPidDataSupportInfo container configured */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true)
+ERROR "DcmDspPidDataSupportInfo is configured for DcmDspPidData.Please configure atleast one DcmDspPidSupportInfo.":
+(this.dcmDspPidDataSupportInfo!=null && this.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null  && (((DcmDspPid)this.parent).dcmDspPidSupportInfo.isEmpty||((DcmDspPid)this.parent).dcmDspPidSupportInfo.size==0))? false : true
+;
+
+/* Validation to check if the support Info referred to in DcmDspPidDataSupportInfo is configured under DcmDspPidSupportInfo of the same PID */
+context DcmDspPidDataSupportInfo if(((DcmDspPid)this.parent.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent.parent).dcmDspPidUsed==true && this.dcmDspPidDataSupportInfoRef!=null)
+ERROR"DcmDspPidDataSupportInfoRef refers to DcmDspPidDataSupportInfo of another PID.": ((DcmDspPid)this.parent.parent).dcmDspPidSupportInfo.select(e|e.toString().compareTo(this.dcmDspPidDataSupportInfoRef.toString())==0).size>0? true:false
+;
+
+/* Validation to check if the size of PID is greater than or equal to the length of the support information configured at the last position which is referred by any DcmDspPiddata  */
+context DcmDspPid if (!this.dcmDspPidSupportInfo.isEmpty && this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && this.dcmDspPidUsed==true) ERROR" DcmDspPidSize should be greater than the support information length configured":
+(this.dcmDspPidSize*8>=(this.dcmDspPidSupportInfo.select(e|this.dcmDspPidData.select(e1|e1.dcmDspPidDataSupportInfo!=null && e1.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e1.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.toString().compareTo(e.toString())==0).size>0).sortBy(e|e.dcmDspPidSupportInfoPos).last().dcmDspPidSupportInfoPos*8+
+                        this.dcmDspPidSupportInfo.select(e|this.dcmDspPidData.select(e1|e1.dcmDspPidDataSupportInfo!=null && e1.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e1.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.toString().compareTo(e.toString())==0).size>0).sortBy(e|e.dcmDspPidSupportInfoPos).last().dcmDspPidSupportInfoLen*8))
+;
+
+/* Validation to check if the data position is unique for all DcmDspPidData of the PID - OBD MODE 1 and MODE 2*/
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidUsed==true) ERROR "DcmDspPidDataPos should be unique for all DcmDspPidData of a PID":
+((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataPos==this.dcmDspPidDataPos).size>1? false:true
+;
+
+/* Validation to check that the data configured for the PID do not overlap - OBD Mode 1 and Mode 2*/
+context DcmDspPidData  if(((DcmDspPid)this.parent).dcmDspPidUsed==true) ERROR "The size of the data from the position configured overlaps with the data of other configured data sources.The PID data might get overwritten" :
+((DcmDspPid)this.parent).dcmDspPidData.select(e|( ((this.dcmDspPidDataPos>e.dcmDspPidDataPos)&&(this.dcmDspPidDataPos>=(e.dcmDspPidDataPos+e.dcmDspPidDataSize)))||
+                                                  ((this.dcmDspPidDataPos<e.dcmDspPidDataPos)&&((this.dcmDspPidDataPos+this.dcmDspPidDataSize)<=e.dcmDspPidDataPos)))).size
+                                                     ==((DcmDspPid)this.parent).dcmDspPidData.size-1
+;
+
+
+/* Validation to check if the DcmDspPidSupportInfoPos of support information  referred in  DcmDspPidDataSupportInfo is unique */
+context DcmDspPidSupportInfo if (((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 &&((DcmDspPid)this.parent).dcmDspPidUsed==true && ((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.shortName.toString())==0).size>0)
+ERROR "DcmDspPidSupportInfoPos should be unique if corresponding DcmDspPidSupportInfo container is referenced in DcmDspPidDataSupportInfo container":
+((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.shortName.toString())!=0).select(e|e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoPos==this.dcmDspPidSupportInfoPos).size==0
+;
+
+/* Validation to check that the support information bytes referred in DcmDspPidDataSupportInfo do not overlap */
+context DcmDspPidSupportInfo if (((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 &&((DcmDspPid)this.parent).dcmDspPidUsed==true && ((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.shortName.toString())==0).size>0)
+ERROR "The support information bytes from position configured overlaps with the other support information.The support information might get overwritten":
+((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.shortName.toString())!=0).
+ select(e|((((e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoPos>this.dcmDspPidSupportInfoPos)&&(e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoPos>=this.dcmDspPidSupportInfoPos+this.dcmDspPidSupportInfoLen)))||
+           ((e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoPos<this.dcmDspPidSupportInfoPos)&&((e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoPos+ e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoLen) <=this.dcmDspPidSupportInfoPos)))).size
+==((DcmDspPid)this.parent).dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.toString().compareTo(this.toString())!=0).size?true:false
+;
+
+
+/* Validation to check if the support info bit referring to the same DcmDspPidSupportInfo container is unique */
+context DcmDspPidData if( ((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true && this.dcmDspPidDataSupportInfo!=null && this.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null)
+ERROR "DcmDspPidDataSupportInfoBit should be unique" :
+((DcmDspPid)this.parent).dcmDspPidData.select(e| this.shortName.toString().compareTo(e.shortName.toString())!=0).select(e|e.dcmDspPidDataSupportInfo!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef!=null && e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString().compareTo(this.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef.shortName.toString())==0 && this.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoBit==e.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoBit).size==0?true:false
+;
+
+/* Validation to check if the Support Info bit exceeds the corresponding DcmDspPidSupportInfoLen */
+context DcmDspPidDataSupportInfo if(((DcmDspPid)this.parent.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 &&((DcmDspPid)this.parent.parent).dcmDspPidUsed==true && this.dcmDspPidDataSupportInfoRef!=null)
+ERROR "DcmDspPidDataSupportInfoBit configured exceeds the length of the support information it refers to.":
+(this.dcmDspPidDataSupportInfoBit< (this.dcmDspPidDataSupportInfoRef.dcmDspPidSupportInfoLen*8)) ? true:false
+;
+
+/*Validation to check if data overlaps with support info byte*/
+context DcmDspPidSupportInfo ERROR "The support info byte DcmDspPidSupportInfo "+this.shortName+" of the PID "+((DcmDspPid)this.parent).shortName +"overlaps with the DcmDspPidData.Please reconfigure the support info positions":
+((DcmDspPid)this.parent).dcmDspPidData.select(e|(((this.dcmDspPidSupportInfoPos*8)<(e.dcmDspPidDataPos))&&(this.dcmDspPidSupportInfoPos*8+this.dcmDspPidSupportInfoLen*8<=e.dcmDspPidDataPos))||
+                                                                                           (((this.dcmDspPidSupportInfoPos*8)>(e.dcmDspPidDataPos))&&(e.dcmDspPidDataPos+e.dcmDspPidDataSize<=this.dcmDspPidSupportInfoPos*8))
+                                                                                         ).size==((DcmDspPid)this.parent).dcmDspPidData.size?true:false;
+
+/* Validation to check if shortname of DcmDspPidData is unique for all data sources accessed via RTE interface */
+context DcmDspPidData if ((((DcmConfigSet)((DcmDsp)((DcmDspPid)this.parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )&&(((DcmConfigSet)((DcmDsp)((DcmDspPid)this.parent).parent).parent).dcmGeneral.dcmRTEInterface.toString().compareTo("RTE_AR_3_1_4")!=0 )  && ((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true && this.dcmDspPidService01!=null && this.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")!=0) ERROR "ShortName of DcmDspPidData accessed via RTE interface should be unique across DcmDspPidData of all PIDs.":
+((DcmDsp)this.parent.parent).dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).dcmDspPidData.select(e|e.dcmDspPidService01!=null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FUNC")!=0).select(e|e.shortName.toString().compareTo(this.shortName.toString())==0 ).size>1? false:true
+;
+/* Validation to check if DemDataElementClass is not left null in DcmDspPidService02 container */
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true && this.dcmDspPidIdentifier.toInteger()!=2) ERROR "dcmDspPidDemDataElementClassRef is not configured in " +this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef==null).shortName +
+"in " +this.dcmDspPidData.parent.shortName.first():
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef==null).size>0 ? false:true
+;
+
+/* Validation to check if DcmDspPidDataDemRef is not left null in DcmDspPidService02 container */
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true && this.dcmDspPidIdentifier.toInteger()!=2) ERROR "dcmDspPidDataDemRef is not configured in " +this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDataDemRef==null).shortName +
+"in " +this.dcmDspPidData.parent.shortName.first()+". Please run dcm generate id before validation":
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDataDemRef==null).size>0 ? false:true
+;
+
+/*Check whether the mapping between demPidDataElementClassRef and DemDataElementClass is done*/
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed == true && this.dcmDspPidIdentifier.toInteger() !=2)
+ERROR "DemDataElementClass configured in " +this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null && !(getdemPidlist(((Autosar)e.eRootContainer).ecu.dem.demConfigSet).contains(e.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName))).shortName +
+"in " +this.dcmDspPidData.parent.shortName.first()+" is not configured in demConfigSet->demPidClass->demPidDataElement->demPidDataElementClassRef":
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null && !(getdemPidlist(((Autosar)e.eRootContainer).ecu.dem.demConfigSet).contains(e.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName))).size>0?false:true
+;
+
+/*Check whether the mapping between dcmDspPidDemDataElementClassRef and demPidDataElementClassRef is correct*/
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed == true && this.dcmDspPidIdentifier.toInteger()!=2 && this.dcmDspPidData.dcmDspPidService02!=null && this.dcmDspPidData.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null && this.dcmDspPidData.dcmDspPidService02.dcmDspPidDataDemRef!=null)
+ERROR "dcmDspPidDemDataElementClassRef and demPidDataElementClassRef configured in "+this.dcmDspPidData.select(e|(e.dcmDspPidService02.dcmDspPidDataDemRef!=null && e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null && (e.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName != e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef.shortName))
+||(e.dcmDspPidService02.dcmDspPidDataDemRef != null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef != null && e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef == null)).shortName+ "in "
++this.dcmDspPidData.parent.shortName.first()+ " are mapped wrongly"  :
+this.dcmDspPidData.select(e|(e.dcmDspPidService02.dcmDspPidDataDemRef!=null && e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null && (e.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName != e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef.shortName))
+                            ||(e.dcmDspPidService02.dcmDspPidDataDemRef != null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef != null && e.dcmDspPidService02.dcmDspPidDataDemRef.demPidDataElementClassRef == null)).size>0?false:true
+;
+
+/* Validation to check if PID $02 if configured for both Mode$01 and Mode$02 shall have only 1 DcmDspPidData and Size should not exceed 4 bytes */
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true && this.dcmDspPidIdentifier.toInteger()==2) ERROR " PID $02 if configured with DcmDspPidService as DCM_SERVICE_02/DCM_SERVICE_01_02 should have only one DcmDspPidData configured , DcmDspPidDataPos should be 0, DcmDspPidSize/DcmDspPidDataSize should be equal and should not exceed 4 bytes." :
+(this.dcmDspPidSize.toInteger()<5 && this.dcmDspPidData.size==1 && this.dcmDspPidData.select(e|e.dcmDspPidDataPos.toInteger()==0 && e.dcmDspPidDataSize ==this.dcmDspPidSize*8).size==1)? true:false
+;
+
+/* Validation to check if DemRef is provided for PID$02 */
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true && this.dcmDspPidIdentifier.toInteger()==2 ) WARNING "PID$02 if configured to Service$02 should have DcmDspPidDataDemRef left empty.DcmDspPidDataDemRef is configured in "
++this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDataDemRef!=null).shortName + "in " +this.dcmDspPidData.parent.shortName.first()+ ". DcmDspPidDataDemRef if configured will not be considered while processing service for PID $02":
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDataDemRef==null).size>0 ? true:false
+;
+
+/* Validation to check if DemRef is provided for PID$02 */
+context DcmDspPid if (this.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && this.dcmDspPidUsed==true && this.dcmDspPidIdentifier.toInteger()==2 ) WARNING "PID$02 if configured to Service$02 should have dcmDspPidDemDataElementClassRef left empty. dcmDspPidDemDataElementClassRef is configured in "
++this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null).shortName + "in " +this.dcmDspPidData.parent.shortName +". dcmDspPidDemDataElementClassRef if configured will not be considered while processing service for PID $02":
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef==null).size>0 ? true:false
+;
+/* Validation to check if DcmDspPidService$02 container is configured for PIDs configured only for Mode$01*/
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_01")==0 && this.dcmDspPidUsed==true) ERROR "DcmDspPidService02 container should not be configured for Pids with DcmDspPidService configured as DCM_SERVICE_01.":
+this.dcmDspPidData.select(e|e.dcmDspPidService02!=null).size>0? false:true
+;
+
+/* Validation to check if DcmDspPidService$01 container is configured for PIDs configured only for Mode$02*/
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_02")==0 && this.dcmDspPidUsed==true) ERROR "DcmDspPidService01 container should not be configured for Pids with DcmDspPidService configured as DCM_SERVICE_02.":
+this.dcmDspPidData.select(e|e.dcmDspPidService01!=null).size>0? false:true
+;
+
+/* Validation to check if DcmDspPidDataSupportInfo container is configured for PIDs configured only for Mode$02*/
+context DcmDspPid if(this.dcmDspPidService.compareTo("DCM_SERVICE_02")==0 && this.dcmDspPidUsed==true) ERROR "DcmDspPidDataSupportInfo container should not be configured for Pids with DcmDspPidService configured as DCM_SERVICE_02.":
+this.dcmDspPidData.select(e|e.dcmDspPidDataSupportInfo!=null).size>0? false:true
+;
+/*Validation error if UsePort is empty */
+context DcmDspPidData  if(((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                        ((DcmDspPid)this.parent).dcmDspPidUsed==true) ERROR "Please enter a valid value for DcmDspPidService01>dcmDspPidDataUsePortRB for DcmDspPidData->"+this.shortName+" for PID "+((DcmDspPid)this.parent).shortName:
+if(this.dcmDspPidService01.dcmDspPidDataUsePortRB==null)then false else true;
+
+/* Validation error if Sender receiver is configured and DataType is null */
+context DcmDspPidData if (((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true&&
+                            this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER"))
+ERROR "Please configure a valid DcmDspPidService01>DcmDspPidDataType for "+this.shortName.toString():
+if(this.dcmDspPidService01.dcmDspPidDataType==null) then false else true ;
+
+
+/* Validation error if Useport is configured as synch client server or synch_function and DataType is not null */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                        ((DcmDspPid)this.parent).dcmDspPidUsed==true &&
+                        (this.dcmDspPidService01.dcmDspPidDataUsePortRB != null)&&
+                      (this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SYNCH_CLIENT_SERVER")||
+                       this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SYNCH_FNC")))
+WARNING "DcmDspPidDataType entry is not valid for USE_DATA_SYNCH_CLIENT_SERVER/USE_DATA_SYNCH_FNC signal "+this.shortName+", Please remove this entry":
+if(this.dcmDspPidService01.dcmDspPidDataType==null)then true else false;
+
+/* Validation error if size of boolean signal is more than 1 */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true &&
+                             this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspPidService01.dcmDspPidDataType != null &&
+                             this.dcmDspPidService01.dcmDspPidDataType.matches("BOOLEAN"))
+ERROR "Please configure the DcmDspPidDataSize for "+this.shortName+" Correctly. For "+this.dcmDspPidService01.dcmDspPidDataType+" type DcmDspPidDataSize should be 1 bit for SENDER_RECEIVER":
+if(this.dcmDspPidDataSize!=1) then false else true ;
+
+/* Validation error if size of uint8/sint8 signal is more than 8 */
+context DcmDspPidData if    (((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true &&
+                             this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") &&
+                             (this.dcmDspPidService01.dcmDspPidDataType!= null && (this.dcmDspPidService01.dcmDspPidDataType.matches("UINT8")||this.dcmDspPidService01.dcmDspPidDataType.matches("SINT8"))))
+ERROR "Please configure DcmDspPidDatSize for "+this.shortName+" Correctly. For "+this.dcmDspPidService01.dcmDspPidDataType+" DcmDspPidDataSize should be non zero and a multiple of 8 bits for SENDER_RECEIVER":
+if(this.dcmDspPidDataSize==0 || this.dcmDspPidDataSize.RemainderOf(8)!=0) then false else true ;
+
+/* Validation error if size of uint16/sint16 signal is more than 16 */
+context DcmDspPidData if    (((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true &&
+                             this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") &&
+                             (this.dcmDspPidService01.dcmDspPidDataType!= null &&(this.dcmDspPidService01.dcmDspPidDataType.matches("UINT16")||this.dcmDspPidService01.dcmDspPidDataType.matches("SINT16"))))
+ERROR "Please configure DcmDspPidDatSize for "+this.shortName+" Correctly. For "+this.dcmDspPidService01.dcmDspPidDataType+" DcmDspPidDataSize should be non zero and a multiple of 16 bits for SENDER_RECEIVER":
+if(this.dcmDspPidDataSize==0 || this.dcmDspPidDataSize.RemainderOf(16)!=0) then false else true ;
+
+/* Validation error if size of uint32/sint32 signal is more than 32 */
+context DcmDspPidData if    (((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true &&
+                             this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspPidService01.dcmDspPidDataType != null &&
+                             (this.dcmDspPidService01.dcmDspPidDataType.matches("UINT32")||this.dcmDspPidService01.dcmDspPidDataType.matches("SINT32")))
+ERROR "Please configure DcmDspPidDatSize for "+this.shortName+" Correctly. For  "+this.dcmDspPidService01.dcmDspPidDataType+" DcmDspPidDataSize should be non zero and a multiple of 32 bits for SENDER_RECEIVER":
+if(this.dcmDspPidDataSize==0 || this.dcmDspPidDataSize.RemainderOf(32)!=0) then false else true ;
+
+/* Validation error if the DcmDspPidDataPos is not in a multiple of 8 */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                            ((DcmDspPid)this.parent).dcmDspPidUsed==true && this.dcmDspPidService01.dcmDspPidDataType!= null && !(this.dcmDspPidService01.dcmDspPidDataType.toUpperCase().matches("BOOLEAN") &&
+                this.dcmDspPidService01.dcmDspPidDataUsePortRB!=null &&
+                            this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER")))
+ERROR "DcmDspPidDataPos of the DcmDspPidData "+this.shortName+" should always be 0 or multiple of 8 for PID "+((DcmDspPid)this.parent).shortName:
+this.dcmDspPidDataPos.RemainderOf(8) == 0;
+
+/* Validation error if the DcmDspPidDataSize is not aligned to byte boundary except for SENDER_RECEIVER Boolean */
+context DcmDspPidData if(((DcmDspPid)this.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 &&
+                        ((DcmDspPid)this.parent).dcmDspPidUsed==true && !(this.dcmDspPidService01.dcmDspPidDataType!=null &&
+                        this.dcmDspPidService01.dcmDspPidDataType.toUpperCase().matches("BOOLEAN")&&
+                        this.dcmDspPidService01.dcmDspPidDataUsePortRB!=null &&
+                        this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER")))
+ERROR "DcmDspPidDataSize should always be configured as a multiple of 8 bits (aligned to byte boundary) for "+this.shortName:
+if(this.dcmDspPidDataSize!= null && RemainderOf(this.dcmDspPidDataSize,8)== 0)then true else false;
+
+/* Validation to check if the DcmDspPid has only 1 data element configured if AR32 RTE interface is chosen */
+context DcmDspPid if(((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 && this.dcmDspPidUsed==true && this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 ) ERROR "DcmDspPid should have only 1 DcmDspPidData if AR3.2 interface for RTE is chosen" : this.dcmDspPidData.size==1?true:false
+;
+/* Validation to check if SENDER-RECEIVER interface is not chosen for the PID data element */
+context DcmDspPid if(((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 && this.dcmDspPidUsed==true && this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && this.dcmDspPidData.select(e|e.dcmDspPidService01!=null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")!=0).size>0) ERROR "USE_DATA_SENDER_RECEIVER should not be configured as dcmDspPidDataUsePortRB if AR3.2 RTE interface is chosen " : this.dcmDspPidData.select(e|e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_CLIENT_SERVER")==0).size==1?true:false
+;
+
+/* PidService R port Shortname Size Limit  for CLIENT_SERVER  if AR40 RTE interface is chosen */
+context DcmDspPidData if ((((DcmConfigSet)((DcmDsp)((DcmDspPid)this.parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )  && ((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true &&  this.dcmDspPidService01!=null && this.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("CLIENT_SERVER")) ERROR "The R port name configured for PidServices should be less than 128 characters. The shortname for the DcmDspPidData container should be within"+CheckAllowedLength("Rte_Call_DataServices_"+this.shortName+"_ReadData",this.shortName) +" characters. " : ("Rte_Call_DataServices_"+this.shortName+"_ReadData").toString().length.toInteger()<=128?true:false
+;
+
+/* PidService R port Shortname Size Limit  for SENDER_RECEIVER if AR40 RTE interface is chosen */
+context DcmDspPidData if (((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent).dcmDspPidUsed==true &&  this.dcmDspPidService01!=null && this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER")) ERROR "The R port name configured for PidServices should be less than 128 characters. The shortname for the DcmDspPidData container should be within"+CheckAllowedLength("Rte_Read_R_DataServices_"+this.shortName+"_Data",this.shortName) +" characters. " : ("Rte_Read_R_DataServices_"+this.shortName+"_Data").toString().length.toInteger()<=128?true:false
+;
+
+/* PidService R port Shortname Size Limit if AR32 RTE interface is chosen */
+context DcmDspPid if ((((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 )  && this.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && this.dcmDspPidUsed==true &&  this.dcmDspPidData.select(e|e.dcmDspPidService01!=null).size==1 && this.dcmDspPidData.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("CLIENT_SERVER")) WARNING "The R port name configured for PidServices should be less than 31 characters. The shortname for the container DcmDspPid should be within 18 characters. " : this.shortName.length < 18? true : false;
+
+
+
+/* Validation to check P2ServerMax and P2StarServerMax exceed 50ms and 5000ms respectively */
+context DcmDspSessionRow
+if ((this.dcmDspSessionLevel == 1) && (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD_ON_")).size >0))
+WARNING "OBD Protocol Mandates Default Session timing parameters to be DcmDspSessionP2ServerMax = 50ms and DcmDspSessionP2StarServerMax = 5s. Please consider using the specified timings.":
+(this.dcmDspSessionP2ServerMax * 1000 > 50 || this.dcmDspSessionP2StarServerMax > 5) ? false : true;
+
+/* Validation to check if DcmDspPidService is configured for DcmDspPid */
+context DcmDspPid ERROR"Kindly configure DcmDspPidService for DcmDspPid "+this.shortName+".":this.dcmDspPidService.contains("DCM_")?true:false;
+
+/* Validation to check if DcmDspPidDataType is configured for DcmDspPid for OBD mode 01 */
+context DcmDspPidService01 if(((DcmDspPid)this.parent.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent.parent).dcmDspPidUsed==true)ERROR"Kindly configure dcmDspPidDataUsePortRB for DcmDspPidData, "+((DcmDspPidData)this.parent).shortName+".":this.dcmDspPidDataUsePortRB.contains("USE_")?true:false;
+
+/* Validation error if Sender receiver is configured and DataType is null */
+context DcmDspPidService01 if(((DcmDspPid)this.parent.parent).dcmDspPidService.toUpperCase().compareTo("DCM_SERVICE_02")!=0 && ((DcmDspPid)this.parent.parent).dcmDspPidUsed==true && this.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") && this.dcmDspPidDataType!= null)ERROR"Kindly configure DcmDspPidDataType for DcmDspPidData, "+((DcmDspPidData)this.parent).shortName+".":this.dcmDspPidDataType.contains("INT")||this.dcmDspPidDataType.matches("BOOLEAN")?true:false;
+/*Validation to check whether user functions are shared between DcmDspPidDataReadFnc and DcmDspRequestControlFnc */
+context DcmDsp if (!this.dcmDspPid.isEmpty && !this.dcmDspRequestControl.isEmpty) ERROR "User functions are shared between DcmDspRequestControlFnc (container DcmDspRequestControl) and DcmDspPidDataReadFnc (container DcmDspPidService01)":this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList().intersect(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList()).size >0?false:true;
+/*Validation to check whether user functions are shared between DcmDspPidDataReadFnc and DcmDspTestResultObdmidGetDTRValueFnc */
+context DcmDsp if (!this.dcmDspPid.isEmpty && this.dcmDspTestResultByObdmid!=null) ERROR "User functions are shared between DcmDspPidDataReadFnc (container DcmDspPidService01) and DcmDspTestResultObdmidGetDTRValueFnc (container dcmDspTestResultByObdmid)":this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList().intersect(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()).size>0?false:true;
+/*Validation to check whether user functions are shared between DcmDspPidDataReadFnc and DcmDspVehInfoDataReadFnc */
+context DcmDsp if (!this.dcmDspPid.isEmpty && !this.dcmDspVehInfo.isEmpty) ERROR "User functions are shared between DcmDspPidDataReadFnc (container DcmDspPidService01 and DcmDspVehInfoDataReadFnc (container DcmDspVehInfo)":this.dcmDspPid.select(e|(e.dcmDspPidService.compareTo("DCM_SERVICE_01")==0)||(e.dcmDspPidService.compareTo("DCM_SERVICE_01_02")==0) ).dcmDspPidData.select(e|e.dcmDspPidService01 != null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0).dcmDspPidService01.select(e|e.dcmDspPidDataReadFnc!=null).dcmDspPidDataReadFnc.toSet().toList().intersect(this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList()).size >0 ? false:true;
+/*Validation to check whether user functions are shared between DcmDspRequestControlFnc and DcmDspTestResultObdmidGetDTRValueFnc */
+context DcmDsp if (this.dcmDspTestResultByObdmid!=null && !this.dcmDspRequestControl.isEmpty ) ERROR "User functions are shared between DcmDspRequestControlFnc (container DcmDspRequestControl) and DcmDspTestResultObdmidGetDTRValueFnc (container dcmDspTestResultByObdmid)":this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList().intersect(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList()).size >0?false:true;
+/*Validation to check whether user functions are shared between DcmDspRequestControlFnc and DcmDspVehInfoDataReadFnc */
+context DcmDsp if ( !this.dcmDspVehInfo.isEmpty && !this.dcmDspRequestControl.isEmpty) ERROR "User functions are shared between DcmDspRequestControlFnc (container DcmDspRequestControl)  and DcmDspVehInfoDataReadFnc (container DcmDspVehInfo)":this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList().intersect(this.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort == false).select(e|e.dcmDspRequestControlFnc!=null).dcmDspRequestControlFnc.toSet().toList()).size >0?false:true;
+/*Validation to check whether user functions are shared between DcmDspTestResultObdmidGetDTRValueFnc and DcmDspVehInfoDataReadFnc */
+context DcmDsp if (  !this.dcmDspVehInfo.isEmpty && this.dcmDspTestResultByObdmid!=null) ERROR "User functions are shared between  DcmDspTestResultObdmidGetDTRValueFnc (container dcmDspTestResultByObdmid) and DcmDspVehInfoDataReadFnc (container DcmDspVehInfo)":this.dcmDspVehInfo.select(e|e.dcmDspVehInfoData.size>0).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort == false).select(e|e.dcmDspVehInfoDataReadFnc!=null).dcmDspVehInfoDataReadFnc.toSet().toList().intersect(this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.select(e|e.dcmDspTestResultObdmidTids.size>0).dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort == false).select(e|e.dcmDspTestResultObdmidGetDTRValueFnc!=null).dcmDspTestResultObdmidGetDTRValueFnc.toSet().toList()).size>0?false:true;
+
+/* Warning to indicate that the signal endianness is not configured for PID's with useport of USE_DATA_SENDER_RECEIVER */
+context DcmDspPidService01 if (((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness==null)
+WARNING "INFO:PIDs " +((DcmDspPid)this.parent.parent).shortName+ "----->"  +((DcmDspPidData)this.parent).shortName+ " is configured with SENDER_RECEIVER port exist, no default endianness parameter DcmGeneral---->DcmDspDataDefaultEndianness is configured, Projects have to exercise caution to ensure they configure endianness for all the signals of DID (DcmDspData) for which endianness conversion is necessary." :
+(this.dcmDspPidDataUsePortRB!= null && this.dcmDspPidDataUsePortRB.contains("SENDER_RECEIVER"))?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for PID's with useport of USE_DATA_SENDER_RECEIVER */
+context DcmDspPidService01 if(this.dcmDspPidDataUsePortRB!= null && this.dcmDspPidDataUsePortRB.contains("SENDER_RECEIVER"))
+WARNING "INFO:PIDs " +((DcmDspPid)this.parent.parent).shortName+ "----->"  +((DcmDspPidData)this.parent).shortName+ " is configured with SENDER_RECEIVER port exist, Projects have to exercise caution to ensure they configure endianness for all the signals of DID (DcmDspData) for which endianness conversion is necessary." :
+!(this.dcmDspPidDataEndianness!=null) ?false:true
+;
+
+
+
+/********************************************************************/
+/*                                                                  */
+/*  END OF VALIDATIONS FOR OBE MODE 1 and OBD MODE 2                */
+/*                                                                  */
+/********************************************************************/
+

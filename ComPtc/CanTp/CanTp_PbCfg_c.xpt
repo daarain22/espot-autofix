@@ -1,0 +1,322 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:XPT$
+* $Name______:CanTp_PbCfg_c$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«IMPORT emf»
+«IMPORT bsw»
+«IMPORT bsw::CanTpModule»
+
+«EXTENSION scripts::utilities::CanTp_GenUtils»
+«EXTENSION scripts::utilities::CanTp_ModelUtils»
+«EXTENSION scripts::utilities::CanTp_MathUtils»
+
+«EXTENSION scripts::utilities::CanTp_CodeFile_Constants»
+«EXTENSION scripts::utilities::CanTp_Model_Constants»
+
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Root FOR Autosar»
+    «EXPAND expandCanTp FOR ecu.canTp.canTpConfig-»
+«ENDDEFINE»
+
+«DEFINE expandCanTp FOR CanTpConfig»
+«FILE FILENAME_C()-»
+«Copyright_getComment()»
+
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+
+ #include "CanTp_Priv.h"
+ #include "PduR_CanTp.h"
+ #include "CanIf.h"
+/*
+ ***************************************************************************************************
+ * Variables
+ ***************************************************************************************************
+ */
+
+
+#define CANTP_START_SEC_RAM_CLEARED
+#include "CanTp_Cfg_MemMap.h"
+«IF canTpGeneral.canTpChannelMode.toString().compareTo("CANTP_MODE_HALF_DUPLEX") == 0-»
+static VAR ( CanTp_ChanRamData_t, CANTP_VAR_NOINIT ) CanTp_ChanRamData_a[CANTP_CONNCHAN_NUM];
+«ELSE -»
+static VAR ( CanTp_ChanRamData_t, CANTP_VAR_NOINIT ) CanTp_ChanRamData_a[CANTP_CONNCHAN_NUM*2u];
+«ENDIF -»
+
+«IF canTpGeneral.canTpChangeParameterRequestApi -»
+/* Array of STmin values per Rx Connection placed in the RAM to enable Change Parameter Request */
+VAR ( uint8, CANTP_VAR_NOINIT ) CanTp_STmin_au8[CANTP_CONN_NUM-CANTP_TXCONN_NUM];
+
+/* Array of new BS values per Rx Connection placed in the RAM to enable Change Parameter Request */
+VAR ( uint8, CANTP_VAR_NOINIT ) CanTp_BS_au8[CANTP_CONN_NUM-CANTP_TXCONN_NUM];
+«ENDIF-»
+
+#define CANTP_STOP_SEC_RAM_CLEARED
+#include "CanTp_Cfg_MemMap.h"
+
+#define CANTP_START_SEC_ROM_CONST
+#include "CanTp_Cfg_MemMap.h"
+        «EXPAND buildStructures -»
+        «EXPAND generateStructure35091 -»
+	«IF (CheckRxNSduSize()) || (CheckRxFcNPduSize())-»
+        «EXPAND generateStructure35092 -»
+	«ENDIF -»
+        «EXPAND ExtendedRxFcNPduStruct -»
+        «EXPAND generateStructure35093 -»
+        «EXPAND generateStruct35094 -»
+        «EXPAND generateStruct35095 -»
+
+CONST ( CanTp_ConfigType, CANTP_CONST ) CanTp_ConfigParam_cs =
+{
+«IF CheckRxNSduSize() -»
+    CanTp_RxPduConfParam_cs,
+    CanTp_RxPdu2ConnParam_cs,
+«ENDIF-»
+    CanTp_ConnConfParam_cs,
+    CanTp_TimingsConfParam_cs,
+«IF CheckRxNSduSize() -»
+    CanTp_RxConnConfParam_cs,
+«ENDIF-»
+    CanTp_ChanRamData_a
+};
+
+#define CANTP_STOP_SEC_ROM_CONST
+#include "CanTp_Cfg_MemMap.h"
+
+«ENDFILE»
+«ENDDEFINE»
+
+«DEFINE buildStructures FOR CanTpConfig -»
+    «EXPAND buildUniqueRxNPduList -»
+    «EXPAND buildStruct35094-»
+    «EXPAND buildStruct35095 -»
+«ENDDEFINE-»
+
+«DEFINE generateStruct35094 FOR CanTpConfig-»  «REM»Coding tag: PTT351_CANTP_CODEGEN_35096«ENDREM»
+    «IF getStruct35094() != null && getStruct35094().size != 0 -»
+    «LET (List[String])MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35094()) AS timeOutArray-»
+        «REM»list contains "," separated axBxCx. split and print.«ENDREM»
+static CONST ( CanTp_TimingsConf_t, CANTP_CONST ) CanTp_TimingsConfParam_cs[] =
+{
+        «FOREACH timeOutArray AS timeOutArrayElement SEPARATOR ",\r\n"-»
+             «LET timeOutArrayElement.split("[,]") AS str -»
+    {
+        «str.get(0).asInteger()»,                       /* AS/AR Timeout */
+        «str.get(1).asInteger()»,                       /* BS/BR Timeout */
+        «str.get(2).asInteger()»,                       /* CS/CR Timeout */
+        «str.get(3).asInteger()»						/* CanIfRetry Timeout for SF/FF */
+    }«ENDLET-»«
+        ENDFOREACH»
+};
+    «ENDLET -»
+    «ENDIF-»
+«ENDDEFINE-»
+
+«REM»definition to first build structure 35094.«ENDREM»
+«DEFINE buildStruct35094 FOR CanTpConfig-»
+    «MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35094(), createEmptyTable()) -»
+    «FOREACH combineRxAndTxConnections() AS connection ITERATOR i -»
+        «IF ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35094())).indexOf( getAxBxCxOfConnection(connection) ) == -1 -»
+            «addTimeOutRowTo35094(connection.getAxBxCxOfConnection() ) -»
+        «ENDIF -»
+    «ENDFOREACH -»
+«ENDDEFINE-»
+
+«REM»build structure 35095. and print it«ENDREM»
+
+«DEFINE generateStruct35095 FOR CanTpConfig-»  «REM»Coding tag: PTT351_CANTP_CODEGEN_35097«ENDREM»
+
+    «IF getStruct35095() != null && getStruct35095().size != 0 -»
+static CONST ( CanTp_RxConnConf_t, CANTP_CONST ) CanTp_RxConnConfParam_cs[] =
+{
+    «LET ((List[String])MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35095())) AS rxParamIdx -»
+        «FOREACH rxParamIdx AS rxParamIdRow SEPARATOR ",\r\n" -»
+             «LET rxParamIdRow.split("[,]") AS str -»
+    {
+        «getHexString(str.get(0))»,                         /* STmin */
+        «getHexString(str.get(1))»,                         /* Block Size */
+        «getHexString(str.get(2))»                          /* Max. no. of FC WT allowed */
+    }«ENDLET -»«
+        ENDFOREACH»
+    «ENDLET -»
+};
+    «ENDIF -»
+«ENDDEFINE-»
+
+«DEFINE buildStruct35095 FOR CanTpConfig-»
+    «MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35095(), createEmptyTable())-»
+    «FOREACH canTpChannel.canTpRxNSdu AS rxConnection -»
+    «IF rxConnection.isRxConnectionParamUnique() -»
+        «addRowToStruct35095(rxConnection.get35095Params()) -»
+    «ENDIF -»«
+    ENDFOREACH-»
+«ENDDEFINE-»
+
+«DEFINE generateStructure35091 FOR CanTpConfig-»   «REM»Coding tag: PTT351_CANTP_CODEGEN_35093«ENDREM»
+
+«IF getStruct35091().size > 0 -»
+static CONST ( CanTp_RxPduConf_t, CANTP_CONST ) CanTp_RxPduConfParam_cs[] =
+{
+     /*  Addr Format         1st Idx     Tot num of Idx */
+    «FOREACH getStruct35091() AS uniqueRxNPdu ITERATOR i SEPARATOR ",\r\n" -»
+    {«getFormattedAddrFormatString(uniqueRxNPdu) -»
+,           «getUniqueRxNPdus().indexOf(uniqueRxNPdu) -»
+,           «getTotalNumOfIdx(uniqueRxNPdu) -»
+}«
+    ENDFOREACH»
+};
+«ENDIF -»
+«ENDDEFINE-»
+
+«DEFINE generateStructure35092 FOR CanTpConfig-»  «REM»Coding tag: PTT351_CANTP_CODEGEN_35094«ENDREM»
+
+
+static CONST ( CanTp_RxPdu2ConnConf_t, CANTP_CONST ) CanTp_RxPdu2ConnParam_cs[] =
+{
+    /*  Ext Addr        Rx Conn Idx         Tx Conn Idx */
+    «FOREACH getUniqueRxNPdus() AS connection ITERATOR i SEPARATOR ",\r\n" -»
+    {   «getHexString(getNXaForStruct35092(connection).toString()) -»
+,              «getRxConnectionIndex(connection) -»
+,              «getTxConnectionIndex(connection) -»
+}«
+    ENDFOREACH »
+};
+
+«ENDDEFINE-»
+
+«DEFINE ExtendedRxFcNPduStruct FOR CanTpConfig-»
+«IF checkDuplicateRxFCUsed()-»
+CONST ( CanTp_ExtRxFcPduConf_t, CANTP_CONST ) CanTp_ExtRxFcPdu2TxConnParam_cs[] =
+{
+    «FOREACH this.canTpChannel.canTpTxNSdu.select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_STANDARD")==0).select(e|e.canTpRxFcNPdu!=null).sortBy(e|e.canTpRxFcNPdu.canTpRxFcNPduId) AS txnsdu SEPARATOR ",\r\n" -»
+    {  CanTpConf_CanTpRxFcNPdu_«txnsdu.canTpRxFcNPdu.shortName»,		CanTpConf_CanTpTxNSdu_«txnsdu.shortName-» }«ENDFOREACH »
+};
+«ENDIF-»
+«ENDDEFINE-»
+
+«REM»build a data-structure used to generate structures: 35091 and 35092.«ENDREM»
+«DEFINE buildUniqueRxNPduList FOR CanTpConfig -»
+   «MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_RXNPDUS(), createEmptyTable())»
+   «FOREACH sortConnectionsByRxNpduId(combineRxAndTxConnections()) AS connection ITERATOR i -»
+       «IF !(getUniqueRxNPdus().containsConnection(connection)) -»
+           «addRowToListUniqueRxNPdus(connection)-»
+       «ENDIF -»
+   «ENDFOREACH -» «REM»now let us build list of connections with unique PduId/Ref combination«ENDREM»
+   «EXPAND buildStructure35091 -»
+«ENDDEFINE-»
+
+«REM»build a data-structure used to generate structure: 35091«ENDREM»
+«REM»build a list of connections with unique PduId/Ref combination only.«ENDREM»
+«DEFINE buildStructure35091 FOR CanTpConfig -»
+   «MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35091(), createEmptyTable())»
+   «FOREACH sortConnectionsByRxNpduId(combineRxAndTxConnections()) AS connection ITERATOR i -»
+       «IF !(getStruct35091().containsConnectionWithSamePduIdRefOnly(connection)) -»
+           «addRowToStruct35091(connection)-»
+       «ENDIF -»
+   «ENDFOREACH -»
+«ENDDEFINE-»
+
+«DEFINE generateStructure35093 FOR CanTpConfig-»  «REM»Coding tag: PTT351_CANTP_CODEGEN_35095«ENDREM»
+    «IF combineRxAndTxConnections().size > 0 -»
+static CONST ( CanTp_ConnConf_t, CANTP_CONST ) CanTp_ConnConfParam_cs[] =
+{
+        «FOREACH combineRxAndTxConnections() AS connection SEPARATOR ",\r\n" -»
+    {
+        «getChannelId(connection)»,                          /* Channel Id */
+        «getFormattedAddrFormatString(connection)»,             /* Addressing format of this connection */
+        «getCommTypeString(connection)»,             /* Communication Type */
+        «getPaddingTypeStr(connection)»,            /* Padding Activation Status */
+        «getReqdTxNPduShortName(connection)»,                          /* Tx N-PDU Id or Tx FC N-PDU Id */
+        «getReqdNSduShortName(connection )»,                          /* Rx N-SDU Id or Tx Conf Id */
+        «IF CheckTxNSduSize() -»
+        «getSTMinOffset(connection)»,                          /* STmin Offest for Tx-NSdu */
+        «getSTMinNoFC(connection)»,                          /* STMin used in transmission of Frames, if FC is not supported*/
+        «ENDIF -»
+        «getHexString(getNXa(connection).toString())»,                       /* Extended Addressing for Transmit */
+«IF canTpGeneral.canTpOSTimerUse.toString().compareTo(MODEL_OSTIMERUSE_TYPE_CYCLIC_COUNT()) == 0-»
+        «getRoundedTimeOutIndexOfConnection(connection)»,                   /* Timeout Index */
+«ELSE-»
+        «getTimeOutIndexOfConnection(connection)»,                          /* Timeout Index */
+«ENDIF-»
+«IF getStruct35095() != null && getStruct35095().size > 0 -»
+        «getRxConnectionIndexOfConnection(connection)»,                          /* Rx Connection Other Params */
+«ENDIF-»
+        CANTP_CANFD_PARAM(«getCanFdTxDl(connection).toString() -»)        /* Tx Data Length */
+        «getPaddingValue(connection,this)»,						/* CanTp Padding Value */
+        «getFCActivation(connection)»«IF CheckTxNSduSize() -»,	 «ENDIF-»					/* Support for Transmission/Reception of Flow Control Frames in this connection*/
+        «IF CheckTxNSduSize() -»
+        «getTCEnable(connection)»                        /*  Transmit Cancel Support of this  connection */
+        «ENDIF-»
+    }«
+        ENDFOREACH »
+};
+    «ENDIF -»
+«ENDDEFINE-»
+
+«REM»
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 1     14.07.2015 WUG3ABT
+*   Checkout by wug3abt
+* 
+* AR40.10.0.0; 0     29.05.2015 DDO5KOR
+*   CSCRM00671514_CanFD_Feature_Verified_by_Koegel Udo
+* 
+* AR40.8.0.0; 3     15.07.2014 PJR4KOR
+*   CSCRM00675277
+* 
+* AR40.8.0.0; 2     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 1     17.03.2014 PMJ3KOR
+*   CSCRM00620467
+* 
+* AR40.8.0.0; 0     17.01.2014 NAL2KOR
+*   CSCRM00530599_CanTpCanIfRetry
+* 
+* AR40.7.0.0; 3     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* AR40.7.0.0; 2     12.11.2013 PMJ3KOR
+*   CSCRM00560860
+* 
+* AR40.7.0.0; 1     19.09.2013 NAL2KOR
+*   CSCRM00530613_CanTpIndividualRxTx
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */
+«ENDREM»

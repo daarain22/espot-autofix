@@ -1,0 +1,551 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspObd_Obd_Lcfg_C$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT java::lang»
+«IMPORT bsw::DcmModule»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Model_Constants»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_GenUtils»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValGen_Utils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«REM»Import and extension statements end«ENDREM»
+
+«REM»
+/**
+ * The root definition for this xpand template
+ */
+«ENDREM»
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«REM»
+/**
+ * The  definition for expanding the Ecu
+ */
+«ENDREM»
+«DEFINE expandEcu FOR Ecu»
+«IF this.dcm != null-»
+    «EXPAND expandDcm FOR dcm»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»
+/**
+ * The  definition for printing the session table from the DCM module
+ */
+«ENDREM»
+«DEFINE expandDcm FOR Dcm»
+«IF dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode01")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode02")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode37A")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode04")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode06")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode08")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode09")
+).size>0-»
+«FILE "Dcm_Lcfg_DspObd.c"»
+«Copyright_getComment()»
+«REM»header files inclusion«ENDREM»
+#include "Dcm.h"
+«IF this.dcmConfigSet.dcmGeneral.dcmRTEsupport == true ||
+(this.dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidUsed==true && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!= 0).dcmDspPidData.select(e|
+e.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("CLIENT_SERVER")||e.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER")).size > 0)||
+this.dcmConfigSet.dcmDsp.dcmDspVehInfo.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort).size>0||
+((!this.dcmConfigSet.dcmDsp.dcmDspRequestControl.isEmpty && this.dcmConfigSet.dcmDsp.dcmDspRequestControl.select(e|e.dcmDspRequestControlUsePort).size>0) ||
+(this.dcmConfigSet.dcmDsp.dcmDspTestResultByObdmid!=null && this.dcmConfigSet.dcmDsp.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.dcmDspTestResultObdmidTids.select(e|e.dcmDspTestResultObdmidUsePort).size>0))-»
+#include "Rte_Dcm.h"
+«ENDIF-»
+«EXPAND Mode12Config FOR this-»
+«EXPAND scripts::templates::dcmdspobd::dcmdspobd_mode8::DcmDspObd_Mode8_Lcfg_C::Mode8Config FOR this-»
+«EXPAND scripts::templates::dcmdspobd::dcmdspobd_mode9::DcmDspObd_Mode9_Lcfg_C::Mode9Config FOR this-»
+«EXPAND scripts::templates::dcmdspobd::dcmdspobd_mode6::DcmDspObd_Mode6_Lcfg_C::Mode6Config FOR this-»
+«ENDFILE-»
+«ENDIF-»
+«ENDDEFINE»
+
+
+«DEFINE Mode12Config FOR Dcm»
+
+«IF (((dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e| e.dcmDspPidIdentifier ==2|| e.dcmDspPidIdentifier ==28|| e.dcmDspPidIdentifier ==33|| e.dcmDspPidIdentifier ==48|| e.dcmDspPidIdentifier ==49|| e.dcmDspPidIdentifier ==65|| e.dcmDspPidIdentifier ==77|| e.dcmDspPidIdentifier ==78)).dcmDspPidData.select(e|e.dcmDspPidService01!=null && e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0 && e.dcmDspPidService01.dcmDspPidDataReadFnc.toString().startsWith("Dem_")).size>0 ) ||
+    (dcmConfigSet.dcmDsp.dcmDspVehInfo.size>0 && dcmConfigSet.dcmDsp.dcmDspVehInfo.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataReadFnc.toString().contains("Dem_")&& !e.dcmDspVehInfoDataUsePort).size>0))»
+#include    "Dem.h"«
+ENDIF»
+
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode01")).size > 0)»
+/*Mode01 Configration */
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST(Dcm_Dsp_Mode1BitMask_Type,    DCM_CONST)  Dcm_Dsp_Mode1Bitmask_acs[8]=
+{
+«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty-»
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 0) && (e.dcmDspPidIdentifier < 32 ))).select(e|e.dcmDspPidData!=null) AS PidRange1»«
+    IF PidRange1.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange1 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(32 - element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange1.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 32 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 32).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   0,  «PidRange1.size»«ENDLET»    },  /* 01 - 1F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 32) && (e.dcmDspPidIdentifier < 64 ))) AS PidRange2»«
+    IF PidRange2.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange2 AS element ITERATOR iter-»«
+    setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(64 -element.dcmDspPidIdentifier)))-»«
+    IF iter.counter1 ==PidRange2.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 64 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+     getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+     ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 64).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange2.size > 0»«
+dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange2.selectFirst(e|(e.dcmDspPidIdentifier > 32)))»«ELSE»0«ENDIF»,   «
+    PidRange2.size»«ENDLET» },  /* 21 - 3F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 64) && (e.dcmDspPidIdentifier < 96 ))) AS PidRange3»«
+    IF PidRange3.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange3 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(96 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange3.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 96 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 96).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange3.size >0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange3.selectFirst(e|(e.dcmDspPidIdentifier > 64)))»«ELSE»0«ENDIF»,   «
+    PidRange3.size»«ENDLET» },  /* 41 - 5F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 96) && (e.dcmDspPidIdentifier < 128 ))) AS PidRange4»«
+    IF PidRange4.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange4 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(128 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange4.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 128 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 128).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange4.size > 0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange4.selectFirst(e|(e.dcmDspPidIdentifier > 96)))»«ELSE»0«ENDIF»,   «
+    PidRange4.size»«ENDLET» },  /* 61 - 7F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 128) && (e.dcmDspPidIdentifier < 160 ))) AS PidRange5»«
+    IF PidRange5.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange5 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(160 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange5.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 160 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 160).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange5.size >0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange5.selectFirst(e|(e.dcmDspPidIdentifier > 128)))»«ELSE»0«ENDIF»,  «
+    PidRange5.size»«ENDLET» },  /* 81 - 9F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 160) && (e.dcmDspPidIdentifier < 192 ))) AS PidRange6»«
+    IF PidRange6.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange6 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(192 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange6.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 192 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 192).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange6.size>0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange6.selectFirst(e|(e.dcmDspPidIdentifier > 160)))»«ELSE»0«ENDIF»,  «
+    PidRange6.size»«ENDLET» },  /* A1 - BF range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 192) && (e.dcmDspPidIdentifier < 224 ))) AS PidRange7»«
+    IF PidRange7.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange7 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(224 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange7.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 224 && e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY().toString().ConvertToHexDecimal())-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 224).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange7.size>0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange7.selectFirst(e|(e.dcmDspPidIdentifier > 192)))»«ELSE»0«ENDIF»,  «
+    PidRange7.size»«ENDLET» },  /* C1 - DF range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 224) && (e.dcmDspPidIdentifier < 256 ))) AS PidRange8»«
+    IF PidRange8.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange8 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(256 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange8.size -»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«ELSE»0x00000000uL«ENDIF»,    «IF PidRange8.size>0»«
+      dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange8.selectFirst(e|(e.dcmDspPidIdentifier > 224)))»«ELSE»0«ENDIF»,   «
+      PidRange8.size»«ENDLET»   }   /* E1 - FF range, Starting index in PID array, Number of element */
+«ENDIF-»
+};
+
+CONST(Dcm_Dsp_Mode1Pid_Type, DCM_CONST)  Dcm_Dsp_Mode1PidArray_acs[DCM_CFG_DSP_NUMPIDSUPP_MODE1]=
+{«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty -»«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier) AS listofPid-»
+    «setProperty(Integer,"data_src_index",0)-»
+    «FOREACH listofPid AS dcmdspPid ITERATOR counter SEPARATOR ","»
+    {
+        0x«dcmdspPid.dcmDspPidIdentifier.convertToHex()-»,    /* PID ID number */
+        0x«dcmdspPid.dcmDspPidData.size»,    /* Number of Data Source it has */
+        «getProperty(Integer,"data_src_index").toString().ConvertToHexDecimal() -»,    /* Index to the Data source structure */
+        «setProperty(Integer,"data_src_index",getProperty(Integer,"data_src_index").toString().asInteger()+ (dcmdspPid.dcmDspPidData.size))-»
+#if (DCM_CFG_POSTBUILD_SUPPORT != DCM_CFG_OFF)
+        ((DCM_CFG_CONFIGSET1)|(DCM_CFG_CONFIGSET2)|(DCM_CFG_CONFIGSET3)|(DCM_CFG_CONFIGSET4)|
+         (DCM_CFG_CONFIGSET5)|(DCM_CFG_CONFIGSET6)|(DCM_CFG_CONFIGSET7)|(DCM_CFG_CONFIGSET8)),  /* Configuration Mask indicating availability of PID in different configsets*/
+#endif
+        0x«dcmdspPid.dcmDspPidSize.convertToHex()»     /* Size of the PID in bytes */
+    }«
+    ENDFOREACH-»«ENDLET»«ENDIF»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty -»
+«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true) AS listofPid-»
+    «FOREACH listofPid AS dcmdspPid-»
+        «FOREACH dcmdspPid.dcmDspPidData AS DataSource-»
+            «IF DataSource.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("DATA_SENDER_RECEIVER")-»
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+                «IF DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("UINT32")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint32,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint32,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("UINT16")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint16,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint16,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("UINT8")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("SINT8")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint8,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("SINT16")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint16,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint16,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("SINT32")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint32,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(sint32,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.matches("BOOLEAN")-»
+
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(boolean,AUTOMATIC,DCM_INTERN_DATA) Data);
+static FUNC(Std_ReturnType,DCM_CODE) Dcm_ReadPidData_«DataSource.shortName»(P2VAR(boolean,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    /*MR12 RULE 13.4 VIOLATION: The result of an assignment is being used in an arithmetic operation or another assigning operation. MISRA C:2012 Rule-13.4 */
+    return(Rte_Read_R_DataServices_«DataSource.shortName»_Data(Data));
+}
+                «ENDIF-»
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+            «ENDIF-»
+        «ENDFOREACH-»
+    «ENDFOREACH-»
+
+«ENDLET-»
+«ENDIF-»
+
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST(Dcm_Dsp_Mode1DataSourcePid_Type,DCM_CONST)  Dcm_Dsp_Mode1DataSourcePid_acs[DCM_CFG_DSP_NUMPIDDATA_MODE1]=
+{«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty -»«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier) AS listofPid-»
+    «setProperty(Integer,"supportinfo_index",0)-»
+    «FOREACH listofPid AS dcmdspPid SEPARATOR ","-»
+    «FOREACH dcmdspPid.dcmDspPidData.sortBy(e|e.dcmDspPidDataPos) AS DataSource SEPARATOR ","»
+    {
+        /* MR12 RULE 11.1 VIOLATION: Typecast to function pointer required for implementation - Required for efficient RAM usage by using single void function pointer */
+        «IF DataSource.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("DATA_SENDER_RECEIVER")-»
+        (void*)&Dcm_ReadPidData_«DataSource.shortName»,     /*Function to get the PID data */
+        «ELSEIF DataSource.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("SYNCH_CLIENT_SERVER")-»
+        «IF dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 && dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0-»
+        (void*)&Rte_Call_DataServices_«DataSource.shortName»_ReadData,     /*Function to get the PID data */
+        «ELSE-»
+        (void*)&Rte_Call_PidServices_«((DcmDspPid)DataSource.parent).shortName»_GetPIDValue,     /*Function to get the PID data */
+        «ENDIF-»
+        «ELSE-»
+        (void*)&«DataSource.dcmDspPidService01.dcmDspPidDataReadFnc»,     /*Function to get the PID data */
+        «ENDIF-»
+        «DataSource.dcmDspPidDataSize-»,                                /* Length of data in bits   */
+        «DataSource.dcmDspPidDataPos-»,                                 /* Position of data in bits */
+        «IF DataSource.dcmDspPidDataSupportInfo!=null-»
+        «DataSource.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoBit-»,                     /* SupportInfoBit */
+        «ELSE-»
+        0,                              /* SupportInfoBit */
+        «ENDIF-»
+        «IF DataSource.dcmDspPidService01.dcmDspPidDataUsePortRB.contains("DATA_SENDER_RECEIVER")-»
+            «IF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("UINT8")==0»
+        DCM_UINT8,                      /* Data Type */
+            «ELSEIF DataSource.dcmDspPidService01.dcmDspPidDataType != null &&  DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("UINT16")==0»
+        DCM_UINT16,                     /* Data Type */
+            «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("UINT32")==0»
+        DCM_UINT32,                     /* Data Type */
+            «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("SINT8")==0»
+        DCM_SINT8,                      /* Data Type */
+            «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("SINT16")==0»
+        DCM_SINT16,                     /* Data Type */
+            «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("SINT32")==0»
+        DCM_SINT32,                     /* Data Type */
+            «ELSEIF  DataSource.dcmDspPidService01.dcmDspPidDataType != null && DataSource.dcmDspPidService01.dcmDspPidDataType.toUpperCase().compareTo("BOOLEAN")==0»
+        DCM_BOOLEAN,                    /* Data Type */
+            «ENDIF-»
+        «ELSE-»
+        DCM_UINT8,                      /* Data Type */
+        «ENDIF-»
+        OBD_«DataSource.dcmDspPidService01.dcmDspPidDataUsePortRB»,      /* UsePort type */
+        «IF DataSource.dcmDspPidService01.dcmDspPidDataEndianness != null && DataSource.dcmDspPidService01.dcmDspPidDataEndianness=="BIG_ENDIAN"-»
+        DCM_BIG_ENDIAN,                   /*Signal endianness */
+        «ELSEIF DataSource.dcmDspPidService01.dcmDspPidDataEndianness != null && DataSource.dcmDspPidService01.dcmDspPidDataEndianness=="LITTLE_ENDIAN"-»
+        DCM_LITTLE_ENDIAN,                /*Signal endianness */
+        «ELSE-»
+        DCM_OPAQUE,                         /*Signal endianness */
+        «ENDIF-»
+        «IF DataSource.dcmDspPidDataSupportInfo!=null && dcmdspPid.dcmDspPidSupportInfo.size>0-»
+        &Dcm_Dsp_Mode1SupportInfo_acs[«dcmdspPid.dcmDspPidSupportInfo.indexOf(DataSource.dcmDspPidDataSupportInfo.dcmDspPidDataSupportInfoRef)+getProperty(Integer,"supportinfo_index").toString().asInteger()-»]           /* Reference to support info array structure */
+        «ELSE-»
+        NULL_PTR                        /* Reference to support info array structure */
+        «ENDIF-»
+    }
+    «ENDFOREACH-»«
+    setProperty(Integer,"supportinfo_size",dcmdspPid.dcmDspPidSupportInfo.size)-»«
+    setProperty(Integer,"supportinfo_index",getProperty(Integer,"supportinfo_index").toString().asInteger()+getProperty(Integer,"supportinfo_size").toString().asInteger())-»
+    «ENDFOREACH-»«
+    ENDLET-»«
+    ENDIF-»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty &&  dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidSupportInfo.size>0).size>0-»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST(Dcm_Dsp_Mode1SupportInfo_Type,DCM_CONST) Dcm_Dsp_Mode1SupportInfo_acs[DCM_CFG_DSP_NUMSUPPINFO_MODE1]=
+{
+«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidSupportInfo.size>0).sortBy(e|e.dcmDspPidIdentifier) AS listofPid-»
+    «FOREACH listofPid AS dcmdspPid SEPARATOR ","-»
+    «FOREACH dcmdspPid.dcmDspPidSupportInfo AS SupportInfoList SEPARATOR ","»
+    {
+        «SupportInfoList.dcmDspPidSupportInfoLen», /* Length of support info in bytes */
+        «SupportInfoList.dcmDspPidSupportInfoPos»  /* Position of support info in bytes */
+    }
+    «ENDFOREACH-»
+    «ENDFOREACH»«ENDLET-»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF»
+
+/* Mode01 Configuration Ends */
+«ENDIF» «REM»Mode01 Configuration Ends«ENDREM»
+
+
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode02")).size > 0)»
+/*Mode02 Configration */
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST(Dcm_Dsp_Mode2BitMask_Type,    DCM_CONST)  Dcm_Dsp_Mode2Bitmask_acs[8]=
+{«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty»
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 0) && (e.dcmDspPidIdentifier < 32 ))).select(e|e.dcmDspPidData.size>0) AS PidRange1»«
+    IF PidRange1.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange1 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(32 - element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange1.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 32 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 32).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   0,  «PidRange1.size»«ENDLET»    },  /* 01 - 1F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 32) && (e.dcmDspPidIdentifier < 64 ))) AS PidRange2»«
+    IF PidRange2.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange2 AS element ITERATOR iter-»«
+    setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(64 -element.dcmDspPidIdentifier)))-»«
+    IF iter.counter1 ==PidRange2.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 64 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+     getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+     ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 64).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange2.size > 0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|((e.dcmDspPidIdentifier > 0) && (e.dcmDspPidIdentifier < 32 ))).size»«ELSE»0«ENDIF»,    «
+    PidRange2.size»«ENDLET» },  /* 21 - 3F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 64) && (e.dcmDspPidIdentifier < 96 ))) AS PidRange3»«
+    IF PidRange3.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange3 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()),(96 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange3.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 96 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 96).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange3.size >0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange3.selectFirst(e|(e.dcmDspPidIdentifier > 64)))»«ELSE»0«ENDIF»,   «
+    PidRange3.size»«ENDLET» },  /* 41 - 5F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 96) && (e.dcmDspPidIdentifier < 128 ))) AS PidRange4»«
+    IF PidRange4.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange4 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(128 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange4.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 128 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 128).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange4.size > 0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange4.selectFirst(e|(e.dcmDspPidIdentifier > 96)))»«ELSE»0«ENDIF»,   «
+    PidRange4.size»«ENDLET» },  /* 61 - 7F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 128) && (e.dcmDspPidIdentifier < 160 ))) AS PidRange5»«
+    IF PidRange5.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange5 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(160 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange5.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 160 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 160).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange5.size >0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange5.selectFirst(e|(e.dcmDspPidIdentifier > 128)))»«ELSE»0«ENDIF»,  «
+    PidRange5.size»«ENDLET» },  /* 81 - 9F range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 160) && (e.dcmDspPidIdentifier < 192 ))) AS PidRange6»«
+    IF PidRange6.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange6 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(192 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange6.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 192 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 192).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange6.size>0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange6.selectFirst(e|(e.dcmDspPidIdentifier > 160)))»«ELSE»0«ENDIF»,  «
+    PidRange6.size»«ENDLET» },  /* A1 - BF range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 192) && (e.dcmDspPidIdentifier < 224 ))) AS PidRange7»«
+    IF PidRange7.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange7 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(224 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange7.size -»«IF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidIdentifier > 224 && e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size >0»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Long)getProperty(MODEL_PROPERTY()), 0))-»«ENDIF»«
+      getProperty(MODEL_PROPERTY().toString().ConvertToHexDecimal())-»uL«
+      ENDIF-»«ENDFOREACH-»«
+    ELSEIF dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).select(e|e.dcmDspPidIdentifier > 224).size >0»0x00000001«
+    ELSE»0x00000000uL«ENDIF»,   «IF PidRange7.size>0»«
+    dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange7.selectFirst(e|(e.dcmDspPidIdentifier > 192)))»«ELSE»0«ENDIF»,  «
+    PidRange7.size»«ENDLET» },  /* C1 - DF range, Starting index in PID array, Number of element */
+
+    {«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).select(e|((e.dcmDspPidIdentifier > 224) && (e.dcmDspPidIdentifier < 256 ))) AS PidRange8»«
+    IF PidRange8.size > 0»«setProperty(MODEL_PROPERTY(),0)-»«FOREACH  PidRange8 AS element ITERATOR iter-»«
+      setProperty(MODEL_PROPERTY(),addTwoDcmPidsBitsMask((Integer)getProperty(MODEL_PROPERTY()),(256 -element.dcmDspPidIdentifier)))-»«
+      IF iter.counter1 ==PidRange8.size -»«
+      getProperty(MODEL_PROPERTY()).toString().ConvertToHexDecimal()-»uL«
+      ENDIF-»«ENDFOREACH-»«ELSE»0x00000000uL«ENDIF»,    «IF PidRange8.size>0»«
+      dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier).indexOf(PidRange8.selectFirst(e|(e.dcmDspPidIdentifier > 224)))»«ELSE»0«ENDIF»,    «
+      PidRange8.size»«ENDLET»   }   /* E1 - FF range, Starting index in PID array, Number of element */
+«ENDIF-»
+};
+
+CONST(Dcm_Dsp_Mode2Pid_Type,DCM_CONST) Dcm_Dsp_Mode2PidArray_acs[DCM_CFG_DSP_NUMPIDSUPP_MODE2]=
+{«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty -»«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier) AS listofPid-»
+    «setProperty(Integer,"data_src_index",0)-»
+    «FOREACH listofPid AS dcmdspPid ITERATOR counter SEPARATOR ","»
+    {
+        0x«dcmdspPid.dcmDspPidIdentifier.convertToHex()-»,    /* PID ID number */
+        0x«dcmdspPid.dcmDspPidData.size»,    /* Number of Data Source it has */
+        «getProperty(Integer,"data_src_index").toString().ConvertToHexDecimal() -»,    /* Index to the Data source structure */
+        «setProperty(Integer,"data_src_index",getProperty(Integer,"data_src_index").toString().asInteger()+ (dcmdspPid.dcmDspPidData.size))-»
+        0x«dcmdspPid.dcmDspPidSize.convertToHex()»     /* Size of the PID in bytes */
+    }«
+    ENDFOREACH»«ENDLET»«ENDIF»
+};
+
+CONST(Dcm_Dsp_Mode2DataSourcePid_Type,DCM_CONST)  Dcm_Dsp_Mode2DataSourcePid_acs[DCM_CFG_DSP_NUMPIDDATA_MODE2]=
+{«IF !dcmConfigSet.dcmDsp.dcmDspPid.isEmpty -»«LET dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).sortBy(e|e.dcmDspPidIdentifier) AS listofPid-»
+    «setProperty(Integer,"supportinfo_index",1)-»
+    «FOREACH listofPid AS dcmdspPid SEPARATOR ","-»
+    «FOREACH dcmdspPid.dcmDspPidData.sortBy(e|e.dcmDspPidDataPos) AS DataSource SEPARATOR ","»
+    {
+        «DataSource.dcmDspPidDataSize/8»,     /* Length of data in bytes */
+        «DataSource.dcmDspPidDataPos/8-»     /* Position of data in bytes */
+    }
+    «ENDFOREACH-»
+    «ENDFOREACH»«ENDLET»«ENDIF-»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Mode02 Configuration Ends */
+
+«ENDIF» «REM»Mode02 Configuration Ends«ENDREM»
+«ENDDEFINE»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 1     14.07.2015 WUG3ABT
+*   Checkout by wug3abt
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 1     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.9.0.0; 0     16.10.2014 MER3KOR
+*   CSCRM00719317
+* 
+* AR40.8.0.0; 2     17.07.2014 PJR4KOR
+*   CSCRM00675277
+* 
+* AR40.8.0.0; 1     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 0     13.03.2014 GET1COB
+*   CSCRM00632419
+* 
+* AR40.7.0.0; 6     13.12.2013 GIN9COB
+*   CSCRM00601981
+* 
+* AR40.7.0.0; 5     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 4     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+

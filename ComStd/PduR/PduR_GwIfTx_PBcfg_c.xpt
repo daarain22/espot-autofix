@@ -1,0 +1,139 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_GwIfTx_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.pdur
+ *  Package/Class Name              :   templates/pdur/pdur_pbcfg/pdur_gwiftx_PbCfg_c.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Ramapriya M N (RBEI/EMT2)
+ *
+ *  Description: This Template is to generate code for pdur_pbcfg.c file
+ *  --------------------------------------------------------------------------------
+ *  pdur_generate.oaw
+ *     |
+ *     |__ pdur_mainxpand.xpt
+ *         |
+ *         |__ pdur_Pbcfg_c.xpt
+ *                  |
+ *                  |__ pdur_gwif_pbcfg_c.xpt (current template)
+ *
+ */
+«ENDREM»
+
+«REM»Import the BSW module«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CddModule»
+«IMPORT bsw::PduRModule»
+
+«REM»Include all the following files from the template folder «ENDREM»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+
+«REM»
+The main xPand in this template. Called in Pdur_PBcfg_c.xpt
+Structure for PduR_gwIfTx - common point for all gateway(IF) interfaces
+Involves routes ONLY with IF gateway«ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+
+«REM»Below new checks are added to make 1:1 gateway routing to move
+     to PduR_GwMcTx_Transmit case instead of PduR_RF_CanIf_Transmit
+     to support Routing control for 1:1 gatwawy routing path also from Lo to Lo layers. «ENDREM»
+
+
+«DEFINE display_GwIfTx FOR PduR -»«LET PduR_getAllGwIfTx() AS GwPduList -»«
+IF GwPduList.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+static CONST( PduR_GT_IfTx, PDUR_CONST ) PduR_gwIfTx[] = {
+«REM»Iterate on all the gwIfTx structure PduRRoutingPath «ENDREM»«
+FOREACH GwPduList AS rpath ITERATOR iter -»«
+LET PduR_getDestModuleName(rpath.PduR_destPdu()) AS lomodname »«
+LET rpath.PduR_isRPathUnderAnyRPGroupDestRPathRef() AS IsThisRPG -»«
+IF rpath.pduRDestPdu.size == 1 && PduR_getDestModuleName(rpath.PduR_destPdu()) != "" &&
+!PduR_isFifo(rpath.PduR_destPdu()) && !PduR_isBuf(rpath.PduR_destPdu()) && !IsThisRPG»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+lomodname+"_Transmit_Func")) -»
+{  «rpath.PduR_sduLen()», «PduR_getDestModuleId(rpath.PduR_destPdu(),lomodname)» ,(PduR_loTransmitFP) PduR_RF_«lomodname»_Transmit}«
+ELSEIF rpath.pduRDestPdu.size == 1 && PduR_isFifo(rpath.PduR_destPdu())
+&& rpath.PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && rpath.PduR_destPdu().pduRDestPduDataProvision.toString() == TRIGGER_TRANSMIT()  && !IsThisRPG»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_GF_TTIf_FIFO_Transmit_Func")) -»
+{  «rpath.PduR_sduLen()», «PduR_indexOfDestPduInGwIf(rpath.PduR_destPdu())»,(PduR_loTransmitFP) PduR_GF_TTIf_FIFO_Transmit }«
+ELSEIF rpath.pduRDestPdu.size == 1 && PduR_isFifo(rpath.PduR_destPdu())
+&& rpath.PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && rpath.PduR_destPdu().pduRDestPduDataProvision.toString() == DIRECT() && !IsThisRPG»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_GF_DDIf_FIFO_Transmit_Func")) -»
+{ «rpath.PduR_sduLen()», «PduR_indexOfDestPduInGwIf(rpath.PduR_destPdu())», (PduR_loTransmitFP) PduR_GF_DDIf_FIFO_Transmit }«
+ELSEIF rpath.pduRDestPdu.size == 1 && PduR_isBuf(rpath.PduR_destPdu())
+&& rpath.PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && rpath.PduR_destPdu().pduRDestPduDataProvision.toString() == TRIGGER_TRANSMIT()  && !IsThisRPG»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_GF_TTIf_Buf_Transmit_Func")) -»
+{ «rpath.PduR_sduLen()», «PduR_indexOfDestPduInGwIf(rpath.PduR_destPdu())»,  (PduR_loTransmitFP) PduR_GF_TTIf_Buf_Transmit }«
+ELSEIF rpath.pduRDestPdu.size == 1 && PduR_isBuf(rpath.PduR_destPdu())
+&& rpath.PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && rpath.PduR_destPdu().pduRDestPduDataProvision.toString() == DIRECT() && !IsThisRPG»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_GF_DDIf_Buf_Transmit_Func")) -»
+{   «rpath.PduR_sduLen()»,«PduR_indexOfDestPduInGwIf(rpath.PduR_destPdu())»,(PduR_loTransmitFP) PduR_GF_DDIf_Buf_Transmit }«
+ELSEIF rpath.pduRDestPdu.size > 1 || ((rpath.pduRDestPdu.size == 1) &&
+                                     ((IsThisRPG) ||
+                                     (this.PduR_getAllSortedLoIfOwnedSrcPdus(lomodname).exists(e|e != null)))) »
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_GwMcTx_Transmit_Func")) -»
+{ «rpath.PduR_sduLen()», «PduR_getMcGwIds(rpath)»,  (PduR_loTransmitFP) PduR_GwMcTx_Transmit }«
+ENDIF»«
+    IF iter.lastIteration -»
+    /*Index: «iter.counter0» Src: «rpath.pduRSrcPdu.pduRSrcPduRef.shortName» Dest:«rpath.pduRDestPdu.first().pduRDestPduRef.shortName» */«
+    ELSE -»
+,   /*Index: «iter.counter0» Src: «rpath.pduRSrcPdu.pduRSrcPduRef.shortName» Dest:«rpath.pduRDestPdu.first().pduRDestPduRef.shortName» */«
+    ENDIF»«ENDLET»«ENDLET»«
+ENDFOREACH»
+};
+«REM»CAlling the Stop memory block sub-routine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this »«
+ENDIF»«
+ENDLET»«
+ENDDEFINE»
+
+«REM»UPPER LAYER STRUCTURES«ENDREM»
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

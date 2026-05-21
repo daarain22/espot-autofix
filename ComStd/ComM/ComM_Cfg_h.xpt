@@ -1,0 +1,276 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:XPT$
+* $Name______:ComM_Cfg_h$
+* $Variant___:AR40.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::ComMModule»
+
+«REM»extend template which contains codefile constants«ENDREM»
+«EXTENSION templates::ComM::common::ComM_GenerateCodeFile_Constants»
+«EXTENSION templates::ComM::common::ComM_GenUtils»
+
+«DEFINE Root FOR Autosar»
+«EXPAND expandComMModule FOR this.ecu.comM»
+«ENDDEFINE»
+
+«DEFINE expandComMModule FOR ComM»
+«FILE ComM_CODEFILE_COMM_CFG_H()»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::copyrightDefine FOR this»
+
+#ifndef  COMM_CFG_H_
+#define  COMM_CFG_H_
+
+«EXPAND printIncludes FOR this»
+«EXPAND printDefines FOR this»
+«EXPAND printSymbolicNames FOR this»
+
+«EXPAND printTypeDefines FOR this»
+
+«EXPAND printExternDefinitions FOR this»
+
+#endif  // #ifndef  COMM_CFG_H_
+«ENDFILE»
+«ENDDEFINE»
+
+«DEFINE printIncludes FOR ComM»
+/***********************************************************************************/
+/*                                        INCLUDES                                 */
+/***********************************************************************************/
+#include "ComM_Types.h"
+#include "Rte_ComM_Type.h"
+
+«ENDDEFINE»
+
+«DEFINE printDefines FOR ComM»
+/***********************************************************************************/
+/*                                        DEFINES                                  */
+/***********************************************************************************/
+
+#define COMM_CAN                «ComM_getSwitchValue(ComM_GetconfiguredBusTypes().contains(ComM_BUS_TYPE_CAN()))»
+#define COMM_LIN                «ComM_getSwitchValue(ComM_GetconfiguredBusTypes().contains(ComM_BUS_TYPE_LIN()))»
+#define COMM_FLXRY              «ComM_getSwitchValue(ComM_GetconfiguredBusTypes().contains(ComM_BUS_TYPE_FR()))»
+#define COMM_ETH                «ComM_getSwitchValue(ComM_GetconfiguredBusTypes().contains(ComM_BUS_TYPE_ETH()))»
+
+#define COMM_NO_OF_USERS        «ComM_getAllUsers().size»
+#define COMM_NO_OF_CHANNELS     «ComM_getAllChannels().size»
+
+#define COMM_DEV_ERROR_DETECT               «comMGeneral.comMDevErrorDetect.ComM_getSwitchValue()»
+#define COMM_SYNCHRONOUS_WAKE_UP            «comMGeneral.comMSynchronousWakeUp.ComM_getSwitchValue()»
+#define COMM_VERSION_INFO_API               «comMGeneral.comMVersionInfoApi.ComM_getSwitchValue()»
+
+/* Configure Nm Support */
+#define COMM_NM_SUPPORT                     «ComM_getAllChannels().exists(e|(e.comMNetworkManagement.comMNmVariant == "FULL"
+                            || e.comMNetworkManagement.comMNmVariant == "PASSIVE")).ComM_getSwitchValue()»
+
+/* Configure DCM support */
+#define COMM_DCM_SUPPORT                    «parent.isModuleExistent("Dcm").ComM_getSwitchValue()»
+
+/* Configure RTE support */
+#define COMM_RTE_SUPPORT                    «ComM_getRTESupport().ComM_getSwitchValue()»
+
+/* PNC SUPPORT */
+#define COMM_PNC_ENABLED        «ComM_getPncSupport().ComM_getSwitchValue()»
+
+/* PNC ERA SUPPORT */
+#define COMM_PNC_GW_ENABLED     «ComM_getPncGatewaySupport().ComM_getSwitchValue()»
+
+/* LIMIT TO NOCOM SUPPORT */
+#define COMM_LIMIT_TO_NOCOM_ENABLED    «ComM_getModelimitationSupport().ComM_getSwitchValue()»
+/* PREVENT WAKEUP SUPPORT */
+#define COMM_PREVENT_WAKEUP_ENABLED      «ComM_getWakeUpInhibitionSupport().ComM_getSwitchValue()»
+/* Common inhibition switch */
+#define COMM_INHIBITION_ENABLED     ((COMM_PREVENT_WAKEUP_ENABLED != STD_OFF) || (COMM_LIMIT_TO_NOCOM_ENABLED != STD_OFF))
+#define COMM_MAX_NO_OF_PNCS                 (48)
+
+#define COMM_NO_OF_PNCS         («ComM_getAllPncs().size»)
+
+#define COMM_NO_OF_CH_WITH_PNC     («ComM_getChannelsWithPnc().size»)
+#define COMM_NO_OF_BUSTYPECH_WITH_PNC      («ComM_getPncBusTypes().size»)
+
+«ENDDEFINE»
+
+«DEFINE printSymbolicNames FOR ComM»
+/*************************************************************************************/
+/*                              Channel Symbolic Names                               */
+/*************************************************************************************/
+«FOREACH ComM_getAllChannels() AS channel»
+#define         «channel.ComM_getSymbolicName()»       ((NetworkHandleType)«channel.comMChannelId»)
+«ENDFOREACH»
+
+/*************************************************************************************/
+/*                              User Symbolic Names                               */
+/*************************************************************************************/
+«FOREACH ComM_getAllUsers() AS user»
+#define     «user.ComM_getSymbolicName()»        («user.comMUserIdentifier»)
+«ENDFOREACH»
+
+/*************************************************************************************/
+/*                              Pnc Symbolic Names                                   */
+/*************************************************************************************/
+«FOREACH ComM_getAllPncs() AS pnc»
+#define «pnc.ComM_getSymbolicName()»  («pnc.comMPncId»)
+«ENDFOREACH»
+
+«ENDDEFINE»
+
+«DEFINE printTypeDefines FOR ComM»
+
+typedef struct
+{
+     P2FUNC(Std_ReturnType, COMM_APPL_CODE, BusSm_RequestComMode)(NetworkHandleType, ComM_ModeType);
+     P2FUNC(Std_ReturnType, COMM_APPL_CODE, BusSm_GetCurrentComMode)(NetworkHandleType,
+                    P2VAR(ComM_ModeType, AUTOMATIC, COMM_APPL_DATA) ComM_ModePtr);
+}ComM_BusSmApiType;
+
+
+/****************************************Users structure type**************************/
+typedef struct
+{
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) DirectChannels_p;
+#if (COMM_PNC_ENABLED != STD_OFF)
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) Pncs_p;
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+    uint8 NumDirectChannels_u8;
+    uint8 NumAllChannels_u8;
+#if (COMM_PNC_ENABLED != STD_OFF)
+    uint8 NumPnc_u8;
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+}ComM_UsersType;
+
+
+/****************************************Channels structure type**************************/
+typedef struct ComM_ChannelTypeStruct
+{
+#if (COMM_PNC_ENABLED != STD_OFF)
+    P2CONST(uint16,COMM_CONST,COMM_APPL_CONST) TxSigIdList_p;
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) Pncs_p;
+#endif
+#if (COMM_INHIBITION_ENABLED)
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) DirectUsers_p;
+#endif
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) AllUsers_p;
+    ComM_BusType BusType_e;
+    ComM_NMVariantType ComMNmVariant_e;
+#if (COMM_PNC_GW_ENABLED != STD_OFF)
+    ComM_PncGatewayType PncGwType;
+#endif    // #if (COMM_PNC_GW_ENABLED != STD_OFF)
+    uint32 NmLightTimeout_u32;
+    uint16 TMinFullComModeDuration_u16;
+    NetworkHandleType BusSMChannelId_u8;
+#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+    uint8 numPncs_u8;
+#endif //#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+#if (COMM_INHIBITION_ENABLED)
+    uint8 numDirectUsers_u8;
+    uint8 InhibitionInitValue_u8;
+#endif // #if (COMM_INHIBITION_ENABLED)
+    uint8 numAllUsers_u8;
+#if(COMM_PNC_ENABLED != STD_OFF)
+    boolean PncNmRequest;
+#endif // #if (COMM_PNC_ENABLED == STD_ON)
+}ComM_ChannelType;
+
+/****************************************Pncs structure type**************************/
+typedef struct ComM_PncStructType
+{
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) Channels; /* Channels Per PNC */
+#if(COMM_INHIBITION_ENABLED)
+    P2CONST(uint8,COMM_CONST,COMM_APPL_CONST) Users_p; /* Users per PNC */
+#endif // #if (COMM_INHIBITION_ENABLED)
+    uint16 PrepareSleepTimer;
+#if(COMM_INHIBITION_ENABLED)
+    uint8 NumUsers_u8;
+#endif //#if(COMM_INHIBITION_ENABLED)
+    uint8 NumChannels;
+}ComM_PncConfigStruct_t;
+
+#if (COMM_RTE_SUPPORT != STD_OFF)
+extern FUNC(void, COMM_CODE) ComM_Rte_Switch_UM_CurrentMode(VAR(ComM_UserHandleType, AUTOMATIC) UserId, VAR(uint8, AUTOMATIC) lowestMode);
+#endif
+
+«ENDDEFINE»
+
+«DEFINE printExternDefinitions FOR ComM»
+/*************************************** *Extern Definitions **************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+extern CONST(ComM_ChannelType,COMM_CONST) ComM_ChanelList[];
+extern CONST(ComM_UsersType,COMM_CONST) ComM_UserList[];
+extern CONST(ComM_BusSmApiType, COMM_CONST) ComM_BusSmApi[];
+#if (COMM_PNC_ENABLED != STD_OFF)
+extern CONST(ComM_PncConfigStruct_t,COMM_CONST) ComM_PncList[];
+extern CONST(uint16, COMM_CONST) ComM_ERA_RxSig[][COMM_NO_OF_PNCS];
+extern CONST(uint16, COMM_CONST) ComM_EIRA_RxSig[][COMM_NO_OF_PNCS];
+#endif
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_Const_U8())-»
+#if (COMM_INHIBITION_ENABLED)
+extern CONST(ComM_InhibitionStatusType, COMM_CONST) ComM_EcuGroupClassification_Init;
+#endif
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_Const_U8())-»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.1; 0     11.09.2015 BSH4KOR
+*   CSCRM00707993	[ComM 40] :Bus wake up inhibition
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782239;CSCRM00881938;CSCRM00882013;CSCRM00893937;CSCRM00894654;CSCRM0
+*   0770429;CSCRM00902183;CSCRM00938201
+* 
+* AR40.17.2.0; 1     16.06.2015 BSH4KOR
+*   CSCRM00783223	[ComM 40] All RTE related features are to be implemented
+*   CSCRM00878615	[ComStd][ComM]Provide Common development ComStack Modules 
+*   Catering for COMASSO & CUBAS for bosch Internal Product Lines
+*   CSCRM00874884	[ComStd]BSW_CodingGuideline_V1-8.pdf for:Rule OAW_MWE_001: 
+*   Project global settings
+*   CSCRM00880573	[ComStd AR40]Introduce most current Cucel & Srv Libs in 
+*   development project
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00783223;CSCRM00878615;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00824220;CSCRM00788949;CSCRM00835835;CSCRM00797954;CSCRM00823949;CSCRM0
+*   0774569;CSCRM00797886;CSCRM00813329;CSCRM00793370
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00707991	[ComM 4.0] Pnc issue
+*   CSCRM00754309	[ComM 4.0] PN Statemachine redesign
+*   CSCRM00788987	[ComStd] [ComM] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00782942	[COM - COMM 40] serialization after preperae action
+* 
+* AR40.14.0.3; 0     11.03.2015 KHS4KOR
+*   CSCRM00796802	BugFix For Err4466: [ComM 40]:Channel may not be available for
+*    communication even though PNC is requested
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

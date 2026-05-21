@@ -1,0 +1,99 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+
+extension rba_Nds_PduEcuUtil;
+extension rba_Nds_PduCommUtil;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardEcuC4Com(Autosar model):
+if(model.rba_Nds != null) then (
+    isEcuCModelAvailable(model) ? (
+        let pdus = model.ecuC.ecucPduCollection.pdu:
+
+        /* Receive PDUs */
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComRxPdus4Can().createComRxPdu()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComRxPdus4FlexRay().createComRxPdu()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComRxPdus4Lin().createComRxPdu()) ->
+
+        /* Transmit PDUs */
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComTxPdus4Can().createComTxPdu()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComTxPdus4FlexRay().createComTxPdu()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_ComTxPdus4Lin().createComTxPdu())
+    ):(
+        info("") ->
+        info(">>> EcuC model not available. Forwarding not executed. <<<") ->
+        info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+
+private boolean isEcuCModelAvailable(Autosar this):
+    Autosar.getProperty("ecuC") != null
+;
+
+
+/***************/
+/* rba_Nds_Pdu */
+/***************/
+private cached List[rba_Nds_Pdu] getRba_Nds_ComRxPdus4Can(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef
+;
+
+private cached List[rba_Nds_Pdu] getRba_Nds_ComRxPdus4FlexRay(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.rba_Nds_getPdusRxFlexRay()
+;
+
+private cached List[rba_Nds_Pdu] getRba_Nds_ComRxPdus4Lin(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_LinConnector.rba_Nds_LinReceiveFrame.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef
+;
+
+private cached List[rba_Nds_Pdu] getRba_Nds_ComTxPdus4Can(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef
+;
+
+private cached List[rba_Nds_Pdu] getRba_Nds_ComTxPdus4FlexRay(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.rba_Nds_getPdusTxFlexRay()
+;
+
+private cached List[rba_Nds_Pdu] getRba_Nds_ComTxPdus4Lin(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_LinConnector.rba_Nds_LinTransmitFrame.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef
+;
+
+/*******/
+/* Pdu */
+/*******/
+private create Pdu createComRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+private create Pdu createComTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getComTxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+String EcuC_getComRxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getComRxPduNamePostfix()
+;
+
+String EcuC_getComTxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getComTxPduNamePostfix()
+;
+
+private String getComRxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_PduR2Com"
+;
+
+private String getComTxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_Com2PduR"
+;

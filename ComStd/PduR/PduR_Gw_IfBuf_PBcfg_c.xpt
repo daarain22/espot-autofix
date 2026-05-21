@@ -1,0 +1,201 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Gw_IfBuf_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.pdur
+ *  Package/Class Name              :   templates/pdur/pdur_pbcfg_c_ge_ifbuf.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sandeepthi (RBEI/EMT2)
+ *
+ *  Description: This Template is to generate Gateway-IF Buffer structures  for pdur_pbcfg.c file
+ *  --------------------------------------------------------------------------------
+ *  pdur_generate.oaw
+ *     |
+ *     |__ pdur_mainxpand.xpt
+ *         |
+ *         |__ pdur_pbcfg_c.xpt
+ *                  |
+ *                  |__ pdur_gw_ifbuf_pbCfg_c.xpt (current template)
+ *
+ */
+«ENDREM»
+
+«REM»Define model/workspace«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CddModule»
+«IMPORT bsw::EcuCModule»
+«IMPORT bsw::PduRModule»«REM»
+Include the following files from templates folder«ENDREM»
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+
+
+
+«REM»Structures for IF Buffer configured for Gateway
+CanIf - sorted on src handle id
+FrIf - sorted on src handle id
+LinIf - sorted on src handle id
+«ENDREM»
+«DEFINE PduR_gw_buf_If FOR PduR -»«
+IF PduR_getAllGwIf().exists(e|e != null) -»«LET PduR_getLoIfBswModulesName() AS BswmodList -»
+«REM»Gateway routes with LoIf as source«ENDREM»«
+FOREACH BswmodList.shortName AS LoIfModName»«LET PduR_getAllSortedLoIfOwnedSrcPdus(LoIfModName) AS RPList -»«
+IF RPList.exists(e|e != null) -»«
+    FOREACH RPList.PduR_sortOnSrcHandleId() AS path -»«
+        EXPAND PduR_gw_buf_addAllToList(path) FOR this -»«
+    ENDFOREACH»«
+ENDIF»«ENDLET»«
+ENDFOREACH»«ENDLET»«
+ENDIF»«
+ENDDEFINE»
+
+«REM»Added PduR support for Com_R30 «ENDREM»
+«DEFINE PduR_gw_buf_addAllToList(PduRRoutingPath path) FOR PduR -»«
+IF path.PduR_getComR30_IndexInGWMC() != null -»«
+        LET path.PduR_getComR30_IndexInGWMC() AS dest -»«LET dest.Com_Aspects_getComRxIpduName() AS RxPduName -»«
+        IF dest.pduRDestTxBufferRef != null && dest.pduRDestTxBufferRef != "" -»«
+            EXPAND PduR_gw_Buf_structure_common(path,dest,COM_LO(),
+            RxPduName) FOR this -»
+        «REM»Depth > 1 - FIFO «ENDREM»«
+        IF pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() && pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == dest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth > 1 -»«
+            EXPAND PduR_gw_Buf_structure_Fifo(path,dest,COM_LO(),
+            RxPduName) FOR this -»«
+        ELSE -»  «
+            EXPAND PduR_gw_Buf_structure_Non_Fifo(path,dest,COM_LO(),
+            RxPduName) FOR this -»«
+        ENDIF»«
+        ENDIF»«
+        ENDLET»«ENDLET»«
+    ENDIF»«
+    IF path.pduRDestPdu.size == 1 -»«
+        IF path.pduRDestPdu.get(0).PduR_nullCheckforPduRDestTxBufferRef() -»«
+            EXPAND PduR_gw_buf_addGWToList(path,path.pduRDestPdu.get(0)) FOR this -»«
+        ENDIF»«
+    ELSE -»«LET path.PduR_sortPduRDestForIfs(path.pduRDestPdu) AS DestPduList -»«
+        FOREACH DestPduList AS pduRDest -» «
+                IF pduRDest.PduR_nullCheckforPduRDestTxBufferRef() -»«
+                    EXPAND PduR_gw_buf_addGWToList(path,pduRDest) FOR this -»«
+                ENDIF»«
+            ENDFOREACH»«ENDLET»«
+    ENDIF»«
+ENDDEFINE»
+
+«DEFINE PduR_gw_buf_addGWToList(PduRRoutingPath path,PduRDestPdu pduDest) FOR PduR -»«
+    LET PduR_getLoIfBswModulesName() AS ModName -»«
+    FOREACH ModName.shortName AS modname -»«REM»
+    First check for LoIf Module as destination«ENDREM»«
+    IF  PduR_doesLoIfDestInfoExists(pduDest.pduRDestPduRef,modname) -»«LET PduR_getDestModuleId(pduDest,modname) AS DestSymName -»«
+        EXPAND PduR_gw_Buf_structure_common(path,pduDest,modname,DestSymName) FOR this -»«REM»
+        Depth > 1 - FIFO «ENDREM»«
+        IF pduDest.PduR_nullCheckforPduRDestTxBufferRef() && pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() && pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth > 1 -»«
+        EXPAND PduR_gw_Buf_structure_Fifo(path,pduDest,modname,DestSymName) FOR this -»«
+        ELSE -»«
+        EXPAND PduR_gw_Buf_structure_Non_Fifo(path,pduDest,modname,DestSymName) FOR this -»«
+        ENDIF»«ENDLET»«
+    ENDIF»«
+ENDFOREACH»«
+ENDLET»«
+ENDDEFINE»«REM»
+Structure For If Gateway Buffer common for all types«ENDREM»
+«DEFINE PduR_gw_Buf_structure_common(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName)
+ FOR PduR -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk_uint8 FOR this -»«IF pduDest.PduR_nullCheckforPduRDestTxBufferRef() && pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable()-»
+static VAR(uint8, PDUR_VAR) PduR_gw_buf_data_«modName»_«dstnName»[«pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth * pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferLength»] «ENDIF-»«
+IF pduDest.pduRDefaultValue != null -»= { «PduR_getDefaultValue(pduDest.pduRDefaultValue.PduR_getListOfDefValEleLst())» } «
+ENDIF»;«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_uint8 FOR this -»«
+ENDDEFINE»
+
+«REM»Structure For If Gateway Buffer for all Non- FIFO «ENDREM»
+«DEFINE PduR_gw_Buf_structure_Non_Fifo(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName)
+ FOR PduR -»
+«IF pduDest.PduR_nullCheckforPduRDestTxBufferRef() && pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk_buf FOR this -»
+static VAR( PduInfoType, PDUR_VAR )  PduR_gw_buf_dyn_«modName»_«dstnName» = { PduR_gw_buf_data_«modName»_«dstnName», «
+pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth * pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferLength-» }; /* RoutingPath: «path.shortName» SrcPdu: «path.pduRSrcPdu.shortName» DestPdu: «pduDest.shortName» */
+«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_buf FOR this -»«
+ENDIF-»
+«IF pduDest.PduR_nullCheckforPduRDestTxBufferRef() && pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static CONST( PduR_Buf_If_dynamic, PDUR_CONST )  PduR_gw_buf_«modName»_«dstnName» = { &PduR_gw_buf_dyn_«modName»_«dstnName», «
+pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth * pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferLength-»  }; /* RoutingPath: «path.shortName» SrcPdu: «path.pduRSrcPdu.shortName» DestPdu: «pduDest.shortName» */
+«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this »«
+ENDIF-»
+«ENDDEFINE»«REM»
+Structure For If Gateway Buffer for all FIFO type of destination«ENDREM»
+«DEFINE PduR_gw_Buf_structure_Fifo(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName)
+ FOR PduR -»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryInit_buf FOR this -»
+static VAR(PduR_FIFO_If_dynamic, PDUR_VAR) PduR_gw_buf_dyn_«modName»_«dstnName» = {
+   PduR_gw_buf_data_«modName»_«dstnName», /* readPtr */
+   PduR_gw_buf_data_«modName»_«dstnName», /* writePtr */
+   0,                       /* Length of data which needs to be transmitted */
+   0,                       /* used */
+   0                        /* txConfPending */
+};«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_buf FOR this -»
+
+«IF pduDest.PduR_nullCheckforPduRDestTxBufferRef() && pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable()»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static CONST( PduR_FIFO_fixed, PDUR_CONST )  PduR_gw_buf_«modName»_«dstnName» = {
+   PduR_gw_buf_data_«modName»_«dstnName», /* begin */
+   &PduR_gw_buf_dyn_«modName»_«dstnName», /* dyn */
+   «pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferLength»,                     /* eltSize */
+   «pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduDest.pduRDestTxBufferRef.shortName).pduRTxBufferDepth»                       /* nrElts */
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ENDIF»«
+ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

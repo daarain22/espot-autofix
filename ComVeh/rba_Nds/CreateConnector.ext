@@ -1,0 +1,49 @@
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::cancommunication;
+import system::cantopology;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension transformation::Connectors::CreateCanConnector;
+extension transformation::Connectors::CreateFlexrayConnector;
+extension transformation::Connectors::CreateLinConnector;
+
+/***************************************************************************************************/
+/*           creates the NDS Connectors container based on AUTOSAR system                          */
+/***************************************************************************************************/
+
+create rba_Nds_Connectors CreateConnectors(List[PhysicalChannel] PhysicalChannel_AR, EcuInstance ecu):
+
+    let CanConnectors_NDS = PhysicalChannel_AR.select(e|e.communicationClusterContent.protocolName.toUpperCase().matches("CAN")):
+    let FlexrayConnectors_NDS = PhysicalChannel_AR.select(e|e.communicationClusterContent.protocolName.toUpperCase().matches("FLEXRAY")):
+    let LinConnectors_NDS = PhysicalChannel_AR.select(e|e.communicationClusterContent.protocolName.toUpperCase().matches("LIN")):
+
+    this.setShortName("rba_Nds_Connectors")->
+
+    /* add all the CAN network elements to the NDS model */
+    this.rba_Nds_CanConnectors.addAll(CanConnectors_NDS.createRbaNdsCanConnector())->
+    CanConnectors_NDS.size > 0 ? info("......" + CanConnectors_NDS.size + " CAN network assigned to ECU") : info("......no CAN network assigned to ECU")->
+    /* add all the Flexray network elements to the NDS model */
+    this.rba_Nds_FlexRayConnectors.addAll(FlexrayConnectors_NDS.createRbaNdsFlexrayConnector(ecu))->
+    FlexrayConnectors_NDS.size > 0 ? info("......" + FlexrayConnectors_NDS.size + " FLEXRAY network assigned to ECU") : info("......no FLEXRAY network assigned to ECU")->
+    /* add all the LIN network elements to the NDS model */
+    this.rba_Nds_LinConnectors.addAll(LinConnectors_NDS.createRbaNdsLinConnector())->
+    LinConnectors_NDS.size > 0 ? info("......" + LinConnectors_NDS.size + " LIN network assigned to ECU") : info("......no LIN network assigned to ECU")->
+
+    /* at least have fun */
+    CanConnectors_NDS.size == 0 && FlexrayConnectors_NDS.size == 0 && LinConnectors_NDS.size == 0 ? info("      --> insert coin $$$") : null->
+
+    null
+;

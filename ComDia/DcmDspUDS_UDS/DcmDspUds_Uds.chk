@@ -1,0 +1,1349 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Uds$
+* $Variant___:AR40.10.0.0$
+* $Revision__:8$
+**********************************************************************************************************************
+</BASDKey>*/
+
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValGen_Utils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_GenUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+context DcmDslProtocolRow ERROR "Please configure DcmDslConnection for "+this.shortName:!this.dcmDslConnection.isEmpty;
+
+context DcmDslProtocolRow ERROR "Please configure dcmDslProtocolID for " +this.shortName: this.dcmDslProtocolID!=null;
+
+context DcmDslProtocolRow if !(this.dcmDslProtocolID.contains("DCM_PERIODIC")) ERROR "Please configure DcmDsdServiceTable for "+this.shortName :
+this.dcmDslProtocolSIDTable!=null;
+
+/* DEM_ADDR_TYPE validation */
+/* DcmDspUds_Val_66*/
+context DcmDslProtocolRx ERROR DemAddrType(): !((dcmDslProtocolRxAddrType.compareTo("DEM_FUNCTIONAL_TYPE") == 0) || (dcmDslProtocolRxAddrType.compareTo("DEM_PHYSICAL_TYPE")==0));
+
+
+/*  Cancel Transmit enhancements */
+context DcmDslConnection if (this.dcmDslMainConnection != null)
+    WARNING "Value of P2ServerMax Time configured is not greater than (DcmTimStrP2ServerAdjust + 2*DcmTaskTime). This will result in triggering NRC 0x21 to tester (to avoid sending NRC 0x78 even before the first service call) during protocol preemption. This usecase is only possible if Tx Pduid's are shared between protocols of different priority":
+    (checkTxPdu(this) && getDcmDspSessionRow()) ? false : true
+;
+
+/********************************************************/
+/* RDBI/WDBI/DDDI/IOCBI/RDPI/RMBA/WMBA related          */
+/********************************************************/
+/* Validation to check if Read/Write/Access is configured for DcmDspDidInfo referred from DcmDspDid/DcmDspDidRange */
+context DcmDspDid ERROR "Please configure Read/Write/Control Access for the DcmDspDid in the container DcmDspDid->DcmDspDidInfo->DcmDspDidAccess for the DID "+this.shortName:
+this.dcmDspDidInfoRef.dcmDspDidAccess ==null || ((this.dcmDspDidInfoRef.dcmDspDidAccess !=null) && ((this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead==null) && (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite ==null)  && (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl ==null))) ? false : true
+;
+
+context DcmDspDidRange ERROR "Please configure Read/Write Access for the DcmDspDidRange in the container DcmDspDidRange->DcmDspDidRangeInfo->DcmDspDidAccess for the DID Range"+ this.shortName:
+(this.dcmDspDidRangeInfoRef.dcmDspDidAccess ==null) || (this.dcmDspDidRangeInfoRef.dcmDspDidAccess !=null && (this.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidRead==null && this.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidWrite ==null)) ? false : true
+;
+context DcmDspDidSignal
+ERROR "Please configure the dcmDspDidDataRef value for "+this.shortName:
+this.dcmDspDidDataRef==null?false:true;
+/* DIDData is configured then DataInfoRef MUST be configured */
+/*context DcmDspDidSignal ERROR "Please configure dcmDspDataInfoRef for the DcmDspDataRef > DcmDspData configured "+this.shortName :
+this.dcmDspDidDataRef.dcmDspDataInfoRef == null ? false : true;*/
+
+/* DcmDspUds_Val_07*/
+context DcmDspDid ERROR didInfoRefNotConfigured() : this.dcmDspDidInfoRef != null
+;
+/* DcmDspUds_Val_08*/
+
+/* DcmDspUds_Val_10*/
+context DcmDspDidInfo ERROR didAccessNotConfigured() : dcmDspDidAccess != null
+;
+
+/* DcmDspUds_Val_17*/
+context DcmDsdService if(this.GetServiceHandler() != null && GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")) WARNING isRBDIiniConfigured() : checkRbdiIniConfigured()
+;
+/* DcmDspUds_Val_18*/
+/*context Dcm if((!this.dcmConfigSet.dcmDsp.dcmDspDid.isEmpty) && (!this.dcmConfigSet.dcmDsp.dcmDspDidInfo.isEmpty)) ERROR isRDBIenabled() : checkRDBIenabled(this.dcmConfigSet.dcmDsd.dcmDsdServiceTable)
+;*/
+
+context Dcm if (!this.dcmConfigSet.dcmDsp.dcmDspDid.isEmpty && this.dcmConfigSet.dcmDsp.dcmDspDid.size>0)ERROR"DcmDsp->DcmDspDid is configured.Please configure Dcm_DcmReadDataByIdentifier/Dcm_DcmWriteDataByIdentifier/Dcm_DcmInputOutputControlByIdentifier/Dcm_DcmDDDI in one of the service tables." :
+                                                                                                                this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmReadDataByIdentifier")||
+                                                                                                                                                                                 GetServiceHandler(e).contains("Dcm_DcmWriteDataByIdentifier")||
+                                                                                                                                                                                 GetServiceHandler(e).contains("Dcm_DcmInputOutputControlByIdentifier")||
+                                                                                                                                                                                 GetServiceHandler(e).contains("Dcm_DcmDDDI")).size>0?true:false;
+
+/* DcmDspUds_Val_42*/
+context DcmDsdService if(this.dcmDsdSidTabServiceId == 34) ERROR "Service 0x22 should not have DcmDsdSidTabSubfuncAvial as TRUE" : this.dcmDsdSidTabSubfuncAvail ? false : true;
+
+
+/* DcmDspUds_Val_101*/
+/* 1) IOCBI does not have subfunctions */
+context DcmDsdService if this.dcmDsdSidTabServiceId == 47 WARNING IOCBISubFunc() : this.dcmDsdSidTabSubfuncAvail == false
+;
+
+/*  Atleast one Did should be configured for RDBI service 0x22  */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 34) && (GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier"))) ERROR ConfigureDidForRDBI() : IsDidConfigForService()
+;
+
+/*  Atleast one Did should be configured for WDBI service  0x2E */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 46) && (GetServiceHandler().contains("Dcm_DcmWriteDataByIdentifier"))) ERROR ConfigureDidForWDBI() : IsDidConfigForService()
+;
+
+/*  Atleast one Did should be configured for IOCBI service 0x2F */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 47) && (GetServiceHandler().contains("Dcm_DcmInputOutputControlByIdentifier"))) ERROR ConfigureDidForIOCBI() : IsIocbiConfigForService()
+;
+
+/* DidServices R port Shortname Size Limit */
+context DcmDspData if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEsupport && this.dcmDspDataUsePort.contains("CLIENT_SERVER") || this.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") WARNING "The R port name configured for Dataservices should be less than 31 characters. The shortname for the container DcmDspData_0 should be within 18 characters." : this.shortName.length < 18? true : false;
+
+
+/* DcmDspDid container should be configured of DDDI service (0x2c) is configured */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 44) && (GetServiceHandler().contains("Dcm_DcmDDDI"))) ERROR " Dynamically Define Data By Identifier Service (0x2c) is configured. Please configure DcmDspDid container ": ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.size>0 ? true : false;
+
+/* DcmDspDidInfo container should be configured of RDBI service (0x22) is configured */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 34) && (GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier"))) ERROR " Read Data By Identifier Service (0x22) is configured. Please configure DcmDspDidInfo container ": ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidInfo.size>0 ? true : false;
+
+/* DcmDspDidInfo container should be configured if WDBI service  (0x2E)  is configured*/
+context DcmDsdService if ((dcmDsdSidTabServiceId == 46) && (GetServiceHandler().contains("Dcm_DcmWriteDataByIdentifier"))) ERROR " Write Data By Identifier Service (0x2e) is configured. Please configure DcmDspDidInfo container ": ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidInfo.size>0 ? true : false;
+
+/* DcmDspDidInfo container should be configured if IOCBI service (0x2F) is configured */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 47) && (GetServiceHandler().contains("Dcm_DcmInputOutputControlByIdentifier"))) ERROR "Input Output Control by Identifier Sevice(0x2f) is configured. Please configure DcmDspDidInfo->DcmDspDidAccess->DcmDspDidControl container" : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.select(e|e.dcmDspDidInfoRef!=null && e.dcmDspDidInfoRef.dcmDspDidAccess!=null && e.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl!=null).size>0 ? true : false;
+
+/* DcmDspDidInfo container should be configured if DDDI service (0x2C) is configured */
+context DcmDsdService if ((dcmDsdSidTabServiceId == 44) && (GetServiceHandler().contains("Dcm_DcmDDDI"))) ERROR "Dynamically Define Data By Identifier Service (0x2c) is configured. Please configure DcmDspDidInfo container" : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidInfo.size>0 ? true : false;
+
+
+/* Info message if DcmDspDidGeneral is not configured and a DDDI is configured under DcmDspDid */
+context DcmDsp if(!this.dcmDspDid.isEmpty && this.dcmDspDid.select(e|e.dcmDspDidInfoRef!=null && e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == true).size>0)
+WARNING "INFO:DcmDspDidBuffer used for temporary storage of DID data while reading a dynamically defined data identifier(DDDI) will be stored by default in Stack memory. Inorder to use RAM memory please select DcmDspDidBuffer as  DCM_RAM_BUFFER in the container DcmDsp -> DcmDspDidGeneral." : (this.dcmDspDidGeneral != null)?true:false;
+
+/* Service IOCBI is configured then DcmDspDidAccess > DcmDspDidControl shold be configured */
+context DcmDsp
+if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|
+GetServiceHandler(e).contains("Dcm_DcmInputOutputControlByIdentifier") && e.dcmDsdSidTabServiceId == 47).size>0
+ERROR "The service Dcm_DcmInputOutputControlByIdentifier (0x2F) is configured in DcmDsd; Please configure IOCBI Did in DcmDspDid configuration" :
+((!this.dcmDspDid.isEmpty) && this.dcmDspDid.select(e|(e.dcmDspDidInfoRef != null) && (e.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null)).size>0)?true:false;
+
+/* DID is configured then DIDSignal MUST be configured */
+context DcmDspDid ERROR "Please configure DcmDspDidSignal for the DID : "+this.shortName+" to configure Signal Data Elements for the DID" : this.dcmDspDidSignal.size == 0 ? false:true
+;
+
+/* DDDI can have only 1 signal */
+context DcmDspDid if((!this.dcmDspDidSignal.isEmpty) && this.dcmDspDidInfoRef != null)ERROR "Please configure Dynamically Defined Identifer "+this.shortName+" with a single signal" : this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined && this.dcmDspDidSignal.size > 1 ? false : true;
+
+context DcmDspDid if((!this.dcmDspDidSignal.isEmpty) && this.dcmDspDidInfoRef != null) ERROR "A Did signal cannot be configured with overlaping 0th positions":
+                    this.dcmDspDidSignal.select(e|e.dcmDspDidDataPos == 0).size>1 ? false : true;
+
+/* Validation to check if two DcmDspDid share the same identifier */
+context DcmDspDid ERROR "DID identifiers should be unique.Please check the DID "+convertDecimalToHex(this.dcmDspDidIdentifier)+".": ((DcmDsp)this.parent).dcmDspDid.select(e|(e.shortName!=this.shortName) && (e.dcmDspDidIdentifier==this.dcmDspDidIdentifier)).size>0?false:true;
+
+/* Validation to check if Data is shared by same DID */
+context DcmDspDid if(this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==false) ERROR "Sharing of DcmDspData by signals of same DID is not allowed .Please check the DcmDspData referenced by siganls of DID "+convertDecimalToHex(this.dcmDspDidIdentifier)+".": this.dcmDspDidSignal.size!=this.dcmDspDidSignal.dcmDspDidDataRef.toSet().toList().size?false:true;
+
+/* Validation to check if DcmDspData is shared by DcmDspDidSignal of same/different DID if AR3.2.1/AR3.1.4 RTE is enabled */
+context DcmDspData  if ( (((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 || ((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0 )&& (!this.parent.dcmDspDid.isEmpty) &&(!this.parent.dcmDspDid.dcmDspDidSignal.isEmpty)) ERROR "DcmDspData shall not be shared by DcmDspDidSignal of same/different DID/dynamically defined DID through the reference  parameter DcmDspDidSignal->DcmDspDidDataRef if AR3.2.1/AR3.1.4 RTE is enabled" :this.parent.dcmDspDid.select(e|!e.dcmDspDidSignal.isEmpty).dcmDspDidSignal.select(e|e.dcmDspDidDataRef !=null && e.dcmDspDidDataRef.shortName.toString().compareTo(this.shortName)==0).size>1?false:true;
+
+/* Validation to check if DDDIDs do not share same DcmDspData */
+context DcmDspDid if this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true ERROR"Sharing of DcmDspData by signals of different dynamically defined DID is not allowed .Please check the DcmDspData referenced by signals of DID "+convertDecimalToHex(this.dcmDspDidIdentifier)+".":
+                     this.parent.dcmDspDid.select(e|e.dcmDspDidIdentifier!=this.dcmDspDidIdentifier && e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true).select(e|e.dcmDspDidSignal.first().dcmDspDidDataRef.shortName.compareTo(this.dcmDspDidSignal.first().dcmDspDidDataRef.shortName)==0).size>0?false:true;
+
+/* Validation to check if Data of a DDDId is not shared by a DID */
+context DcmDspDid if this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true ERROR"Sharing of DcmDspData by signals of a DID and a dynamically defined  DID is not allowed.Please check the DID "+convertDecimalToHex(this.dcmDspDidIdentifier)+".": ((DcmDsp)this.parent).dcmDspDid.select(e|e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==false).select(e|e.dcmDspDidSignal.select(e1|e1.dcmDspDidDataRef.shortName.compareTo(this.dcmDspDidSignal.first().dcmDspDidDataRef.shortName)==0).size>0).size>0?false:true;
+
+/* RDBI and WDBI Validations */
+/* DcmDspDidAccess > DcmDspDidRead is configured then ReadFnc should be configured */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null &&
+                      !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined )
+ERROR "Please configure ReadDataFnc for the DID "+this.shortName+ " configured for Read Operation" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc ==null  &&
+                                                                    (e.dcmDspDataUsePort.contains("USE_DATA_RDBI_PAGED_FNC") || e.dcmDspDataUsePort.contains("SYNCH_FNC"))).size>0 ? false : true;
+
+/* DID is configured with Fixed Length as FALSE, then Read Data Length function should be Configured */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      (dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null || dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null) &&
+                      !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined )
+ERROR "Please configure ReadDataLengthFnc for the DID "+this.shortName+ " configured for Read/IOCBI Operation" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadDataLengthFnc ==null  &&
+                                                                    e.dcmDspDataInfoRef != null &&
+                                                                    !e.dcmDspDataInfoRef.dcmDspDataFixedLength &&
+                                                                    (e.dcmDspDataUsePort.contains("SYNCH_FNC") || e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))).size>0 ? false : true;
+
+/* DcmDspDidAccess has DcmDspDidWrite configurd then WriteFnc should be configured */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite != null &&
+                      !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined )
+ERROR "Please configure WriteDataFnc for the DID "+this.shortName+ " configured for Write Operation" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataWriteFnc==null &&
+                                                                    (e.dcmDspDataUsePort.contains("SYNCH_FNC")||(e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))).size>0 ? false : true
+;
+    /* ReadFnc is configured then DcmDspDidAccess should have DcmDspDidRead Configured */
+    /*context DcmDspDid if((!this.dcmDspDidSignal.isEmpty) && this.dcmDspDidInfoRef != null) ERROR "Please configure DcmDspDidInfoRef > DcmDspDidAccess > DcmDspDidRead for the DID "+this.shortName+ " Since this DID is configured with ReadFnc in its Data Elements" :
+                     (this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc != null).size>0 && !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead == null)? false: true;
+    */
+    /* WriteFnc is configured then DcmDspAccess > DcmDspDidWite should be configured */
+    /*context DcmDspDid if((!this.dcmDspDidSignal.isEmpty) && this.dcmDspDidInfoRef != null) ERROR "Please configure DcmDspDidInfoRef > DcmDspDidAccess > DcmDspDidWrite for the DID "+this.shortName+ " Since this DID is configured with WriteFnc in its Data Elements" :
+                     (this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataWriteFnc != null).size>0 && !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite == null)? false: true;*/
+
+    /* ReadDataLengthFnc is configured then FIXEDLENGTH should be false */
+    context DcmDspDid if((!this.dcmDspDidSignal.isEmpty) && this.dcmDspDidInfoRef != null) ERROR "Please configure the DID DataElements DcmDspData > DcmDspDataInfoRef > DcmDspDataFixedLength as FALSE for the DID "+this.shortName+ " Since this DID is configured with ReadDataLengthFnc in its Data Elements" :
+                     (this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadDataLengthFnc != null && e.dcmDspDataInfoRef!=null && e.dcmDspDataInfoRef.dcmDspDataFixedLength).size>0 && !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined && (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null || this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null))? false: true;
+
+
+
+/*DDDI Validations*/
+    /* DDDI should have Fixed Length as FALSE */
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined) ERROR "For Did configured with DcmDspDynamicallyDefined as TRUE; DcmDspDidFixedLength should be FALSE": this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataInfoRef != null && e.dcmDspDataInfoRef.dcmDspDataFixedLength).size > 0 ? false : true;
+    /* DDDI has a Subfunction type */
+    context DcmDsdService if (this.GetServiceHandler().contains("Dcm_DcmDDDI")) WARNING "The DynamicallyDefinedDataIdentifier Service 0x2C has a Subfunction byte; therefore DcmDsdSidTabSubfuncAvial should be TRUE" : !this.dcmDsdSidTabSubfuncAvail ? false : true;
+    /* DDDI service needs RDBI service */
+    /*context DcmDsdService if (this.dcmDsdSidTabFnc.toString().matches("Dcm_DcmDDDI")) ERROR "Please also configure RDBI service (Dcm_DcmReadDataByIdentifier) for using DDDI :Dynamically Defined Identifier Service" : chkWDBIConfig()
+    ;
+    */
+
+    /* DDDI is configured then Please configured DID with dynamicallydefined as TRUE */
+    context DcmDsdService if dcmDsdSidTabServiceId == 44 ERROR "The service Dcm_DcmDDDI (DynamicallyDefinedIdentifier) is configured; Please configure a DID with DcmDspDidInfoRef > DcmDspDidDynamicallyDefined as TRUE" : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.select(e|(e.dcmDspDidInfoRef!=null && e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined)).size >0 ? true : false;
+    /* DID has dynamically defined as TRUE, please configured the DDDI service */
+    context DcmDsp if this.dcmDspDid.select(e|(e.dcmDspDidInfoRef!=null && e.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined)).size>0  ERROR "Please configure the service DynamicallyDefineIdentifier Service in servicetable (Dcm_DcmDDDI); since there is atleast one Did configured with DcmDspDidInfoRef > DcmDspDynamicallyDefined as TRUE" : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 44).size>0 ? true : false;
+
+/* IOCBI Validations */
+
+    /* Validation to check if Read is also configured for IOCBI DID if RTE AR3.x is enabled */
+    context DcmDspDid if (((((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) ||(((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl!=null) ERROR"Please configure DcmDspDid->DcmDspDidInfoRef->DcmDspDidAccess->DcmDspDidRead for the IOCBI Did" +this.shortName+" as AR3.2.1/AR3.1.4 RTE is enabled.": this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead!=null? true:false;
+
+    /* FCS in Access then FCS fnc needed in Data */
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState ) ERROR IOCBIN1() :
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataFreezeCurrentStateFnc ==null  && (e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))).size>0 ? false : true;
+    /* RD in Access then RD fnc needed in Data */
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault !=null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault ) ERROR IOCBIN2():
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataResetToDefaultFnc == null && (e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))).size>0 ? false : true;
+    /* RCE in Access then RCE fnc needed in Data */
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu  ) ERROR IOCBIN3():
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReturnControlToEcuFnc== null  && (e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort==("USE_DATA_RDBI_PAGED_FNC"))).size>0  ? false : true;
+    /* STA in Access then STA fnc needed in Data */
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment ) ERROR IOCBIN4():
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataShortTermAdjustmentFnc== null  && (e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))).size>0  ? false : true;
+
+    /* IO COntrol needs IO CONTROL choices set in DcmDspDidAccess > DcmDspDidControl */
+    context DcmDspDid if dcmDspDidInfoRef != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl  != null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu != null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null &&
+                         !dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState && !dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault &&
+                         !dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu && !dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment  ERROR
+                         "DID is configured for IO control operations. Please configure the operation choices in"+this.shortName+">"+this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.shortName+" container" : true;
+
+    /* Sender Receiver port is not supported for IOCBI service*/
+    context DcmDspDid if dcmDspDidInfoRef != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl  != null &&
+                         ((dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState) || (dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault) ||
+                          (dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu !=null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu) || (dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment))  ERROR
+                         "USE_DATA_SENDER_RECEIVER is not supported for IOCBI. Change the use port configuration in "+this.shortName :this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER")).size>0  ? false : true;
+
+    /*Check whether function to read did is configured when short term adjustment is configured*/
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment ) ERROR
+                          "DcmDspDidShortTermAdjustement is configured in DcmDspDidInfo > DcmDspDidAccess > DcmDspDidControl; Please Configure dcmDspDataReadFnc for the signal of the Did "+this.shortName :
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc== null  && (e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))).size>0  ? false : true;
+    /*Check whether function to read did is configured when return control to ecu is configured*/
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu  ) ERROR
+                          "DcmDspDidReturnControlToEcu is configured in DcmDspDidInfo > DcmDspDidAccess > DcmDspDidControl; Please Configure dcmDspDataReadFnc for the signal of the Did "+this.shortName :
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc== null  && ((e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))).size>0  ? false : true;
+    /*Check whether function to read did is configured when reset to default is configured*/
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault ) ERROR
+                          "DcmDspDidResetToDefault is configured in DcmDspDidInfo > DcmDspDidAccess > DcmDspDidControl; Please Configure dcmDspDataReadFnc for the signal of the Did "+this.shortName :
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc== null  && ((e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))).size>0 ? false : true;
+    /*Check whether function to read did is configured when freeze current state is configured*/
+    context DcmDspDid if (this.dcmDspDidInfoRef!=null && this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null && dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null &&
+                          dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState ) ERROR
+                          "DcmDspDidFreezeCurrentState is configured in DcmDspDidInfo > DcmDspDidAccess > DcmDspDidControl; Please Configure dcmDspDataReadFnc for the signal of the Did "+this.shortName :
+                          this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc== null  && ((e.dcmDspDataUsePort.contains("SYNCH_FNC")||e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))).size>0 ? false : true;
+
+/* Validation error if Sender receiver is configured and DataType is null */
+context DcmDspDidSignal if (this.dcmDspDidDataRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER"))
+ERROR "Please configure a valid DcmDspDataType for "+this.dcmDspDidDataRef.shortName.toString():
+if(this.dcmDspDidDataRef.dcmDspDataType ==null) then false else true ;
+
+/* Validation error if size of boolean signal is more than 1 */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                             this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspDidDataRef.dcmDspDataType != null &&
+                             this.dcmDspDidDataRef.dcmDspDataType.matches("BOOLEAN"))
+ERROR "Please configure a valid DcmDspDataSize for "+this.dcmDspDidDataRef.dcmDspDataType+" DataType. "+this.dcmDspDidDataRef.dcmDspDataType+" should always have 1bit configured for SENDER_RECEIVER for "+this.dcmDspDidDataRef.shortName:
+if(this.dcmDspDidDataRef.dcmDspDataSize !=1) then false else true ;
+
+/* Validation error if size of uint8/sint8 signal is more than 8 */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                             this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspDidDataRef.dcmDspDataType != null &&
+                             (this.dcmDspDidDataRef.dcmDspDataType.matches("UINT8")||
+                              this.dcmDspDidDataRef.dcmDspDataType.matches("SINT8")))
+ERROR "Please configure a valid nonzero DcmDspDataSize for "+this.dcmDspDidDataRef.dcmDspDataType+" DataType. "+this.dcmDspDidDataRef.dcmDspDataType+" should always have multiple of 8 bits configured for SENDER_RECEIVER ->"+this.dcmDspDidDataRef.shortName:
+if((this.dcmDspDidDataRef.dcmDspDataSize.RemainderOf(8)!=0) || (this.dcmDspDidDataRef.dcmDspDataSize==0)) then false else true ;
+
+/* Validation error if size of uint16/sint16 signal is more than 16 */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                             this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspDidDataRef.dcmDspDataType != null &&
+                             (this.dcmDspDidDataRef.dcmDspDataType.matches("UINT16")||
+                              this.dcmDspDidDataRef.dcmDspDataType.matches("SINT16")))
+ERROR "Please configure a valid nonzero DcmDspDataSize for "+this.dcmDspDidDataRef.dcmDspDataType+" DataType. "+this.dcmDspDidDataRef.dcmDspDataType+" should always have a multiple of 16 bits configured for SENDER_RECEIVER "+this.dcmDspDidDataRef.shortName:
+if((this.dcmDspDidDataRef.dcmDspDataSize.RemainderOf(16)!=0) || (this.dcmDspDidDataRef.dcmDspDataSize==0)) then false else true ;
+
+/* Validation error if size of uint32/sint32 signal is more than 32 */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                             this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") &&
+                             this.dcmDspDidDataRef.dcmDspDataType != null &&
+                             (this.dcmDspDidDataRef.dcmDspDataType.matches("UINT32")||
+                              this.dcmDspDidDataRef.dcmDspDataType.matches("SINT32")))
+ERROR "Please configure a valid nonzero DcmDspDataSize for "+this.dcmDspDidDataRef.dcmDspDataType+" DataType. "+this.dcmDspDidDataRef.dcmDspDataType+" should always have multiple of 32 bits configured for SENDER_RECEIVER "+this.dcmDspDidDataRef.shortName:
+if((this.dcmDspDidDataRef.dcmDspDataSize.RemainderOf(32)!=0)|| (this.dcmDspDidDataRef.dcmDspDataSize==0)) then false else true ;
+
+/* Validation error if Fixed length is set to FALSE for SENDER RECEIVER */
+context DcmDspDidSignal if (this.dcmDspDidDataRef!= null &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort != null &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER")&&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == false &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef != null)
+ERROR "Signal configured as SENDER RECEIVER should always have DcmDspDataFixedLength set to TRUE. Set the value for "+this.shortName.toString()+">"+this.dcmDspDidDataRef.dcmDspDataInfoRef.shortName.toString():
+if(this.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false) then false else true ;
+
+/* Validation to check if DcmDspDidMaxNumRecords for a DDDId */
+context DcmDspDid if(this.dcmDspDidInfoRef != null && this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == true)
+ERROR "Please configure DcmDspDidMaxNumRecords for dynamically defined DID "+this.shortName:
+if(this.dcmDspDidMaxNumberOfRecords == null || this.dcmDspDidMaxNumberOfRecords.dcmDspDidMaxNumRecords == null) then false else true;
+
+/* Check if the NULL_PTR is given as the function name for ReadDataLen */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            (((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead !=null || ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl !=null) &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort.contains("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataReadDataLengthFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataReadDataLengthFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataReadDataLengthFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true
+;
+
+/* Check if the NULL_PTR is given as the function name for ReadData */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead !=null &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataReadFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataReadFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataReadFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true
+;
+
+/* Check if the NULL_PTR is given as the function name for ConditionCheckRead */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead !=null &&
+                           (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataConditionCheckReadFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName+" or remove the parameter if not required" :
+if(this.dcmDspDidDataRef.dcmDspDataConditionCheckReadFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataConditionCheckReadFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Check if the NULL_PTR is given as the function name for Write */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite !=null &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataWriteFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataWriteFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataWriteFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Check if the NULL_PTR is given as the function name for ResetToDefault */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault==true &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataResetToDefaultFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataResetToDefaultFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataResetToDefaultFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Check if the NULL_PTR is given as the function name for ReturnControlToECU */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu==true &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataReturnControlToEcuFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataReturnControlToEcuFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataReturnControlToEcuFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Check if the NULL_PTR is given as the function name for FreezeCurrentState */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState==true &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataFreezeCurrentStateFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataFreezeCurrentStateFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataFreezeCurrentStateFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Check if the NULL_PTR is given as the function name for Short Term Adjustment */
+context DcmDspDidSignal if (this.dcmDspDidDataRef != null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl !=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment==true &&
+                            (this.dcmDspDidDataRef.dcmDspDataUsePort.contains("SYNCH_FNC")||(this.dcmDspDidDataRef.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))))
+ERROR "Please configure a valid dcmDspDataShortTermAdjustmentFnc name other than NULL_PTR for "+this.dcmDspDidDataRef.shortName :
+if(this.dcmDspDidDataRef.dcmDspDataShortTermAdjustmentFnc != null &&
+   this.dcmDspDidDataRef.dcmDspDataShortTermAdjustmentFnc.toString().toUpperCase().matches("NULL_PTR"))then false else true;
+
+/* Added for Endianness task */
+
+/* Validation error if DcmDspDataType is entered for Client Server Data /USE FNC */
+context DcmDspData if((this.dcmDspDataUsePort != null )&&
+                      (this.dcmDspDataUsePort.contains("CLIENT_SERVER")||
+                       this.dcmDspDataUsePort.contains("SYNCH_FNC") ||
+                       this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))
+WARNING "DcmDspDataType is not valid for CLIENT_SERVER/USE_DATA_SYNCH_FNC/USE_DATA_ASYNCH_FNC signal "+this.shortName+", Please remove this entry":
+if this.dcmDspDataType == null then true else false ;
+
+/* Validation error if UsePort is empty */
+context DcmDspData ERROR "Please enter a valid value for DcmDspDataUsePort for DcmDspData->"+this.shortName:
+if(this.dcmDspDataUsePort==null)then false else true;
+
+/* Validation error if dcmDspDidDataRef is empty for DcmDspDidSignal */
+context DcmDspData ERROR "DcmDspDataInfoRef is not configured for "+this.shortName+". Please add DcmDspDataInfoRef":
+if(this.dcmDspDataInfoRef==null)then false else true;
+
+/* Validation error if UsePort for DDDI has a value other than USE FNC */
+context DcmDspDidSignal if (this.dcmDspDidDataRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef!=null &&
+                            ((DcmDspDid)this.parent).dcmDspDidInfoRef.dcmDspDidDynamicallyDefined == true)
+ERROR "Only USE_DATA_SYNCH_FNC is allowed for Dynamically defined DID. Please configure DcmDspDataUsePort with USE_DATA_SYNCH_FNC for DcmDspDidSignal > "+this.dcmDspDidDataRef.shortName.toString()+" as USE_DATA_SYNCH_FNC":
+this.dcmDspDidDataRef.dcmDspDataUsePort.contains("_SYNCH_FNC")?true:false;
+
+/* Validation error if the DcmDspDataSize is not aligned to byte boundary except for SENDER_RECEIVER Boolean */
+context DcmDspData if(!(this.dcmDspDataType!=null &&
+                        this.dcmDspDataType.toUpperCase().matches("BOOLEAN")&&
+                        this.dcmDspDataUsePort!=null &&
+                        this.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER")))
+ERROR "DcmDspDataSize should always be configured as a multiple of 8 bits (aligned to byte boundary) for "+this.shortName:
+if(this.dcmDspDataSize!= null && RemainderOf(this.dcmDspDataSize,8)== 0)then true else false;
+
+/* Validation error if DcmDspDataSize is 0 or not configured for signals other than SENDER_RECEIVER Type */
+context DcmDspData
+ERROR "Please configure DcmDspDataSize for "+this.shortName:
+if(this.dcmDspDataSize!= null)then true else false;
+
+/* Validation error if there is a overlapping between signals */
+context DcmDspDidSignal
+ERROR "Signal "+this.shortName+" of the DID "+((DcmDspDid)this.parent).shortName+" overlaps with other signals of this DID" :
+((DcmDspDid)this.parent).dcmDspDidSignal.select(e|(((this.dcmDspDidDataPos>e.dcmDspDidDataPos)&&(this.dcmDspDidDataPos>=(e.dcmDspDidDataPos+e.dcmDspDidDataRef.dcmDspDataSize)))||
+                                                  ((this.dcmDspDidDataPos<e.dcmDspDidDataPos)&&((this.dcmDspDidDataPos+this.dcmDspDidDataRef.dcmDspDataSize)<=e.dcmDspDidDataPos)))).size
+                                                     ==((DcmDspDid)this.parent).dcmDspDidSignal.size-1
+;
+
+/* [Dcm] Allow multiple data elements with variable length for read operation*/
+/* Validation error if there is a gap between signals */
+context DcmDspDidSignal if(this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false).size>0)
+ERROR "Signal "+this.shortName+" of the DID "+((DcmDspDid)this.parent).shortName+" has gaps,gaps shall not be supported between the variable length signals of the DID" :
+checkhasGaps()
+;
+context DcmDspDidSignal if ((this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==true).size>0) && (this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==false).size>0))
+ERROR "Signal "+this.shortName+" of the DID "+((DcmDspDid)this.parent).shortName+" has gaps,gaps shall not be supported between the variable length and fixed signals of the DID" :
+GapBetweenFixednandVariableLength()
+;
+context DcmDspDid if ((this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==true).size>0) && (this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==false).size>0))
+ERROR "Did "+this.shortName+" has write access also configured, a multiple variable length signal shall be configured only for Read only DIDs" :
+(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite==null)?true:false
+;
+
+context DcmDspDid if ((this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==false).size>1))
+ERROR "Did "+this.shortName+" has write access also configured, a multiple variable length signal shall be configured only for Read only DIDs" :
+(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite==null)?true:false
+;
+
+/* [Dcm] Allow multiple data elements with variable length for read operation*/
+/* Validation error if the DcmDspDataPos is not in a multiple of 8 */
+context DcmDspDidSignal if(this.dcmDspDidDataRef.dcmDspDataType != null && !(this.dcmDspDidDataRef.dcmDspDataType.toUpperCase().matches("BOOLEAN") &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER")))
+ERROR "DcmDspDidDataPos of the Signal "+this.shortName+" should always be 0 or multiple of 8 for DID "+((DcmDspDid)this.parent).shortName:
+this.dcmDspDidDataPos.RemainderOf(8) == 0;
+
+/* [Dcm] Allow multiple data elements with variable length for read operation*/
+/* Validation error if the DcmDspDataPos is repeated for different signals of same ID */
+context DcmDspDid ERROR "DcmDspDidDataPos of the Variable Length Signal should be unique "+this.shortName+" signal position is same as another variable lengths signals position":
+this.dcmDspDidSignal.select(i|(((i.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false))&&(this.dcmDspDidSignal.select(e|dcmDspDidSignal.exists(e1|((e1!=e)&&(e.dcmDspDidDataPos==e1.dcmDspDidDataPos)))).size>0))).size>1? false : true
+;
+
+
+/* [Dcm] Support AR3.2/AR3.1 RTE Interfaces */
+/* Validation to check if only 1 DcmDspDidSignal is configured for any DcmDspDid if AR3.2 RTE interface is configured */
+context DcmDspDid  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspDid should have only 1 DcmDspDidSignal configured if AR3.2/AR3.1 RTE interface is chosen": this.dcmDspDidSignal.size>1?false:true
+;
+
+/* Validation to check if Use port is either USE_DATA_SYNCH_FNC/CLIENT_SERVER if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspData if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspDataUsePort should either be USE_DATA_SYNCH_FNC or USE_SYNCH_CLIENT_SERVER if AR 3.2/ AR 3.1 RTE interface is configured": ((this.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0)|| (this.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_CLIENT_SERVER")==0))?true:false
+;
+
+/* Validation to check if the DcmDspDidDataPos is configured as 0 if Ar3.2/AR3.1 RTE interface is chosen */
+context DcmDspDid  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspDid should have only 1 DcmDspDidSignal with DcmDspDid->DcmDspDidSignal->DcmDspDidDataPos as 0 if configured if AR3.2/AR3.1 RTE interface is chosen": this.dcmDspDidSignal.first().dcmDspDidDataPos>0?false:true
+;
+
+/* Read Periodic Identifier service 0x2A should not  be configured in Default session */
+context DcmDsdService if this.dcmDsdSidTabServiceId == 42  ERROR is2AinNonDefSess():ChkServiceInNonDefSession()
+;
+/*Check for NVM data block configuration if dcmDspDataUsePort is configured as USE_BLOCK_ID*/
+context DcmDspDid if (this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size >0)
+ERROR "DcmDspDataBlockIdRef has to be given if DcmDspDataUsePort is configured as USE_BLOCK_ID for the signal"
++this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).shortName
+:(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef != null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0 && e.dcmDspDidDataRef.dcmDspDataBlockIdRef == null).size!=0)? false:true
+;
+
+/*Check for one to one mapping between NVRAM blocks and did signals*/
+context DcmDspDid if(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size > 0)ERROR "Two signals cannot be referred to the same NVM block via DcmDspDataBlockIdRef":
+(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef != null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).dcmDspDidDataRef.dcmDspDataBlockIdRef.shortName.toSet().toList().size ==this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef != null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).dcmDspDidDataRef.dcmDspDataBlockIdRef.shortName.toList().size)?true:false
+;
+
+/*If dcmDspDataUsePort is configured as USE_BLOCK_ID, then read and write data func will be not be configured*/
+context DcmDspDid if(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size !=0)
+ERROR "If DcmDspDataUsePort is configured as USE_BLOCK_ID, then DcmDspDataReadFnc and DcmDspDataWriteFnc will not be entered" :
+(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef != null &&e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0 && (e.dcmDspDidDataRef.dcmDspDataWriteFnc != null || e.dcmDspDidDataRef.dcmDspDataReadFnc != null)).size!=0)?false:true
+;
+
+/*If dcmDspDataUsePort is configured as USE_BLOCK_ID, then did should not be configured for IOCBI access*/
+context DcmDspDid if(this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef!=null && e.dcmDspDidDataRef.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size !=0) ERROR
+"DcmDspDataUsePort of the signal" +(this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size>0 && this.dcmDspDidInfoRef.dcmDspDidAccess != null && (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null)).toString()+
+" of the did " +this.shortName+ "is configured as USE_BLOCK_ID, then it cannot be configured for IOCBI->DspDidInfoRef->DidAccess->DidControl "+this.shortName:
+                     (this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort.compareTo("USE_BLOCK_ID")==0).size>0 && this.dcmDspDidInfoRef.dcmDspDidAccess != null && (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null))? false: true;
+
+/*IF paged buffer support for RDBI is enabled, DcmDspPaged buffer should also be configured and enabled*/
+context DcmDsp if ((this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true)) ERROR "If paged buffer support for RDBI service is enabled, it is mandatory to configure DcmConfigSet->DcmPageBuffer->DcmPagedBufferEnabled " :
+            ((((DcmConfigSet)this.parent).dcmPageBufferCfg == null) || (((DcmConfigSet)this.parent).dcmPageBufferCfg.dcmPagedBufferEnabled == false)) ? false : true
+;
+
+/*IF limitting positive response feature of RDBI service "Dcm_DcmReadDataByIdentifier" is enabled, DCM RDBI service has to be configured in one of the service tables */
+context DcmDsp if ((this.dcmDspLimitRDBIRespToBufSize != null) && (this.dcmDspLimitRDBIRespToBufSize == true)) ERROR "Limitting positive response for RDBI feature is available only if DCM RDBI service(Dcm_DcmReadDataByIdentifier) is configured in one of the service tables, Please Configure DCM RDBI service in atleast one of the service tables" :
+            (((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0) ? true : false
+;
+
+/*IF paged buffer support for RDBI service "Dcm_DcmReadDataByIdentifier" is enabled, DCM RDBI service has to be configured in one of the service tables */
+context DcmDsp if ((this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true)) ERROR "Paged buffer support for RDBI service is available, provided that DCM RDBI service(Dcm_DcmReadDataByIdentifier) is configured in one of the service tables, Please Configure DCM RDBI service in atleast one of the service tables" :
+            ((((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier"))).size>0) ? true : false
+;
+
+/*IF paged buffer support feature for RDBI service "Dcm_DcmReadDataByIdentifier" is enabled, atleast one read DID has to be configured */
+context DcmDsp if ((this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true)) ERROR "paged buffer support for RDBI service is available, provided that atleast one read DID is configured, please configure a valid read DID" :
+            ((!this.dcmDspDid.isEmpty) && (!this.dcmDspDid.dcmDspDidInfoRef.isEmpty) && (this.dcmDspDid.dcmDspDidInfoRef.select(e|e.dcmDspDidAccess.dcmDspDidRead != null)).size>0) ? true:false
+;
+
+/*IF limitting positive response feature of RDBI service "Dcm_DcmReadDataByIdentifier" is enabled, atleast one read DID has to be confitured */
+context DcmDsp if ((this.dcmDspLimitRDBIRespToBufSize != null) && (this.dcmDspLimitRDBIRespToBufSize == true)) ERROR "Limitting positive response for RDBI feature is enabled, please configure atleast one read DIDs" :
+            ((!this.dcmDspDid.isEmpty) && (!this.dcmDspDid.dcmDspDidInfoRef.isEmpty) && (this.dcmDspDid.dcmDspDidInfoRef.select(e|e.dcmDspDidAccess.dcmDspDidRead != null)).size>0)||(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.dcmDspDidRangeInfoRef.select(e|e.dcmDspDidAccess.dcmDspDidRead!=null).size>0) ? true:false
+;
+
+/*IF paged buffer support for RDBI is enabled, RDBI support to cutting positive response should not be enabled*/
+context DcmDsp if ((this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true)) ERROR "If paged buffer support for RDBI service is enabled, cutting positive response feature of RDBI service(dcmDspLimitRDBIRespToBufSize) cannot be enabled" :
+            ((this.dcmDspLimitRDBIRespToBufSize != null) && (this.dcmDspLimitRDBIRespToBufSize == true)) ? false : true
+;
+
+/* Validation error shall be introduced that the maximum size of any DID shall be 65526 bytes (excluding the identifier of 2 bytes )in case paged buffer for RDBI is enabled. */
+context DcmDspDid if (this.parent.dcmDspRdbiPagedBufferEnabled!=null && this.parent.dcmDspRdbiPagedBufferEnabled==true && this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==false) ERROR "Maximum data size of any DID should not exceed 65526 bytes in case paged buffer for RDBI is enabled.Please configure the size of the DID "+this.dcmDspDidIdentifier.convertDecimalToHex():
+((this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos + this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize)/8) >65526? false:true;
+
+/* Validation error shall be introduced that the maximum size of any DIDRange shall be 65526 bytes (excluding the identifier of 2 bytes )in case paged buffer for RDBI is enabled. */
+context DcmDspDidRange if (this.parent.dcmDspRdbiPagedBufferEnabled!=null && this.parent.dcmDspRdbiPagedBufferEnabled==true) ERROR "Maximum data size of any DIDRange should not exceed 65526 bytes in case paged buffer for RDBI is enabled.Please configure the size of the DIDRange "+this.shortName :
+this.dcmDspDidRangeMaxDataLength/8 >65526 ? false :true;
+
+/* Validation error shall be introduced that the maximum size of the DID  shall be 3 bytes less than the maximum Tx buffer configured for protocols with ReadDataByIdentifier Service (0x22) configured in the linked service tables irrespective of whether RDBI paged buffer is enabled or disabled. The 3 bytes here is considering the SID and data identifier ( 2 bytes).*/
+context DcmDspDid if (this.parent.dcmDspRdbiPagedBufferEnabled!=null && this.parent.dcmDspRdbiPagedBufferEnabled==true && this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==false && this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort=="USE_DATA_RDBI_PAGED_FNC").size==0) ERROR "Maximum data size of any DID should not exceed the maximum Txbuffer size - 3bytes ( 3 bytes here is for accomodating the SID and DID) configured for Protocol with ReadDataByIdentifier Service (0x22) .Please configure the useport of the DID as  USE_DATA_RDBI_PAGED_FNC or configure the size of the DID "+this.dcmDspDidIdentifier.convertDecimalToHex()+" to be less than "+this.parent.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab!=true && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.dcmDsdSidTabServiceId==34 && e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.sortBy(e|e.dcmDslBufferSize).last().dcmDslBufferSize -3+"bytes":
+((this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos + this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize)/8) > this.parent.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab!=true && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.dcmDsdSidTabServiceId==34 && e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.sortBy(e|e.dcmDslBufferSize).last().dcmDslBufferSize? false:true;
+
+/* Validation error shall be introduced that the maximum size of the DIDRange  shall be 3 bytes less than the maximum Tx buffer configured for protocols with ReadDataByIdentifier Service (0x22) configured in the linked service tables irrespective of whether RDBI paged buffer is enabled or disabled. The 3 bytes here is considering the SID and data identifier ( 2 bytes).*/
+context DcmDspDidRange if (this.parent.dcmDspRdbiPagedBufferEnabled!=null && this.parent.dcmDspRdbiPagedBufferEnabled==true) ERROR "Maximum data size of any DIDRange should not exceed 4086 bytes in case paged buffer for RDBI is enabled.Please configure the size of the DIDRange "+this.shortName+" to be less than "+this.parent.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab!=true && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.dcmDsdSidTabServiceId==34 && e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.sortBy(e|e.dcmDslBufferSize).last().dcmDslBufferSize -3+"bytes":
+this.dcmDspDidRangeMaxDataLength/8  > this.parent.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab!=true && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.dcmDsdSidTabServiceId==34 && e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.sortBy(e|e.dcmDslBufferSize).last().dcmDslBufferSize? false:true;
+
+
+/* With Paged buffer support for RDBI service enabled, if DcmDspMaxDidToRead is configured to a value, where in so many DIDs cannot be accomodated in the RX buffer, with same Rx and Tx buffers*/
+context DcmDsp if (((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled == null)||((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled == false) && (this.dcmDspMaxDidToRead != null) && (this.dcmDspMaxDidToRead.toInteger() != 0) && (this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true))
+WARNING "DcmDspMaxDidToRead is configured to a value " +this.dcmDspMaxDidToRead+ " in order to accomodate so many DIDs in one request, we need a buffer of size " +this.dcmDspMaxDidToRead.toInteger() * 2+ " bytes, please configure a larger buffer if tester can send so much of DIDS in one request" :
+ChkBufferSizeForRDBIprotocolCommonBuffer()
+;
+
+/* With Paged buffer support for RDBI service enabled, if DcmDspMaxDidToRead is configured to a value, where in so many DIDs cannot be accomodated in the RX buffer, with separate Rx and Tx buffers*/
+context DcmDsp if (((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled != null)&&((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled == true) && (this.dcmDspMaxDidToRead != null) && (this.dcmDspMaxDidToRead.toInteger() != 0) && (this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true))
+WARNING "DcmDspMaxDidToRead is configured to a value " +this.dcmDspMaxDidToRead+ " in order to accomodate so many DIDs in one request, we need a buffer of size " +this.dcmDspMaxDidToRead.toInteger() * 2+ " bytes, please configure a larger buffer if tester can send so much of DIDS in one request" :
+ChkBufferSizeForRDBIprotocolSepBuffer()
+;
+/*Added as a part of enhancement to paged buffer task*/
+/* Validation error if DcmDspDataUsePort is entered as USE_DATA_RDBI_PAGED_FNC and rdbi paged buffer is not enabled */
+context DcmDspData if((this.dcmDspDataUsePort != null)&&
+                      (this.dcmDspDataUsePort==("USE_DATA_RDBI_PAGED_FNC")))
+ERROR "DcmDspDataUsePort is configured as USE_DATA_RDBI_PAGED_FNC for "+this.shortName+", but DcmDsp---->DcmDspRdbiPagedBufferEnabled is disabled, please enable paged buffer (DcmDspRdbiPagedBufferEnabled) inorder to make use of use paged buffer for use port types USE_DATA_RDBI_PAGED_FNC":
+if (((DcmDsp)this.parent).dcmDspRdbiPagedBufferEnabled == true) then true else false
+;
+
+/*Added as a part of enhancement to paged buffer task*/
+/* Validation error if DcmDspDataUsePort is entered as USE_DATA_RDBI_PAGED_FNC and global paged buffer is not enabled */
+context DcmDspData if((this.dcmDspDataUsePort != null)&&
+                      (this.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")))
+ERROR "DcmDspDataUsePort is configured as USE_DATA_RDBI_PAGED_FNC for "+this.shortName+", but DcmConfigSet---->DcmPagedBUfferCfg---->DcmPagedBUfferEnabled is disabled, please enable paged buffer (DcmPagedBUfferEnabled) inorder to make use of use paged buffer for use port types USE_DATA_RDBI_PAGED_FNC":
+if (((DcmConfigSet)((DcmDsp)this.parent).parent).dcmPageBufferCfg.dcmPagedBufferEnabled == true) then true else false
+;
+
+
+/*Added as a part of enhancement to paged buffer task*/
+/* warning if DID size is greater than the least configured value of buffer size */
+/*context DcmDspDid if((this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null) || (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite != null) || (this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null ))
+WARNING "DcmDspDid "+this.shortName+", is of size which is greater than the minimum buffer size configured ":
+((((this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataPos.toInteger() +
+this.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).last().dcmDspDidDataRef.dcmDspDataSize.toInteger()) / 8) + 3 )
+ >= (((DcmConfigSet)this.parent.parent).dcmDsl.dcmDslBuffer.sortBy(e|e.dcmDslBufferSize).first().dcmDslBufferSize.toInteger())) ? false : true
+;*/
+
+/*Added as a part of enhancement to paged buffer task*/
+/* Validation error if read function is not configured if use port is of type USE_DATA_RDBI_PAGED_FNC */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null &&
+                      !this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined )
+ERROR "Please configure ReadDataFnc for the DID "+this.shortName+ " configured for Read Operation" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataReadFnc==null &&
+                                                                    e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")).size>0 ? false : true;
+
+/*Added as a part of enhancement to paged buffer task*/
+/* Validation error if use port is of type USE_DATA_RDBI_PAGED_FNC for any of the signals of DID and has write or IOCtrl configured.*/
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null)
+ERROR "DcmDspDid "+this.shortName+ " has one of the signals configured with use port of type USE_DATA_RDBA_PAGED_FNC which is not permitted if a DID is of IOCTRL type or has IOCTRL configured" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")).size>0 ? false : true
+;
+
+/*Added as a part of enhancement to paged buffer task*/
+/* Validation error if use port is of type USE_DATA_RDBI_PAGED_FNC for any of the signals of DID and has write or IOCtrl configured.*/
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      !(dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null) &&
+                      dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite != null)
+ERROR "DcmDspDid "+this.shortName+ " has one of the signals configured with use port of type USE_DATA_RDBA_PAGED_FNC which is not permitted if a DID is of write only type" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC")).size>0 ? false : true
+;
+/* Validation error if Fixed length is set to FALSE for USE_BLOCK_ID */
+context DcmDspDidSignal if (this.dcmDspDidDataRef!= null &&
+                            this.dcmDspDidDataRef.dcmDspDataInfoRef!= null &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort != null &&
+                            this.dcmDspDidDataRef.dcmDspDataUsePort.matches("USE_BLOCK_ID"))
+ERROR "Signal configured as USE_BLOCK_ID should always have DcmDspDataFixedLength set to TRUE. Set the value for "+this.shortName.toString()+">"+this.dcmDspDidDataRef.dcmDspDataInfoRef.shortName.toString():
+if(this.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false) then false else true ;
+/*Check for DcmDspDidRange magnitude check*/
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "Lower limit of DID range holds a value greater than that of the DidRangeUpperLimit configuration error": ((this.dcmDspDidRangeIdentifierLowerLimit) < (this.dcmDspDidRangeIdentifierUpperLimit))?true:false
+;
+/*Check for DcmDspDidRange if use port is enabled & DcmRTEsupport enabled, autosar revision must be ar4.0 rev */
+context DcmDspDidRange if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))&&((this.dcmDspDidRangeUsePort==true)))
+ERROR "If DcmDspDidRangeUsePort is enabled it is mandatory to have DcmRTEInterface to have been configured as RTE_AR_4_0_2(Autosar 4.0 Rev 2)": ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_4_0_2")==0)
+||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_4_0_2_HYBRID")==0))?true:false
+;
+/*Check for DcmDspDidRange has gaps isdidavailable function container cannot be null or null_ptr */
+context DcmDspDidRange if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))&&(this.dcmDspDidRangeHasGaps))
+ERROR "If DcmDspDidRangeHasGaps is enabled it is mandatory to configure DcmDspDidRangeIsDidAvailableFnc with a valid function and not with a null or null_ptr":(((this.dcmDspDidRangeIsDidAvailableFnc == null)||(this.dcmDspDidRangeIsDidAvailableFnc.toString().compareTo("NULL_PTR")==0))&& !this.dcmDspDidRangeUsePort) ?false:true
+;
+/*Check for DcmDspDidRangeMaxDataLength for empty or null */
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "DcmDspDidRangeMaxDataLength cannot be left empty or null":if ((this.dcmDspDidRangeMaxDataLength== 0) || (this.dcmDspDidRangeMaxDataLength == null)) then false else true
+;
+/*Check for DcmDspDidRangeMaxDataLength with respect to the size of Tx Buffer */
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "DcmDspDidRangeMaxDataLength should be less than the size of atleast one of the Buffers":
+((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslBuffer.select(e|(e.dcmDslBufferSize > (this.dcmDspDidRangeMaxDataLength)))).size>0)?true:false
+;
+/* Check if any of the  DcmDspDidIdentifier configured is between DcmDspDidRangeIdentifierLowerLimit and DcmDspDidRangeIdentifierUpperLimit*/
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "It is invalid to have DcmDspDidIdentifier in between DcmDspDidRangeIdentifierLowerLimit and DcmDspDidRangeIdentifierUpperLimit":
+(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.select(e|(((e.dcmDspDidIdentifier>=this.dcmDspDidRangeIdentifierLowerLimit)&& (e.dcmDspDidIdentifier <= this.dcmDspDidRangeIdentifierUpperLimit)))).size>0)?false:true
+;
+/* Check to ensure when DcmDspDidRangeUsePort is false and there exists a valid function for DcmDspDidRangeReadDidFnc & dcmDspDidRangeWriteDidFnc*/
+context DcmDspDidRange if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))&& (!this.dcmDspDidRangeUsePort))
+ERROR "If DcmDspDidRangeUsePort is false it is mandatory to have either dcmDspDidRangeReadDidFnc or dcmDspDidRangeWriteDidFnc configured it cannot be null or null_ptr ":
+(((this.dcmDspDidRangeReadDidFnc==null)||(this.dcmDspDidRangeReadDidFnc.toUpperCase().compareTo("NULL_PTR")==0)) && ((this.dcmDspDidRangeWriteDidFnc==null)||(this.dcmDspDidRangeWriteDidFnc.toUpperCase().compareTo("NULL_PTR")==0)))? false:true
+;
+
+/* Validation to ensure that DID Range container is not configured when RTE VERSION is AR3.2*/
+context DcmConfigSet if (this.dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")==0) || (this.dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")==0)
+ERROR "If Autosar version is set to 3.2.1 Dcm->DcmConfigSet->DcmDsp->DcmDspDidRange cannot be configured": (this.dcmDsp.dcmDspDidRange.size>0)?false:true
+;
+
+/* Check to ensure that there exists a valid function for DcmDspDidRangeReadDidDataLengthFnc*/
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty != null))
+ERROR "It is mandatory to have DcmDspDidRangeReadDidDataLengthFnc configured, it cannot be null or null_ptr.The parameter needs to be configured irrespective of whether DcmDspDidRangeUsePort is enabled or not.":
+if (((this.dcmDspDidRangeReadDidDataLengthFnc==null)||(this.dcmDspDidRangeReadDidDataLengthFnc.toUpperCase().compareTo("NULL_PTR")==0))&&(this.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidRead!=null)) then false else true
+;
+/* Check to ensure that the range of DID do not fall in the range of DDDI's range of 0xF200 to 0xF3FF*/
+context DcmDspDidRange if ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "The dcmDspDidRangeIdentifierLowerLimit and dcmDspDidRangeIdentifierUpperLimit cannot fall in the range of DDDI's range(0xf200 to 0xF3ff)":
+if (this.dcmDspDidRangeIdentifierLowerLimit >= 61952  && this.dcmDspDidRangeIdentifierUpperLimit <= 62463) then false else true
+;
+/* Check to ensure that the DcmDspDidRange reference  dcmDspDidRangeInfoRef is not to a dynamically defined Identifier*/
+context DcmDspDidRange if ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "The dcmDspDidRangeInfoRef is to a DcmDspDidInfo container which has DcmDspDidDynamicallyDefined set to true,which is not valid for DIDRanges":
+if (this.dcmDspDidRangeInfoRef.dcmDspDidDynamicallyDefined == true) then false else true
+;
+/* Check to ensure that the DcmDspDIDRangeInfo cannot be left empty*/
+context DcmDspDidRange if ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(!((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.isEmpty))
+ERROR "It is mandatory have the dcmDspDidRangeInfoRef configured":
+if (this.dcmDspDidRangeInfoRef == null) then false else true
+;
+/* Validation to check if WDBI service is configured in case DID range is configured for Write */
+context DcmDsp if  this.dcmDspDidRange.size>0 && this.dcmDspDidRange.select(e|e.dcmDspDidRangeInfoRef!=null && e.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidWrite!=null).size>0 ERROR"DcmDspDidRange is configured for Write but Dsp WDBI service is not configured in the service table . Please configure WDBI (Dcm_DcmWriteDataByIdentifier) service(0x2E) in the service table" :this.parent.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmWriteDataByIdentifier")).size>0?true:false;
+/* Validation to check if DID Ranges overlap */
+context DcmDspDidRange if ((DcmDsp)this.parent).dcmDspDidRange.size>0  ERROR "The DIDRange "+this.shortName+" overlaps with another DIDRange configured under DcmDsp->DcmDspDidRange ":
+this.parent.dcmDspDidRange.select(e|(e.shortName.toString().compareTo(this.shortName.toString())!=0) && (((this.dcmDspDidRangeIdentifierLowerLimit>=e.dcmDspDidRangeIdentifierLowerLimit)&&(this.dcmDspDidRangeIdentifierLowerLimit<=e.dcmDspDidRangeIdentifierUpperLimit))||((this.dcmDspDidRangeIdentifierUpperLimit>=e.dcmDspDidRangeIdentifierLowerLimit)&&(this.dcmDspDidRangeIdentifierUpperLimit<=e.dcmDspDidRangeIdentifierUpperLimit)))).size>0?false:true;
+/* Validation to check if Read func is configured if Read Access is enabled and useport is FALSE */
+context DcmDspDidRange if this.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidRead!=null ERROR "Please configure DcmDspDidRangeReadDidFnc for "+this.shortName +" as DcmDspDidRangeInfoRef->DcmDspDidInfo->DcmDspDidAccess->DcmDspDidRead is configured and DcmDspDidRangeUsePort is disabled ":
+((this.dcmDspDidRangeReadDidFnc ==null || this.dcmDspDidRangeReadDidFnc.toString().toUpperCase().compareTo("NULL_PTR")==0)&& !this.dcmDspDidRangeUsePort)?false:true
+;
+/* Validation to check if Write func is configured if Write Access is enabled and useport is FALSE */
+context DcmDspDidRange if this.dcmDspDidRangeInfoRef.dcmDspDidAccess.dcmDspDidWrite!=null ERROR "Please configure DcmDspDidRangeWriteDidFnc for "+this.shortName +" as DcmDspDidRangeInfoRef->DcmDspDidInfo->DcmDspDidAccess->DcmDspDidWrite is configured and DcmDspDidRangeUsePort is disabled ":
+((this.dcmDspDidRangeWriteDidFnc==null || this.dcmDspDidRangeWriteDidFnc.toString().toUpperCase().compareTo("NULL_PTR")==0)&& !this.dcmDspDidRangeUsePort)?false:true
+;
+
+context DcmDspDidRange if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size > 0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange != null))
+ERROR "Lower limit of DID range holds a value greater than that of the DidRangeUpperLimit configuration error": ((this.dcmDspDidRangeIdentifierLowerLimit) < (this.dcmDspDidRangeIdentifierUpperLimit))?true:false
+;
+
+
+/* Validation to check if the value entered for dcmDspWriteMemoryRangeHighRB is correct*/
+context DcmDspWriteMemoryRangeInfo if (isHexValue(this.dcmDspWriteMemoryRangeHighRB.toString())) ERROR "The value entered for the parameter dcmDspWriteMemoryRangeHighRB is not in proper hex format, has some values which hex format doesnt support" :
+isInvalidHexValuePresent(this.dcmDspWriteMemoryRangeHighRB.toString().toLowerCase().replaceFirst("0x",""))?false:true;
+
+/* Validation to check if the value entered for dcmDspWriteMemoryRangeLowRB is correct*/
+context DcmDspWriteMemoryRangeInfo if (isHexValue(this.dcmDspWriteMemoryRangeLowRB.toString())) ERROR "The value entered for the parameter dcmDspWriteMemoryRangeLowRB is not in proper hex format, has some values which hex format doesnt support" :
+isInvalidHexValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString().toLowerCase().replaceFirst("0x",""))?false:true;
+
+/* Validation to check if the value entered for dcmDspReadMemoryRangeLowRB is correct*/
+context DcmDspReadMemoryRangeInfo if (isHexValue(this.dcmDspReadMemoryRangeLowRB.toString())) ERROR "The value entered for the parameter dcmDspReadMemoryRangeLowRB is not in proper hex format, has some values which hex format doesnt support" :
+isInvalidHexValuePresent(this.dcmDspReadMemoryRangeLowRB.toString().toLowerCase().replaceFirst("0x",""))?false:true;
+
+/* Validation to check if the value entered for dcmDspReadMemoryRangeHighRB is correct*/
+context DcmDspReadMemoryRangeInfo if (isHexValue(this.dcmDspReadMemoryRangeHighRB.toString())) ERROR "The value entered for the parameter dcmDspReadMemoryRangeHighRB is not in proper hex format, has some values which hex format doesnt support" :
+isInvalidHexValuePresent(this.dcmDspReadMemoryRangeHighRB.toString().toLowerCase().replaceFirst("0x",""))?false:true;
+
+/* Validation to ensure either both DcmDspReadMemoryRangeHighRB and DcmDspReadMemoryRangeLowRB are numerals or vendor specific parameters*/
+context DcmDspReadMemoryRangeInfo ERROR "Please enter either numeric value for DcmDspReadMemoryRangeHighRB and DcmDspReadMemoryRangeLowRB or vendor specific macro for both, which should be defined in the vendor specific header file" :
+((isNumericValuePresent(this.dcmDspReadMemoryRangeHighRB.toString()) || isNumericValuePresent(this.dcmDspReadMemoryRangeLowRB.toString())) && !(isNumericValuePresent(this.dcmDspReadMemoryRangeHighRB.toString()) && isNumericValuePresent(this.dcmDspReadMemoryRangeLowRB.toString())))?false:true
+;
+
+/* Validation to ensure eithe both DcmDspWriteMemoryRangeHighRB and DcmDspWriteMemoryRangeLowRB are numerals or vendor specific parameters*/
+context DcmDspWriteMemoryRangeInfo ERROR "Please enter either numeric value for DcmDspWriteMemoryRangeHighRB and DcmDspWriteMemoryRangeLowRB or vendor specific macro for both, which should be defined in the vendor specific header file" :
+((isNumericValuePresent(this.dcmDspWriteMemoryRangeHighRB.toString()) || isNumericValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString())) && !(isNumericValuePresent(this.dcmDspWriteMemoryRangeHighRB.toString()) && isNumericValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString())))?false:true
+;
+
+/* Validation to ensure that magnitude check  between DcmDspReadMemoryRangeHighRB & DcmDspReadMemoryRangeLowRB*/
+context DcmDspReadMemoryRangeInfo if (isNumericValuePresent(this.dcmDspReadMemoryRangeHighRB.toString()) && isNumericValuePresent(this.dcmDspReadMemoryRangeLowRB.toString())) ERROR "Please enter a valid value for DcmDspMemory->DcmDspReadMemoryRangeHighRB & DcmdspMemory->DcmDspReadMemoryRangeLowRB,Memory RangeLow value cannot be greater than MemoryRangeHigh":
+((this.dcmDspReadMemoryRangeHighRB.toString().ConvertStringToInteger().compareTo(this.dcmDspReadMemoryRangeLowRB.toString().ConvertStringToInteger())< 0) )?false:true
+;
+
+/* Validation to ensure that magnitude check  between DcmDspWriteMemoryRangeHighRB & DcmDspWriteMemoryRangeLowRB*/
+context DcmDspWriteMemoryRangeInfo if(isNumericValuePresent(this.dcmDspWriteMemoryRangeHighRB.toString()) && isNumericValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString())) ERROR "Please enter a valid value for DcmDspMemory->DcmDspWriteMemoryRangeHighRB & DcmdspMemory->DcmDspWriteMemoryRangeLowRB,Memory RangeLow value cannot be greater than MemoryRangeHigh":
+((this.dcmDspWriteMemoryRangeHighRB.toString().ConvertStringToInteger().compareTo(this.dcmDspWriteMemoryRangeLowRB.toString().ConvertStringToInteger())< 0) )?false:true
+;
+
+/* Validation to ensure that the magnitude of DcmDspReadMemoryRangeHighRB is less than uint32*/
+context DcmDspReadMemoryRangeInfo if isNumericValuePresent(this.dcmDspReadMemoryRangeHighRB.toString()) ERROR "The value entered for DcmDspReadMemoryRangeHighRB should be less than uint32" :
+this.dcmDspReadMemoryRangeHighRB.toString().ConvertStringToInteger().compareTo(4294967295)>0 ? false:true
+;
+
+/* Validation to ensure that the magnitude of DcmDspReadMemoryRangeLowRB is less than uint32*/
+context DcmDspReadMemoryRangeInfo if isNumericValuePresent(this.dcmDspReadMemoryRangeLowRB.toString()) ERROR "The value entered for dcmDspReadMemoryRangeLowRB should be less than uint32" :
+this.dcmDspReadMemoryRangeLowRB.toString().ConvertStringToInteger().compareTo(4294967295)>0 ? false:true
+;
+
+/* Validation to ensure that the magnitude of dcmDspWriteMemoryRangeHighRB is less than uint32*/
+context DcmDspWriteMemoryRangeInfo if isNumericValuePresent(this.dcmDspWriteMemoryRangeHighRB.toString()) ERROR "The value entered for dcmDspWriteMemoryRangeHighRB should be less than uint32" :
+this.dcmDspWriteMemoryRangeHighRB.toString().ConvertStringToInteger().compareTo(4294967295)>0 ? false:true
+;
+
+/* Validation to ensure that the magnitude of dcmDspWriteMemoryRangeLowRB is less than uint32*/
+context DcmDspWriteMemoryRangeInfo if isNumericValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString()) ERROR "The value entered for dcmDspWriteMemoryRangeLowRB should be less than uint32" :
+this.dcmDspWriteMemoryRangeLowRB.toString().ConvertStringToInteger().compareTo(4294967295)>0 ? false:true
+;
+
+/* Validation to check whether floating value is entered for dcmDspReadMemoryRangeHighRB*/
+context DcmDspReadMemoryRangeInfo if isIntegerValue(this.dcmDspReadMemoryRangeHighRB.replaceAll(".","")) ERROR "Floating values are not supported for dcmDspReadMemoryRangeHighRB" :
+this.dcmDspReadMemoryRangeHighRB.toString().contains('.') ? false:true;
+
+/* Validation to check whether floating value is entered for dcmDspReadMemoryRangeLowRB*/
+context DcmDspReadMemoryRangeInfo if isIntegerValue(this.dcmDspReadMemoryRangeLowRB.replaceAll(".","")) ERROR "Floating values are not supported for dcmDspReadMemoryRangeLowRB" :
+this.dcmDspReadMemoryRangeLowRB.toString().contains(".") ? false:true;
+
+/* Validation to check whether floating value is entered for dcmDspWriteMemoryRangeHighRB*/
+context DcmDspWriteMemoryRangeInfo if isIntegerValue(this.dcmDspWriteMemoryRangeHighRB.replaceAll(".","")) ERROR "Floating values are not supported for dcmDspWriteMemoryRangeHighRB" :
+this.dcmDspWriteMemoryRangeHighRB.toString().contains(".") ? false:true;
+
+/* Validation to check whether floating value is entered for dcmDspWriteMemoryRangeLowRB*/
+context DcmDspWriteMemoryRangeInfo if isIntegerValue(this.dcmDspWriteMemoryRangeLowRB.replaceAll(".","")) ERROR "Floating values are not supported for dcmDspWriteMemoryRangeLowRB" :
+this.dcmDspWriteMemoryRangeLowRB.toString().contains(".") ? false:true;
+
+/* Information to ensure that if string is entered for dcmDspWriteMemoryRange then, magnitude check has to be taken care by application*/
+context DcmDspWriteMemoryRangeInfo if !isNumericValuePresent(this.dcmDspWriteMemoryRangeLowRB.toString()) WARNING "INFO: Magnitude check that the value of dcmDspWriteMemoryRangeLowRB   should be less dcmDspWriteMemoryRangeHighRB should be taken care by the application" :
+false;
+
+/* Information to ensure that if string is entered for dcmDspReadMemoryRange then, magnitude check has to be taken care by application*/
+context DcmDspReadMemoryRangeInfo if !isNumericValuePresent(this.dcmDspReadMemoryRangeLowRB.toString()) WARNING "INFO: Magnitude check that the value of dcmDspReadMemoryRangeLowRB should be less dcmDspReadMemoryRangeHighRB should be taken care by the application" :
+false;
+
+/* Validation to ensure that DcmDspMemoryIdValue configured only if the DcmDspUseMemoryId is set to true or enabled*/
+context DcmDspMemory if((!this.dcmDspMemoryIdInfo.isEmpty)&&(this.dcmDspUseMemoryId==false)) ERROR "DcmDspMemory---->dcmDspMemoryIdInfo--->DcmDspMemoryIdValue can be configured only if DcmDspMemory-->DcmDspUseMemoryId is set to true or enabled":
+(this.dcmDspMemoryIdInfo.select(e|e.dcmDspMemoryIdValue !=0 ).size > 0)? false:true
+;
+
+/* Validation to ensure that if Dcm Specific WMBA is chosen ini should be configured with Dcm_WMBAIni*/
+context DcmDsdService if(this.GetServiceHandler() != null && GetServiceHandler().contains("Dcm_DcmWriteMemoryByAddress")) WARNING "If The service Dcm_DcmWriteMemoryByAddress is configured, then the init function Dcm_WMBAIni has also to be configured" :
+(this.getInitFunctionPtr().contains("Dcm_WMBAIni") == 0)? true:false
+;
+
+/* Validation to ensure that if Dcm Specific RMBA is chosen ini should be configured with Dcm_RMBAIni*/
+context DcmDsdService if(this.GetServiceHandler() != null && GetServiceHandler().contains("Dcm_DcmReadMemoryByAddress")) WARNING "If The service Dcm_DcmReadMemoryByAddress is configured, then the init function Dcm_RMBAIni has also to be configured" :
+(this.getInitFunctionPtr().contains("Dcm_RMBAIni") == 0)? true:false
+;
+
+/* Validation to ensure that subfunction is set to false for service RMBA*/
+context DcmDsdService if(this.dcmDsdSidTabServiceId == 35) ERROR "Service 0x23(ReadMemoryByAddress) should not have DcmDsdSidTabSubfuncAvial as TRUE" : this.dcmDsdSidTabSubfuncAvail==true ? false : true
+;
+
+/* Validation to ensure that subfunction is set to false for service RMBA*/
+context DcmDsdService if(this.dcmDsdSidTabServiceId == 61) ERROR "Service 0x3D (WriteMemoryByAddress) should not have DcmDsdSidTabSubfuncAvial as TRUE" : this.dcmDsdSidTabSubfuncAvail ==true ? false : true
+;
+
+/* Validation to ensure that if RMBA is configured Service table,Dcm_Dsp_Memory has to be configured aswell*/
+context Dcm if (this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.select(e|e.dcmDsdService.GetServiceHandler().contains("Dcm_DcmReadMemoryByAddress")).size>0) ERROR "If Dcm_DcmReadMemoryByAddress is configured in DcmDsdService, DcmDspMemory and dcmDspReadMemoryRangeInfo containers are to be configured" : ((this.dcmConfigSet.dcmDsp.dcmDspMemory==null) || (this.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.isEmpty))? false: true
+;
+
+/* Validation to ensure that if Dcm_Dsp_Memory,RMBA is to be configured DSD Service table aswell*/
+context Dcm if((this.dcmConfigSet.dcmDsp!=null)&&(this.dcmConfigSet.dcmDsp.dcmDspMemory!=null)&&(!this.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.isEmpty)) ERROR "If  DcmDspMemory and dcmDspReadMemoryRangeInfo structures are configured,then please configure the dcmsidFunction service Dcm_DcmReadMemoryByAddress in DcmDsdService" : this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmReadMemoryByAddress")).size>0?true:false
+;
+
+/* Validation to ensure that if WMBA is configured Service table,Dcm_Dsp_Memory has to be configured aswell*/
+context Dcm if(this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.select(e|e.dcmDsdService.GetServiceHandler().contains("Dcm_DcmWriteMemoryByAddress")).size>0) ERROR "If Dcm_DcmWriteMemoryByAddress is configured in DcmDsdService, DcmDspMemory and dcmDspWriteMemoryRangeInfo containers are to be configured" : ((this.dcmConfigSet.dcmDsp.dcmDspMemory==null) || (this.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.isEmpty)) ? false : true
+;
+/* Validation to ensure that if Dcm_Dsp_Memory,WMBA is to be configured DSD Service table aswell*/
+context Dcm if((this.dcmConfigSet.dcmDsp!=null)&&(this.dcmConfigSet.dcmDsp.dcmDspMemory!=null)&&(!this.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.isEmpty)) ERROR "If  DcmDspMemory and dcmDspWriteMemoryRangeInfo structures are configured,then please configure the dcmsidFunction service Dcm_DcmWriteMemoryByAddress in DcmDsdService" : this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmWriteMemoryByAddress")).size>0?true:false
+;
+
+/*Warning to ensure RDBI is configured in any one of the DSD service table when atleast one Read DID is configured*/
+context DcmDsd if((((DcmConfigSet)this.parent).dcmDsp!=null)&&
+                    (!((DcmConfigSet)this.parent).dcmDsp.dcmDspDidInfo.isEmpty)&&
+                    (((DcmConfigSet)this.parent).dcmDsp.dcmDspDidInfo.select(e|e.dcmDspDidAccess.dcmDspDidRead!=null).size>0))
+WARNING "INFO : It is recommended to configure Dcm_DcmReadDataByIdentifier in any of the service tables if DcmDspDidInfo->DcmDspDidAccess->DcmDspDidRead is configured for any of the DIDs": this.dcmDsdServiceTable.dcmDsdService.GetServiceHandler().select(e|e.contains("Dcm_DcmReadDataByIdentifier")).size>0?true:false
+;
+
+context DcmDspDid if this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined ERROR "A dynamically defined DID should not have DcmDspDidInfo->DcmDspDidAccess->DcmDspDidControl  container configured": this.dcmDspDidInfoRef.dcmDspDidAccess!=null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl!=null? false:true;
+
+/*Warning to ensure IOCBI is configured in any one of the DSD service table when atleast one control DID is configured*/
+context DcmDspDid if this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl != null ERROR "Please configure Dcm_DcmInputOutputControlByIdentifier in any one of the service table, since a IOCBI DID is configured":
+((DcmConfigSet)this.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmInputOutputControlByIdentifier")).size>0?true:false
+;
+/*Warning to ensure WDBI/DDDI is configured in any one of the DSD service table when atleast one write DID is configured*/
+context DcmDspDid if this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite!=null ERROR "Please configure Dcm_DcmWriteDataByIdentifier/Dcm_DcmDDDI in any one of the service table, since a write DID is configured" :
+((DcmConfigSet)this.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmWriteDataByIdentifier")||GetServiceHandler(e).contains("Dcm_DcmDDDI")).size>0?true:false
+;
+
+/*Validation to prevent a write only DID being configured with conditioncheckReadfunction,read function and I/O control function */
+/*context DcmDspDid if(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite!=null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead==null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl==null)
+ERROR "Please donot configure anyofthese parameters---> readdatalengthfunction,conditioncheckreadfunction, datareadfunction,freezecurrentstatefnc,resettodefaultfnc, returncontroltoecufnc, shorttermadjustmentfnc for a write only DID " :this.dcmDspDidSignal.dcmDspDidDataRef.select(e|!e.dcmDspDataReadDataLengthFnc.isEmpty() ||
+                                                              !e.dcmDspDataConditionCheckReadFnc.isEmpty() ||
+                                                              !e.dcmDspDataReadFnc.isEmpty() ||
+                                                              !e.dcmDspDataFreezeCurrentStateFnc.isEmpty() ||
+                                                              !e.dcmDspDataResetToDefaultFnc.isEmpty() ||
+                                                              !e.dcmDspDataReturnControlToEcuFnc.isEmpty() ||
+                                                              !e.dcmDspDataShortTermAdjustmentFnc.isEmpty()).size>0?false:true
+;*/
+
+/*Validation to prevent a I/O control DID being configured with conditioncheckReadfunction and writefunction*/
+/*context DcmDspDid if(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite==null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead==null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl!=null)
+ERROR "Please donot configure anyofthese parameters--->write funtion, conditioncheckreadfunction for a Input/Output control DID " :this.dcmDspDidSignal.dcmDspDidDataRef.select(e|!e.dcmDspDataReadDataLengthFnc.isEmpty() ||
+                                                              !e.dcmDspDataConditionCheckReadFnc.isEmpty() ||
+                                                              !e.dcmDspDataWriteFnc.isEmpty()).size>0?false:true
+;*/
+
+/*Validation to prevent a read only did being configured with writefunction and I/O control functions*/
+/*context DcmDspDid if(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite==null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead!=null && this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidControl==null)
+ERROR "Please donot configure anyofthese parameters---->freezecurrentstatefnc,resettodefaultfnc, returncontroltoecufnc, shorttermadjustmentfnc,DcmDspDataWriteFnc DID " :this.dcmDspDidSignal.dcmDspDidDataRef.select(e|
+                                                              !e.dcmDspDataFreezeCurrentStateFnc.isEmpty()  ||
+                                                              !e.dcmDspDataResetToDefaultFnc.isEmpty()      ||
+                                                              !e.dcmDspDataReturnControlToEcuFnc.isEmpty()  ||
+                                                              !e.dcmDspDataShortTermAdjustmentFnc.isEmpty() ||
+                                                              !e.dcmDspDataWriteFnc.isEmpty()).size>0?false:true
+;*/
+
+/*Validation error to check whether the DcmDspData size exceeds 65528 bits*/
+context DcmDspData ERROR"Maximum datasize exceeded for the container DcmDspData " +this.shortName + ".Maximum datasize can not exceed 65528 bits." : this.dcmDspDataSize > 65528 ?false:true;
+
+
+/* Validation to check whether user functions are shared  between dcmDspDataConditionCheckReadFnc and  dcmDspDataReadFnc of RDBI */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty && !this.dcmDspData.dcmDspDataReadFnc.isEmpty)ERROR "User functions are shared  among Read and ConditionCheckRead  operations of RDBI in container DcmDspData" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())).toList()+".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())).size >0 ? false:true;
+
+/* Validation to check whether user functions are shared  between dcmDspDataConditionCheckReadFnc and  dcmDspDataReadDataLengthFnc of RDBI */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty && !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty)ERROR "User functions are shared  among dcmDspDataReadDataLengthFnc and ConditionCheckRead  operations of RDBI in container DcmDspData" +
+ (this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0  || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet()))+".":
+ (this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0|| e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0  || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet())).size >0 ? false:true;
+
+/* Validation to check whether user functions are shared  between dcmDspDataReadDataLengthFnc and  dcmDspDataReadFnc of RDBI */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty && !this.dcmDspData.dcmDspDataReadFnc.isEmpty)ERROR "User functions are shared  among Read and dcmDspDataReadDataLengthFnc  operations of RDBI in container DcmDspData" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0  || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet()))+".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0  || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet())).size >0 ? false:true;
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous Read operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReadFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous Read operations of DcmDspData" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())) :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())).toList().size >0 ? false:true;
+
+/* Validation to check whether user functions are shared between  rdbie paged buffer fnc and Asynchronous Read operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReadFnc.isEmpty ) ERROR "User functions are shared between  USE_DATA_RDBI_PAGED_FNC function of readdata and Asynchronous Read operations of DcmDspData" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())) :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet())).toList().size >0 ? false:true;
+
+
+ /* Validation to check whether user functions are shared between  Synchronous and Asynchronous ConditioncheckRead operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty) ERROR "User functions are shared between  Synchronous and Asynchronous ConditioncheckRead operations of DcmDspData" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet())) + ".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet())).size > 0 ? false:true;
+
+ /* Validation to check whether user functions are shared between  Synchronous and Asynchronous dcmDspDataReadDataLengthFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataReadDataLengthFnc  operations of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet()))+".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet())).size > 0 ? false:true;
+
+ /* Validation to check whether user functions are shared between  rdbie paged buffer fnc and Asynchronous dcmDspDataReadDataLengthFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataReadDataLengthFnc  operations of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet()))+".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet())).size > 0 ? false:true;
+
+
+/*Validation to check whether  user functions are shared  between Synchronous and Asynchronous write operations of WDBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty  )ERROR "User functions are shared between  Synchronous and Asynchronous write operations of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet()))+"." :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whether  user functions are shared  between RDBI paged buffer fnc and Asynchronous write operations of WDBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty  )ERROR "User functions are shared between  Synchronous and Asynchronous write operations of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet()))+"." :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between ReturnControlToECU and ResetToDefault operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty && !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty ) ERROR "User functions are shared between  ReturnControlToECU and ResetToDefault" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()))+"."  :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between ReturnControlToECU and FreezeCurrentState operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty && !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty  ) ERROR "User functions are shared between  ReturnControlToECU and FreezeCurrentState"  +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()))+"." :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between ReturnControlToECU and ShortTermAdjustment operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty && !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty  ) ERROR "User functions are shared between  ReturnControlToECU and ShortTermAdjustment"  +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()))+"." :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between FreezeCurrentState and ResetToDefault operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty && !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty  ) ERROR "User functions are shared between  FreezeCurrentState and ResetToDefault" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet()))+".":
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between ShortTermAdjustment and ResetToDefault operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty && !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty  ) ERROR "User functions are shared between  ShortTermAdjustment and ResetToDefault"  +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet()))+"." :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet())).size >0 ? false:true;
+
+/*Validation to check whehter user functions are shared between ShortTermAdjustment and FreezeCurrentState operations of IOCBI*/
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty && !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty  ) ERROR "User functions are shared between  ShortTermAdjustment and FreezeCurrentState" +
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet())) :
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ||e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet())).size >0 ? false:true;
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous ReturnControlToECU operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataReturnControlToEcuFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  USE_DATA_RDBI_PAGED_FNC and Asynchronous ReturnControlToECU operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty ) ERROR "User functions are shared between  use port of USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataReturnControlToEcuFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()).size >0)?false:true;
+
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous ReturnControlToECU operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataReturnControlToEcuFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous ReturnControlToECU operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty ) ERROR "User functions are shared between  use port of USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataReturnControlToEcuFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous ShortTermAdjustment operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataShortTermAdjustmentFnc of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous ShortTermAdjustment operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty) ERROR "User functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataShortTermAdjustmentFnc of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous dcmDspDataFreezeCurrentStateFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataFreezeCurrentStateFnc of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataFreezeCurrentStateFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty ) ERROR "User functions are shared between   use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataFreezeCurrentStateFnc of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet()).size >0)?false:true;
+
+
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous dcmDspDataResetToDefaultFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspDataResetToDefaultFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet()).size >0)?false:true;
+
+/* Validation to check whether user functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataResetToDefaultFnc operations  */
+context DcmDsp if (!this.dcmDspData.isEmpty  && this.dcmDspData.size > 0 && !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty ) ERROR "User functions are shared between  use port type USE_DATA_RDBI_PAGED_FNC and Asynchronous dcmDspDataResetToDefaultFncs of DcmDspData"+
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet())):
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().intersect(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet()).size >0)?false:true;
+
+/*Validation to check whether user functions are shared  between DcmDspDidRangeIsDidAvailableFnc and  DcmDspDidRangeReadDidDataLengthFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeIsDidAvailableFnc and dcmDspDidRangeReadDidDataLengthFnc"  +
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet())) :
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet())).size>0?false:true;
+
+/*Validation to check whether user functions are shared  between DcmDspDidRangeIsDidAvailableFnc and  dcmDspDidRangeWriteDidFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeIsDidAvailableFnc and dcmDspDidRangeWriteDidFnc"   +
+( this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet())):
+( this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet())).size>0?false:true;
+
+/*Validation to check whether user functions are shared  between dcmDspDidRangeWriteDidFnc and  DcmDspDidRangeReadDidDataLengthFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeWriteDidFnc and dcmDspDidRangeReadDidDataLengthFnc"   +
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())):
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())).size>0?false:true;
+
+/*Validation to check whether user functions are shared  between DcmDspDidRangeIsDidAvailableFnc and  dcmDspDidRangeReadDidFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeIsDidAvailableFnc and dcmDspDidRangeReadDidFnc"   +
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())):
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())).size>0?false:true;
+
+/*Validation to check whether user functions are shared  between dcmDspDidRangeWriteDidFnc and  dcmDspDidRangeReadDidFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeWriteDidFnc and dcmDspDidRangeReadDidFnc"   +
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())):
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet())).size>0?false:true;
+
+/*Validation to check whether user functions are shared  between dcmDspDidRangeReadDidFnc and  DcmDspDidRangeReadDidDataLengthFnc */
+context DcmDsp if(!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty && !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty) ERROR "User functions are shared between  dcmDspDidRangeReadDidFnc and dcmDspDidRangeReadDidDataLengthFnc"   +
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet())):
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().intersect(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet())).size>0?false:true;
+
+/* Validation to check whether user functions are shared among  different operations of RDBI and WDBI of DcmDspData */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0  &&( !this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty ) && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty) ERROR "User functions are shared  among  ConditionCheckRead,dcmDspDataReadDataLengthFnc,dcmDspDataReadFnc  operations of RDBI and dcmDspDataWriteFnc of WDBI in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0  ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()))):
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0  ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()))).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of IOCBI and WDBI of DcmDspData */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && ( !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty || !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty)  && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty) ERROR "User functions are shared  among  ReturnControlToECU ,ShortTermAdjustment ,FreezeCurrentState and ResetToDefault operations of IOCBI and dcmDspDataWriteFnc of WDBI in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0  ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()))):
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0  ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()))).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of IOCBI and RDBI of DcmDspData */
+context DcmDsp if (!this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && (!this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty ) && (!this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty ||!this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty)) ERROR "User functions are shared  among  ConditionCheckRead,dcmDspDataReadDataLengthFnc,dcmDspDataReadFnc  operations of RDBI and operations of IOCBI in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList()))).toList()):
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList()))).toList()).size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  different operations of(RDBI) DcmDspData  and DcmDspDidRange*/
+context DcmDsp if (!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty  || !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty) && !this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && (!this.dcmDspData.dcmDspDataConditionCheckReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadFnc.isEmpty || !this.dcmDspData.dcmDspDataReadDataLengthFnc.isEmpty )) ERROR "User functions are shared  among  operations of DcmDspDidRange  and  ConditionCheckRead,dcmDspDataReadDataLengthFnc,dcmDspDataReadFnc  operations of RDBI  in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList():
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataConditionCheckReadFnc!=null).dcmDspDataConditionCheckReadFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadFnc!=null).dcmDspDataReadFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReadDataLengthFnc!=null).dcmDspDataReadDataLengthFnc.toSet().toList())).toList().intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  write operations of(WDBI) DcmDspData  and   different operations of DcmDspDidRange*/
+context DcmDsp if (!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0 && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty   ||  !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty ) && !this.dcmDspData.isEmpty && this.dcmDspData.size > 0  && !this.dcmDspData.dcmDspDataWriteFnc.isEmpty) ERROR "User functions are shared  among  different operations of DcmDSpDidRange and dcmDspDataWriteFnc of WDBI in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList():
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataWriteFnc!=null).dcmDspDataWriteFnc.toSet().toList()).intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+/* Validation to check whether user functions are shared among  IOCBI operations of DcmDspData  and   different operations of DcmDspDidRange*/
+context DcmDsp if (!this.dcmDspDidRange.isEmpty && this.dcmDspDidRange.size > 0  && (!this.dcmDspDidRange.dcmDspDidRangeIsDidAvailableFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeReadDidDataLengthFnc.isEmpty  || !this.dcmDspDidRange.dcmDspDidRangeReadDidFnc.isEmpty || !this.dcmDspDidRange.dcmDspDidRangeWriteDidFnc.isEmpty) && !this.dcmDspData.isEmpty && this.dcmDspData.size > 0 && ( !this.dcmDspData.dcmDspDataReturnControlToEcuFnc.isEmpty || !this.dcmDspData.dcmDspDataFreezeCurrentStateFnc.isEmpty || !this.dcmDspData.dcmDspDataShortTermAdjustmentFnc.isEmpty || !this.dcmDspData.dcmDspDataResetToDefaultFnc.isEmpty) ) ERROR "User functions are shared  among  different operations of DcmDSpDidRange and IOCBI operations in container DcmDspData" +
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList():
+((this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataFreezeCurrentStateFnc!=null).dcmDspDataFreezeCurrentStateFnc.toSet().toList()).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataReturnControlToEcuFnc!=null).dcmDspDataReturnControlToEcuFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataShortTermAdjustmentFnc!=null).dcmDspDataShortTermAdjustmentFnc.toSet().toList())).addAll(
+(this.dcmDspData.select(e|e.dcmDspDataUsePort.compareTo("USE_DATA_SYNCH_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_RDBI_PAGED_FNC")==0 || e.dcmDspDataUsePort.compareTo("USE_DATA_ASYNCH_FNC")==0 ).select(e|e.dcmDspDataResetToDefaultFnc!=null).dcmDspDataResetToDefaultFnc.toSet().toList())).toList().intersect(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidFnc!=null).dcmDspDidRangeReadDidFnc.toSet().toList()).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeReadDidDataLengthFnc!=null).dcmDspDidRangeReadDidDataLengthFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeWriteDidFnc!=null).dcmDspDidRangeWriteDidFnc.toSet().toList())).addAll(
+(this.dcmDspDidRange.select(e|!e.dcmDspDidRangeUsePort).select(e|e.dcmDspDidRangeIsDidAvailableFnc!=null).dcmDspDidRangeIsDidAvailableFnc.toSet().toList())))).toList().size > 0 ? false:true;
+
+context DcmDspDidInfo if ((DcmDsp)this.parent).dcmDspDid.select(e|e.dcmDspDidInfoRef.shortName == this.shortName).size>0 && this.dcmDspDidAccess!=null && this.dcmDspDidAccess.dcmDspDidControl!=null
+ERROR "DcmDspDidControl is configured in DcmDspDidInfo->"+this.shortName+". Configure atleast one IO/Control parameter (dcmDspDidFreezeCurrentState/dcmDspDidResetToDefault/dcmDspDidReturnControlToEcu/dcmDspDidReturnControlToEcu)in DcmDspDidControl":
+ (this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState != null && this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidFreezeCurrentState) ||
+ (this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault != null && this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidResetToDefault)     ||
+ (this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu != null && this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidReturnControlToEcu) ||
+ (this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment != null && this.dcmDspDidAccess.dcmDspDidControl.dcmDspDidShortTermAdjustment) ?true:false;
+
+/*Validation to check if a paged DID has more than one signal.*/
+context DcmDspDid if ((this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null) && (this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataUsePort.contains("USE_DATA_RDBI_PAGED_FNC")).size>0))
+    ERROR "DID which makes use of paged transmission concept(dcmDspDataUsePort------->USE_RDBI_RDBI_PAGED_FNC) can have only one signal; "+this.shortName+ " has multiple signals configured for Read Operation, please configure only one signal" :
+                    (this.dcmDspDidSignal.size > 1)?false:true
+;
+
+/* With Paged buffer support for RDBI service enabled, if DcmDspMaxDidToRead is configured to as zero, where in so many DIDs cannot be accomodated in the RX buffer, with same Rx and Tx buffers*/
+context DcmDsp if (this.dcmDspRdbiPagedBufferEnabled != null) && (this.dcmDspRdbiPagedBufferEnabled == true)
+ERROR "DcmDspMaxDidToRead is configured to ZERO, It is adviced to configure a finite value for this configuration parameter which defines the maximum number of DIDs the tester can request in one DID request" :
+((this.dcmDspMaxDidToRead == null) || ((this.dcmDspMaxDidToRead != null) && (this.dcmDspMaxDidToRead.toInteger() == 0)))?false:true
+;
+
+/* Validation to check if multiple variable length signals are configured for a Write DID */
+context DcmDspDid if(this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidWrite!=null && this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength==false).size>0)
+ERROR "Write DID can have only one signal if the signal is of variable length.":this.dcmDspDidSignal.size>1?false:true
+;
+
+/* Validation to check extended ROE is enabled Dcm ROE service should be configured in atleast one of the service table */
+context Dcm if (!this.dcmConfigSet.dcmDsp.dcmDspDid.isEmpty && this.dcmConfigSet.dcmDsp.dcmDspDid.size>0 && this.dcmConfigSet.dcmDsp.dcmDspDid.exists(e|e.dcmDspDidExtRoe!=null))ERROR"DcmDsp->DcmDspDid is configured with external ROE monitoring.Please configure Dcm ROE service (0x86) Dcm_DcmResponseOnEvent should be configured atleast in one of the service tables." :
+                                                                                                                this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.exists(e|GetServiceHandler(e).contains("Dcm_DcmResponseOnEvent"));
+
+/* Validation to check if ROE is enabled RTEport is not RTE relevant, it is mandatory to configure DcmDspDidRoeActivateFnc */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      !(this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true) &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null && this.dcmDspDidExtRoe != null)
+ERROR "Please configure DcmDspDidRoeActivateFnc for DcmDspDid "+this.shortName+ " has one of the signals configured with use port of type USE_DATA_SYNCH_FNC/USE_DATA_ASYNCH_FNC/USE_BLOCK_ID, hence it is mandatory for projects to configure DcmDspDidRoeActivateFnc function" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.exists(e|e.dcmDspDataUsePort ==("USE_DATA_SYNCH_FNC") || e.dcmDspDataUsePort ==("USE_DATA_ASYNCH_FNC") || e.dcmDspDataUsePort ==("USE_BLOCK_ID")) && this.dcmDspDidExtRoe.dcmDspDidRoeActivateFnc==null? false : true
+;
+
+/* Validation  error when ROE container is enabled in DIDand Useport is set paged buffer */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null && this.dcmDspDidExtRoe != null)
+ERROR "For DcmDspDid "+this.shortName+ " has one of the signals configured with use port of type USE_DATA_RDBI_PAGED_FNC, ROE monitoring is not allowed for DIDs with paged buffer signal" :
+                     this.dcmDspDidSignal.dcmDspDidDataRef.exists(e|e.dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))? false : true
+;
+
+/* Validation  error when ROE container is enabled in DID and DID is dynamically defined. */
+context DcmDspDid if ((!this.dcmDspDidSignal.isEmpty) &&
+                      this.dcmDspDidInfoRef!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess!=null &&
+                      this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null && this.dcmDspDidExtRoe != null)
+ERROR "For DcmDspDid "+this.shortName+ "  ROE monitoring is enabled, ROE monitoring is not allowed for dynamically defined signal" :
+                     this.dcmDspDidInfoRef.dcmDspDidDynamicallyDefined==true ? false : true
+;
+
+/* Validation  error when DcmDspDidExtRoe container is enabled and no read access exists. */
+context DcmDspDid if (this.dcmDspDidExtRoe != null)
+ERROR "For DcmDspDid "+this.shortName+ "  ROE monitoring is enabled, Hence it is mandatory to have read access enabled" :
+                     this.dcmDspDidInfoRef.dcmDspDidAccess.dcmDspDidRead != null ? true : false
+;
+
+/* Validation  error when DcmDspResponseOnEventRow contains DCM_ROE_ONCHANGEOFDID and no Dcm RDBI service exists in a service table. */
+context DcmDsdServiceTable if (this.dcmDsdService.exists(e|GetServiceHandler(e).contains("Dcm_DcmResponseOnEvent")) && ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent!=null && ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.size>0 && ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.exists(e|e.dcmDspRoeEventType.toString()=="DCM_ROE_ONCHANGEOFDID"))
+ERROR "DCM_ROE_ONCHANGEOFDID is configured for ROE, hence it is mandatory to configure Dcm RDBI service in one of the service table which has RoE service configured" :
+                    dcmDsdService.exists(e| GetServiceHandler(e).contains("Dcm_DcmReadDataByIdentifier"))?true:false
+;
+
+/* Validation  error when DcmDspResponseOnEventRow contains DCM_ROE_ONDTCSTATUSCHANGE and no Dcm RDTC service exists in a service table. */
+context DcmDsdServiceTable if (this.dcmDsdService.exists(e|GetServiceHandler(e).contains("Dcm_DcmResponseOnEvent"))&&((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent!=null && ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.size>0 && ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.exists(e|e.dcmDspRoeEventType.toString()=="DCM_ROE_ONDTCSTATUSCHANGE"))
+ERROR "DCM_ROE_ONDTCSTATUSCHANGE is configured for ROE, hence it is mandatory to configure Dcm RDTC service in one of the service table which has RoE service configured" :
+                    dcmDsdService.exists(e| GetServiceHandler(e).contains("Dcm_DcmReadDTCInformation"))?true:false
+;
+
+/* Validation  error when DcmDspResponseOnEventRow does not contains DCM_ROE_ONDTCSTATUSCHANGE and DcmDspRoeDTCStoreQueueSize is configured. */
+context DcmDspResponseOnEvent if (this.dcmDspRoeDTCStoreQueueSize!=null)
+ERROR "Configuration parameter DcmDspRoeDTCStoreQueueSize is relevant only when DcmDspRoeEventType of DCM_ROE_ONDTCSTATUSCHANGE is configured for ROE, Please configure OnDTCStatus change if relevantfor project else consider removing DcmDspRoeDTCStoreQueueSize parameter" :
+                    dcmDspResponseOnEventRow.exists(e|e.dcmDspRoeEventType.toString()=="DCM_ROE_ONDTCSTATUSCHANGE")?true:false
+;
+
+
+/**Validation error when DcmDspDidRoeEventId is configured as same for multiple DIDs**/
+context DcmDspDid  if (this.dcmDspDidExtRoe!=null&&this.parent.dcmDspDid.select(e|e.dcmDspDidExtRoe!=null).size>1)
+ERROR "For DcmDspDid "+this.shortName+ " DcmDspDidRoeEventId configured to "+convertDecimalToHex(this.dcmDspDidExtRoe.dcmDspDidRoeEventId)+"  is already configured to some other DcmDspDid, ROEEvent ID has to be unique for every DID for which ROE monitoring is necessary" :
+this.parent.dcmDspDid.select(e|(e.shortName!=this.shortName) && (e.dcmDspDidExtRoe!=null)&& (this.dcmDspDidExtRoe.dcmDspDidRoeEventId==e.dcmDspDidExtRoe.dcmDspDidRoeEventId)).size>0?false:true
+;
+
+/**Validation error if ROE queue size is configured for ROE TYPE2 PDUs**/
+context DcmDspResponseOnEvent if(this.dcmDspRoeDTCStoreQueueSize!=null)
+ERROR "Roe DTC queue size (DcmDsp--->DcmDspResponseOnEvent--->dcmDspRoeDTCStoreQueueSize) is configured, this is relevant only for TYPE1 ROE messages, but TYPE2 ROE message is configured too, please consider removing this parameter " :
+this.parent.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab &&
+                                                                    e.dcmDslProtocolID.contains("DCM_ROE_ON") &&
+                                                                    e.dcmDslProtocolTransType !=null &&
+                                                                    e.dcmDslProtocolTransType.matches("TYPE2")).size>0?false:true
+;
+/******************************************************************/
+/* End of RDBI/WDBI/DDDI/IOCBI/RDPI/RMBA/WMBA related checks      */
+/******************************************************************/
+
+/* Validation to check if DcmDspSesSecUsedInProtocol is configured */
+context DcmDsp ERROR"DcmDspSesSecUsedInProtocol is left unconfigured.Please configure DcmDsp->DcmDspSesSecUsedInProtocol.":(this.dcmDspSesSecUsedInProtocol.matches("UDS")||this.dcmDspSesSecUsedInProtocol.matches("KWP"))?true:false;
+
+/* Validation to check if DcmDspDataUsePort is configured */
+context DcmDspData ERROR"Please configure DcmDspDataUsePort for the DcmDspData "+this.shortName+".":this.dcmDspDataUsePort.contains("USE_")?true:false;
+
+/* Validation to check if DcmDspDidBuffer is configured */
+context DcmDspDidGeneral ERROR"Please configure DcmDspDidGeneral->DcmDspDidBuffer as DCM_STACK_MEMORY/DCM_RAM_MEMORY":this.dcmDspDidBuffer.contains("DCM_")?true:false
+;
+
+/* Warning to indicate that the Default endianness is not configured for DID's with useport of USE_DATA_SENDER_RECEIVER */
+context DcmDspDid if (((DcmConfigSet)this.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness == null)
+WARNING "INFO:DIDs "+this.shortName+ " is configured with SENDER_RECEIVER port , but no default endianness parameter DcmGeneral---->DcmDspDataDefaultEndianness is configured, Projects have to exercise caution to ensure they configure endianness(if the endianness conversion feature is necessary) for all the signals of DID (DcmDspData) for which endianness conversion is necessary." : (this.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataUsePort.contains("SENDER_RECEIVER")).size>0)?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for DID's with useport of USE_DATA_SENDER_RECEIVER */
+context DcmDspDid
+WARNING "INFO:DIDs" +this.shortName+ " is configured with sender receiver port, but no signal endianness is configured, projects have to exercise caution to ensure they configure signal endianness (if the endianness conversion feature is necessary)dcmDspDataEndianness or configure the default data endianness parameter  DcmGeneral---->DcmDspDataDefaultEndianness" : (this.dcmDspDidSignal.dcmDspDidDataRef.select(e|e.dcmDspDataUsePort.contains("SENDER_RECEIVER") && (e.dcmDspDataEndianness==null )).size>0)?false:true
+;
+
+/* Validation to check if the parameters of the container Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmDataElementInstance is configured*/
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmDataElementInstance->DcmDataElementRootSwCompositionPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmDataElementInstance.dcmDataElementRootSwCompositionPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmDataElementInstance->DcmDataElementAutosarDataPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmDataElementInstance.dcmDataElementAutosarDataPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmDataElementInstance->DcmDataElementPortPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmDataElementInstance.dcmDataElementPortPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmDataElementInstance->DcmDataElementSwComponentPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmDataElementInstance.dcmDataElementSwComponentPrototype !=null ? false :true;
+
+/* Validation to check if the parameters of the container Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInDataElementInstance is configured*/
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInDataElementInstance->DcmSubElementInDataApplnCompositeElementDataPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance.dcmSubElementInDataApplnCompositeElementDataPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInDataElementInstance->DcmSubElementInDataPortPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance.dcmSubElementInDataPortPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInDataElementInstance->DcmSubElementInDataRootSwCompositionPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance.dcmSubElementInDataRootSwCompositionPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInDataElementInstance->DcmSubElementInDataSwComponentPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInDataElementInstance.dcmSubElementInDataSwComponentPrototype !=null ? false :true;
+
+/* Validation to check if the parameters of the container Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInImplDataElementInstance is configured*/
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInImplDataElementInstance->DcmSubElementInImplDataPortPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance.dcmSubElementInImplDataPortPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInImplDataElementInstance->DcmSubElementInImplDataRootSwCompositionPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance.dcmSubElementInImplDataRootSwCompositionPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInImplDataElementInstance->DcmSubElementInImplDataSwComponentPrototype is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance.dcmSubElementInImplDataSwComponentPrototype !=null ? false :true;
+context DcmDspData if this.dcmDspExternalSRDataElementClass != null WARNING "Parameter Dcmdsp->DcmDspData->DcmDspExternalSRDataElementClass->DcmSubElementInImplDataElementInstance->DcmSubElementInImplementationDataTypeElement is configured under the DcmDspData container "+this.shortName+" .The feature is currently not supported by Dcm" :  this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance!=null && this.dcmDspExternalSRDataElementClass.dcmSubElementInImplDataElementInstance.dcmSubElementInImplementationDataTypeElement !=null ? false :true;
+
+/*Warning to inform  user that if Security access service  is configured in any one of the DSD service table then the subfuction should be configured as Security level instead of Security AccessType */
+context DcmDsd if this.dcmDsdServiceTable.dcmDsdService.select(e|e.GetServiceHandler().contains("Dcm_DcmSecurityAccess") && e.dcmDsdSidTabServiceId == 39).size>0
+WARNING "INFO:Security access service  is configured in any one of the DSD service table.The subfunction for the service(DcmDsd->DcmDsdServiceTable->DcmDsdService->DcmDsdSubService->DcmDsdSubServiceId) shall be configured as Security level instead of Security AccessType.":false;
+/***************************************************************
+/* Validation for Request Upload service (0x35)
+****************************************************************/
+/* Validation to check that DcmDspUploadMemoryRangeInfo is configured if RequestUpload is configured*/
+context DcmDsp if this.parent.dcmDsd.dcmDsdServiceTable.dcmDsdService.exists(e|e.GetServiceHandler().contains("Dcm_DcmRequestUpload") && e.dcmDsdSidTabServiceId==53)
+ERROR "Atleast one Dcm->DcmConfigSet->DcmDsp->DcmDspMemory->DcmDspMemoryIdInfo->dcmDspUploadMemoryRangeInfo should be configured if Dsp specific RequestUpload service is configured in the service table.":
+this.dcmDspMemory!=null && this.dcmDspMemory.dcmDspMemoryIdInfo.size>0 && this.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspUploadMemoryRangeInfo.size>0? true:false
+;
+
+/* Validation to ensure that magnitude check  between DcmDspUploadMemoryRangeHigh & DcmDspUploadMemoryRangeHigh*/
+context DcmDspUploadMemoryRangeInfo ERROR "Please enter a valid value for DcmDspMemory->DcmDspReadMemoryRangeHighRB & DcmdspMemory->DcmDspReadMemoryRangeLowRB,Memory RangeLow value cannot be greater than MemoryRangeHigh":
+this.dcmDspUploadMemoryRangeHigh>this.dcmDspUploadMemoryRangeLow ?true:false
+;
+
+/* Validation to ensure that the magnitude of DcmDspReadMemoryRangeHighRB is less than uint32*/
+context DcmDspUploadMemoryRangeInfo  ERROR "The value entered for DcmDspUploadMemoryRangeHigh and DcmDspUploadMemoryRangeLow should be less than uint32" :
+this.dcmDspUploadMemoryRangeHigh.compareTo(4294967295)>0 || this.dcmDspUploadMemoryRangeLow.compareTo(4294967295)>0? false:true
+;
+/***************************************************************
+/* End of validation for Request Upload service (0x35)
+****************************************************************/
+

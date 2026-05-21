@@ -1,0 +1,230 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanSM$
+* $Class_____:EXT$
+* $Name______:CanSM_GenerateId_Id$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+/* Define modules*/
+import bsw;
+import bsw::DemModule;
+import bsw::CanSMModule;
+import bsw::EcuCModule;
+import emf;
+extension org::eclipse::xtend::util::stdlib::io;
+/*extension org::eclipse::xtend::util::stdlib::elementprops;*/
+
+/* Checks whether CanSM is configured */
+Void generate(Autosar this): 
+    (ecu.canSM != null ? CanSM_generateCanSM() : null )
+;
+
+/* Generates network index set */
+private Void CanSM_generateCanSM(Autosar this) :
+    let cansm = ecu.canSM :
+    let canSMNetworkIndexset = cansm.canSMConfiguration.canSMManagerNetwork :
+    (canSMNetworkIndexset!=null ? canSMNetworkIndexset.CanSM_generateNtwIndx(canSMNetworkIndexset) : null)
+;
+
+/* Generates list of CanSM network index */
+private Void CanSM_generateNtwIndx(CanSMManagerNetwork this,List[CanSMManagerNetwork] NtwIndx) :
+    this.setCanSMNetworkIndex(NtwIndx.indexOf(this))
+;
+
+
+
+/* FC_VariationPoint_START */
+
+/*
+ * Root function to forward DEM information from CanSM to DEM
+ */
+Autosar CanSM_demforward(Autosar this):
+    (Autosar.getProperty("dem") != null) && (CanSM != null) && (dem != null) ? (
+        info("Starting DEM forwarding for each CanSM network:") ->
+        canSM.canSMConfiguration.canSMManagerNetwork.forwardDemParameters() ->
+        info("DEM forwarding finished.")
+    ) : info(">>> WARNING <<<: CanSM forwarding to DEM not executed because 'CanSM' or 'DEM' configuration is not available. Is this intended?") ->
+    this
+;
+
+
+/* CanSM network based execution of DEM parameter forwarding */
+private CanSMManagerNetwork forwardDemParameters(CanSMManagerNetwork this):
+
+    (canSMDemEventParameterRefs != null)?
+    (
+            (canSMDemEventParameterRefs.canSMRbDynCreate_CANSM_E_BUS_OFF != null &&
+             canSMDemEventParameterRefs.canSMRbDynCreate_CANSM_E_BUS_OFF.matches("Standard"))?
+            (
+                /* Switch is set to "Standard" */
+                this.canSMDemEventParameterRefs.cANSM_E_BUS_OFF == null ? (
+
+                    /* Dynamic forwarding */
+                    /* Create a Dem event and push it to Dem */
+                    let demEvent = createDemEvent(this):
+                    this.CanSM_getDemFromAnyLevel().demConfigSet.demEventParameter.fwd(demEvent) ->
+
+                    /* Also push a reference to this newly created DemEvent to my DemEventRef */
+                    this.canSMDemEventParameterRefs.fwdCANSM_E_BUS_OFF(demEvent) ->
+
+                    info("Dynamic forwarding to DEM finished for network '" + this.shortName + "'. ")
+
+                ) : info(">>> WARNING <<<: Dem Event Reference has been configured manually for network '" + this.shortName + "'. Please remove it.")
+
+            ) :
+            (
+                /* Switch is set to "Disabled" or deleted */
+                info(">>> WARNING <<<: Dem Forwarding switch is disabled. So, Dem Forwarding not executed for CanSMManagerNetwork '" + this.shortName + "'")
+            )
+    )
+
+    : info("Container CanSMDemEventParameterRefs is not defined for CanSMManagerNetwork '" + this.shortName + "'")->
+    this
+
+;
+
+private create DemEventParameter this createDemEvent(CanSMManagerNetwork network):
+    let canSMNetworkIndexset = ((Ecu)(this.eRootContainer)).canSM.canSMConfiguration.canSMManagerNetwork.indexOf(network) :
+
+    fwdShortName("CANSM_NETWORK_"+canSMNetworkIndexset+"_E_BUSOFF")->
+    fwdDemEventDescription("Bus off error on CAN bus network has occured")->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(network.createDemEventClass())->
+    fwdDemEventClassRB(network.createDemEventClassRB())->
+    fwdDemRbDoc(network.createDemRbDoc())
+;
+
+private create DemEventClass this createDemEventClass(CanSMManagerNetwork network):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(network.createDemDebounceAlgorithmClass())
+;
+
+private create DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass(CanSMManagerNetwork network):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceCounterBased(network.createDemDebounceCounterBased())
+;
+
+private create DemDebounceCounterBased this createDemDebounceCounterBased(CanSMManagerNetwork network):
+    fwdShortName("DemDebounceCounterBased")->
+    fwdDemDebounceCounterDecrementStepSize(1)->
+    fwdDemDebounceBehavior("DEM_DEBOUNCE_FREEZE")->
+    fwdDemDebounceCounterFailedThreshold(127)->
+    fwdDemDebounceCounterIncrementStepSize(4)->
+    fwdDemDebounceCounterJumpDown(true)->
+    fwdDemDebounceCounterJumpDownValue(0)->
+    fwdDemDebounceCounterJumpUp(true)->
+    fwdDemDebounceCounterJumpUpValue(0)->
+    fwdDemDebounceCounterPassedThreshold(-127)
+;
+
+
+/*
+ * Create new DEM container of type DemEventClassRB
+ */
+private create DemEventClassRB createDemEventClassRB(CanSMManagerNetwork network):
+    fwdShortName("DemEventClassRB") ->
+    fwdDemShiftView("CanSM")
+;
+
+
+private create DemRbDoc this createDemRbDoc(CanSMManagerNetwork network):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The CAN controller driver reports, that the CAN controller is in BUSOFF mode</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">Restarting of the CAN Bus Controller</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The CAN controller driver reports, that the CAN controller is not in BUSOFF mode</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">The CAN driver must be enabled.</L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(network.createDemRbFDoc())
+;
+
+
+
+private create DemRbFDoc this createDemRbFDoc(CanSMManagerNetwork network):
+    fwdShortName("DemRbFDoc_CanSM")->
+    fwdDemRbFDocApplObdLaw("none")->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The CAN controller driver reports, that the CAN controller is in BUSOFF mode</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The CAN controller driver reports, that the CAN controller is not in BUSOFF mode</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("multiple") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    fwdDemRbFDocMonitoringStrategyOther("CAN controller check")->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The CAN driver must be enabled.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoredComponent(network.CanSM_getDemFromAnyLevel().demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "CAN_Communication_Bus_Off")) ->
+    fwdDemRbFDocMonitoringStrategy(network.CanSM_getDemFromAnyLevel().demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+;
+
+
+
+private Autosar CanSM_getArFromAnyLevel(EObject this) :
+    ((Autosar)this.eRootContainer)
+;
+
+private Dem CanSM_getDemFromAnyLevel(EObject this) :
+    ((Dem)((Autosar)this.eRootContainer).dem)
+;
+
+
+/* FC_VariationPoint_END */
+
+
+
+
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00784040;CSCRM00893937;CSCRM00894636;CSCRM00934604;CSCRM00723824;CSCRM0
+*   0892708;CSCRM00902183;CSCRM00910862;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784040;CSCRM00893937;CSCRM00894636;CSCRM00934604;CSCRM00723824;CSCRM0
+*   0892708;CSCRM00902183;CSCRM00910862;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00797122;CSCRM00878628;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00670224	[ComStd][CanSM][AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration ans measurement data in A2L
+*   CSCRM00669713	[CUBAS][CanSM] CDG-SMT identification in BAMF
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

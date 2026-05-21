@@ -1,0 +1,125 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+extension rba_Nds_PduEcuUtil;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+Autosar rba_Nds_ForwardEcuC4CDD(Autosar this):
+    if(this.rba_Nds != null) then (
+        isEcuCModelAvailable(this) ? (
+            let pdus = this.ecuC.ecucPduCollection.pdu:
+            let ecu = this.rba_Nds.rba_Nds_Ecu:
+            // Get all CAN pdus for monitoring
+            let rxPdus = ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.select(e|e.rba_Nds_UserDefinedLayer != null):
+            let txPdus = ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.select(e|e.rba_Nds_UserDefinedLayer != null):
+            // Get all FlexRay pdus for monitoring
+            rxPdus.addAll(this.rba_Nds.rba_Nds_getEcuReceivePdusFlexRay().select(e|e.rba_Nds_UserDefinedLayer != null)) ->
+            txPdus.addAll(this.rba_Nds.rba_Nds_getEcuTransmitPdusFlexRay().select(e|e.rba_Nds_UserDefinedLayer != null)) ->
+            // create Pdus for monitoring (PduR2CDD)
+            pdus.fwdAll(rxPdus.createRxPdu()) ->
+            pdus.fwdAll(txPdus.createTxPdu()) ->
+            // create second Pdus for REDIRECTION (CDD2PDUR)
+            pdus.fwdAll(rxPdus.getRba_Nds_CDDRedirectionRxPdus().createRedirectionRxPdu()) ->
+            pdus.fwdAll(txPdus.getRba_Nds_CDDRedirectionTxPdus().createRedirectionTxPdu())
+        ):(
+            info("") ->
+            info(">>> EcuC model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    this
+;
+
+/** Check if the EcuC model is available **/
+private boolean isEcuCModelAvailable(Autosar this):
+    Autosar.getProperty("ecuC") != null
+;
+
+/** Select all rba_Nds_ReceivePdus where the rba_Nds_UserdefinedLayer is "REDIRECTION" **/
+private cached List[rba_Nds_ReceivePdu] getRba_Nds_CDDRedirectionRxPdus(List[rba_Nds_ReceivePdu] rbaNdsReceivePdu):
+    rbaNdsReceivePdu.select(e|e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "REDIRECTION")
+;
+
+/** Select all rba_Nds_TransmitPdus where the rba_Nds_UserdefinedLayer is "REDIRECTION" **/
+private cached List[rba_Nds_TransmitPdu] getRba_Nds_CDDRedirectionTxPdus(List[rba_Nds_TransmitPdu] rbaNdsTransmitPdu):
+    rbaNdsTransmitPdu.select(e|e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "REDIRECTION")
+;
+
+/**************************************************/
+/* Create Pdu                                     */
+/**************************************************/
+/** Create Pdu: PduR to CDD (receive direction)  **/
+private create Pdu createRxPdu(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    this.fwdShortName(rbaNdsRxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)) ->
+    this.fwdPduLength(rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Length)
+;
+
+/** Create Pdu: PduR to CDD (transmit direction)  **/
+private create Pdu createTxPdu(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    this.fwdShortName(rbaNdsTxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)) ->
+    this.fwdPduLength(rbaNdsTxPdu.rba_Nds_PduRef.rba_Nds_Length)
+;
+
+/** Create Pdu: CDD to PduR (receive direction)  **/
+private create Pdu createRedirectionRxPdu(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    this.fwdShortName(rbaNdsRxPdu.rba_Nds_PduRef.getCDDToPduRName(rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)) ->
+    this.fwdPduLength(rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Length)
+;
+
+/** Create Pdu: CDD to PduR (transmit direction)  **/
+private create Pdu createRedirectionTxPdu(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    this.fwdShortName(rbaNdsTxPdu.rba_Nds_PduRef.getCDDToPduRName(rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)) ->
+    this.fwdPduLength(rbaNdsTxPdu.rba_Nds_PduRef.rba_Nds_Length)
+;
+
+/*********************************************/
+/* Getter for the Pdu names                  */
+/*********************************************/
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_PduR2<UserDefinedLayer.rba_Nds_Name>
+ *  (input type: rba_Nds_ReceivePdu) **/
+String EcuC_getCDDRxFanOutPduName(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_PduR2<UserDefinedLayer.rba_Nds_Name>
+ *  (input type: rba_Nds_TransmitPdu) **/
+String EcuC_getCDDTxFanOutPduName(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_PduR2<UserDefinedLayer.rba_Nds_Name>
+ *  (input type: rba_Nds_ReceivePdu) **/
+String EcuC_getCDDRxPduName(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_<UserDefinedLayer.rba_Nds_Name>2PduR
+ *  (input type: rba_Nds_ReceivePdu) **/
+String EcuC_getCDDRedirectionRxPduName(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.rba_Nds_PduRef.getCDDToPduRName(rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_<UserDefinedLayer.rba_Nds_Name>2PduR
+ *  (input type: rba_Nds_TransmitPdu) **/
+String EcuC_getCDDTxPduName(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.rba_Nds_PduRef.getCDDToPduRName(rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+/** Get Pdu name: <rbaNdsPdu.rba_Nds_Name>_PduR2<UserDefinedLayer.rba_Nds_Name>
+ *  (input type: rba_Nds_TransmitPdu) **/
+String EcuC_getCDDRedirectionTxPduName(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.rba_Nds_PduRef.getPduRToCDDName(rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name)
+;
+
+private String getPduRToCDDName(rba_Nds_Pdu rbaNdsPdu, String cddName) :
+    rbaNdsPdu.rba_Nds_Name + "_PduR2" + cddName
+;
+
+private String getCDDToPduRName(rba_Nds_Pdu rbaNdsPdu, String cddName) :
+    rbaNdsPdu.rba_Nds_Name + "_" + cddName +"2PduR"
+;

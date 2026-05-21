@@ -1,0 +1,122 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Mc_TpTxToUp_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.pdur
+ *  Package/Class Name              :   templates/pdur/pdur_mc_tptxtoup_PbCfg_c.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sandeepthi (RBEI/EMT2)
+ *
+ *  Description: This Template is to generate the structures PduR_mcTpTxToUp,PduR_msTpTxToUp
+                 for pdur_pbcfg.c file
+ *  --------------------------------------------------------------------------------
+ *  pdur_generate.oaw
+ *     |
+ *     |__ pdur_mainxpand.xpt
+ *         |
+ *         |__ pdur_pbcfg_c.xpt
+ *                  |
+ *                  |__ pdur_mc_tptxtoup_PbCfg_c.xpt (current template)
+ *
+ */
+«ENDREM»
+«REM» include the bsw modules «ENDREM»
+«IMPORT bsw::PduRModule»
+
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+
+
+«REM»The main xPand in this template. Called in Pdur_PBcfg_c.xpt«ENDREM»
+«DEFINE xpandMsTpTxToUp FOR PduR -»«
+EXPAND pduR_ms_LoTpTxToUp -»«
+ENDDEFINE»
+
+
+«REM»STRUCTURE FOR  PduR_mcTpTxToUp , occurs only when there are Multicast TP routes i.e.,
+multicast routes with Dcm or CddUpTp as source  «ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+«DEFINE xpandMcTpTxToUp FOR PduR -»«LET PduR_getMcTpTxToUpRoutes() AS McTpTxRP -»«
+IF  McTpTxRP.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static CONST(PduR_MT_LoTpTxToUp, PDUR_CONST ) PduR_mcTpTxToUp [] = {«
+FOREACH McTpTxRP.PduR_sortOnSrcHandleId() AS path ITERATOR iter -»«
+IF path.Dcm_Aspects_doesDcmOwnSrcPdu() »
+«element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PduR_RF_Dcm_CopyTxData_Func")) -»
+«element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PduR_RF_Dcm_TxConfirmation_Func")) -»
+    { {  «path.pduRSrcPdu.pduRSourcePduHandleId» ,(PduR_upTpProvideTxBufFP) PduR_RF_Dcm_CopyTxData,«
+	" (PduR_upTpTxConfirmationFP) PduR_RF_Dcm_TpTxConfirmation" -»} ,«path.pduRDestPdu.size» }«
+ELSE »
+«element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PduR_RF_"+path.PduR_cddUpTpNameFromRoutingPath()+"_CopyTxData_Func")) -»
+«element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PduR_RF_"+path.PduR_cddUpTpNameFromRoutingPath()+"_TpTxConfirmation_Func")) -»
+    {  { «path.pduRDestPdu.first().PduR_UpTpOwnerPduSrcHandleId(PduR_getTheCddName(path.pduRDestPdu.first()))», (PduR_upTpProvideTxBufFP) PduR_RF_«path.PduR_cddUpTpNameFromRoutingPath()»«
+    "_CopyTxData, (PduR_upTpTxConfirmationFP) PduR_RF_" -»«path.PduR_cddUpTpNameFromRoutingPath()»«
+    "_TpTxConfirmation" -»  },«path.pduRDestPdu.size» }«
+ENDIF»«
+IF iter.lastIteration -»
+    /*«path.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ELSE -»
+,   /*«path.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ENDIF»«
+ENDFOREACH»
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -» «
+ENDIF»«ENDLET»«
+ENDDEFINE»
+
+«REM»STRUCTURE FOR  pduR_ms_LoTpTxToUp , occurs only when the size of the structure is > 0 «ENDREM»
+«DEFINE pduR_ms_LoTpTxToUp FOR PduR -»«LET PduR_getMcTpTxToUpRoutes() AS McTpTxRP -»«
+IF McTpTxRP.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static VAR(PduR_MS_LoTpTxToUp, PDUR_VAR) PduR_msTpTxToUp [«McTpTxRP.size»];
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ENDIF»«ENDLET»«
+ENDDEFINE»
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

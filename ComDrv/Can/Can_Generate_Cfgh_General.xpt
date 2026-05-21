@@ -1,0 +1,172 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Can$
+* $Class_____:XPT$
+* $Name______:Can_Generate_Cfgh_General$
+* $Variant___:AR40_COMMON.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ *
+ *	Description: This Template is to generate general information
+    into can_cfg.h file
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *	 can_generate.oaw
+ *		 |
+ *	     |
+ *		 |
+ *       _ can_cfg_h.xpt
+ *           |
+ *	         |
+ *        	 |_ can_generate_copyright.xpt
+ *        	 |
+ *         	 |_ can_generate_cfgh_hwObjectInfo::expandhardwareObjectInfor
+ *       	 |
+ *         	 |_ can_generate_cfgh_controllerInfo::canControllerInformation
+ *         	 |
+ *         	 |_ can_generate_cfgh_general::expandCglobalconfig	(Current template)
+ *         	 |
+ *         	 |_ rba_can_cfgh_general::expandUcSpecific
+ *           |
+ *           |_can_cfgg_commonpub::expandCommons
+ *
+ *
+ *
+ *
+ */
+ */
+«ENDREM»
+«REM»IMPORT BLOCK«ENDREM»
+«IMPORT bsw::CanModule»
+«EXTENSION templates::Can_Generate_Genutils»
+«EXTENSION templates::Can_Generate_Model_Constants»
+«REM»END OF IMPORT BLOCK«ENDREM»
+«EXTENSION templates::mathlib»
+
+«REM»THIS method returns all the information related to CAN general«ENDREM»
+«DEFINE expandCangeneral FOR CanGeneral»
+
+/* Value for Polling */
+#define CAN_AR_POLLING					(0UL)
+/* Value for Interrupt */
+#define CAN_AR_INTERRUPT				(1UL)
+/* Value for WakeUp OFF */
+#define WAKEUP_OFF						(2UL)
+/* CAN Standard Identifier(11 bits) */
+#define CAN_STD							(0U)
+/* CAN Extended Identifier(29 bits) */
+#define CAN_XTD							(1U)
+
+/* CC Specific: Enable the development error detection and notification mechanism always for DNCSIM */
+/* Enable/Disable the development error detection and notification mechanism */
+#ifndef CAN_DEV_ERROR_DETECT
+#define CAN_DEV_ERROR_DETECT			«(canDevErrorDetection)?"STD_ON":"STD_OFF"»
+#endif
+
+/* Enable/Disable the use of Extended CAN identifiers */
+#define CAN_EXTENDED_ID					«((Can)this.parent).getCanIDType()»
+
+/* Enable/Disable Version Info Api */
+#define CAN_VERSION_INFO_API			«(canVersionInfoApi)?"STD_ON":"STD_OFF"»
+
+/* define Can_EnableControllerInterrupts() and Can_DisableControllerInterrupts() functions */
+#define CAN_USE_CTRL_INTERRUPTS			«((Can)this.parent).getCanInterruptSupport()»
+
+/* This parameter defines whether Can Lite configuration is required(TRUE) or not(FALSE). */
+/* By setting this to true, a non AUTOSAR CAN driver is enabled. This new driver has reduced code size. */
+#define CANDRV_LITE_CONFIGURATION		«(canLiteConfiguration)?"STD_ON":"STD_OFF"»
+
+/* Enable/Disable the Diagnostics Event Manager error notification mechanism */
+#define CAN_DPRAM_CHECK					«(canDpramCheck)?"STD_ON":"STD_OFF"»
+
+/*Maximum nodes present among different configurations*/
+#define CAN_MAX_NODES                   «((Can)this.parent).canConfigSet.sortBy(e|e.canController.size).last().canController.size»
+
+/*Maximum handles among different configurations*/
+#define CAN_MAX_HANDLES                 «((Can)this.parent).canConfigSet.sortBy(e|e.canHardwareObject.size).last().canHardwareObject.size»
+
+/*Maximum Tx Handles among different configurations*/
+#define CAN_MAX_TX_HANDLES              «((Can)this.parent).canConfigSet.sortBy(e|e.canHardwareObject.select(e|e.canObjectType.toString() == TX()).size).last().canHardwareObject.select(e|e.canObjectType.toString() == TX()).size»
+
+/*Maximum Rx Handles among different configurations*/
+#define CAN_MAX_RX_HANDLES              «((Can)this.parent).canConfigSet.sortBy(e|e.canHardwareObject.select(e|e.canObjectType.toString() == RX()).size).last().canHardwareObject.select(e|e.canObjectType.toString() == RX()).size»
+
+
+«REM» The value of each #define is the number of hardware objects referring to each controller. «ENDREM»
+/* Number of handles configured on a particular node */
+«FOREACH ((Can)this.parent).canConfigSet AS cfgset ITERATOR i -»
+«FOREACH cfgset.canController AS canControllerObj -»
+«LET cfgset.canHardwareObject.select(i|
+i.canControllerRef.shortName == canControllerObj.shortName
+).size AS count- »
+#define CAN_NUM_HANDLES_«canControllerObj.shortName»_«i.counter0»			«(count==0)? "1": count»
+«ENDLET-»
+«ENDFOREACH»
+«ENDFOREACH»
+/* Select POLLING/INTERRUPT mode for Transmit monitoring */
+#define CAN_TX_PROCESSING				«((Can)this.parent).getCanTxProcessing()»
+
+/* Select POLLING/INTERRUPT mode for Reception monitoring */
+#define CAN_RX_PROCESSING				«((Can)this.parent).getCanRxProcessing()»
+
+/* Set POLLING mode for BusOff monitoring */
+#define CAN_BUSOFF_PROCESSING			«((Can)this.parent).getCanBusoffProcessing()»
+
+/* Enable/Disable Error Passive monitoring */
+#define CAN_ERRORPASSIVE_SUPPORT		«((Can)this.parent).getCanEPProcessing()»
+
+«FOREACH ((Can)this.parent).canConfigSet AS cfgset ITERATOR i SEPARATOR "\n"»
+#define CAN_NUM_HANDLES_«i.counter0»               «cfgset.canHardwareObject.size»
+
+#define CAN_NUM_NODES_«i.counter0»                 «cfgset.canController.size»
+
+#define CAN_NUMBAUDRATE_CONFIG_«i.counter0»        «cfgset.canController.canControllerBaudrateConfig.size»
+«ENDFOREACH-»
+
+«IF (this.eContents.exists(e|e.shortName.toString()=="CanSetBaudrateApi"))»
+#define CAN_SET_BAUDRATE_API       «(this.canSetBaudrateApi)? "STD_ON" : "STD_OFF"»
+«ELSE»
+#define CAN_SET_BAUDRATE_API            STD_OFF
+«ENDIF»
+«ENDDEFINE»
+
+«REM»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_COMMON.18.0.1; 0     18.08.2015 ROP6KOR
+*   CSCRM00955900 : Solve the new set of MISRA warnings generated from cchecker 
+*   tool version 1.4.1
+* 
+* AR40_COMMON.17.10.0; 0     26.05.2015 ROP6KOR
+*   CSCRM00835354 : generate CAN_SET_BAUDRATE_API as OFF for targets not having 
+*   the CanSetBaudrateApi parameter or if it is set to false,else generate it as
+*    ON.
+* 
+* AR40_COMMON.17.0.0; 0     22.04.2015 ROP6KOR
+*   CSCRM00794061 : Remove Rx and Tx callout macros generation.
+* 
+* AR40_COMMON.14.0.0; 0     16.06.2014 VNU5KOR
+*   CSCRM00643274 : Process revision to be used V5.0
+*   CSCRM00629613 : Optimisation of oAW performance
+* 
+* AR40_COMMON.9.0.0; 0     03.06.2014 VNU5KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/
+«ENDREM»

@@ -1,0 +1,588 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+#include "common.h"
+#include "dio.h"
+#include "dedia.h"
+#include "srv.h"
+#include "de_conf.h"
+#include "stdsens.h"
+#include "prfxxx_msg.h"
+#include "delib_stdsens_auto.h"
+#include "prfxxx_stdsens_auto.h"
+#include "prfxxx_stdsensddbxxx_auto.h"
+#include "delib_glbdef.h"
+#include "delib_stdsens_dat.h"
+#include "delib_stdsensddlib_dat.h"
+#define CODE_SECTION // to avoid error in macrodef.h
+#include "hesrv_macrodef.h"
+#include "prfxxx_delib_stdsensddbxxx_dat.h"
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_stdsensddb1_dat.h"
+#endif //#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1)
+
+#include "delib_stdsensdd.h"
+#include "delib_stdsensddlib.h"
+#include "delib_glbdef.h"
+#include "delib_glbdefac_dat.h"
+#include "delib_glbdefac_pub.h"
+
+/* Safety checks */
+
+/* Temperature/Pressure/Ratio macros: In future all supported sensors should be done here */
+
+ #ifdef TSENS_FEAT
+  #if(TSENS_FEAT == 1)
+   #define PHYSICAL_ZERO TEMP_CELS_ZERO
+  #endif
+ #endif
+ #ifdef PSENS_FEAT
+  #if(PSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRES_HPA_ZERO
+  #endif
+ #endif
+ #ifdef RSENS_FEAT
+  #if(RSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef RACTSENS_FEAT
+  #if(RACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef AGSENS_FEAT
+  #if(AGSENS_FEAT == 1)
+   #define PHYSICAL_ZERO AG_DEG_ZR
+  #endif
+ #endif
+ #ifdef CNDSENS_FEAT
+  #if(CNDSENS_FEAT == 1)
+   #define PHYSICAL_ZERO CND_ZERO
+  #endif
+ #endif
+  #ifdef CURRSENS_FEAT
+  #if(CURRSENS_FEAT == 1)
+   #define PHYSICAL_ZERO RBPTCEL_CURR_ZERO
+  #endif
+ #endif
+   #ifdef STACTSENS_FEAT
+  #if(STACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO FALSE
+  #endif
+ #endif
+   #ifdef SPDSENS_FEAT
+  #if(SPDSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables                                                                            */
+/*                                                                                                */
+/**************************************************************************************************/
+
+#if (DIGSENS_FEAT == 1)
+	DELib_StdSens_DD_stat       PrfXXX_DDstaticBXXX;
+#endif	
+   #if (ADCSENS_FEAT == 1 || PWMSENS_FEAT == 1 || SENTSENS_FEAT == 1)
+/* MISRA RULE 8.5 VIOLATION: */
+     extern sint16 PrfXXX_uRawFilAryBXXX[];
+   #endif
+
+
+/*****************************************************************************************************/
+
+    void PrfXXX_StdSensDdBXXX_Proc(void)
+    {
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Locals                                                                                      */
+/*                                                                                                */
+/**************************************************************************************************/
+
+
+    /* Local variables used in the process body */
+
+       DELib_StdSens_DD_msg        DDmsg;
+       #if(SENTSENS_FEAT ==1)
+       DELIB_SENTFASTDATAERRORMSG_IMPL SentFastDataErrormsg;
+       #endif
+
+       #if ((ADCSENS_FEAT == 1) || (SENTSENS_FEAT == 1))
+          DELIB_STDSENS_ADC_SENT_CAL_IMPL   const *Pointer_ADC_SENT_Cal;
+       #endif
+
+       #if (CANSENS_FEAT == 1)
+          DELIB_STDSENS_CANCAL_T_IMPL   const *Pointer_CANCal;
+       #endif
+
+       #if (PWMSENS_FEAT == 1)
+          DELIB_STDSENS_PWMCAL_IMPL   const *Pointer_PWMCal;
+       #endif
+	   
+	    #if (DIGSENS_FEAT == 1)
+          DELIB_DIGINPAR_T_IMPL   const *Pointer_DiginCal;
+       #endif
+	   
+	   #if (SPDSENS_FEAT == 1)
+          DELIB_STDSENS_SPDSENSCAL_IMPL   const *Pointer_SpdCal;
+       #endif
+
+   #if DELIB_DBG_SC > 0
+     DELIB_GLBDEF_FIRCALC_MP_T_IMPL DELib_StdFirMp;
+   #endif
+   
+   DELIB_GLBDEF_FIR_MSG_T_IMPL DELib_StdFirMsg;
+
+        /******************************************************************************************************/
+
+  if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_ENABLE_BP))
+  {
+
+   #if (ADCSENS_FEAT == 1 || PWMSENS_FEAT == 1 || SENTSENS_FEAT == 1)
+   DDmsg.uRawmsg        = &PrfXXX_uRawBXXX;
+   #endif
+
+   #if (ADCSENS_FEAT == 1 || SENTSENS_FEAT == 1)
+   DDmsg.srcMin         = DFC_PrfXXXSRCMinBXXX;
+   DDmsg.srcMax         = DFC_PrfXXXSRCMaxBXXX;
+   #if(DELIB_RQONE00422998_SC == 1 && ADCSENS_FEAT == 1)
+   DDmsg.srcOpn         = DFC_PrfXXXSRCOpnBXXX;
+   DDmsg.srcOpn_loc		= PrfXXX_uSRCOpn_C;
+   #endif //DELIB_RQONE00422998_SC && ADCSENS_FEAT
+   DDmsg.sspMon         = FId_PrfXXXSSpMonBXXX;
+
+   Pointer_ADC_SENT_Cal = NULL;
+   DDmsg.tADCSensTransf_CUR       = NULL;
+   #endif
+   #if (ADCSENS_FEAT == 1)
+   if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_ADCSENS_BP))
+   {
+    Pointer_ADC_SENT_Cal    = &PrfXXX_ADCCal;
+    DDmsg.tADCSensTransf_CUR      =  PrfXXX_ADCSensTransf_CUR;
+	#if(FLOAT_FEAT==1)
+	DDmsg.tADCSensTransf_CUR_N_u32	=	PrfXXX_ADCSensTransf_f_CUR.N_u32;
+	DDmsg.tADCSensTransf_CUR_XDist_r32	=	&PrfXXX_ADCSensTransf_f_CUR.XDist_r32[0];
+	DDmsg.tADCSensTransf_CUR_Values_r32	=	&PrfXXX_ADCSensTransf_f_CUR.Values_r32[0];
+	#endif
+   }
+   #endif
+
+
+
+   #if (SENTSENS_FEAT == 1)
+   if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_SENT_BP))
+   {
+    Pointer_ADC_SENT_Cal    = &PrfXXX_SENTSensCal;
+    DDmsg.tADCSensTransf_CUR          =  PrfXXX_SENTSensTransf_CUR;
+	#if(FLOAT_FEAT==1)
+	DDmsg.tADCSensTransf_CUR_N_u32	=	PrfXXX_SENTSensTransf_f_CUR.N_u32;
+	DDmsg.tADCSensTransf_CUR_XDist_r32	=	&PrfXXX_SENTSensTransf_f_CUR.XDist_r32[0];
+	DDmsg.tADCSensTransf_CUR_Values_r32	=	&PrfXXX_SENTSensTransf_f_CUR.Values_r32[0];
+	#endif
+   }
+   #endif
+
+   #if (CANSENS_FEAT == 1)
+   DDmsg.Sig         = DFC_PrfXXXSigBXXX;
+   DDmsg.FidSigErr   = FId_PrfXXXSigErrBXXX;
+   DDmsg.caninputmsg = Com_abbrevphysPrfXXXBXXX;
+   Pointer_CANCal    = &PrfXXX_CANCal;
+   #endif
+
+   #if (PWMSENS_FEAT == 1)
+   DDmsg.srcMin        = DFC_PrfXXXSRCMinBXXX;
+   DDmsg.srcMax        = DFC_PrfXXXSRCMaxBXXX;
+   DDmsg.sspMon        = FId_PrfXXXSSpMonBXXX;
+   DDmsg.rDtyCycRawmsg = &PrfXXX_rDtyCycRawBXXX;
+   DDmsg.rDtyCycRawptr = *DDmsg.rDtyCycRawmsg;
+   DDmsg.tiPerRawmsg   = &PrfXXX_tiPerRawBXXX;
+   DDmsg.tiPerRawptr   = *DDmsg.tiPerRawmsg;
+   DDmsg.tPWMSensTransf_MAP = PrfXXX_PWMSensTransf_MAP;
+   	#if(FLOAT_FEAT==1)
+	DDmsg.tPWMSensTransf_MAP_Nx_u32		=	PrfXXX_PWMSensTransf_f_MAP.Nx_u32;
+	DDmsg.tPWMSensTransf_MAP_Ny_u32		=	PrfXXX_PWMSensTransf_f_MAP.Ny_u32;
+	DDmsg.tPWMSensTransf_MAP_XDist_r32		=	&PrfXXX_PWMSensTransf_f_MAP.XDist_r32[0];
+	DDmsg.tPWMSensTransf_MAP_YDist_r32		=	&PrfXXX_PWMSensTransf_f_MAP.YDist_r32[0];
+	DDmsg.tPWMSensTransf_MAP_Values_r32		=	&PrfXXX_PWMSensTransf_f_MAP.Values_r32[0];
+	#endif
+   Pointer_PWMCal      = &PrfXXX_PWMCal;
+   #if (SPDSENS_FEAT == 1)
+   Pointer_SpdCal	   = &PrfXXX_SpdSensCal;
+   DDmsg.tiPerRawSpdSnsrptr   = PrfXXX_tiPerRawSpdSnsrBXXX;
+   #if(DELIB_RQONE00374908_SC == 1)
+	DDmsg.ActrAswInp = ((SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_IVTDESVAL_BP) == 1) ? (PRC_100 - PrfXXX_r) : (PrfXXX_r));	/*PRC_100 = 100% */
+	DDmsg.rDesMin_C = PrfXXX_rDesMin_C;
+   #endif 			/*DELIB_RQONE00374908_SC == 1*/
+   #endif 			/*SPDSENS_FEAT == 1*/
+   #endif
+   #if (DIGSENS_FEAT == 1)
+   Pointer_DiginCal	   = &PrfXXX_DigSensCal;
+   #endif //DIGSENS_FEAT == 1
+   /*****************************Fir filter calculation**************************/
+   #if ( ADCSENS_FEAT == 1 || SENTSENS_FEAT == 1 || PWMSENS_FEAT == 1 )
+   if (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FILENA_BP) == 1)
+   {
+     #if(PLSTCMPSENS_FEAT == 1)
+      if (!SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PLL_BP) )
+      {
+     #endif
+
+   /*Messages/interfaces*/
+      DELib_StdFirMsg.numArrSize = DELIB_STDSENS_FLT_SIZE_FEAT;
+     #if (DELIB_STDSENS_FLT_SIZE_FEAT > 0)
+      DELib_StdFirMsg.nEng = Epm_nEng;
+      DELib_StdFirMsg.numCyl = Epm_numCyl;
+	  DELib_StdFirMsg.facFir_CA = PrfXXX_facFIR_CA;
+	  DELib_StdFirMsg.uRaw = PrfXXX_uRawBXXX;
+     #endif /*(DELIB_STDSENS_FLT_SIZE_FEAT > 0) END*/
+
+
+
+      DELib_GlbDef_FirCalcIMPL(
+                              #if (DELIB_STDSENS_FLT_SIZE_FEAT > 0)
+                               &PrfXXX_uRawFilAryBXXX[0],  /*Stored Array*/
+                              #else
+                               NULL,
+                              #endif /*(DELIB_STDSENS_FLT_SIZE_FEAT > 0) END*/
+                               &DELib_StdFirMsg,      /*Messages*/
+                              #if DELIB_DBG_SC > 0
+                               &DELib_StdFirMp,       /*MP*/
+                              #else
+                               NULL,
+                              #endif /*DELIB_DBG_SC > 0 END*/
+                               
+                              #if (DELIB_STDSENS_FLT_SIZE_FEAT > 0)
+							  &PrfXXX_Fir_Cal,    /*Calibration values*/
+                               &PrfXXX_uRawAryTmpBXXX[0],  /*Median ordered array*/
+                              #else
+                               NULL,
+							   NULL,
+                              #endif /*(DELIB_STDSENS_FLT_SIZE_FEAT > 0) END*/
+							   &PrfXXX_FirCalcBXXX,
+							&PrfXXX_FirReadBXXX
+                               );
+
+      /*Measurement points*/
+      /*Must be copied one by one, while AC generates the 2 structures in a different order,
+      however structures are the same inside... This have to be solved later, then
+      PRFXX(module,BXX(_Fir,_mp)) = (DELib_GlbDef_Fir_mp_t)(DELib_StdFirMp);
+      would work...   */
+     #if DELIB_DBG_SC > 0
+      PrfXXX_FirBXXX_mp.cntr_MP = DELib_StdFirMp.cntr;
+      PrfXXX_FirBXXX_mp.cntrZr_MP = DELib_StdFirMp.cntrZr;
+      PrfXXX_FirBXXX_mp.flgFirstRun_MP = DELib_StdFirMp.flgFirstRun;
+      PrfXXX_FirBXXX_mp.idxArr_MP = DELib_StdFirMp.idxArr;
+      PrfXXX_FirBXXX_mp.numArrSizeReal_MP = DELib_StdFirMp.numArrSizeReal;
+      PrfXXX_FirBXXX_mp.numRat_MP = DELib_StdFirMp.numRat;
+      PrfXXX_FirBXXX_mp.numSelMdn_MP = DELib_StdFirMp.numSelMdn;
+      PrfXXX_FirBXXX_mp.numStrtIdx_MP = DELib_StdFirMp.numStrtIdx;
+      PrfXXX_FirBXXX_mp.numUsdElms_MP = DELib_StdFirMp.numUsdElms;
+      PrfXXX_FirBXXX_mp.uRawAvrg_MP = DELib_StdFirMp.uRawAvrg;
+      PrfXXX_FirBXXX_mp.uRawFir_MP = DELib_StdFirMp.uRawFir;
+      PrfXXX_FirBXXX_mp.u_MP = DELib_StdFirMp.uSnsr;
+     #endif /*DELIB_DBG_SC > 0 END*/
+      /*End of measurement points of FIR*/
+
+      /*Determining the used filter size*/
+   /*  #if (DELIB_STDSENS_FLT_SIZE_FEAT > 0)      */
+      PrfXXX_uRawBXXX = (PrfXXX_FirCalcBXXX.uRawFir);
+   /*  #else
+      PrfXXX_uRawBXXX = (PrfXXX_FirCalcBXXX.uRawAvrg);
+     #endif*/ /*(DELIB_STDSENS_FLT_SIZE_FEAT > 0) END*/
+
+     #if(PLSTCMPSENS_FEAT == 1)
+      }
+	  else
+	  {
+		PrfXXX_uRawBXXX = PrfXXX_uRawPT1FltdPlstBXXX;
+	  }
+     #endif
+
+   }
+   else
+   {
+		PrfXXX_uRawBXXX = PrfXXX_uRawUnFltdBXXX;
+   }
+    #endif //ADCSENS_FEAT == 1 || SENTSENS_FEAT == 1 || PWMSENS_FEAT == 1
+   /***********End of Fir filter calculation***********/
+   
+   #if (ADCSENS_FEAT == 1 || PWMSENS_FEAT == 1 || SENTSENS_FEAT == 1)  
+   DDmsg.uRawptr        = PrfXXX_uRawBXXX;
+   #endif
+   
+   #if (STDSENSPNP_FEAT == 1)
+        DDmsg.CodVarMsk       = CODVAR_MSK_PRFXXX_BP;
+    #endif
+	
+	#if (STDSENSCODAVL_FEAT == 1)
+        DDmsg.bCodAvl         = PrfXXX_bCodAvl;
+    #endif
+
+   #if((PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (ADCSENS_FEAT == 1)|| (SENTSENS_FEAT == 1) || (DIGSENS_FEAT==1))
+   DDmsg.tSensmsg      =    &PrfXXX_abbrevphysSensBXXX;
+   DDmsg.tSensmsgCpl   =    &PrfXXX_abbrevphysSensCplBXXX;
+   DDmsg.tSensptr      =    *DDmsg.tSensmsg;
+   DDmsg.tSensptrCpl   =    *DDmsg.tSensmsgCpl;
+   #endif
+   	#if((ADCSENS_FEAT == 1 || PWMSENS_FEAT == 1 || SENTSENS_FEAT == 1 || DIGSENS_FEAT==1) && FLOAT_FEAT==1)
+   DDmsg.tSensmsg_f      =    &PrfXXX_abbrevphysSens_fBXXX;
+   DDmsg.tSensptr_f      =    *DDmsg.tSensmsg_f;
+   #endif
+   #if((PWMSENS_FEAT == 1) && (SPDSENS_FEAT == 1))
+   DDmsg.stPwmTmrOvf	=	PrfXXX_stPwmTmrOvfBXXX;
+   DDmsg.Epm_nEng_loc	=	Epm_nEng;
+   DDmsg.reslHndlrmsg	=	PRFXXX_RESLHNDLR_SC;	/*The value of the system contant is kept 10 since the least possible resolution is 10rpm and value less than 10 cannot be held as internal value */
+   /*****************************************************************************************************************************/
+   /******************* 			Speed sensor calculation logic different resolution of rpm				*********************/
+   /*****************************************************************************************************************************/
+   /*			  This will handled in code to get the resolution dynamically using below formula 					   			*/
+   /*		Internal = Physical/resolution, So resolution = Physical/Internal => dynamic resolution required = 10/reslHndlrmsg	*/
+   /*****************************************************************************************************************************/
+   #endif //((PWMSENS_FEAT == 1) && (SPDSENS_FEAT == 1))
+
+   #if(DIGSENS_FEAT == 1)
+   DDmsg.stRaw                        = Dio_Get(PrfXXXBXXX_I_D);
+   #endif //#if(DIGSENS_FEAT == 1)
+
+   #if	(DIGSENS_FEAT == 1)
+   PrfXXX_stRawBXXX      = DDmsg.stRaw;
+   #endif
+   #if(SENTSENS_FEAT == 1)
+	    SentFastDataErrormsg.dfcActrElecSentCom 			= DFC_PrfXXXSentComBXXX;
+	    SentFastDataErrormsg.dfcActrElecSentData 			= DFC_PrfXXXSentDataBXXX;
+	    SentFastDataErrormsg.dfcActrElecSentFastCh1Snsr 	        = DFC_PrfXXXSentFastCh1SnsrBXXX;
+	    SentFastDataErrormsg.ActrElec_numSentRaw 			= PrfXXX_numSentRawBXXX;
+	    SentFastDataErrormsg.ActrElec_stSentErr 			= PrfXXX_stSentErrBXXX;
+#if ((HESRV_HETYP_SY == HESRV_MASTERSLAVE))
+		SentFastDataErrormsg.ActrElec_stMSErr				= PrfXXX_stMSErrBXXX;
+		SentFastDataErrormsg.DELib_ElecActr_MSErrCal_t		= PrfXXX_MSErrCal;
+#endif
+	    if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SENT_BP))
+	    {
+	    	DELib_SentFastDataErrorIMPL(&SentFastDataErrormsg, (DELIB_SENTCAL_IMPL *) &PrfXXX_SentCal,DT);
+	    }
+		#if ((HESRV_HETYP_SY == HESRV_MASTERSLAVE))
+	PrfXXX_stMSErrBXXX = SentFastDataErrormsg.ActrElec_stMSErr;
+	#endif
+   #endif
+    DELIB_STDSENS_DD_IMPL_DELib_StdSens_DD(&DDmsg,
+               PrfXXX_swtConfStdSensC,
+             #if ((ADCSENS_FEAT  ||  SENTSENS_FEAT )==1)
+               Pointer_ADC_SENT_Cal,
+             #else
+               NULL,
+             #endif
+             #if (CANSENS_FEAT == 1)
+               Pointer_CANCal,
+             #else
+               NULL,
+             #endif
+             #if (PWMSENS_FEAT == 1)
+               Pointer_PWMCal,
+             #else
+               NULL,
+             #endif
+			 #if (SPDSENS_FEAT == 1)
+               Pointer_SpdCal,
+             #else
+               NULL,
+             #endif
+			 #if (DIGSENS_FEAT == 1)
+			  &PrfXXX_DDstaticBXXX,
+			 #else
+               NULL,
+             #endif
+			 #if (DIGSENS_FEAT == 1)
+			   Pointer_DiginCal
+			 #else
+               NULL
+             #endif
+               );
+			   
+	#if((ADCSENS_FEAT == 1 || SENTSENS_FEAT == 1 ) && FLOAT_FEAT==1)
+	PrfXXX_uRaw_fBXXX		= DDmsg.uRawptr_f;
+	#endif
+
+		
+	#if(PWMSENS_FEAT == 1)
+	*DDmsg.rDtyCycRawmsg = DDmsg.rDtyCycRawptr;
+	*DDmsg.tiPerRawmsg   = DDmsg.tiPerRawptr;
+	#if(FLOAT_FEAT==1)
+	PrfXXX_rDtyCycRaw_fBXXX		= DDmsg.rDtyCycRawptr_f;
+	PrfXXX_tiPerRaw_fBXXX     = DDmsg.tiPerRawptr_f;
+	#endif
+	#endif
+	
+	#if((PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (ADCSENS_FEAT == 1)|| (SENTSENS_FEAT == 1) || (DIGSENS_FEAT==1))
+	*DDmsg.tSensmsg      =    DDmsg.tSensptr;
+	*DDmsg.tSensmsgCpl      =    DDmsg.tSensptrCpl;
+	#endif
+	#if(EXTDIAG_FEAT == 1)
+    if(((CoEng_st == COENG_READY) || (CoEng_st == COENG_CRANKING)) &&
+         SrvB_GetBitU8_B(PrfXXX_stCfgBXXX, DELIB_STCFG_PBAL_BP) &&
+    	 PrfXXX_stSensIniEndBXXX == FALSE)
+    {  
+        PrfXXX_abbrevphysSensIniBXXX = PrfXXX_abbrevphysSensBXXX;
+    	PrfXXX_stSensIniEndBXXX = TRUE;
+    }
+	#endif
+   	#if((ADCSENS_FEAT == 1 || PWMSENS_FEAT == 1 || SENTSENS_FEAT == 1 || DIGSENS_FEAT == 1) && FLOAT_FEAT==1)
+	*DDmsg.tSensmsg_f      =    DDmsg.tSensptr_f;
+	#endif
+
+
+  }
+   }//Proc
+
+	void PrfXXX_DDStdSensBXXX_Ini(void)
+	{
+
+
+
+     /* msg -initialisation */
+	 #if(DIGSENS_FEAT == 1)
+		 PrfXXX_stRawBXXX = 0;
+		 PrfXXX_DDstaticBXXX.stDebDigSens.stDebDigIn.XOld = FALSE;
+		 PrfXXX_DDstaticBXXX.stDebDigSens.stDebDigIn.Timer = 0;
+	#endif
+	 #if (PWMSENS_FEAT == 1)
+	 	 PrfXXX_rDtyCycRawBXXX = 0;
+		 PrfXXX_tiPerRawBXXX = 0;
+	 #endif
+	 #if (ADCSENS_FEAT == 1)
+		 PrfXXX_uRawBXXX = 0;
+	 #endif
+
+	 #if ((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT==1))
+		 PrfXXX_abbrevphysSensBXXX = 0;
+	 #endif
+	    	#if(((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT==1)) && FLOAT_FEAT==1)
+			PrfXXX_abbrevphysSens_fBXXX = 0;
+			#endif
+	 #if((SPDSENS_FEAT == 1) && (PWMPRESCALER_FEAT == 1))
+		sint16 prescaler;
+	 #endif //
+
+	if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_ENABLE_BP))
+  {
+   /* Initialize all important interface-messages with LIVING VALUES !!!!!*/
+   #if (ADCSENS_FEAT == 1)
+
+      if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP))      /*Dont write on uraw_array when PWM-Input is selected*/
+      {
+         //Adc_GetPRFXMS(PrfXXX_uRawBXXX ,Com_uPrfXXX,PrfXXX,_I_A);  /*Macro for Twinflow and M/S*/
+         //Adc_GetPRFXMS( PRFXX(module,BXX1PAR(_uRaw)) ,PRFXX(Com_u,module),ThrVlv,_I_A);  /*Macro for Twinflow and M/S*/
+		#if (HESRV_HETYP_SY == HESRV_ONEBOX)
+		     PrfXXX_uRawBXXX = Adc_Get(PrfXXXBXXX_I_A);
+		#elif(HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+		      if((HESrv_stMSid == PrfXXXBXXX_I_A_MSLOC) || (PrfXXXBXXX_I_A_MSLOC == HESRV_LOCAL))  
+			  {
+			    PrfXXX_uRawBXXX = Adc_Get(PrfXXXBXXX_I_A);
+			  }
+			  else
+			  {
+			    PrfXXX_uRawBXXX = Com_uPrfXXXBXXX;
+			  }
+    	#endif
+
+        /* Perform some kind of SRC-Check in Ini */
+        if((PrfXXX_uRawBXXX > PrfXXX_ADCCal.uSRCMax_C) || (PrfXXX_uRawBXXX < PrfXXX_ADCCal.uSRCMin_C))
+        {
+            PrfXXX_abbrevphysSensBXXX = PrfXXX_TransStg.Dfl_C;
+        }
+        else
+        {
+            PrfXXX_abbrevphysSensBXXX = SrvX_IpoCurveS16(PrfXXX_uRawBXXX,PrfXXX_ADCSensTransf_CUR);
+        }
+      }
+   #endif
+   
+  #if(DELIB_TWINFLOWBXXX != DELIB_TWINFLOWB2)
+   PrfXXX_swtSensPres = SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ENABLE_BP);
+  #endif 
+   /* Initialize all important interface-messages with LIVING VALUES !!!!!*/
+   #if (PWMSENS_FEAT == 1)
+      if (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP))
+      {
+         /* Ini with living values for PWM Input neccesary? (SRC-Check?)*/
+         PrfXXX_rDtyCycRawBXXX = 0;
+         PrfXXX_tiPerRawBXXX   = 0;
+         PrfXXX_abbrevphysSensBXXX = PHYSICAL_ZERO;
+      }
+	  #if((SPDSENS_FEAT == 1) && (PWMPRESCALER_FEAT == 1))
+		prescaler 	=	PrfXXX_SpdSensCal.numRtnAvrg_C;
+		Pwm_InSetPrescaler(PrfXXXBXXX_I_P, prescaler);	
+	  #endif //(SPDSENS_FEAT == 1) && (PWMPRESCALER_FEAT == 1)
+   #endif
+   #if (CANSENS_FEAT == 1)
+      if (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP))
+      {
+          PrfXXX_abbrevphysSensBXXX = PHYSICAL_ZERO;
+      }
+   #endif
+   #if (SENTSENS_FEAT == 1)
+      if (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SENT_BP))
+      {
+          PrfXXX_uRawBXXX  = 0;
+          PrfXXX_abbrevphysSensBXXX = PHYSICAL_ZERO;
+      }
+   #endif
+      #if (DIGSENS_FEAT == 1)
+      if (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_DIGIN_BP))
+      {
+          PrfXXX_abbrevphysSensBXXX = PHYSICAL_ZERO;
+      }
+   #endif
+
+       /*Filter init*/
+      DELib_GlbDef_FirCalc_IniIMPL(&PrfXXX_FirReadBXXX, &PrfXXX_FirCalcBXXX);
+  }
+
+
+
+	}//Ini_End
+
+#undef CODE_SECTION
+#undef PHYSICAL_ZERO

@@ -1,0 +1,379 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanSM$
+* $Class_____:CHK$
+* $Name______:CanSM_Validate_Var1$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Module                            :    CAN State Manager (CANSM)
+ *    Plugin Name                        :    com.bosch.autosartool.bsw.codegen.cansm
+ *    Package/Class Name                    :    templates/frsm/cansm_cfg_c.xpt
+ *    Current Version                    :    1.0
+ *    Author(s)                           :    Arup Mukherji (RBEI/EEC1)
+ *    Date Created                    :    27th-December-2008
+ *
+ *    Description: contains all CanSM validation check points.
+ *               Single point of invocation to the CanSM validation are dealt with here.
+ *
+ *  the below hierarchy shows the current template as root and all those templates
+ *  who use extensions from the current template
+ *    cansm_var1.chk
+ *     |
+ *       |_ can_val_msgs.ext
+ *     |_ can_valutils.ext
+ *
+ */
+
+/* Define modules */
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+import bsw::CanSMModule;
+
+/* Inclusion of files*/
+extension templates::CanSM::common::CanSM_Validate_Val_Msgs;
+extension templates::CanSM::common::CanSM_ModelUtils;
+extension templates::CanSM::common::CanSM_GenUtils;
+extension templates::aspects::CanSM_AspectStubs;
+extension org::eclipse::xtend::util::stdlib::io; /* to print debug info */
+
+/**
+ * Check the CAN module
+ */
+context Ecu if (canSM != null) ERROR CanSM_CAN_MODULE_NOTFOUND():
+can != null
+;
+
+/* Check for ComM module */
+context Ecu if (canSM != null) ERROR CanSM_COMM_MODULE_NOTFOUND():
+ComM_Aspect_CheckIfComMConfigured()
+;
+
+context Ecu if (canSM != null) WARNING CanSM_CANTRCV_MODULE_NOTFOUND():
+CanTrcv_Aspect_IsCanTrcvConfigured()
+//canTrcv.size > 0
+;
+
+/* Check for Com module */
+context Ecu if (canSM != null) WARNING CANSM_COM_MODULE_NOTFOUND():
+Com_Aspect_CheckIfComConfigured()
+;
+
+ /* FC_VariationPoint_START */
+/* Check whether canSMGeneral is configured and configuration of DEM event parameters */
+/*context CanSMConfiguration if (this.canSMManagerNetwork.canSMDemEventParameterRefs.exists(e|e != null))
+                                    ERROR CANSM_DEMEVENTPARAMETER_NOT_CONFIGURED() :
+CanSM_checkdemeventparameter()
+;*/
+/* FC_VariationPoint_END */
+
+/* Check for CanSM module */
+context Ecu ERROR CANSM_MODULE_NOTFOUND():
+canSM != null
+;
+
+/* Check for comM network handle id reference*/
+context CanSMManagerNetwork  ERROR CANSM_NETWORK_NOT_REFERENCED()+ shortName :
+ComM_Aspect_CheckIfComMNwHdlRefConfigured()
+;
+
+
+/*CSCRM version migration*/
+/*Validation to check whether canSMMainFunctionTimePeriod is configured or not*/
+context CanSM if(this.canSMGeneral!=null) ERROR CanSM_MAINFUNC_TIME_PERIOD_NOT_CFGD():
+!(this.canSMGeneral.canSMMainFunctionTimePeriod*1000<1)
+;
+
+
+
+
+
+/* Check for the bus type*/
+context CanSMManagerNetwork   ERROR CanSM_WRONG_NETWORK_HANDLE_REFERENCED ():
+ComM_Aspect_CheckComMBusType()
+;
+
+/* Check whether network indices are repeated */
+context CanSMConfiguration  ERROR CanSM_UNIQUE_NETWORK_INDEX ():
+canSMManagerNetwork.forAll(e1|!canSMManagerNetwork.exists(e2|((e1!=e2)&&
+          (e1.canSMNetworkIndex == e2.canSMNetworkIndex))))
+;
+/* FC_VariationPoint_START */
+/* Either all TxPdu groups of all CanSM Networks should be referenced or none should be referenced.
+   Generate error if this condition not met
+   Commented by mor5cob since the TxPduGroup is not a parametre as per sws v403
+context CanSMConfiguration ERROR CANSM_TXIPDUGROUP_NOTREFERENCED() :
+Com_Aspect_TxIpduGrp_NotRef()
+;*/
+
+/* Either all RxPdu groups of all CanSM Networks should be referenced or none should be referenced.
+   Generate error if this condition not met
+    Commented by mor5cob since the RxPduGroup is not a parametre as per sws v403
+context CanSMConfiguration ERROR CANSM_RXIPDUGROUP_NOTREFERENCED() :
+Com_Aspect_RxIpduGrp_NotRef()
+;*/
+
+/*Rx Deadline monitoring will not be enabled until RxIPDU group is configured
+ Commented by mor5cob since the 'Rx Deadline monitoring' is not a parametre as per sws v403
+context CanSMConfiguration WARNING CANSM_RXIPDUGROUP_NULL() :
+Com_Aspect_RxIpduGrp_Null()
+;*/
+
+
+/* Validation to check if DCM call-back is null when canSMChangeBaudrateApi in CanSM is configured TRUE
+and CanIfPublicChangeBaudrateSupport in CanIf is configured TRUE and
+   Multiple BaudRates are configured in Can */
+/* Commented since this is not supported currently
+context CanSMGeneral if ((Ecu)this.parent.parent).can.get(0).canGeneral.canChangeBaudrateApi &&
+ (((Ecu)this.parent.parent).can.get(0).canConfigSet.canController.select(e|e.canControllerBaudrateConfig.size > 1)
+ .size > 0) && (this.canSMChangeBaudrateApi) && (((Ecu)this.parent.parent).canIf
+ .canIfPublicCfg.canIfPublicChangeBaudrateSupport.toString().toUpperCase().compareTo("TRUE")== 0))
+  ERROR CanSM_DCM_CALLBACKCONFIGURED(): (this.canSMDcmChangeBaudCbkFunctionName == null ||
+  this.canSMDcmChangeBaudCbkFunctionName.toString().compareTo(" ") == 0) ? false:true;
+*/
+
+/* Validation to Check if CanSMDemBusOffReport is configured true but DemEventParameter not configured*/
+context CanSM if CanSM_IsCanSMDemBOReportConfigured() ERROR CanSM_DEM_EVENTPARAM_NOT_CONFIGURED():
+Dem_Aspect_CheckIfDemConfigured()
+;
+
+
+/* Validation to Check if DemparamRef CanSMDemBusOffReport is refrenced or not*/
+/*
+context CanSM if CanSM_IsCanSMDemBOReportConfigured() ERROR CanSM_DEM_BOFFERRID_NOT_CONFIGURED():
+CanSM_IsDemEvenParamRefNull(this.canSMConfiguration.canSMManagerNetwork)
+;
+*/
+
+
+/* Validation to check if the BusOffErrorId is unique*/
+context CanSM if (this.canSMConfiguration.canSMManagerNetwork.select(e|e.canSMDemEventParameterRefs!=null).size==this.canSMConfiguration.canSMManagerNetwork.size)
+ WARNING CanSM_WARN_SAME_BOFERRID():
+ CanSM_IsDemEventParamRefEqual()
+ ;
+/* FC_VariationPoint_END */
+
+/* Validation to show a ERROR message when CanSMBorTxConfirmationPolling in CanSMManagerNetwork is configured
+True but canIfPublicTxConfirmPollingSupport is configured false*/
+context CanSMConfiguration if this.canSMManagerNetwork.exists(e|e.canSMBorTxConfirmationPolling) ERROR CanSM_CANIF_TXCONF_NOT_CONFIGURED():
+((Ecu)this.parent.parent).canIf.canIfPublicCfg.canIfPublicTxConfirmPollingSupport
+;
+
+/*Validation to shown an INFO message when both CanSMBorTxConfirmationPolling and
+ CanSMBorTimeTxEnsured are configured */
+context CanSMManagerNetwork if this.canSMBorTxConfirmationPolling
+WARNING CanSM_BOR_TIME_TXENSURED_IGNORED():
+!(this.canSMBorTimeTxEnsured != null)
+;
+
+/*Validation to show an ERROR message when CanSMBorTxConfirmation is configured False and
+CanSMBorTimeTxEnsured is not configured */
+context CanSMManagerNetwork if !(this.canSMBorTxConfirmationPolling)
+ ERROR CanSM_BOR_TIME_TXENSURED_NOT_CNFIGURED():
+!(this.canSMBorTimeTxEnsured == null)
+;
+
+/*Validation to show an error message if CanSMModeRequestRepetitionMax is 0*/
+context CanSMConfiguration ERROR CanSM_MODEREQ_MAX_NOT_CONFG():
+!(canSMModeRequestRepetitionMax==0)
+;
+
+/*Validation to show an error message if CanSMChangeBaudrateApi in CanSMGeneral is configured TRUE,
+ but CanIfPublicChangeBaudrateSupport in CanIfPublicCfg is configured FALSE*/
+context CanSMGeneral if (this.canSMChangeBaudrateApi)
+ ERROR CanSM_CANIF_CHANGE_BAUDRATE_FALSE():
+CanIf_Aspect_IsCanIfBaudrateSupportTrue()
+;
+/* FC_VariationPoint_START */
+/*Validation to show an error message if CanSMSetBaudrateApi in CanSMGeneral is configured TRUE,
+ but CanIfPublicSetBaudrateSupport in CanIfPublicCfg is configured FALSE*/
+context CanSMGeneral if (this.canSMSetBaudrateApi)
+ ERROR CanSM_CANIF_SET_BAUDRATE_FALSE():
+CanIf_Aspect_IsCanIfSetBaudrateSupportTrue()
+;
+/* FC_VariationPoint_END */
+/*Validation to show a warning message if CanIfPublicChangeBaudrateSupport in CanIfPublicCfg is configured
+TRUE but CanSMChangeBaudrateApi in CanSMGeneral is configured FALSE*/
+context CanSMGeneral if(CanIf_Aspect_IsCanIfBaudrateSupportTrue()) WARNING CANSM_CHG_BAUDRATE_FALSE():
+(this.canSMChangeBaudrateApi)
+;
+
+/*Validation to check that networks are referenced to unique transceivers.*/
+context CanSM if(this.canSMConfiguration.canSMManagerNetwork.exists(e|e.canSMTransceiverId!=null))
+ WARNING CANSM_TRCVID_NOT_UNIQUE():
+!(this.canSMConfiguration.canSMManagerNetwork.canSMTransceiverId.toSet().size != this.canSMConfiguration.
+canSMManagerNetwork.canSMTransceiverId.size)
+;
+
+/*Validation to show an error message if CanSMModeRequestRepetitionTime is 0*/
+context CanSMConfiguration ERROR CanSM_WRONG_MODE_REQ_REP_TIME():
+!(this.canSMModeRequestRepetitionTime<=0)
+;
+
+/*Validation to display message if transceivers are configured in CanSM but not configured in CanIf*/
+context CanSMConfiguration if(this.canSMManagerNetwork.exists(e|e.canSMTransceiverId != null))
+ERROR "canSMTransceiverId is configured in canSMManagerNetwork, but canIfTrcvDrvCfg is not configured.
+ Please configure canIfTrcvDrvCfg, with No. of CanIfTrcvCfg equal to CanSMManagerNetworks.":
+(((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.size>0 &&
+((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size>0)
+;
+
+
+/*Validation to check when trasnceivers configured in CanSM support PN and CanIf also supports PN*/
+context CanSMManagerNetwork if(this.canSMTransceiverId!=null) ERROR "The transceiver configured for "+this.shortName+"
+ supports PN, but canIfPublicPnSupport is configured FALSE. Please configure it as TRUE":
+CanTrcv_Aspect_IsPnSupportedByTrcv()?(((Ecu)this.parent.parent.parent).canIf.canIfPublicCfg.canIfPublicPnSupport):true
+;
+
+/* FC_VariationPoint_START */
+/*Validation to check that either all the controllers in the network have PN-pdus under them, or none of them*/
+context CanSMManagerNetwork if(this.canSMTransceiverId != null) ERROR "All the controllers in "+this.shortName+
+" don't have a PN-Pdu configured to them. When the network supports PN,
+all the controllers under it must have atleast one PN-Pdu.":
+(this.CanTrcv_Aspect_IsPnSupportedByTrcv())? this.CanSM_DoAllCtrlsHavePNPdu():true
+;
+/* FC_VariationPoint_END */
+/*Validation to check that either all the controllers in the network have PN-pdus under them, or none of them*/
+//context CanSMManagerNetwork if(((Ecu)this.parent.parent.parent).canIf.canIfInitCfg.canIfTxPduCfg
+//.select(e|e.canIfTxPduPnFilterPdu!=null && e.canIfTxPduPnFilterPdu).size>0 && this.canSMTransceiverId!=null &&
+ //((Ecu)this.parent.parent.parent).canIf.canIfPublicCfg.canIfPublicPnSupport) ERROR "All the controllers in "
+ //+this.shortName+" don't have a PN-Pdu configured to them. When the network supports PN,
+ //all the controllers under it must have atleast one PN-Pdu.":
+//(this.CanTrcv_Aspect_IsPnSupportedByTrcv()&& this.CanSM_DoAllCtrlsHavePNPdu())
+//;
+
+/*Validation to check when PN support is configured in CanSM(ie the transceiver supports PN),
+ CanNmPnEnabled in CanNm must also be TRUE*/
+context CanSMManagerNetwork if(this.canSMTransceiverId != null) ERROR "The transceiver configured for
+ "+this.shortName+" supports PN, but CanNm does not. Please configure CanNmPnEnabled as TRUE.":
+(this.CanTrcv_Aspect_IsPnSupportedByTrcv())? this.CanNm_Aspect_DoesCanNmSupportPn():true
+;
+
+/*Validation to display Warning message if the number of Transceivers configured for CanSMManagerNetworks and the No. of CanIfTrcvCfgs configured are not same*/
+context CanSMConfiguration if(this.canSMManagerNetwork.exists(e|e.canSMTransceiverId != null)) WARNING "The number of Transceivers configured for the CanSMManagerNetworks in CanSM is not equal to No. of CanIfTrcvCfgs configured in CanIf. Please configure the same number of Transceivers in CanSM and CanIf.":
+(((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.size>0 && ((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size>0) && (((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size == this.canSMManagerNetwork.select(e|e.canSMTransceiverId != null).size )
+;
+
+/*CSCRM00480119 - Validation to ensure that the trasnceivers configured in CanSM are same as those in CanIf*/
+/*Checking of whether CanIfTrcvDrvCfg is configured or not is not done here since there is already a validation check present
+@line 231*/
+context CanSMConfiguration if(this.canSMManagerNetwork.exists(e|e.canSMTransceiverId != null)) ERROR "Transceivers are configured in CanSMManagerNetwork/CanSMTransceiverId but the same Transceivers are not configured in CanIf under CanIfTrcvCfg / CanIfTrcvCanTrcvIdRef. Please configure the same Transceivers in CanSM and CanIf.":
+let cansmTrcvList = this.canSMManagerNetwork.select(e1|e1.canSMTransceiverId != null).canSMTransceiverId.shortName.toList():
+let canifTrcvList = (((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.size>0) ? (((Ecu)this.parent.parent).canIf.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.canIfTrcvCanTrcvIdRef.shortName.toList()):{}:
+canifTrcvList.size > 0? canifTrcvList.containsAll(cansmTrcvList):false
+;
+
+/* FC_VariationPoint_START */
+/*Validation to check when a CanSM network doesnt support PN but the controllers under it have a PN Pdu configured in CanIf
+(This will stop CanIf going from to FULLCOM, since first the PN-Pdu is to be transmitted)
+context CanSMManagerNetwork if(!(this.CanTrcv_Aspect_IsPnSupportedByTrcv())) ERROR "The CanSMManagerNetwork "+this.shortName+" does not support PN, but its controllers are configured to have PN-Pdus. Do not configure any PN-Pdus for controllers not supporting PN.":
+let CtrlsWithPNPdusList = ((Ecu)this.parent.parent.parent).canIf.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduPnFilterPdu != null && e.canIfTxPduPnFilterPdu).canIfTxPduControllerRef.toSet().debug():
+(CtrlsWithPNPdusList.size > 0)? (CtrlsWithPNPdusList.contains(this.canSMController.canSMControllerId)?true:true):false
+;
+*/
+/* FC_VariationPoint_END */
+/*Validation to ensure that all CanSMControllerId of a CanSMManagerNetwork are referring to CanControllers same CanConfigSet
+This check is required only if PB is enabled in CanIf*/
+context CanSMManagerNetwork if(((CanSM)this.parent.parent).CanSM_IsPBEnabledinCanIf()) ERROR "In "+this.shortName+", the CanSMControllerIds are referring to CanControllers of different CanConfigSets. All the CanSMControllerIds must refer to same CanConfigSet.":
+let CanSMCtrlRefList = this.canSMController.canSMControllerId:
+let CanCtrlSameCfgSetList = CanSMCtrlRefList.select(e|e.parent == CanSMCtrlRefList.get(0).parent):
+(CanCtrlSameCfgSetList.size == CanSMCtrlRefList.size)
+;
+
+/*Validation to ensure that all CanSMControllerId in CanSMManagerNetwork are referring to unique CanControllers
+This check is valid for CanSM Pre-Compile and also for Post-Build.
+Since for PC, its obvious, and in PB, even if the CanControllerIds are same, they would be referring to different CanConfigSets*/
+context CanSM ERROR "The CanSMControllers must be referred to unique CanControllers.":
+this.canSMConfiguration.canSMManagerNetwork.canSMController.size == this.canSMConfiguration.canSMManagerNetwork.canSMController.canSMControllerId.toSet().size
+;
+
+/*Validation to ensure that extra (redundant) cansm channels are not configured when PB is enabled AND Design-1 is to be followed*/
+context CanSM if(this.CanSM_IsPBEnabledinCanIf() && this.CanSM_WhichPBDesign() == 1) ERROR "The No. of CanSMManagerNetworks associated with each CanConfigSet is "+this.CanSM_GetChnlsPerCanCfgSet().get(0)+" but total No. of CanSMManagerNetworks configured is "+this.canSMConfiguration.canSMManagerNetwork.size+".":
+(this.CanSM_GetChnlsPerCanCfgSet().get(0) == this.canSMConfiguration.canSMManagerNetwork.size)
+;
+/* FC_VariationPoint_START */
+/* validation to ensure that both CanSMChangeBaudrateApi and canSMSetBaudrateApi are not configured and only one of them is configured */
+context CanSMGeneral if (this.canSMChangeBaudrateApi != false || this.canSMSetBaudrateApi != false)  ERROR "Both CanSMChangeBaudrateApi and canSMSetBaudrateApi are configured. Please enable CanSMChangeBaudrateApi if a Non-FD baudrate change is requested/enable canSMSetBaudrateApi if FD Baudrate change is requested":
+(this.canSMChangeBaudrateApi != this.canSMSetBaudrateApi)
+;
+/* FC_VariationPoint_END */
+/*Validation for checking the correctness of trcv configuration in cansm when PB is enabled AND Design-1 is to followed.*/
+
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784040;CSCRM00893937;CSCRM00894636;CSCRM00934604;CSCRM00723824;CSCRM0
+*   0892708;CSCRM00902183;CSCRM00910862;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00797122;CSCRM00878628;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 2     05.06.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00893666
+* 
+* AR40.17.1.0; 1     03.06.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00797149
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00732313	[CUBAS] Optimisation of oAW performance. Also, migrate to AEEE
+*    and modify oAW scripts to support generators for Enum values.
+*   CSCRM00614662	[CanIf Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code. Also, migrate to AEEE and modify oAW scripts to support generators 
+*   for Enum values.
+* 
+* AR40.15.1.0; 0     12.11.2014 BSH4KOR
+*   CSCRM00717205	[ComStd][CanIf][CanSm]Remove valid warnings which were 
+*   identified in MISRA QAC.
+*   CSCRM00736923	[CanSm]Lower multiplicity for the parameter 
+*   "CanSMTransceiverId" inside "CanSMManagerNetwork" container should be 0 as 
+*   per SWS.
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00670224	[ComStd][CanSM][AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration ans measurement data in A2L
+*   CSCRM00669713	[CUBAS][CanSM] CDG-SMT identification in BAMF
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

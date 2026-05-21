@@ -1,0 +1,325 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\rba_BswM_ConfigTools$
+ * $Class_____:XPT$
+ * $Name______:rba_BswM_ConfigTools_Report_Dot_MRP$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::BswMModule»
+
+«REM» Import of EMF model required for polymorphic dispatching functions below «ENDREM»
+«IMPORT emf»
+
+«REM» Public extensions from stdlib «ENDREM»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+«REM» BswM own specific extentions «ENDREM»
+«EXTENSION BSMM::rba_BswM_ConfigTools::scripts::rba_BswM_ConfigTools_Report»
+
+«DEFINE Generate FOR Autosar»
+
+«IF (this.bswM != null) && (this.bswM.bswMConfig != null) && (this.bswM.bswMConfig.bswMArbitration != null)
+   && (this.bswM.bswMConfig.bswMArbitration.bswMModeRequestPort.size >0)-»
+
+«REM»Generate a .dot file for each Arbitration Rule«ENDREM»
+«FOREACH this.bswM.bswMConfig.bswMArbitration.bswMModeRequestPort AS mrp ITERATOR mrpIdx»
+
+«FILE "BswM_Report_MRP_"+mrp.shortName+".dot"»
+
+digraph BswM_Report_MRP_«mrp.shortName» {
+
+node[fontname=Arial,fontsize=10];
+edge[fontname=Arial,fontsize=10];
+
+
+«mrp.shortName»[shape=ellipse, label=<<table border="0" cellborder="0" cellspacing="0">
+<tr><td href="BswM_Report.html#MRP_«mrp.shortName»" target="_parent"><font color="#1874cd">«mrp.shortName»</font></td></tr>
+«IF mrp.bswMModeRequestSource != null -»
+<tr><td><font color='#888888'>
+«FOREACH mrp.bswMModeRequestSource.eContents.select(e|(e.metaType != ConfSetting)&&(e.metaType != eContents)) AS aAItem ITERATOR aAIdx -»
+«EXPAND rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR aAItem -»
+«ENDFOREACH -»</font></td></tr>
+«ENDIF -»
+</table>>, fontcolor=black];
+
+
+«FOREACH rba_BswM_ConfigTools_Report_GetModeConditions(this.bswM.bswMConfig.bswMArbitration.bswMModeCondition, mrp) AS mc ITERATOR it -»
+
+«mc.shortName»[shape=none, label=<<table border="0" cellborder="1" cellspacing="0">
+<tr><td href="BswM_Report.html#MC_«mc.shortName»" target="_parent"><font color="#1874cd">«mc.shortName»</font></td></tr>
+<tr><td>«rba_BswM_ConfigTools_Report_GetConditionOp(mc)»</td></tr>
+«IF mc.bswMConditionValue!= null»«IF mc.bswMConditionValue.bswMBswMode != null»
+<tr><td>«mc.bswMConditionValue.bswMBswMode.bswMBswRequestedMode»</td></tr>
+«ELSEIF mc.bswMConditionValue.bswMModeDeclaration != null»
+<tr><td>«mc.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef»</td></tr>
+«ENDIF»«ENDIF»
+</table>>, fontcolor=black];
+    «IF mc.bswMConditionMode != null»
+        «mc.bswMConditionMode.shortName»[URL="BswM_Report.html#MRP_«mc.bswMConditionMode.shortName»", target="_parent", fontcolor=dodgerblue4];
+    «ENDIF»
+
+    «mrp.shortName»->«mc.shortName»;
+
+    «FOREACH rba_BswM_ConfigTools_Report_GetLogicalExpressions(this.bswM.bswMConfig.bswMArbitration.bswMLogicalExpression, mc) AS le ITERATOR it2 -»
+        «mc.shortName»->«le.shortName»;
+
+            «le.shortName»[shape=none, label=<<table border="0" cellborder="1" cellspacing="0"><tr><td href="BswM_Report.html#LE_«le.shortName -»
+" target="_parent"><font color="#1874cd">«le.shortName»</font></td></tr><tr><td>«rba_BswM_ConfigTools_Report_GetLogicalOp(le)»</td></tr></table>>, fontcolor=black];
+
+        «FOREACH rba_BswM_ConfigTools_Report_GetArbitrationRules(this.bswM.bswMConfig.bswMArbitration.bswMRule, le) AS ar ITERATOR it3 -»
+            «ar.shortName»[shape=none, label=<<table border="1" cellborder="1" cellspacing="0">
+            <tr><td href="BswM_Report.html#AR_«ar.shortName»" target="_parent"><font color="#0000FF">«ar.shortName»</font></td></tr>
+            <tr><td>Init state: «ar.bswMRuleInitState»</td></tr></table>>];
+
+            «le.shortName»->«ar.shortName»;
+            «IF ar.bswMRuleTrueActionList != null»
+                «ar.bswMRuleTrueActionList.shortName»[URL="BswM_Report.html#AL_«ar.bswMRuleTrueActionList.shortName»", target="_parent", fontcolor=dodgerblue4];
+                «ar.shortName»->«ar.bswMRuleTrueActionList.shortName» [label=true];
+            «ENDIF»
+            «IF ar.bswMRuleFalseActionList != null»
+                «ar.bswMRuleFalseActionList.shortName»[URL="BswM_Report.html#AL_«ar.bswMRuleFalseActionList.shortName»", target="_parent", fontcolor=dodgerblue4];
+                «ar.shortName»->«ar.bswMRuleFalseActionList.shortName» [label=false];
+            «ENDIF»
+        «ENDFOREACH -»
+    «ENDFOREACH -»
+«ENDFOREACH -»
+
+}
+
+«ENDFILE»
+«ENDFOREACH»
+«ENDIF»
+«ENDDEFINE»
+
+
+«REM»     -----------------------------------------------------------------------------
+            Polymorphic Dispatching for ModeRequestSource
+            -----------------------------------------------------------------------------
+«ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR ConfSetting -»
+&nbsp;
+«ENDDEFINE»
+
+«REM» Generic object specific handler «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR EObject -»
+«this.shortName» («this.name»), value: «this.getValue().toString()»
+«ENDDEFINE»
+
+«REM» BswMCanSMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMCanSMIndication -»
+«IF this.bswMCanSMChannelRef != null -»
+CanSM Channel Ref: «this.bswMCanSMChannelRef.shortName», Network Index: «this.bswMCanSMChannelRef.canSMNetworkIndex.toString() -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("CanSM Channel Ref: Value not configured!")»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ComMChRef FOR ComMChannel»
+Id: «this.comMChannelId»
+«ENDDEFINE»
+
+«REM» BswMComMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ComMChRef FOR BswMComMIndication -»
+«IF this.bswMComMChannelRef != null -»
+ComM Channel Ref «this.bswMComMChannelRef.shortName -», «EXPAND rba_BswM_ConfigTools_Report_Dot_MRP_ComMChRef FOR this.bswMComMChannelRef -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("ComM Channel Ref:Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMComMPncRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMComMPncRequest -»
+«IF this.bswMComMPncRef != null -»
+ComMPNC Ref «this.bswMComMPncRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("ComMPNC Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMDcmComModeRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMDcmComModeRequest -»
+«IF (this.bswMDcmComMChannelRef != null) && (this.bswMDcmComMChannelRef.shortName.length != 0) -»
+DcmComMNetwork Channel Id: «this.bswMDcmComMChannelRef.comMChannelId -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("DcmComMNetwork Channel Id: not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMDcmApplicationUpdatedIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMDcmApplicationUpdatedIndication -»
+&nbsp;
+«ENDDEFINE»
+
+«REM» BswMEcuMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMEcuMIndication -»
+&nbsp;
+«ENDDEFINE»
+
+«REM» BswMEcuMWakeupSource «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMEcuMWakeupSource -»
+«IF this.bswMEcuMWakeupSrcRef != null -»
+EcuM Wakeup Source Ref: «this.bswMEcuMWakeupSrcRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("EcuM Wakeup Source Ref: not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMEthSMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMEthSMIndication -»
+«IF this.bswMEthSMChannelRef != null -»
+EthSm Channel Ref: «this.bswMEthSMChannelRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("EthSm Channel Ref: not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMFrSMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMFrSMIndication -»
+«IF this.bswMFrSMChannelRef != null -»
+FrSm Channel Ref: «this.bswMFrSMChannelRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("FrSm Channel Ref: not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMGenericRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMGenericRequest -»
+«IF this.bswMModeRequesterId != null -»
+Mode Requester Id: «this.bswMModeRequesterId.toString() -»
+«ELSEIF this.bswMRbGenericReqUserRef != null -»
+Mode Requester Ref: «this.bswMRbGenericReqUserRef.toString() -»
+«ELSE»
+«rba_BswM_ConfigTools_Report_Warning("Mode Requester Id/Mode Requester Ref : Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMLinSMIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMLinSMIndication -»
+«IF this.bswMLinSMChannelRef != null -»
+LinSm Channel Ref: «this.bswMLinSMChannelRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("LinSm Channel Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMLinScheduleIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMLinScheduleIndication -»
+«IF this.bswMLinScheduleRef != null -»
+Lin Schedule Ref: «this.bswMLinScheduleRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("Lin Schedule Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMLinTpModeRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMLinTpModeRequest -»
+«IF this.bswMLinTpChannelRef != null -»
+LinTp Channel Ref: «this.bswMLinTpChannelRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("LinTp Channel Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMNvMJobModeIndication «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMNvMJobModeIndication -»
+«IF this.bswMNvmService  != null -»
+NvM Service: «this.bswMNvmService -»
+«ELSE -»
+«rba_BswM_ConfigTools_Report_Warning("NvM Service: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMNvMRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMNvMRequest -»
+«IF this.bswMNvMBlockRef != null -»
+NvM Block Ref: «this.bswMNvMBlockRef.shortName -»
+«ELSE -»
+«rba_BswM_ConfigTools_Report_Warning("NvM Block Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+
+«REM» BswMSdClientServiceCurrentState «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMSdClientServiceCurrentState -»
+«IF this.bswMSdClientMethodsRef != null -»
+Sd ClientService Ref: «this.bswMSdClientMethodsRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("Sd ClientService Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMSdConsumedEventGroupCurrentState «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMSdConsumedEventGroupCurrentState -»
+«IF this.bswMSdConsumedEventGroupRef != null -»
+Sd ConsumedEventGroup Ref: «this.bswMSdConsumedEventGroupRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("Sd ConsumedEventGroup Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMSdEventHandlerCurrentState «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMSdEventHandlerCurrentState -»
+«IF this.bswMSdEventHandlerRef != null -»
+Sd EventHandler Ref: «this.bswMSdEventHandlerRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("Sd EventHandler Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+
+«REM» BswMBswModeNotification «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMBswModeNotification -»
+«IF this.bswMRbBswModeDeclarationGroup != null -»
+BSW Mode Notification Mode Declaration Group Ref: «this.bswMRbBswModeDeclarationGroup -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("BSW Mode Notification Mode Declaration Group Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMSwcModeRequest «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMSwcModeRequest -»
+«IF this.bswMRbSwcRequestedModeRef != null -»
+Requested Mode Ref : «this.bswMRbSwcRequestedModeRef -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("Requested Mode Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM» BswMWdgMRequestPartitionReset «ENDREM»
+«DEFINE rba_BswM_ConfigTools_Report_Dot_MRP_ModeRequestSource_PolyDispFunc FOR BswMWdgMRequestPartitionReset -»
+«IF this.bswMWdgMRequestPartitionResetRef != null -»
+WdgM Request Partition Reset Ref: «this.bswMWdgMRequestPartitionResetRef.shortName -»
+«ELSE-»
+«rba_BswM_ConfigTools_Report_Warning("WdgM Request Partition Reset Ref: Value not configured!") -»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.8.0.0; 0     18.07.2015 PMR1KOR
+ *   
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

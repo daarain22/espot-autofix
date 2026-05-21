@@ -1,0 +1,654 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+#ifndef RBA_IOM_IFX_DEV3_H
+#define RBA_IOM_IFX_DEV3_H
+
+#include "rba_Reg_attrb.h"
+
+/* add ul suffix if file is used in C context */
+
+#define RBA_REG_IOM_UL(x) x##UL
+/**
+ ***************************************************************************************************
+ * \moduledescription
+ *              Register definitions for peripheral module IOM on TC27xA
+ *
+ * \scope           [API]
+ ***************************************************************************************************
+*/
+/* C-structure definition for hardware module */
+
+typedef struct
+{
+    volatile uint32 CLC;                                             //[0xF0035000] : IOM Clock Control Register
+    volatile uint32 RESERVED0[1];                                    //[0xF0035004...0xF0035007] : reserved space
+    volatile uint32 ID;                                              //[0xF0035008] : IOM Identification Register
+    volatile uint32 RESERVED1[4];                                    //[0xF003500C...0xF003501B] : reserved space
+    volatile uint32 KRSTCLR;                                         //[0xF003501C] : IOM Kernel Reset Status Clear Register
+    volatile uint32 KRST1;                                           //[0xF0035020] : IOM Kernel Reset Register 1
+    volatile uint32 KRST0;                                           //[0xF0035024] : IOM Kernel Reset Register 0
+    volatile uint32 ACCEN1;                                          //[0xF0035028] : IOM Access Enable Register 1
+    volatile uint32 ACCEN0;                                          //[0xF003502C] : IOM Access Enable Register 0
+    volatile uint32 ECMCCFG;                                         //[0xF0035030] : IOM Event Combiner Module Counter Configuration Register
+    volatile uint32 ECMSELR;                                         //[0xF0035034] : IOM Event Combiner Module Global Event Selection Register
+    volatile uint32 ECMETH0;                                         // [0xF0035038] : IOM Event Combiner Module Event Trigger History Register 0
+    volatile uint32 ECMETH1;                                         // [0xF003503C] : IOM Event Combiner Module Event Trigger History Register 1
+    volatile uint32 GTMEXR;                                          // [0xF0035040] : IOM GTM Input EXOR Combiner Selection Register
+    volatile uint32 RESERVED2[13];                                   // [0xF0035044...0xF0035077] : reserved space
+    volatile uint32 FPCESR;                                          // [0xF0035078] : IOM Filter and Prescaler Cells Rising & Falling Edge Status Register
+    volatile uint32 RESERVED3[1];                                    // [0xF003507C...0xF003507F] : reserved space
+    volatile uint32 FPCCTR[16];                                      //[0xF0035080...0xF00350BC] : IOM Filter and Prescaler Cell Control Register 0
+    volatile uint32 FPCTIM[16];                                      //[0xF00350C0...0xF00350FC] : IOM Filter and Prescaler Cell 0 Timer Register k
+    volatile uint32 LAMEWC[16];                                      //[0xF0035100...0xF003513C] : IOM Logic Analyzer Module Event Window Count Status Register 0
+    volatile uint32 RESERVED4[16];                                   //[0xF0035140...0xF003517F] : reserved space
+    volatile uint32 LAMCFG[16];                                      //[0xF0035180...0xF00351BC] : IOM Logic Analyzer Module Configuration Register 0
+    volatile uint32 LAMEWS[16];                                      //[0xF00351C0...0xF00351FC] : IOM Logic Analyzer Module Event Window Configuration Register 0
+} rba_Reg_IOM_tst;
+
+/* 'extern' declaration for the module struct. */
+/* The module's base address will be assigned by the linker/locator. */
+extern rba_Reg_IOM_tst IOM              RBA_REG_ATTR_MEM_BSS_SECTION;
+
+/*
+ ***************************************************************************************************
+ * Definitions of bits and bitfields.
+ * Each bit(field) is defined by its position and length.
+ *
+ * Example:
+ *                       /- length -\
+ *           0000 0000 00xx xxxx xxxx 0000 0000 0000
+ *           |                      ^              |
+ *      Bit 31                      |              Bit 0
+ *                                  +-- position
+ *
+ * Access mode flags:  r  - bit(field) can only be read
+ *                     w  - bit(field) can only be written
+ *                     rw - bit(field) can be read and written
+ *                     h  - bit(field) can also be modified by hardware
+ *                          (such as a status bit).
+ *                          This symbol can be combined with rw or r
+ *
+ ***************************************************************************************************
+ */
+
+/* RBA_REG_IOM_CLC_DISR (rw) */
+#define RBA_REG_IOM_CLC_DISR_POS                                           RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_CLC_DISR_LEN                                           RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_CLC_DISS (rh) */
+#define RBA_REG_IOM_CLC_DISS_POS                                           RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_CLC_DISS_LEN                                           RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_CLC_EDIS (rw) */
+#define RBA_REG_IOM_CLC_EDIS_POS                                           RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_CLC_EDIS_LEN                                           RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_CLC_RMC (rw) */
+#define RBA_REG_IOM_CLC_RMC_POS                                            RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_CLC_RMC_LEN                                            RBA_REG_IOM_UL(8)
+
+/* RBA_REG_IOM_ID_MODREV (r) */
+#define RBA_REG_IOM_ID_MODREV_POS                                          RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ID_MODREV_LEN                                          RBA_REG_IOM_UL(8)
+
+/* RBA_REG_IOM_ID_MODTYPE (r) */
+#define RBA_REG_IOM_ID_MODTYPE_POS                                         RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_ID_MODTYPE_LEN                                         RBA_REG_IOM_UL(8)
+
+/* RBA_REG_IOM_ID_MODNUMBER (r) */
+#define RBA_REG_IOM_ID_MODNUMBER_POS                                       RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_ID_MODNUMBER_LEN                                       RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_KRSTCLR_CLR (w) */
+#define RBA_REG_IOM_KRSTCLR_CLR_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_KRSTCLR_CLR_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_KRST1_RST (rwh) */
+#define RBA_REG_IOM_KRST1_RST_POS                                          RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_KRST1_RST_LEN                                          RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_KRST0_RST (rwh) */
+#define RBA_REG_IOM_KRST0_RST_POS                                          RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_KRST0_RST_LEN                                          RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_KRST0_RSTSTAT (rh) */
+#define RBA_REG_IOM_KRST0_RSTSTAT_POS                                      RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_KRST0_RSTSTAT_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN0 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN0_POS                                         RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ACCEN0_EN0_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN1 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN1_POS                                         RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_ACCEN0_EN1_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN2 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN2_POS                                         RBA_REG_IOM_UL(2)
+#define RBA_REG_IOM_ACCEN0_EN2_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN3 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN3_POS                                         RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_ACCEN0_EN3_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN4 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN4_POS                                         RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_ACCEN0_EN4_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN5 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN5_POS                                         RBA_REG_IOM_UL(5)
+#define RBA_REG_IOM_ACCEN0_EN5_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN6 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN6_POS                                         RBA_REG_IOM_UL(6)
+#define RBA_REG_IOM_ACCEN0_EN6_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN7 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN7_POS                                         RBA_REG_IOM_UL(7)
+#define RBA_REG_IOM_ACCEN0_EN7_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN8 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN8_POS                                         RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_ACCEN0_EN8_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN9 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN9_POS                                         RBA_REG_IOM_UL(9)
+#define RBA_REG_IOM_ACCEN0_EN9_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN10 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN10_POS                                        RBA_REG_IOM_UL(10)
+#define RBA_REG_IOM_ACCEN0_EN10_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN11 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN11_POS                                        RBA_REG_IOM_UL(11)
+#define RBA_REG_IOM_ACCEN0_EN11_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN12 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN12_POS                                        RBA_REG_IOM_UL(12)
+#define RBA_REG_IOM_ACCEN0_EN12_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN13 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN13_POS                                        RBA_REG_IOM_UL(13)
+#define RBA_REG_IOM_ACCEN0_EN13_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN14 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN14_POS                                        RBA_REG_IOM_UL(14)
+#define RBA_REG_IOM_ACCEN0_EN14_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN15 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN15_POS                                        RBA_REG_IOM_UL(15)
+#define RBA_REG_IOM_ACCEN0_EN15_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN16 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN16_POS                                        RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_ACCEN0_EN16_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN17 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN17_POS                                        RBA_REG_IOM_UL(17)
+#define RBA_REG_IOM_ACCEN0_EN17_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN18 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN18_POS                                        RBA_REG_IOM_UL(18)
+#define RBA_REG_IOM_ACCEN0_EN18_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN19 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN19_POS                                        RBA_REG_IOM_UL(19)
+#define RBA_REG_IOM_ACCEN0_EN19_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN20 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN20_POS                                        RBA_REG_IOM_UL(20)
+#define RBA_REG_IOM_ACCEN0_EN20_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN21 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN21_POS                                        RBA_REG_IOM_UL(21)
+#define RBA_REG_IOM_ACCEN0_EN21_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN22 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN22_POS                                        RBA_REG_IOM_UL(22)
+#define RBA_REG_IOM_ACCEN0_EN22_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN23 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN23_POS                                        RBA_REG_IOM_UL(23)
+#define RBA_REG_IOM_ACCEN0_EN23_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN24 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN24_POS                                        RBA_REG_IOM_UL(24)
+#define RBA_REG_IOM_ACCEN0_EN24_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN25 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN25_POS                                        RBA_REG_IOM_UL(25)
+#define RBA_REG_IOM_ACCEN0_EN25_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN26 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN26_POS                                        RBA_REG_IOM_UL(26)
+#define RBA_REG_IOM_ACCEN0_EN26_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN27 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN27_POS                                        RBA_REG_IOM_UL(27)
+#define RBA_REG_IOM_ACCEN0_EN27_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN28 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN28_POS                                        RBA_REG_IOM_UL(28)
+#define RBA_REG_IOM_ACCEN0_EN28_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN29 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN29_POS                                        RBA_REG_IOM_UL(29)
+#define RBA_REG_IOM_ACCEN0_EN29_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN30 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN30_POS                                        RBA_REG_IOM_UL(30)
+#define RBA_REG_IOM_ACCEN0_EN30_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ACCEN0_EN31 (rw) */
+#define RBA_REG_IOM_ACCEN0_EN31_POS                                        RBA_REG_IOM_UL(31)
+#define RBA_REG_IOM_ACCEN0_EN31_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMCCFG_SELC0 (rw) */
+#define RBA_REG_IOM_ECMCCFG_SELC0_POS                                      RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ECMCCFG_SELC0_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_SELC1 (rw) */
+#define RBA_REG_IOM_ECMCCFG_SELC1_POS                                      RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_ECMCCFG_SELC1_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_SELC2 (rw) */
+#define RBA_REG_IOM_ECMCCFG_SELC2_POS                                      RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_ECMCCFG_SELC2_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_SELC3 (rw) */
+#define RBA_REG_IOM_ECMCCFG_SELC3_POS                                      RBA_REG_IOM_UL(24)
+#define RBA_REG_IOM_ECMCCFG_SELC3_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_THRC0 (rw) */
+#define RBA_REG_IOM_ECMCCFG_THRC0_POS                                      RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_ECMCCFG_THRC0_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_THCR1 (rw) */
+#define RBA_REG_IOM_ECMCCFG_THCR1_POS                                      RBA_REG_IOM_UL(12)
+#define RBA_REG_IOM_ECMCCFG_THCR1_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_THCR2 (rw) */
+#define RBA_REG_IOM_ECMCCFG_THCR2_POS                                      RBA_REG_IOM_UL(20)
+#define RBA_REG_IOM_ECMCCFG_THCR2_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMCCFG_THCR3 (rw) */
+#define RBA_REG_IOM_ECMCCFG_THCR3_POS                                      RBA_REG_IOM_UL(28)
+#define RBA_REG_IOM_ECMCCFG_THCR3_LEN                                      RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_ECMSELR_CES0 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES0_POS                                       RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ECMSELR_CES0_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES1 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES1_POS                                       RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_ECMSELR_CES1_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES2 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES2_POS                                       RBA_REG_IOM_UL(2)
+#define RBA_REG_IOM_ECMSELR_CES2_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES3 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES3_POS                                       RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_ECMSELR_CES3_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES4 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES4_POS                                       RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_ECMSELR_CES4_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES5 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES5_POS                                       RBA_REG_IOM_UL(5)
+#define RBA_REG_IOM_ECMSELR_CES5_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES6 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES6_POS                                       RBA_REG_IOM_UL(6)
+#define RBA_REG_IOM_ECMSELR_CES6_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES7 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES7_POS                                       RBA_REG_IOM_UL(7)
+#define RBA_REG_IOM_ECMSELR_CES7_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES8 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES8_POS                                       RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_ECMSELR_CES8_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES9 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES9_POS                                       RBA_REG_IOM_UL(9)
+#define RBA_REG_IOM_ECMSELR_CES9_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES10 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES10_POS                                      RBA_REG_IOM_UL(10)
+#define RBA_REG_IOM_ECMSELR_CES10_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES11 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES11_POS                                      RBA_REG_IOM_UL(11)
+#define RBA_REG_IOM_ECMSELR_CES11_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES12 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES12_POS                                      RBA_REG_IOM_UL(12)
+#define RBA_REG_IOM_ECMSELR_CES12_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES13 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES13_POS                                      RBA_REG_IOM_UL(13)
+#define RBA_REG_IOM_ECMSELR_CES13_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES14 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES14_POS                                      RBA_REG_IOM_UL(14)
+#define RBA_REG_IOM_ECMSELR_CES14_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CES15 (rw) */
+#define RBA_REG_IOM_ECMSELR_CES15_POS                                      RBA_REG_IOM_UL(15)
+#define RBA_REG_IOM_ECMSELR_CES15_LEN                                      RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CTS0 (rw) */
+#define RBA_REG_IOM_ECMSELR_CTS0_POS                                       RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_ECMSELR_CTS0_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CTS1 (rw) */
+#define RBA_REG_IOM_ECMSELR_CTS1_POS                                       RBA_REG_IOM_UL(17)
+#define RBA_REG_IOM_ECMSELR_CTS1_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CTS2 (rw) */
+#define RBA_REG_IOM_ECMSELR_CTS2_POS                                       RBA_REG_IOM_UL(18)
+#define RBA_REG_IOM_ECMSELR_CTS2_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMSELR_CTS3 (rw) */
+#define RBA_REG_IOM_ECMSELR_CTS3_POS                                       RBA_REG_IOM_UL(19)
+#define RBA_REG_IOM_ECMSELR_CTS3_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_ECMETH0_ETA0_15 (rw) */
+#define RBA_REG_IOM_ECMETH0_ETA0_15_POS                                    RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ECMETH0_ETA0_15_LEN                                    RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_ECMETH0_ETB0_15 (rw) */
+#define RBA_REG_IOM_ECMETH0_ETB0_15_POS                                    RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ECMETH0_ETB0_15_LEN                                    RBA_REG_IOM_UL(32)
+
+/* RBA_REG_IOM_ECMETH1_ETC0_15 (rw) */
+#define RBA_REG_IOM_ECMETH1_ETC0_15_POS                                    RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_ECMETH1_ETC0_15_LEN                                    RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_ECMETH1_ETD0_15 (rw) */
+#define RBA_REG_IOM_ECMETH1_ETD0_15_POS                                    RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_ECMETH1_ETD0_15_LEN                                    RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_GTMEXR_EN0 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN0_POS                                         RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_GTMEXR_EN0_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN1 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN1_POS                                         RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_GTMEXR_EN1_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN2 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN2_POS                                         RBA_REG_IOM_UL(2)
+#define RBA_REG_IOM_GTMEXR_EN2_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN3 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN3_POS                                         RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_GTMEXR_EN3_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN4 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN4_POS                                         RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_GTMEXR_EN4_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN5 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN5_POS                                         RBA_REG_IOM_UL(5)
+#define RBA_REG_IOM_GTMEXR_EN5_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN6 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN6_POS                                         RBA_REG_IOM_UL(6)
+#define RBA_REG_IOM_GTMEXR_EN6_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_GTMEXR_EN7 (rw) */
+#define RBA_REG_IOM_GTMEXR_EN7_POS                                         RBA_REG_IOM_UL(7)
+#define RBA_REG_IOM_GTMEXR_EN7_LEN                                         RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG0 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG0_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_FPCESR_FEG0_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG1 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG1_POS                                        RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_FPCESR_FEG1_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG2 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG2_POS                                        RBA_REG_IOM_UL(2)
+#define RBA_REG_IOM_FPCESR_FEG2_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG3 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG3_POS                                        RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_FPCESR_FEG3_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG4 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG4_POS                                        RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_FPCESR_FEG4_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG5 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG5_POS                                        RBA_REG_IOM_UL(5)
+#define RBA_REG_IOM_FPCESR_FEG5_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG6 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG6_POS                                        RBA_REG_IOM_UL(6)
+#define RBA_REG_IOM_FPCESR_FEG6_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG7 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG7_POS                                        RBA_REG_IOM_UL(7)
+#define RBA_REG_IOM_FPCESR_FEG7_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG8 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG8_POS                                        RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_FPCESR_FEG8_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG9 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG9_POS                                        RBA_REG_IOM_UL(9)
+#define RBA_REG_IOM_FPCESR_FEG9_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG10 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG10_POS                                       RBA_REG_IOM_UL(10)
+#define RBA_REG_IOM_FPCESR_FEG10_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG11 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG11_POS                                       RBA_REG_IOM_UL(11)
+#define RBA_REG_IOM_FPCESR_FEG11_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG12 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG12_POS                                       RBA_REG_IOM_UL(12)
+#define RBA_REG_IOM_FPCESR_FEG12_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG13 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG13_POS                                       RBA_REG_IOM_UL(13)
+#define RBA_REG_IOM_FPCESR_FEG13_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG14 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG14_POS                                       RBA_REG_IOM_UL(14)
+#define RBA_REG_IOM_FPCESR_FEG14_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_FEG15 (rwh) */
+#define RBA_REG_IOM_FPCESR_FEG15_POS                                       RBA_REG_IOM_UL(15)
+#define RBA_REG_IOM_FPCESR_FEG15_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG0 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG0_POS                                        RBA_REG_IOM_UL(15)
+#define RBA_REG_IOM_FPCESR_REG0_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG1 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG1_POS                                        RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_FPCESR_REG1_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG2 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG2_POS                                        RBA_REG_IOM_UL(17)
+#define RBA_REG_IOM_FPCESR_REG2_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG3 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG3_POS                                        RBA_REG_IOM_UL(18)
+#define RBA_REG_IOM_FPCESR_REG3_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG4 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG4_POS                                        RBA_REG_IOM_UL(19)
+#define RBA_REG_IOM_FPCESR_REG4_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG5 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG5_POS                                        RBA_REG_IOM_UL(20)
+#define RBA_REG_IOM_FPCESR_REG5_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG6 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG6_POS                                        RBA_REG_IOM_UL(21)
+#define RBA_REG_IOM_FPCESR_REG6_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG7 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG7_POS                                        RBA_REG_IOM_UL(22)
+#define RBA_REG_IOM_FPCESR_REG7_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG8 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG8_POS                                        RBA_REG_IOM_UL(23)
+#define RBA_REG_IOM_FPCESR_REG8_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG9 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG9_POS                                        RBA_REG_IOM_UL(24)
+#define RBA_REG_IOM_FPCESR_REG9_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG10 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG10_POS                                       RBA_REG_IOM_UL(25)
+#define RBA_REG_IOM_FPCESR_REG10_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG11 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG11_POS                                       RBA_REG_IOM_UL(26)
+#define RBA_REG_IOM_FPCESR_REG11_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG12 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG12_POS                                       RBA_REG_IOM_UL(27)
+#define RBA_REG_IOM_FPCESR_REG12_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG13 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG13_POS                                       RBA_REG_IOM_UL(28)
+#define RBA_REG_IOM_FPCESR_REG13_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG14 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG14_POS                                       RBA_REG_IOM_UL(29)
+#define RBA_REG_IOM_FPCESR_REG14_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCESR_REG15 (rwh) */
+#define RBA_REG_IOM_FPCESR_REG15_POS                                       RBA_REG_IOM_UL(30)
+#define RBA_REG_IOM_FPCESR_REG15_LEN                                       RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCCTRx_CMP (rw) */
+#define RBA_REG_IOM_FPCCTRx_CMP_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_FPCCTRx_CMP_LEN                                        RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_FPCCTRx_MOD (rw) */
+#define RBA_REG_IOM_FPCCTRx_MOD_POS                                        RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_FPCCTRx_MOD_LEN                                        RBA_REG_IOM_UL(3)
+
+/* RBA_REG_IOM_FPCCTRx_ISM (rw) */
+#define RBA_REG_IOM_FPCCTRx_ISM_POS                                        RBA_REG_IOM_UL(19)
+#define RBA_REG_IOM_FPCCTRx_ISM_LEN                                        RBA_REG_IOM_UL(2)
+
+/* RBA_REG_IOM_FPCCTRx_RTG (rw) */
+#define RBA_REG_IOM_FPCCTRx_RTG_POS                                        RBA_REG_IOM_UL(22)
+#define RBA_REG_IOM_FPCCTRx_RTG_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_FPCCTRx_ISR (rw) */
+#define RBA_REG_IOM_FPCCTRx_ISR_POS                                        RBA_REG_IOM_UL(24)
+#define RBA_REG_IOM_FPCCTRx_ISR_LEN                                        RBA_REG_IOM_UL(3)
+
+/* RBA_REG_IOM_FPCTIMx_TIM (rwh) */
+#define RBA_REG_IOM_FPCTIMx_TIM_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_FPCTIMx_TIM_LEN                                        RBA_REG_IOM_UL(16)
+
+/* RBA_REG_IOM_LAMEWCx_CNT (r) */
+#define RBA_REG_IOM_LAMEWCx_CNT_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_LAMEWCx_CNT_LEN                                        RBA_REG_IOM_UL(24)
+
+/* RBA_REG_IOM_LAMCFGx_IVR (rw) */
+#define RBA_REG_IOM_LAMCFGx_IVR_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_LAMCFGx_IVR_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_IVM (rw) */
+#define RBA_REG_IOM_LAMCFGx_IVM_POS                                        RBA_REG_IOM_UL(1)
+#define RBA_REG_IOM_LAMCFGx_IVM_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_MOS (rw) */
+#define RBA_REG_IOM_LAMCFGx_MOS_POS                                        RBA_REG_IOM_UL(2)
+#define RBA_REG_IOM_LAMCFGx_MOS_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_RMS (rw) */
+#define RBA_REG_IOM_LAMCFGx_RMS_POS                                        RBA_REG_IOM_UL(3)
+#define RBA_REG_IOM_LAMCFGx_RMS_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_EWS (rw) */
+#define RBA_REG_IOM_LAMCFGx_EWS_POS                                        RBA_REG_IOM_UL(4)
+#define RBA_REG_IOM_LAMCFGx_EWS_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_EDS (rw) */
+#define RBA_REG_IOM_LAMCFGx_EDS_POS                                        RBA_REG_IOM_UL(8)
+#define RBA_REG_IOM_LAMCFGx_EDS_LEN                                        RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_LAMCFGx_IVW (rw) */
+#define RBA_REG_IOM_LAMCFGx_IVW_POS                                        RBA_REG_IOM_UL(12)
+#define RBA_REG_IOM_LAMCFGx_IVW_LEN                                        RBA_REG_IOM_UL(1)
+
+/* RBA_REG_IOM_LAMCFGx_MCS (rw) */
+#define RBA_REG_IOM_LAMCFGx_MCS_POS                                        RBA_REG_IOM_UL(16)
+#define RBA_REG_IOM_LAMCFGx_MCS_LEN                                        RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_LAMCFGx_RCS (rw) */
+#define RBA_REG_IOM_LAMCFGx_RCS_POS                                        RBA_REG_IOM_UL(20)
+#define RBA_REG_IOM_LAMCFGx_RCS_LEN                                        RBA_REG_IOM_UL(4)
+
+/* RBA_REG_IOM_LAMEWSx_THR (rw) */
+#define RBA_REG_IOM_LAMEWSx_THR_POS                                        RBA_REG_IOM_UL(0)
+#define RBA_REG_IOM_LAMEWSx_THR_LEN                                        RBA_REG_IOM_UL(24)
+
+#endif
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * List of changes
+ *
+ * $History$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * End of header file: $Name______:$
+ ***********************************************************************************************************************
+</RBHead>*/

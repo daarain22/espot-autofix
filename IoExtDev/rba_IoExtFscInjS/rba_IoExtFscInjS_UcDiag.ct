@@ -1,0 +1,103 @@
+*******************************************************************************************************
+*                                                                                                     *
+* FscInjS_ISR_ADiag                                                                                   *
+* =================                                                                                   *
+*                                                                                                     *
+*******************************************************************************************************
+
+
+* *************************************************************************************************** *
+*                                                                                                     *
+* IMPORTANT:                                                                                          *
+* ==========                                                                                          *
+*                                                                                                     *
+* It is not possible to save/restore the ALU condition code register!                                 *
+* Therefore it is very difficult to create an Interrupt Service Routine which allows to use           *
+* "iret continue"!                                                                                    *
+*                                                                                                     *
+* Possible solutions are:                                                                             *
+* 1. The Interrupt Service Routine must jump to a fixed address (by modifying the return address)     *
+* 2. The Interrupt Service Rotuine must not contain any instruction which modify the ALU conditions!  *
+*                                                                                                     *
+* Of course you must also take care to restore any other hardware ressource (registers etc.)          *
+*                                                                                                     *
+* *************************************************************************************************** *
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* InterruptServiceRoutine Diag                                                                        *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+                        * Switch off all powerstages for protection, no delay between LS HS BS        *
+FscInjS_ISR_ADiag:      stos    off                 off             off;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        endiags off                 off             off             off;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        stf     low                 flag_AsyncModeEna;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Signal that the Boostering is over (reset DcDc fault current threshold)     *
+                        stf     low                 flag_MulBoostActv;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        stdrm   word;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Count the interrupts...
+#variant begin FSCINJS_RELVAR_SEQ1
+#variant begin FSCINJS_RELVAR_SEQ0
+                        joidr   FscInjS_ISR_ADiag_sq1   seq1;
+#variant end   FSCINJS_RELVAR_SEQ0
+#variant end   FSCINJS_RELVAR_SEQ1
+#variant begin FSCINJS_RELVAR_SEQ0
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_InjS_Seq0_ctDiagInt reg_GPR0 _ofs;
+                        addi    reg_GPR0                1               reg_GPR0;
+                        store   reg_GPR0 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_InjS_Seq0_ctDiagInt _ofs;
+#variant end   FSCINJS_RELVAR_SEQ0
+#variant begin FSCINJS_RELVAR_SEQ1
+#variant begin FSCINJS_RELVAR_SEQ0
+                        jmpr    FscInjS_ISR_ADiag_sig;
+#variant end   FSCINJS_RELVAR_SEQ0
+FscInjS_ISR_ADiag_sq1:  load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_InjS_Seq1_ctDiagInt reg_GPR0 _ofs;
+                        addi    reg_GPR0                1               reg_GPR0;
+                        store   reg_GPR0 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_InjS_Seq1_ctDiagInt _ofs;
+#variant end   FSCINJS_RELVAR_SEQ1
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * TiCounter: Stop and reset the injection duration counter
+                        sub     reg_GPR5    reg_GPR5    reg_GPR5;
+                        ldca    rst         keep        keep        reg_GPR5    c3;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Load test-ID for auto diagnosis
+FscInjS_ISR_ADiag_sig:  ldirl   FSCINJS_CONST_DIAG_TESTID_AUTODIAG rst;
+                        * FscInjS_ReqDiagTest(Test-ID, SigNum)
+                        * GPR5: Test-ID
+                        * GPR1: SigNum
+                        ldjr1   FscInjS_ReqDiagTest;
+                        jmpf    jr1;          * FscInjS_ReqDiagTest returns to FscInjS_ISR_ADiag_Exit *
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Start Timer4 as the "PreDiag min time since last injection"                 *
+FscInjS_ISR_ADiag_Exit: ldirh   FSCINJS_CONST_DIAG_PDPSTM_HI             rst;
+                        ldirl   FSCINJS_CONST_DIAG_PDPSTM_LO             _rst;
+                        ldca    rst     keep        keep            reg_GPR5        c4;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Wait for end of start signal
+                        cwer    2 cc_StartLo row1;
+                        wait    row1;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * patch the IRQ return address (6 MSBs are write protected)                   *
+                        ldjr1   FscInjS_FDWaitTst;
+                        cp      jr1             reg_IrqStatus;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * re-enables the possibility to generate automatic diagnosis interrupts       *
+                        rstreg  halt;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * goto  FscInjS_FDWait                                                        *
+                        * Note: the "iret ... rst" clears the Interrupt queue, so the pending SW_Int  *
+                        *       will be deleted.                                                      *
+                        iret    continue        rst;
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *

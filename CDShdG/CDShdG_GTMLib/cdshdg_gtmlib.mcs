@@ -1,0 +1,387 @@
+;# 1 "cdshdg_gtmlib.asm"
+;# 1 "<built-in>"
+;# 1 "<command line>"
+;# 1 "cdshdg_gtmlib.asm"
+;# 46 "cdshdg_gtmlib.asm"
+;# 1 "cdshdg_gtmlib_mcsass.h" 1
+;# 47 "cdshdg_gtmlib.asm" 2
+
+;.include "rba_Gtm_mcs24_1.inc"
+
+
+.define CDSHDG_GTMLIB_UPD_INTVL 0 ; update time interval in TBU_TS0 ticks
+
+; ----------------------------------------
+; ------------- generic pulse
+
+; layout / address of the generic pulse channeldata, must fit CDShdg_GTMLib_ChlMCSRam_t
+.define CDSHDG_OFFS_EVENTCTR $0
+.define CDSHDG_OFFS_IRSTATE $4
+.define CDSHDG_OFFS_PLSDATAADDR $8
+.define CDSHDG_OFFS_STOREDATAADDR $C
+.define CDSHDG_OFFS_CNTRPT $10
+.define CDSHDG_OFFS_MCSWRADDR $14
+.define CDSHDG_OFFS_ATOMWRADDR $18
+.define CDSHDG_OFFS_STOREDATAACTADDR $1C
+.define CDSHDG_OFFS_STACK $20
+
+
+;----------- pulse data generic pulse, values from cdshdg_gtmlib_mcsass.h
+.define PLSDATA0_MODE_MSK 0x7
+.define PLSDATA0_MODE_POS 0
+.define PLSDATA0_MODE_LEN 3
+;-------------------------------------------
+
+.define PLSDATA0_LEVEL_MSK 0x10
+.define PLSDATA0_LEVEL_POS 4
+.define PLSDATA0_LEVEL_LEN 1
+;-----------------------------------
+
+.define PLSDATA_CMPVAL_MSK 0x60
+.define PLSDATA_CMPVAL_POS 5
+.define PLSDATA_CMPVAL_LEN 2
+
+.define PLSDATA_CMPVALREL_POS (PLSDATA_CMPVAL_POS+1)
+;-------------------------------------------
+
+.define PLSDATA_RPT_MSK 0x80
+.define PLSDATA_RPT_POS 7
+.define PLSDATA_RPT_LEN 1
+;-------------------------------------------
+
+.define PLSDATA_PLSEND_MSK 0x80
+.define PLSDATA_PLSEND_POS 7
+.define PLSDATA_PLSEND_LEN 1
+;-----------------------------------
+
+.define PLSDATA1_SAVECAPVAL_MSK 0x2
+.define PLSDATA1_SAVECAPVAL_POS 1
+.define PLSDATA1_SAVECAPVAL_LEN 1
+;-------------------------------------------
+
+.define PLSDATA1_PERFORMEVT_MSK 0x10
+.define PLSDATA1_PERFORMEVT_POS 4
+.define PLSDATA1_PERFORMEVT_LEN 1
+;-------------------------------------------
+
+.define PLSDATA1_GENIR_MSK 0x0c
+.define PLSDATA1_GENIR_POS 2
+.define PLSDATA1_GENIR_LEN 2
+;-------------------------------------------
+
+.define PLSDATA1_PARAMUPD_MSK 0x1
+.define PLSDATA1_PARAMUPD_POS 0
+.define PLSDATA1_PARAMUPD_LEN 1
+;-------------------------------------------
+
+
+; GTM specific defines, to be provided by BSW later
+;--------------------------------------------------
+.define GTM_ACB_10_POS 0x0
+.define GTM_ACB_42_POS 0x2
+
+.define GTM_ACBO43_POS 0x3
+.define GTM_ACBO43_CCU0 0x3 ; ACBO_3
+.define GTM_ACBO43_CCU1 0x4 ; ACBO_4
+
+.define GTM_ACB_10_SETOL1 0x1
+.define GTM_ACB_10_SETOL0 0x2
+
+.define GTM_STA_EN_POS 0x0
+.define GTM_STA_EN_L_MSK 0xFFFFFC
+.define GTM_STA_EN_H_MSK 0x1
+
+.define GTM_STA_IRQ_POS 0x1
+.define GTM_STA_IRQ_L_MSK 0xFFFFFD
+.define GTM_STA_IRQ_H_MSK 0x2
+
+.define GTM_STA_ERR_POS 0x2
+.define GTM_STA_MCA_POS 0x3
+.define GTM_STA_CY_POS 0x4
+.define GTM_STA_Z_POS 0x5
+.define GTM_STA_V_POS 0x6
+.define GTM_STA_N_POS 0x7
+.define GTM_STA_CAT_POS 0x8
+.define GTM_STA_CWT_POS 0x9
+.define GTM_STA_SAT_POS 0xA
+.define GTM_STA_SP_CNT_POS 0x10
+
+
+.define REG_ALL1_MSK 0xFFFFFF
+
+;*************************************************************************
+; CDSHDG_GTMLIB generic pulse
+; r0: after the first event r0: captured CM0
+; r1: after the first event r1: captured CM1
+; r5: &channeldata[0]
+; r7: &stack
+;*************************************************************************
+;.org 0x20
+;------------------ r0: captured CM0, r1: captured CM1 r2,r3,r4: unused, r5: &channeldata[0] r6: unused, r7: &stack
+cdshdg_gtmlib_output:
+CDSHDG_GTMLIB_PulseStart:
+    movl MHB 0x0 ; MHB, r4 = 0 for mwri instruction
+    movl r4 0x0 ; MHB, r4 = 0 for mwri instruction
+    ;; reset the eventctr
+    movl r6 CDSHDG_OFFS_EVENTCTR
+    add r6 r5 ; r6 = &channeldata.eventctr
+    mwri r4 r6 ; channeldata.eventctr = 0
+    ;; reset the irstate
+    movl r6 CDSHDG_OFFS_IRSTATE
+    add r6 r5 ; r6 = &channeldata.irstate
+    mwri r4 r6 ; channeldata.irstate = 0
+    ;; copy storedata_p to storedataact_p
+    movl r6 CDSHDG_OFFS_STOREDATAADDR
+    add r6 r5 ; r6 = &channeldata.storedata_p
+    mrdi r4 r6 ; r4 = channeldata.storedata_p
+    movl r6 CDSHDG_OFFS_STOREDATAACTADDR
+    add r6 r5 ; r6 = &channeldata.storedataact_p
+    mwri r4 r6 ; channeldata.storedataact_p = channeldata.storedata_p
+
+CDSHDG_GTMLIB_PulseLoopBegin:
+    movl r6 CDSHDG_OFFS_PLSDATAADDR ; r6 = addr. offs. --> pulsedataaddress
+    add r6 r5 ; r6 = &channeldata.pulsedataaddress
+    mrdi r4 r6 ; r4 = &pulsedata[i+0]
+    mov r2 r4 ; r2 = &pulsedata[i+0]
+    addl r4 0x4 ; r4 = &pulsedata[i+1]
+    mrdi r4 r4 ; r4 = pulsedata[i+1]
+    mov r4 MHB ; r4 = pulsedata[i+1][24.31]
+    ;; check if event shall be performed or skipped
+    jbc MHB PLSDATA1_PERFORMEVT_POS CDSHDG_GTMLIB_CheckPulseEnd
+        ;; event shall be performed
+        mov r4 r2 ; r4 = &pulsedata[i+0]
+        mrdi r2 r4 ; r2 = pulsedata[i+0]
+                                                                    ; MHB = pulsedata[i+0][24..31]
+        push r2 ; stack[0] = pulsedata[i+0]
+;;;;;;;; Repeat events in a sequence ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    jbc MHB PLSDATA_RPT_POS CDSHDG_GTMLIB_skippedRpt
+        ;; here end of repeat seq., r2 = numrpt from loading pulsedata[i+0] with repeat marker set
+        movl r6 CDSHDG_OFFS_CNTRPT ; r6 = addr. offs. --> cntrpt
+        add r6 r5 ; r6 = &channeldata.cntrpt
+        mrdi r3 r6 ; r3 = channeldata.cntrpt
+        btl r3 REG_ALL1_MSK ; channeldata.cntrpt == 0 ?
+        jbc sta GTM_STA_Z_POS CDSHDG_GTMLIB_skippedCp ; skip, if cntrpt > 0
+            ;; channeldata.cntrpt == 0, copy sequence.numrpt --> channeldata.cntrpt
+            mwri r2 r6 ; channeldata.cntrpt = r2 = numrpt
+            mov r3 r2 ; r3 = numrpt
+CDSHDG_GTMLIB_skippedCp:
+        atul r3 0x2 ; channeldata.cntrpt >= 2 ? CY cleared
+        jbs sta GTM_STA_CY_POS CDSHDG_GTMLIB_endRpt
+            ;; channeldata.cntrpt >= 2:
+            ;; index calculation, set back sequence pointer
+            addl r4 0x4 ; r4 = &pulsedata[i+1]
+            mrdi r2 r4 ; r2 = pulsedata[i+1] = numevtsrpt
+            subl r4 0x4 ; r4 = &pulsedata[i+0]
+            shl r2 (0x1+0x2) ; r2 = 2*4*numevtsrpt
+            sub r4 r2 ; r4 = &pulsedata[i-2*numevtsrpt+0]
+            mrdi r2 r4 ; r2 = pulsedata[i-2*numevtsrpt+0]
+            ;; decrement cntrpt
+            subl r3 0x1 ; r3 = channeldata.cntrpt - 1
+            mwri r3 r6 ; channeldata.cntrpt = r3 = cntrpt - 1
+            jmp CDSHDG_GTMLIB_skippedRpt
+
+CDSHDG_GTMLIB_endRpt:
+        ;; channeldata.cntrpt == 1, end repeat loop by clearing channeldata.cntrpt; set forth seq. pointer
+        addl r4 0x8 ; r4 = &pulsedata[i+2+0]
+        pop r2
+        mrdi r2 r4 ; r2 = pulsedata[i+2+0], mhb = pulsedata.bit31..24
+        push r2 ; stack[0] = pulsedata[i+0]
+        movl r3 0x0
+        mwri r3 r6 ; channeldata.cntrpt = 0
+CDSHDG_GTMLIB_skippedRpt:
+        movl r6 CDSHDG_OFFS_PLSDATAADDR ; r6 = addr. offs. --> pulsedataaddress
+        add r6 r5 ; r6 = &channeldata.pulsedataaddress
+        mwri r4 r6 ; channeldata.pulsedataaddress = r4
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+;------------------ r0: captured CM0 r1: captured CM1 r2: pulse data[i+0] --------------
+;------------------ r3,r4: unused r5: &channeldata[0] r6: unused, r7: &stack ------------
+;; first part of the event parameter read
+    ;; get CCU0 mode
+    mov r6 MHB ; r6 = MHB
+    andl r6 PLSDATA0_MODE_MSK ; mask mode
+    shr r6 PLSDATA0_MODE_POS ; r6[0..2] = mode
+    shl r6 GTM_ACB_42_POS ; r6[2..4] = mode
+    ;;
+    ;; get CCU0 signal level / test bit signal level in case of an event MHB.bit3
+    movl r4 GTM_ACB_10_SETOL1 ; r4 = 0b000001
+    jbs MHB PLSDATA0_LEVEL_POS CDSHDG_GTMLIB_noshift ; MHB.bit3==1: r0 = 0x1 / MHB.bit3==0: r0 = 0x2
+        movl r4 GTM_ACB_10_SETOL0 ; r4 = 0b000010
+CDSHDG_GTMLIB_noshift:
+    or r4 r6 ; r4 = signal level / mode
+    mov ACB r4
+;----------------- r0: captured CM0 r1: captured CM1 r2: pulse data[i+0] r3, r4: unused --------------
+;------------------ r5: &channeldata[0] r6: unused, r7: &stack --------------
+    ;;
+    ;; calculate compare value CM0, CM1 / check if parameter shall be used directly or relatively to captured value
+    jbc MHB PLSDATA_CMPVALREL_POS CDSHDG_GTMLIB_getPulseData1
+        jbc MHB PLSDATA_CMPVAL_POS CDSHDG_GTMLIB_useParam0PlusSR0
+            ; r2: compare value CM0 = captured CM1 + pulsedata[0]
+            add r2 r1
+            jmp CDSHDG_GTMLIB_getPulseData1
+CDSHDG_GTMLIB_useParam0PlusSR0: ; r2: compare value CM0 = captured CM0 + pulsedata[i+0]
+        add r2 r0
+;------------------ r0: captured CM0 r1: captured CM1 r2: compare value CM0 --------------
+;------------------ r3, r4: unused r5: &channeldata[0] r6: unused, r7: &stack --------------
+CDSHDG_GTMLIB_getPulseData1:
+    movl r6 CDSHDG_OFFS_PLSDATAADDR ; r6 = addr. offs. --> pulsedataaddress
+    add r6 r5 ; r6 = &channeldata.pulsedataaddress
+    mrdi r4 r6 ; r4 = &pulsedata[i+0]
+    ; get pulsedata[1] / increase data pointer to process second part of the event data
+    addl r4 0x4 ; r4 = &pulsedata[i+1]
+    mrdi r3 r4 ; r3 = pulsedata[i+1]
+    push r3 ; stack[1] = pulsedata[i+1]
+;---------------- r0: captured CM0 r1: captured CM1 r2: compare value CM0 r3: pulsedata[i+1] ----------------
+;------------------ r4: unused r5: &channeldata[0] r6: unused, r7: &stack ----------------
+    ;; calculate the compare value for CM1
+    jbc MHB PLSDATA_CMPVALREL_POS CDSHDG_GTMLIB_setUpEvent
+    jbc MHB PLSDATA_CMPVAL_POS CDSHDG_GTMLIB_useParam1PlusSR0
+        ; r3: compare value CM1 = r1: captured CM1 + r3: pulsedata[i+1]
+        add r3 r1
+        jmp CDSHDG_GTMLIB_setUpEvent
+CDSHDG_GTMLIB_useParam1PlusSR0:
+        ; r3: compare value CM1 = r0: captured CM0 + r3: pulsedata[i+1]
+        add r3 r0
+;------------------ r0: captured CM0 r1: captured CM1 r2: compare value CM0 ---------------
+;------------------ r3: compare value CM1 r4: unused r5: &channeldata[0] r6: unused, r7: &stack ---------------
+CDSHDG_GTMLIB_setUpEvent:
+    ;; set up event on atom
+    movl r6 CDSHDG_OFFS_MCSWRADDR ; r6 = addr. offs. --> MCS write address
+    add r6 r5 ; r6 = &mcswraddr[chl]
+    mov r4 MHB ; r4 = MHB / save MHB for further use
+    mrdi r6 r6 ; r6 = arwraddr[chl]; ARU write index
+    ; acb:mode, r6[4..0]:ARU write index, r2:lower 24 bit ARU word/compare value CM0, r3:upper 24 bit ARU word/compare
+    ; value CM1
+    awri r2 r3 ; write ATOM CM0, CM1
+    ;;
+    movl r6 CDSHDG_OFFS_ATOMWRADDR ; load addr. offset --> ATOM write address
+    add r6 r5 ; r6 = &atomwraddr[chl]
+    mrdi r6 r6 ; r6[8:0] = atomwraddr[chl]
+    ;;
+    pop r3 ; r3 = pulsedata[1] old value
+    pop r2 ; r2 = pulsedata[0] old value
+
+;------------------ r0: unused r1: captured CM1 r2: pulsedata[0] r3: pulsedata[1] ------
+;------------------ r4: pulsedata[1][24.31] r5: &channeldata[0] r6: atomwraddr[chl] r7: &stack ------
+    ;; check if parameter update shall be done
+    jbc r4 PLSDATA1_PARAMUPD_POS CDSHDG_GTMLIB_waitForEvent
+        ;; save old capture values to be able to restore references for relative parameter values
+        push r0
+        push r1
+CDSHDG_GTMLIB_RefreshParam:
+
+
+
+
+
+
+
+        ; reread parameter0 and check against value running on ATOM
+        movl r1 CDSHDG_OFFS_PLSDATAADDR ; r1 = addr. offs. --> pulsedataaddress
+        add r1 r5 ; r1 = &channeldata.pulsedataaddress
+        mrdi r1 r1 ; r1 = &pulsedata[0]
+        mrdi r0 r1 ; r0 = pulsedata[0] new value
+        atu r2 r0 ; r0:pulsedata[0] new value ==
+                                                                    ; r2:pulsedata[0] old value?
+
+        ; if parameter pulsedata[0] has changed in comparison to the value on the running ATOM,
+        ; do an update of the ATOM data
+        jbc STA GTM_STA_Z_POS CDSHDG_GTMLIB_RestoreCapVal
+            ; reread parameter1 and check against value running on ATOM
+            addl r1 0x4 ; r1 = &pulsedata[1]
+            mrdi r0 r1 ; r0 = pulsedata[1] new value
+            atu r0 r3 ; r0:pulsedata[1] new value ==
+                                                                    ; r3:pulsedata[1] old value?
+            jbc STA GTM_STA_Z_POS CDSHDG_GTMLIB_RestoreCapVal
+                ; r6: atomwraddr[chl]
+                nardi r0 r1 ; r0, r1: new capture values, if terminates with SAT = 1
+                ;; Erratum GTM-IP-110, nard wrongly terminating with SAT = 0, workaround
+                jbs STA GTM_STA_SAT_POS CDSHDG_GTMLIB_proceed0
+                nardi r0 r1
+CDSHDG_GTMLIB_proceed0:
+            ;; end Erratum GTM-IP-110, workaround
+            ; check if ATOM fired and data is available (STA.SAT = 1)
+            jbc STA GTM_STA_SAT_POS CDSHDG_GTMLIB_RefreshParam
+                pop r2
+                pop r6 ; tidy up stack, r2, r6 are not used --> reloaded at StoreEvtData
+                jmp CDSHDG_GTMLIB_StoreEvtData ; exit: ATOM has fired
+
+CDSHDG_GTMLIB_RestoreCapVal:
+        pop r1 ; restore old capture values for next pulse loop
+        pop r0 ; to have references for relative parameter values
+        jmp CDSHDG_GTMLIB_PulseLoopBegin
+
+CDSHDG_GTMLIB_waitForEvent:
+       ; r6: atomwraddr[chl]
+        ardi r0 r1 ; r0 = captured value CCU0 r1 = captured value CCU1
+                                                                    ; acb == ACBO with info about CCU0 or CCU match
+
+;------------------ r0: captured CM0 r1: captured CM1 r2:pulsedata[0] r3: pulsedata[1] --------
+;------------------ r4: pulsedata[1][24.31] r5: &channeldata[0] r6: unused r7: &stack --------
+CDSHDG_GTMLIB_StoreEvtData:
+    jbc r4 PLSDATA1_SAVECAPVAL_POS CDSHDG_GTMLIB_increaseEventCtr
+    ;; store the captured CM0/1 values (SR0/1)
+    movl r6 CDSHDG_OFFS_STOREDATAACTADDR
+    add r6 r5 ; r6 = &channeldata.storeEvtData
+    mrdi r2 r6 ; r2 = &storeEvtData[i+0]
+    mov mhb acb ; mhb = acb; also save current acb state
+    mwri r0 r2 ; storeEvtData[i+0] = SR0
+    ; increase storeEvtData pointer
+    addl r2 0x4 ; r2 = &storeEvtData[i+1]
+    mwri r1 r2 ; storeEvtData[i+1] = SR1
+    ; increase storeEvtData pointer
+    addl r2 0x4 ; r2 = &storeEvtData[i+2]
+    mwri r2 r6 ; channeldata.storeEvtData = &storeEvtData[i+2]
+CDSHDG_GTMLIB_increaseEventCtr:
+    ;; increase the event counter
+    movl r6 CDSHDG_OFFS_EVENTCTR
+    add r6 r5 ; r6 = &channeldata.eventctr
+    mrdi r2 r6 ; r2 = channeldata.eventctr
+    addl r2 0x1 ; r2 = channeldata.eventctr + 1
+    mwri r2 r6 ; channeldata.eventctr = channeldata.eventctr + 1
+;------------------ r0: captured CM0 r1: captured CM1 r2: eventctr r3: pulsedata[1] ----------
+;------------------ r4: pulsedata[1][24.31] r5: &channeldata[0] r6: unused r7: &stack acb: ACBO --------
+CDSHDG_GTMLIB_CheckInterrupt:
+    btl r4 0x0c
+    jbs sta GTM_STA_Z_POS CDSHDG_GTMLIB_CheckPulseEnd ; jump on ENIR == 00b, skip all interrupt
+    ;; ENIR == 01b or 10b or 11b
+    jbc r4 (2 +1) CDSHDG_GTMLIB_CheckCCU0Interrupt ; jump on ENIR == 01b
+        ;; ENIR == 10b or 11b
+        jbs r4 2 CDSHDG_GTMLIB_SetInterrupt ; jump on ENIR == 11b
+        ;; ENIR == 10b, check CCU1 match - rarest case, since only relevant for concurrent matches
+        jbc acb GTM_ACBO43_CCU1 CDSHDG_GTMLIB_CheckPulseEnd
+        jmp CDSHDG_GTMLIB_SetInterrupt
+
+CDSHDG_GTMLIB_CheckCCU0Interrupt:
+        ;; ENIR == 01b, check CCU0 match - it is assumed that this is the more frequent case for concurrent matches
+        jbc acb GTM_ACBO43_CCU0 CDSHDG_GTMLIB_CheckPulseEnd
+
+CDSHDG_GTMLIB_SetInterrupt:
+        ; set interrupt state
+        movl r6 CDSHDG_OFFS_IRSTATE
+        add r6 r5 ; r6 = &channeldata.irstate
+        mwri r2 r6 ; channeldata.irstate = r2: channeldata.eventctr
+        ; generate an interrupt on the CPU
+        orl STA GTM_STA_IRQ_H_MSK
+;------------------ r0: captured CM0 r1: captured CM1 r2,r3: unused -----------
+;------------------ r4: pulsedata[1][24.31] r5: &channeldata[0] r6: unused r7: &stack -----------
+CDSHDG_GTMLIB_CheckPulseEnd:
+    movl r6 CDSHDG_OFFS_PLSDATAADDR ; r6 = addr. offs. --> pulsedataaddress;
+                                                                    ; can't use pop since R7 is already changed by
+                                                                    ; last pops
+    add r6 r5 ; r6 = &channeldata.pulsedataaddress
+    jbc r4 PLSDATA_PLSEND_POS CDSHDG_GTMLIB_Pulse_done
+        mrdi r4 r6 ; r4 = &pulsedata[i+0]
+        ;; increase pulse data pointer to next event and store it in channeldata.pulsedataaddress
+        addl r4 0x8 ; r4 = &pulsedata[i+2]
+        mwri24 r4 r6 ; channeldata.pulsedataaddress = &pulsedata[i+2]
+        ;;
+        jmp CDSHDG_GTMLIB_PulseLoopBegin
+CDSHDG_GTMLIB_Pulse_done:
+    ;; channeldata.pulsedataaddress = 0
+    movl MHB 0x0 ; MHB, r4 = 0 for mwri instruction
+    movl r4 0x0 ; MHB, r4 = 0 for mwri instruction
+    mwri r4 r6 ; channeldata.pulsedataaddress = 0
+    ;; disable channel program
+    andl STA GTM_STA_EN_L_MSK

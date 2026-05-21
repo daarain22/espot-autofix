@@ -1,0 +1,154 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:EXT$
+* $Name______:PduR_SoAd_Aspects$
+* $Variant___:AR40.17.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import emf;
+import bsw;
+import bsw::SoAdModule;
+import bsw::PduRModule;
+
+extension templates::PduR::common::PduR_GenUtils;
+/***************************Required functions for SoAd ****************************************/
+/*Get upper layer TxPduId */
+around *PduR_Aspect_getULTxPduId(SoAd this,SoAdPduRoute soAdTxPdu):
+
+ let pduExists = PduR_Aspects_SoAdDestPduExists(soAdTxPdu):
+ (pduExists) ? PduR_Aspects_GetSrcTxPduId(soAdTxPdu) : 65535
+
+;
+
+//check in the PduR list which has the same SoAd Pdu Ref
+Boolean PduR_Aspects_SoAdDestPduExists(SoAd this, SoAdPduRoute soAdTxPdu) :
+ let PduR_Module = ((Ecu)(this.eRootContainer)).pduR :
+(PduR_Module != null) &&
+(PduR_Module.pduRRoutingTables.pduRRoutingTable.exists(e|e.PduR_nullCheckforPduRRoutingTable() && e.pduRRoutingPath.exists(e1|e1.PduR_nullCheckforPduRRoutingPath()))) &&
+(PduR_Module.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRDestPdu.exists(e|e.pduRDestPduRef == soAdTxPdu.soAdTxPduRef))
+;
+
+//Get the source pduid from The PduR
+Integer PduR_Aspects_GetSrcTxPduId(SoAd this, SoAdPduRoute soAdTxPdu) :
+ let PduR_Module = ((Ecu)(this.eRootContainer)).pduR :
+ let PduR_IdValue = PduR_Module.pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.select(e|e.PduR_nullCheckforPduRRoutingPath()).pduRDestPdu.selectFirst(e|e.pduRDestPduRef == soAdTxPdu.soAdTxPduRef ).pduRDestPduHandleId:
+ 
+ (PduR_IdValue != 65535 ) ? PduR_IdValue : -1
+;
+/*Get upper layer RxPduId */
+around *PduR_Aspect_getULRxPduId(SoAd this,SoAdSocketRoute soAdRxPdu):
+
+ let pduExists = PduR_Aspects_SoAdSrcPduExists(soAdRxPdu):
+ (pduExists) ? PduR_Aspects_GetDestRxPduId(soAdRxPdu) : 65535
+
+;
+
+//check in the PduR list which has the same SoAd Pdu Ref
+Boolean PduR_Aspects_SoAdSrcPduExists(SoAd this, SoAdSocketRoute soAdRxPdu) :
+ let PduR_Module = ((Ecu)(this.eRootContainer)).pduR :
+ (PduR_Module != null) &&
+ (PduR_Module.pduRRoutingTables.pduRRoutingTable.exists(e|e.PduR_nullCheckforPduRRoutingTable() && e.pduRRoutingPath.exists(e1|e1.PduR_nullCheckforPduRRoutingPath()))) &&
+ (PduR_Module.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.pduRSrcPdu.pduRSrcPduRef == soAdRxPdu.soAdSocketRouteDest.soAdRxPduRef))
+;
+
+//Get the dest pduid from The PduR
+Integer PduR_Aspects_GetDestRxPduId(SoAd this, SoAdSocketRoute soAdRxPdu) :
+ let PduR_Module = ((Ecu)(this.eRootContainer)).pduR :
+ let PduR_IdValue = PduR_Module.pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.select(e|e.PduR_nullCheckforPduRRoutingPath()).selectFirst(e|e.pduRSrcPdu.pduRSrcPduRef == soAdRxPdu.soAdSocketRouteDest.soAdRxPduRef).pduRSrcPdu.pduRSourcePduHandleId:
+ 
+ (PduR_IdValue != 65535 ) ? PduR_IdValue : -1
+;
+
+/***************************Required functions for SoAd ****************************************/
+
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.14.0.0; 0     02.07.2014 KHS4KOR
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+*   CSCRM00671005	[PduR Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+*   CSCRM00677277	[ComStd PDUR40] PduR component shall be updated due to the 
+*   change of the SoAd API name according to AUTOSAR 4.1.1
+*   CSCRM00679947	[ComStd][PduR] Code generation should not generate unnecessary
+*    defines
+* 
+* AR40.10.0.0; 0     29.10.2013 KHS4KOR
+*   CSCRM00580079	[ComStd]Provide function-reference of BSW-diagnostics to 
+*   support DSM calibration approach (SHIFTVIEW)
+*   CSCRM00586606	[PduR]Provide function-reference of BSW-diagnostics to support
+*    DSM MULTICORE concept (call-context)
+*   CSCRM00582070	[PduR AR40] Provide a MemMap header for each COMP (AR4.0.x) 
+*   with default configuration for TC27/JDP57
+*   CSCRM00582138	CUBAS COMStack: Structure padding should be taken care for all
+*    comstack Modules for better resource Optimisation
+*   CSCRM00582026	[PduR] oAW TypeSystem BugFix
+*   CSCRM00582246	[PduR] Make shortnames in PduRRoutingPath unique
+* 
+* AR40.7.0.0; 1     25.03.2013 KHS4KOR
+*   CSCRM00489806 All SchM_xxx files should have a possibility to distinguish 
+*   between different resources
+*   CSCRM00512749 [ComStd] : provide comstd bug fix for freecubas team in 
+*   AR40.7.0.0 package.
+*   CSCRM00503652 [PduR] I-PDU Gateway for CDD layers
+*   CSCRM00437581 [PDUR4.0] P11 Mischellaneous_Code_Changes_02
+* 
+* AR40.7.0.0; 0     31.01.2013 KHS4KOR
+*   CSCRM00485441 [PduR 4.0] Null evaluation for all the parameters with lower 
+*   multiplicity zero
+*   CSCRM00486521 [PduR4.0] Doxygen based API documentation.
+*   CSCRM00452329 [ComStd][PduR]Add Psi5 to PduR  for ASR4
+* 
+* AR40.6.0.0; 2     28.12.2012 MUS5KOR
+*   CSCRM00459565:[PduR] Support of symbolic names for PdDU routing paths
+* 
+* AR40.6.0.0; 1     05.12.2012 KNA1COB
+*   CSCRM00471559 : Oaw renaming as per cdg guidelines.
+* 
+* AR40.6.0.0; 0     05.11.2012 KHS4KOR
+*   CSCRM00379316|PduR|[PDUR4.0] P1 Communication Interface Transmission
+*   CSCRM00379317|PduR|[PDUR4.0] P2 Communication Interface Reception
+*   CSCRM00456887|PduR|[PduR] xxx_StartOfReception() prototype as of AR4.1.1
+*   CSCRM00462234|PduR|[PDUR] Update the Pdur OAW templates to CDG coding 
+*   guidelines
+*   CSCRM00462427|IPduM|[IPDUM] Update IPDUM OAW templates to new OAW CDG 
+*   guidelines
+*   CSCRM00464899|PduR|[PduR]: Inclusion of headers without compiler switch in 
+*   PduR_Dcm.c
+* 
+* AR40.5.0.0; 0     12.10.2012 MUS5KOR
+*   CSCRM00443703 : [PDUR] TX Confirmation to the modules should happen with 
+*   TxConfirmationId  of that module
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

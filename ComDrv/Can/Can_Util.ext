@@ -1,0 +1,396 @@
+
+/*
+	The Extension CanUtil.ext is used to act as utility. This fetches the data which is configured
+	from AUTOSAR System and creating and updating the Can Modules.
+
+	History:-
+
+	Created On		: 09-01-2013
+	Modified By		:
+	Modified On		:
+
+*	BCT Revision number : Rev21-CUBAS AR40.18.0.0
+
+*/
+
+
+/* Importing of AUTOSAR system packages. */
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::cantopology;
+import system::cancommunication;
+import system::networkmanagement;
+import system::transportprotocols;
+import ecucdescription;
+
+/* Importing of AUTOSAR BSW packages based on Parameter Definitions configured. */
+import AUTOSAR_Can::EcucModuleDefs;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet;
+import AUTOSAR_CanIf::EcucModuleDefs;
+import AUTOSAR_CanSM::EcucModuleDefs;
+import AUTOSAR_CanNm::EcucModuleDefs;
+import AUTOSAR_PduR::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs::Com;
+import AUTOSAR_Nm::EcucModuleDefs;
+
+import AUTOSAR_ComM::EcucModuleDefs;
+import AUTOSAR_ComM::EcucModuleDefs::ComM;
+
+import AUTOSAR_CanTrcv::EcucModuleDefs;
+
+
+
+
+ /*	The Inclusion of other Can specific modules Extensions. */
+extension Can_CreateCan;
+extension Can_CreateCanController;
+extension CanIf_CreateCanIf;
+extension CanSM_CreateCanSM;
+extension CanSM_CreateCanSMConfiguration;
+extension CanNm_CreateCanNm;
+extension CanNm_CreateCanNmGlobalConfig;
+extension CanNm_CreateCanNmChannelConfig;
+extension Com_CreateCom;
+extension Ecuc_CreateEcuc;
+extension Nm_CreateNm;
+extension PduR_CreatePduR;
+extension templates::EcuExtractor;
+
+extension ComM_CreateComMChannel;
+
+/*extension CanTrcv_CreateCanTrcv;
+extension CanTrcv_CreateCanTrcvChannel;*/
+extension CanIf_CreateCanIfTrcvDrvCfg;
+extension CanIf_CreateCanIfDefault;
+
+ /*	The Inclusion of built-in OAW specific Extensions. used to find the "getReferencingObjects()" for Containers */
+extension org::eclipse::xtend::util::stdlib::crossref;
+
+ /*	The Inclusion of built-in OAW specific Extensions. used for IO functionalities */
+extension org::eclipse::xtend::util::stdlib::io;
+
+//This method creates the basic modules of Can
+
+List createCanModules(List[CanCommunicationConnector] canCommConnectors, EcuInstance ecu,PduR pduR,Com com,List[EcucModuleConfigurationValues] modulesList, ComM comM):
+	let can = (Can)createCan():
+	let canIf = (CanIf)createCanIf(can):
+	let canSm = (CanSM)createCanSM():
+	canCommConnectors.processCanSysfromConntor(can, canIf, canSm, pduR, com, modulesList, comM)->
+
+
+	/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+	                                                       //  mrz2si: there was no .CanController available inside "let can" element */
+	if((can != null) && (can.CanConfigSets.first()!=null) && !(can.CanConfigSets.first().CanControllers.isEmpty))	then (
+		modulesList.add(can)->
+
+		if(canIf != null) then 	(
+		  	createPduRBswModules(pduR,"CanIf")->
+			modulesList.add(canIf)
+		)->
+
+		if(canSm!=null) then (
+			modulesList.add(canSm)
+		)
+		/*if(canTrcv!=null) then	(
+			modulesList.add(canTrcv)
+		)*/
+
+		)->
+
+		modulesList
+;
+
+//This method is to check whether Communicationcontroller referred by CanCommunicationConnector is an instance of CanCommunicationController
+
+private Void processCanSysfromConntor(CanCommunicationConnector canComConntor,Can canMod, CanIf canIfModule, CanSM canSm, PduR pduR,Com com,List[EcucModuleConfigurationValues] modulesList,ComM comM):
+    if((canComConntor.commController!=null) && (CanCommunicationController.isInstance(canComConntor.commController))) then
+	(
+	   		prepareCanModules(canComConntor, canMod,canSm,canIfModule,pduR,com,modulesList,comM)
+    )
+    else(
+    info("The CAN Communication Connector "+canComConntor.shortName+" is not linked to any Controller hence no CAN modules are generated")
+    )
+;
+
+//This method fetches the CommunicationConnectorRefConditional from CanCommunicationConnector
+
+private void prepareCanModules(CanCommunicationConnector canComConntor, Can canMod,CanSM canSm,CanIf canIfModule, PduR pduR,Com com,List[EcucModuleConfigurationValues] modulesList,ComM comM):
+
+
+	let commConnecRefCondList = canComConntor.getReferencingObjects().typeSelect(CommunicationConnectorRefConditional):
+	if(!(commConnecRefCondList.isEmpty)) then
+	(
+			//let commConnecRefList =(List[CommunicationConnectorRefConditional])commConnecRefCondList.typeSelect(CommunicationConnectorRefConditional):
+			//if(!(commConnecRefList.isEmpty)) then
+			// (
+			      commConnecRefCondList.processCanNwfromConnector(canComConntor,(CanCommunicationController)canComConntor.commController,canMod, canIfModule,canSm,pduR,com,modulesList,comM)
+			// )
+
+	)
+	else(
+    		info("The CAN Communication Connector "+canComConntor.shortName+" is not linked to any CAN Physical channel hence no CAN modules are generated")
+    	)
+;
+
+
+//This method ferches the physical Channel and FrameTriggerings and update the can Modules
+
+private Void processCanNwfromConnector(CommunicationConnectorRefConditional commConRefCondition, CanCommunicationConnector canComConntor,CanCommunicationController canCommunicationController,Can can,CanIf canIf,CanSM canSm,PduR pduR,Com com,List[EcucModuleConfigurationValues] modulesList,ComM comM):
+	let physicalchannel = (PhysicalChannel)commConRefCondition.physicalChannel:
+	(
+	if(physicalchannel != null && CanPhysicalChannel.isInstance(physicalchannel)) then
+		(
+
+			(	if(physicalchannel.communicationClusterContent != null &&(CanClusterConditional.isInstance(physicalchannel.communicationClusterContent))) then
+					 (
+
+						 // To get the Can Cluster in AR system, physicalchannel.communicationClusterContent.eContainer is used.
+						let canCluster = (CanCluster)(physicalchannel.communicationClusterContent.eContainer):
+						/* Testzweck mrz2si: CanConfigSets is extended to a list */
+						let canControllerList=can.CanConfigSets.first().CanControllers:
+						let commChannel = (ComMChannel)comMChannelCreation(comM, physicalchannel):
+						 physicalchannel.iSignalTriggerings.checkForSignalPorts(canComConntor)->
+						//nmChannelConfigCreation(physicalchannel.shortName,nm,"Can",commChannel)->
+						(
+						if(!(canControllerList.isEmpty)) then
+							(
+								let canController = canControllerList.selectFirst(canControllerObj|canControllerObj.shortName == canCommunicationController.shortName):
+								if(canController!=null)
+								then
+									(
+									setMap(CanController,"CanController",canController)
+									)
+								else
+									(
+    									setMap(CanController,"CanController", CanControllerCreation(canCommunicationController,canCluster,canIf,can))
+									)
+							)
+						else
+							(
+									setMap(CanController,"CanController", CanControllerCreation(canCommunicationController,canCluster,canIf,can))
+							)
+						)->
+
+						collectPortsFromConnector(canComConntor)->
+
+						//let canController=CanControllerCreation(canCommunicationController,canCluster,canIf,can):
+						if(!(physicalchannel.frameTriggerings.isEmpty)) then
+							(
+								let canFrameTriggeringList=(List[CanFrameTriggering])physicalchannel.frameTriggerings.typeSelect(CanFrameTriggering):
+								//BCT-5307 To import only the RX mapped signals to selected ECU when the RX Frame is imported.
+								initializeReceiveSignalList()->
+                                initializeReceiveSignalGroupList()->
+								physicalchannel.iSignalTriggerings.collectReceivedSignals()->
+                                //physicalchannel.iSignalTriggerings.collectReceivedSignalGroups()->
+								if(!(canFrameTriggeringList.isEmpty))then
+									(
+										let canController = getMap(CanController,"CanController"):
+
+										if(!(canFrameTriggeringList.isEmpty)) then
+											(
+											    let framePorts = (List[FramePort])getMap(FramePort, "FramePorts"):
+											    (
+												    if (framePorts != null && (!framePorts.isEmpty)) then
+	                                                (
+														canFrameTriggeringList.processFramePorts(canComConntor, canCommunicationController, canCluster, can, canIf, pduR, canController, com, framePorts)
+
+											        )
+										        )->
+										            updateCanNmModule(canCluster,canCommunicationController,pduR,modulesList, commChannel,physicalchannel)->
+													updateCanIfPublicCfg(canIf.CanIfPublicCfg, can)->
+													//added CanIf to the parameter
+													updateCanSmModule(can,canCluster,canSm,canCommunicationController, commChannel)//->
+													//updateCanTpModule(pduR,canCluster,canCommunicationController,modulesList)
+
+											)
+									)
+							)
+
+					)
+			)
+
+		)
+	)
+;
+
+
+private void processFramePorts(CanFrameTriggering canFrameTriggering, CanCommunicationConnector canCommunicationConnector, CanCommunicationController canCommunicationController, CanCluster canCluster, Can can, CanIf canIf, PduR pduR, CanController canController, Com com, List[FramePort] framePorts):
+
+        let direction = checkFramePortAndGetDirection(canFrameTriggering, canCommunicationConnector, framePorts):
+
+        if (direction != null) then
+        (
+            populateCanHardwareObjectList(canFrameTriggering, canCommunicationController, canCluster, can, canIf, pduR, canController, com, direction)
+        )
+
+        else (
+            error("CAN Network : " +canFrameTriggering.shortName + ": Either FramePort is not configured in this frame triggering or direction is not configured in the FramePort")
+        )
+;
+
+
+
+// 63802 --> Collect Ports from particular Connector.
+private void collectPortsFromConnector(CanCommunicationConnector canCommunicationConnector):
+   let ecuCommPortInstances = canCommunicationConnector.ecuCommPortInstances:
+   setMap(FramePort, "FramePorts", {})->
+   setMap(IPduPort, "IPduPorts", {})->
+   setMap(ISignalPort, "ISignalPorts", {})->
+
+   if (!ecuCommPortInstances.isEmpty) then
+   (
+        ecuCommPortInstances.assignPortsInCollection()
+   )
+
+;
+
+//63802 --> Collect all the ports and store it in separate collecton for FramePort, SingalPort and PduPort
+private void assignPortsInCollection(CommConnectorPort commConnectorPort):
+
+    if (FramePort.isInstance(commConnectorPort)) then
+    (
+         getMap(FramePort, "FramePorts").add((FramePort)commConnectorPort)
+    )
+    else if (IPduPort.isInstance(commConnectorPort)) then
+    (
+        getMap(IPduPort, "IPduPorts").add((IPduPort)commConnectorPort)
+    )
+    else
+    (
+        getMap(ISignalPort, "ISignalPorts").add((ISignalPort)commConnectorPort)
+    )
+
+
+;
+
+
+
+//    check whether the frameTriggering has frameports which is referred in the specific connector
+
+private String checkFramePortAndGetDirection(CanFrameTriggering canFrameTriggering, CanCommunicationConnector canCommunicationConnector, List[FramePort] framePorts):
+       let framePort = framePorts.selectFirst(framePort | (canFrameTriggering.framePorts.contains(framePort))):
+        (
+           if (framePort != null && framePort.isSetCommunicationDirection()) then
+           (
+                if (framePort.communicationDirection.toString() == "IN") then
+                (
+                    "RECEIVE"
+                )
+                else if (framePort.communicationDirection.toString() == "OUT") then
+                (
+                    "TRANSMIT"
+                )
+           )
+        )
+;
+
+private List[ISignalPort] checkForSignalPorts(ISignalTriggering iSignalTriggering,CanCommunicationConnector canCommunicationConnector):
+ let signalPorts=(List[ISignalPort])canCommunicationConnector.ecuCommPortInstances.typeSelect(ISignalPort):
+    if (iSignalTriggering.iSignal != null) then (
+        setMap(List[ISignalPort],iSignalTriggering.iSignal.shortName,signalPorts)
+    )
+    else if (iSignalTriggering.iSignalGroup != null) then (
+        setMap(List[ISignalPort],iSignalTriggering.iSignalGroup.shortName,signalPorts)
+    )
+;
+
+
+
+
+//This method is used to update CanNm Module and create CanNm channelConfig
+private void updateCanNmModule(CanCluster canCluster,CanCommunicationController canCommunicationController,PduR pduR,List[EcucModuleConfigurationValues] modulesList,ComMChannel commChannel,PhysicalChannel physicalChannel):
+	let canClusterRefObjectList=canCluster.getReferencingObjects():
+
+	if(!(canClusterRefObjectList.isEmpty)) then
+	(
+		let canNmClusterList=(List[CanNmCluster])canClusterRefObjectList.typeSelect(CanNmCluster):
+		if(!(canNmClusterList.isEmpty))	then
+		(
+			let canNm = createCanNm():
+			let nm = createNm():
+			nmChannelConfigCreation(physicalChannel.shortName, "Can",nm,commChannel)->
+			canNmClusterList.channelConfigCreation(canNm.CanNmGlobalConfig,canCommunicationController,commChannel)->
+			if(canNm!=null && canNm.CanNmGlobalConfig!=null  && !canNm.CanNmGlobalConfig.CanNmChannelConfigs.isEmpty) then
+			(
+			     modulesList.add(canNm)->
+			     if(nm.NmGlobalConfig!=null && !nm.NmChannelConfigs.isEmpty) then
+			     (
+			         modulesList.add(nm)
+			     )->
+			     //This method is to create PduRBswModule for the upper layer CanNm in PduR Module
+	             createPduRBswModules(pduR, "CanNm")
+			)
+	   )
+	)
+
+;
+
+//This method is used to update CanSm Module and CanSmManager
+private Void updateCanSmModule(Can can,CanCluster canCluster,CanSM canSm,CanCommunicationController canCommunicationController,ComMChannel comMchannel):
+	if(canSm!=null && canSm.CanSMConfiguration!=null)
+	then
+		(
+		  createCanSmManager(can,canSm,canCluster,canCommunicationController,comMchannel)
+	    )
+;
+
+//This method is used to fetch the CanTpconnections which refers the canCluster
+/*private void updateCanTpModule(PduR pduR,CanCluster canCluster,CanCommunicationController canCommunicationController, List[EcucModuleConfigurationValues] modulesList):
+	let canClusterRefObjectList= canCluster.getReferencingObjects():
+	let ecuInstance=canCommunicationController.ecuInstance:
+
+	if(!(canClusterRefObjectList.isEmpty))
+		then
+			(
+			let canTpConfigList = (List[CanTpConfig])canClusterRefObjectList.typeSelect(CanTpConfig):
+			let canTpConnectionsList = (List[CanTpConnection]){}:
+
+			if(!(canTpConfigList.isEmpty))
+			then
+				(
+				//let canTp=createCanTp():
+				canTpConfigList.select(canTpConfig|(canTpConfig.tpConnections!=null&& canTpConfig.tpConnections.typeSelect(CanTpConnection)!=null && canTpConfig.tpConnections.typeSelect(CanTpConnection).size>0) ? canTpConnectionsList.addAll(canTpConfig.tpConnections):false)->
+				if(!(canTpConnectionsList.isEmpty) && canTp !=null && canTp.CanTpConfig!=null)
+				then
+					(
+					//canTpConnectionsList.updateCanTpAndDcmModule(ecuInstance,canTp,pduR,modulesList)
+					)
+				)
+			)
+
+;
+*/
+//This method is used to update DcmdslConnection and CanTpChannelCreation in CanTp and Dcm Module
+/*private void updateCanTpAndDcmModule(CanTpConnection canTpConnection,EcuInstance ecuInstance,CanTp canTp,PduR pduR,List[EcucModuleConfigurationValues] modulesList):
+		//let dcm=createDcm():
+		dcm.DcmConfigSet.DcmDsl.DcmDslProtocol.DcmDslProtocolRows.DcmDslProtocolID.setValue("DCM_OBD_ON_CAN")->
+		if(dcm !=null && dcm.DcmConfigSet!=null && dcm.DcmConfigSet.DcmDsl!=null && dcm.DcmConfigSet.DcmDsl.DcmDslProtocol!=null  && !(dcm.DcmConfigSet.DcmDsl.DcmDslProtocol.DcmDslProtocolRows.isEmpty))
+		then
+			(
+			createDcmDslConnection(dcm.DcmConfigSet.DcmDsl.DcmDslProtocol.DcmDslProtocolRows.first(),canTpConnection)
+			)->
+			//created to update CanTpMainFunctionPeriod
+			updateCanTpConfig(ecuInstance,canTpConnection,canTp)->
+		channelCreation(canTpConnection,canTp,pduR)->
+		if(canTp!=null && canTp.CanTpConfig!=null && !(canTp.CanTpConfig.CanTpChannels.isEmpty))
+		then
+			(
+			modulesList.add(canTp)->
+			modulesList.add(dcm)
+			)
+
+;
+*/
+ String returnErrorMessage(Object ARsysparamclassName, String ARSysparentclassName, Object ARSysparentInstName,
+                                    Object bswParameterClassname, String bswParentClassName, Object bswParentInstName):
+
+    let systemParentClass = ARSysparentclassName.split("::"):
+    let bswParentClass = bswParentClassName.split("::"):
+
+
+    info("The " + ARsysparamclassName + " in " + (!(systemParentClass.isEmpty)?systemParentClass.last():systemParentClass) +" "+"'"+ ARSysparentInstName +"'"+
+        " in AUTOSAR system is not configured so that the " + bswParameterClassname + " in " + (!(bswParentClass.isEmpty)?bswParentClass.last():bswParentClass) +" "+"'"+ bswParentInstName+"'"+
+        " is empty")
+
+;

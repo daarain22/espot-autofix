@@ -1,0 +1,78 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ *************************************************************************
+ </RBHead>*/
+
+/*
+**********************************************************************************************************************
+* Includes
+**********************************************************************************************************************
+*/
+#include "rba_IoDiagHbr.h"
+
+#if( RBA_IODIAGHBR_CFG_MODULE_ACTIVE == STD_ON )
+
+#include "rba_IoDiagHbr_Prv.h"
+
+/*
+**********************************************************************************************************************
+* Variables
+**********************************************************************************************************************
+*/
+#define  RBA_IODIAGHBR_START_SEC_PBS_CLEARED_UNSPECIFIED
+#include RBA_IODIAGHBR_MEMMAP_H
+/* Pointer to the selected PostBuild ConfigSet */
+P2CONST(rba_IoDiagHbr_PbConfig_tst, AUTOMATIC, RBA_IODIAGHBR_APPL_CONST) rba_IoDiagHbr_Prv_PbConfig_pcst;
+#define  RBA_IODIAGHBR_STOP_SEC_PBS_CLEARED_UNSPECIFIED
+#include RBA_IODIAGHBR_MEMMAP_H
+
+
+#endif /* RBA_IODIAGHBR_CFG_MODULE_ACTIVE */
+
+

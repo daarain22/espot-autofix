@@ -1,0 +1,102 @@
+* ########################################################################################################## *
+*                                                                                                            *
+* Autodiagnosis Interrupt                                                                                    *
+*        Switch off all predrivers which are controlled by this sequencer to protect them.                   *
+*        Identify the stage which cause the interrupt and lock this stage                                    *
+*        The stages will set to their original switching state in the next main loop                         *
+*                                                                                                            *
+*        All stages which are controlled by this sequencer are in switch of state until the interrupt        *
+*        routine is finished and normal main loop switch them on again.                                      *
+*                                                                                                            *
+*        The interrupt routine return hard coded to the main loop                                            *
+* ########################################################################################################## *
+* uC Style:
+*
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              * patch the return address to start always at the main loop (hold in jr2)
+                              * to switch back the stages which have no error
+FscSps_ISR_ADiag:             cp        jr2   reg_IrqStatus;
+
+                              *-----------------------------------------------------------------------
+                              * Switch off all stages which are handled by this sequencer to protect all.
+                              * At this point we do not know which stage causes the auto diagnosis interrupt.
+                              *-----------------------------------------------------------------------
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $predriver_s = lc($stg_obj->getStage);
+
+        $self_ph->uT('Switch off '.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+        $self_ph->uC(qq(''    sto       $predriver_s                  off));
+    }
+%]
+                              *-----------------------------------------------------------------------
+                              *  Find which stage causes the autodiag interrupt
+                              *
+                              *  For the error stage the CMD bit and VDS bit is 1
+                              *  ALl other combinations are no error cases
+                              *
+                              *  1. read and check CMD bit against 1
+                              *  2. exit in case of 0
+                              *  3. read and check VDS bit against 1
+                              *  4. exit in case of 0
+                              *  5. set lock bit for this stage
+                              *  6. set error bit and tested bits for this stage
+                              *  7. exit
+                              *-----------------------------------------------------------------------
+[%
+    foreach my $stg_obj ( $self_ph->getDev->getPwmPRIOHIGHs , $self_ph->getDev->getPwmPRIOLOWs , $self_ph->getDev->getDios  )
+    {
+        my $cmdAdr_s    = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_CMD_ADDR';
+        my $cmdLoMask_s = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_CMD_LO_MSK';
+        my $cmdHiMask_s = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_CMD_HI_MSK';
+        my $vdsAdr_s    = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_VDS_ADDR';
+        my $vdsLoMask_s = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_VDS_LO_MSK';
+        my $vdsHiMask_s = 'RBA_IOEXTFSCSRV_ERR_SEQ'.$stg_obj->getSeq.'CH'.$stg_obj->getCh.'_'.$stg_obj->getStage.'_VDS_HI_MSK';
+        my $lockAdr_s   = 'RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_'.$stg_obj->getSpsName.'_MSK';
+        my $diagAdr_s   = 'RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_'.$stg_obj->getSpsName.'_DIAG';
+
+        $self_ph->uT('##### Check error register'.$stg_obj->getSpsName.'-'.$stg_obj->getStage.' - '.$stg_obj->getType.'-'.$stg_obj->getSigName );
+
+        $self_ph->uT('Check if the CMD bit of this stage is set'                                             );
+        $self_ph->uC(qq(''    ldirl     $cmdAdr_s                     rst                                   ));
+        $self_ph->uC(qq(''    cp        reg_GPR5                      spi_add                               ));
+        $self_ph->uC(qq(''    rdspi                                                                         ));
+        $self_ph->uC(qq(''    ldirl     $cmdLoMask_s                  _rst                                  ));
+        $self_ph->uC(qq(''    ldirh     $cmdHiMask_s                  _rst                                  ));
+        $self_ph->uC(qq(''    cp        spi_data                      reg_GPR0                              )); #  * b0101010101010101
+        $self_ph->uC(qq(''    and       reg_GPR0                                                            )); #  * b0101010101010101 and b00000000000001000
+        #                     * jmp offset 8 is hard to maintain but the code is autogenerated in a loop
+        #                     * and the needed destination label is outside the current loop
+        $self_ph->uC(qq(''    jarr      8                             all0                                  ));
+
+        $self_ph->uT('Check if the VDS bit of this stage is set'                                             );
+        $self_ph->uC(qq(''    ldirl     $vdsAdr_s                     rst                                   ));
+        $self_ph->uC(qq(''    cp        reg_GPR5                      spi_add                               ));
+        $self_ph->uC(qq(''    rdspi                                                                         ));
+        $self_ph->uC(qq(''    ldirl     $vdsLoMask_s                  _rst                                  ));
+        $self_ph->uC(qq(''    ldirh     $vdsHiMask_s                  _rst                                  ));
+        $self_ph->uC(qq(''    cp        spi_data                      reg_GPR0                              ));
+        $self_ph->uC(qq(''    and       reg_GPR0                                                            ));
+        #                     * jmp offset 8 is hard to maintain but the code is autogenerated in a loop
+        #                     * and the needed destination label is outside the current loop
+        $self_ph->uC(qq(''    jarr      8                             all0                                  ));
+
+        $self_ph->uT('This stage causes the autodiag interrupt -> set lock bit of this stage'                );
+        $self_ph->uC(qq(''    load      $lockAdr_s                    reg_GPR5           _ofs               ));
+        $self_ph->uC(qq(''    shr8      reg_GPR5                                                            ));
+        $self_ph->uC(qq(''    or        reg_GPR7                                                            ));
+
+        $self_ph->uT('This stage causes the autodiag interrupt -> set error bits of this stage'              );
+        $self_ph->uC(qq(''    load      $diagAdr_s                    reg_GPR0           _ofs               ));
+        $self_ph->uC(qq(''    ldirl     bits_OFF_ERR_TST_SCH          rst                                   ));
+        $self_ph->uC(qq(''    or        reg_GPR0                                                            ));
+        $self_ph->uC(qq(''    store     reg_GPR0                      $diagAdr_s         _ofs               ));
+    }
+%]
+                              * clear the error registers of this sequencer - all data was evaluated -
+                              * enable the possibility of the autodiag interrupt.
+                              rstreg    diag_halt;
+
+                              * Continue program execution ( return address was patched before to .._MainLoop )
+                              iret      continue                      rst;

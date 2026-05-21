@@ -1,0 +1,62 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Roe$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_roe::DcmDspUds_Roe_ValUtils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+extension templates::mathlib;
+
+
+context DcmDspResponseOnEventRow ERROR "Please configure DcmDspRoeEventType for "+this.shortName:
+!(this.dcmDspRoeEventType == null);
+
+/* ROE validations */
+context DcmDsp if((this.dcmDspResponseOnEvent != null) && (this.dcmDspResponseOnEvent.dcmDspResponseOnEventRow.size > 0))
+WARNING "INFO: ROE service is not configured in DcmDsdServiceTable but configured in DcmDsp":
+((((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 134)&&
+(GetServiceHandler(e).contains("Dcm_DcmResponseOnEvent"))).size >0)) ?true :false;
+
+/*context DcmDspResponseOnEventRow if(this.dcmDspRoeEventType == 2 || this.dcmDspRoeEventType > 6)
+ERROR "ROE eventType " +this.dcmDspRoeEventType.convertDecimalToHex()+ " is not supported":false;*/
+
+context DcmDspResponseOnEventRow
+if(((this.dcmDspRoeEventType.matches("DCM_ROE_START"))  ||
+    (this.dcmDspRoeEventType.matches("DCM_ROE_STOP"))  ||
+    (this.dcmDspRoeEventType.matches("DCM_ROE_CLEAR"))  ||
+    (this.dcmDspRoeEventType.matches("DCM_ROE_REPORTACTIVEEVENTS")))  &&
+   (this.dcmDspRoeServiceRecordLength > 0))
+ERROR "Service Record Length for ROE eventType " +this.dcmDspRoeEventType+ " should always be configured as 0 ":false;
+
+context DcmDspResponseOnEvent if (dcmDspResponseOnEventRow.dcmDspRoeEventType.toSet().size != dcmDspResponseOnEventRow.size)
+ERROR "Duplicate eventTypes are configured in DcmDspResponseOnEvent configuration. Please configure unique eventTypes":false;
+
+context DcmDspResponseOnEventRow if (dcmDspRoeEventType == null)
+ERROR "No EventType value is configured for "+this.shortName :false;
+
+context DcmDspResponseOnEventRow
+if (((dcmDspRoeEventType.matches("DCM_ROE_ONDTCSTATUSCHANGE")) ||
+     (dcmDspRoeEventType.matches("DCM_ROE_ONCHANGEOFDID"))) &&
+     (dcmDspRoeServiceRecordLength == 0))
+ERROR "Service To Respond To record size cannot be zero for "+this.shortName :false;
+
+/* Validation to check if DcmDspResponseOnEvent is configured */
+context DcmDspResponseOnEventRow ERROR"Please configure DcmDspResponseOnEvent->DcmDspResponseOnEventRow->DcmDspRoeEventType for DcmDspResponseOnEventRow "+this.shortName+".":this.dcmDspRoeEventType.contains("DCM_")?true:false;

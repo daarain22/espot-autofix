@@ -1,0 +1,286 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\rba_Runtime$
+ * $Class_____:EXT$
+ * $Name______:rba_Runtime_BSWMD$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::rba_RuntimeModule;
+import emf;
+import bsw::rba_ArxmlGenModule;
+
+
+extension templates::mathlib;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* Update BSWMD Ecuc Values for rba_Runtime Module */
+Void rba_Runtime_BSWMD_Forward(Autosar model):
+	(model.rba_Runtime != null && model.rba_ArxmlGen != null ?
+	   (rba_Runtime_BSWMD_Forward_Main(model.rba_Runtime, model.rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName.matches("rba_Runtime")))->
+	   rba_Runtime_BSWMD_Forward_Freq(model.rba_Runtime, model.rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName.matches("rba_Runtime")))): null)
+;
+/* Forwarding the System Frequency for Timer tick Conversion */
+Void rba_Runtime_BSWMD_Forward_Freq(rba_Runtime rba_Runtime_Timer_Tick, rba_ArxmlGen_Comp Runtime_factor_fwd):
+let x=rba_Runtime_Timer_Tick.rba_Runtime_GeneralDataSet.rba_Runtime_OsOsRef.osTicksPerSecond:
+rba_ArxmlGen_CompuMethod_Factor(Runtime_factor_fwd, x)
+;
+
+/* Forwarding factor value to get the INCA output in ms range, Factor value will be multiplied with Timer ticks */
+Void rba_ArxmlGen_CompuMethod_Factor(rba_ArxmlGen_Comp Runtime_factor_fwd, Integer x):
+let factor_conversion = 1000000.performFloatDivision(x):
+Runtime_factor_fwd.rba_ArxmlGen_CompuMethod.select(e|e.rba_ArxmlGen_CompuMethod__KEY == "rba_Runtime_Time").fwdRba_ArxmlGen_CompuMethodFactor(factor_conversion)
+;
+
+/* Minfunction for BSWMD Forwarding */
+Void rba_Runtime_BSWMD_Forward_Main(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+
+    /* Forwarding Concurrent Measurement Value */
+	rba_Runtime_BSWMD_Forward_ConcMeas(RuntimeCfg.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlConcMeas, ArxmlGenComp,"rba_Runtime_InputValues_tast","rba_Runtime_InputValuesArrayType")->
+
+    /* Forwarding Input Structure - Measurement Variable or Calibration Variable  */
+	rba_Runtime_BSWMD_Forward_InputTst(RuntimeCfg, ArxmlGenComp)->
+
+	/* Create Output structure */
+	rba_Runtime_BSWMD_Forward_Output(RuntimeCfg, ArxmlGenComp)->
+
+	/*rba_Runtime_Task monitoring structure */
+	rba_Runtime_BSWMD_Forward_Task_monitoring(RuntimeCfg, ArxmlGenComp)->
+
+	/* rba_Runtime ISR Monitoring structure */
+	rba_Runtime_BSWMD_Forward_ISR_monitoring(RuntimeCfg, ArxmlGenComp)->
+
+	/* rba_Runtime CoreLoad Values */
+	rba_Runtime_BSWMD_Forward_Core(RuntimeCfg, ArxmlGenComp,"rba_Runtime_MonSystemLoadPer64k_au16_Impl_Arr","rba_Runtime_MonSystemLoadPer64k_au16_Appl_Arr")
+;
+
+/* Frowarding Data Initialization only for Calibration Variable */
+Void rba_Runtime_BSWMD_Forward_Data_Init(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+    let CtrlConcMeas = RuntimeCfg.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlConcMeas:
+    let Conc_Meas = rba_Runtime_CtrlConcMeas_To_Int(CtrlConcMeas):
+    ((Conc_Meas >= 0 )? (0.upTo(Conc_Meas-1).forAll(e|rba_Runtime_Conc_Meas_DataInit(e,ArxmlGenComp)->true)):false) ->
+    ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(rba_Runtime_BSWMD_Create_InnerArray(Conc_Meas,ArxmlGenComp.rba_ArxmlGen_DataInit)) ->
+    /* Creating final structure containing the concurrent array measurements */
+    {
+        let f0 = ArxmlGenComp.rba_ArxmlGen_DataInit.selectFirst(e|e.shortName == "configs_ast_Init_elements_idElement_u32"):
+        let f1 = ArxmlGenComp.rba_ArxmlGen_DataInit.selectFirst(e|e.shortName == "tiSampleTime_u8_Init"):
+        let f2 = ArxmlGenComp.rba_ArxmlGen_DataInit.selectFirst(e|e.shortName == "ctTrigger_u8"):
+        ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(rba_Runtime_BSWMD_Create_Recordf("rba_Runtime_Input_st_init", f0, f1, f2))
+    }
+;
+
+/* Creating Concurrent measurement array elements */
+Void rba_Runtime_Conc_Meas_DataInit(Integer Conc_Meas, rba_ArxmlGen_Comp ArxmlGenComp):
+    ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(rba_Runtime_BSWMD_Create_InputTst_Calib_InitVal("tiSampleTime_u8_Init")) ->
+    ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(rba_Runtime_BSWMD_Create_InputTst_Calib_InitVal("ctTrigger_u8")) ->
+    {
+   let idElem = rba_Runtime_BSWMD_Create_InputTst_Calib_InitVal(rba_Runtime_Synbolic_Name(Conc_Meas,"idElement")):
+   let idTask = rba_Runtime_BSWMD_Create_InputTst_Calib_InitVal(rba_Runtime_Synbolic_Name(Conc_Meas,"idTask")) :
+    ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(idElem)->
+    ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(idTask)->
+  {let record = rba_Runtime_BSWMD_Create_InnerRecordInit(rba_Runtime_Synbolic_Name(Conc_Meas,"elementsGroup"), idElem, idTask):
+  ArxmlGenComp.rba_ArxmlGen_DataInit.fwd(record)}}
+
+;
+
+/* Return String values */
+String rba_Runtime_Synbolic_Name(Integer Meas,String elementName):
+    switch (elementName) {
+    case "idElement" : "configs_ast_Init_elements_idElement_u32_"+Meas+"_idElement_u32"
+
+    case "idTask": "configs_ast_Init_elements_idElement_u32_"+Meas+"_idTask_u16"
+
+    case "elementsGroup" : "configs_ast_Init_elements_idElement_u32_"+Meas
+    default : null
+    }
+;
+
+/* Forwarding ISR structure elements as a Measurement Variable */
+Void rba_Runtime_BSWMD_Forward_ISR_monitoring(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+ let x = RuntimeCfg.rba_Runtime_MonDataSet.rba_Runtime_MonISRList.size:
+ rba_Runtime_BSWMD_Forward_Elements(x,ArxmlGenComp,"rba_Runtime_ISRMonitoring_tst_array_stat","rba_Runtime_ISRMonitoring_structure_array_stat")->
+ rba_Runtime_BSWMD_Forward_Elements(x,ArxmlGenComp,"rba_Runtime_ISRMonitoring_tst_array","rba_Runtime_ISRMonitoring_structure_array")->
+ if(RuntimeCfg.rba_Runtime_MonDataSet.rba_Runtime_MonISRStat == true) then
+ {
+ let ApplData = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_ISRMonitoring_structure_array") :
+
+ ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplData,"rba_Runtime_MonIsr_ast","Array"))
+ }
+ else(
+  let ApplData = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_ISRMonitoring_structure_array_stat") :
+
+ ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplData,"rba_Runtime_MonIsr_ast","Array"))
+ )
+;
+
+/* Forwarding Task structure elements as a Measurement Variable */
+Void rba_Runtime_BSWMD_Forward_Task_monitoring(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+ let x = RuntimeCfg.rba_Runtime_MonDataSet.rba_Runtime_MonTaskList.size:
+ rba_Runtime_BSWMD_Forward_Elements(x,ArxmlGenComp,"rba_Runtime_TaskMonitoring_tst_array","rba_Runtime_TaskMonitoring_structure_array")->
+ rba_Runtime_BSWMD_Forward_Elements(x,ArxmlGenComp,"rba_Runtime_TaskMonitoring_tst_array_stat","rba_Runtime_TaskMonitoring_structure_array_stat")->
+ if(RuntimeCfg.rba_Runtime_MonDataSet.rba_Runtime_MonTaskStat == true) then(
+ let ApplData = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_TaskMonitoring_structure_array") :
+
+ ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplData,"rba_Runtime_MonTask_ast","Array"))
+ )
+ else(
+ let ApplData = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_TaskMonitoring_structure_array_stat") :
+
+ ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplData,"rba_Runtime_MonTask_ast","Array"))
+ )
+;
+
+/* Forwarding Output structure elements as a Measurement Variable */
+Void rba_Runtime_BSWMD_Forward_Output(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+	let ApplDataTypeOutput = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_OutputStructType") :
+
+	rba_Runtime_BSWMD_Forward_ConcMeas(RuntimeCfg.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlConcMeas, ArxmlGenComp,"rba_Runtime_OutputValues_tarrst","rba_Runtime_Output_ValuesArrayType")->
+	rba_Runtime_BSWMD_Forward_Core(RuntimeCfg, ArxmlGenComp,"rba_Runtime_Output_Core","rba_Runtime_Output_Core_ArrayType")->
+
+	ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplDataTypeOutput,"rba_Runtime_Output_st","Struct"))
+;
+
+/* Interface Selecteion Checked and forwarded whether Input structure is Measurement or Calibration Variable */
+Void rba_Runtime_BSWMD_Forward_InputTst(rba_Runtime RuntimeCfg, rba_ArxmlGen_Comp ArxmlGenComp):
+    let ApplDataType = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_InputStructType") :
+
+	(RuntimeCfg.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlEnabled == true ?
+	  (
+		switch (RuntimeCfg.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlInterface)
+		{
+		  case 'Debugger'               : ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplDataType,"rba_Runtime_Input_st","Struct"))
+		  case 'CalibrationMeasurement' : (rba_Runtime_BSWMD_Forward_Data_Init(RuntimeCfg, ArxmlGenComp) ->
+		                                  {let DataInit = ArxmlGenComp.rba_ArxmlGen_DataInit.selectFirst(e|e.shortName == "rba_Runtime_Input_st_init")  :
+		                                  ArxmlGenComp.rba_ArxmlGen_CalParam.fwd(rba_Runtime_BSWMD_Create_InputTst_Calib("rba_Runtime_Input_st",ApplDataType, DataInit))})
+		  case 'DualMode'               :(ArxmlGenComp.rba_ArxmlGen_Measurement.fwd(rba_Runtime_BSWMD_Create_Meas(ApplDataType,"rba_Runtime_Input_st","Struct"))->
+		                                  (rba_Runtime_BSWMD_Forward_Data_Init(RuntimeCfg, ArxmlGenComp) ->
+                                          {let DataInit = ArxmlGenComp.rba_ArxmlGen_DataInit.selectFirst(e|e.shortName == "rba_Runtime_Input_st_init")  :
+                                          ArxmlGenComp.rba_ArxmlGen_CalParam.fwd(rba_Runtime_BSWMD_Create_InputTst_Calib("rba_Runtime_InputCalib_st",ApplDataType, DataInit))})->
+                                          ArxmlGenComp.rba_ArxmlGen_CalParam.fwd(rba_Runtime_BSWMD_InputSelection("rba_Runtime_InputSelection_b",ArxmlGenComp))
+
+		                                      )
+	      default                       : null
+		}
+	  ) : null)
+;
+
+/* Converting Concurrent Measure values from String to Integer */
+Integer rba_Runtime_CtrlConcMeas_To_Int(rba_Runtime_CtrlConcMeas CtrlConcMeas):
+	switch (CtrlConcMeas) {
+	  case 'One'  : 1
+	  case 'Two'  : 2
+	  case 'Three': 3
+	  case 'Four' : 4
+	  default     : 0
+	}
+;
+
+/* Forwarding Number of Cores configured in OsOS */
+Void rba_Runtime_BSWMD_Forward_Core(rba_Runtime Runtime, rba_ArxmlGen_Comp ArxmlGenComp, String Impl_Name, String Appl_Name):
+	let x = Runtime.rba_Runtime_GeneralDataSet.rba_Runtime_OsOsRef.osNumberOfCores:
+	rba_Runtime_BSWMD_Forward_Elements(x,ArxmlGenComp,Impl_Name,Appl_Name)
+;
+
+/* Forwarding Number of cores to Implementation and Application array elements */
+Void rba_Runtime_BSWMD_Forward_Elements(Integer x,rba_ArxmlGen_Comp ArxmlGenComp,String Impl_Name, String Appl_Name):
+	ArxmlGenComp.rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Impl_Name).fwdRba_ArxmlGen_ImplDataTypeNumElements(x)->
+	ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Appl_Name).fwdRba_ArxmlGen_ApplDataTypeNumElements(x)
+;
+
+/* Forwarding Concurrent Measure Values to Implementation and Application array elements */
+Void rba_Runtime_BSWMD_Forward_ConcMeas(rba_Runtime_CtrlConcMeas CtrlConcMeas, rba_ArxmlGen_Comp ArxmlGenComp,String Impl_Name,String Appl_Name):
+	let x = rba_Runtime_CtrlConcMeas_To_Int(CtrlConcMeas):
+	ArxmlGenComp.rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Impl_Name).fwdRba_ArxmlGen_ImplDataTypeNumElements(x)->
+	ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Appl_Name).fwdRba_ArxmlGen_ApplDataTypeNumElements(x)
+;
+
+/* Create and forward values for Measurement Variable */
+create rba_ArxmlGen_Measurement this rba_Runtime_BSWMD_Create_Meas(rba_ArxmlGen_ApplDataType AppType,String name,String Type):
+
+	this.fwdShortName(name)->
+	this.fwdRba_ArxmlGen_MeasCategory(Type)->
+	this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(AppType)->
+	this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+	this.fwdRba_ArxmlGen_MeasLongName("rba_Runtime Measurement Variable")->
+	this.fwdRba_ArxmlGen_MeasAddrMethodRef("/RB/RBA/Common/CentralElements/SwAddrMethods/INTERNAL_VAR_CLEARED")
+;
+
+/* Calibration Parameter*/
+
+/* Create and forward values for Calibration Variable */
+create rba_ArxmlGen_CalParam this rba_Runtime_BSWMD_Create_InputTst_Calib(String name, rba_ArxmlGen_ApplDataType AppType, rba_ArxmlGen_DataInit DataInit):
+
+	this.fwdShortName(name)->
+	this.fwdRba_ArxmlGen_CalParamApplDataTypeOwnRef(AppType)->
+	this.fwdRba_ArxmlGen_CalParamCategory("Struct")->
+	this.fwdRba_ArxmlGen_CalParamDispFormat("%5.0f")->
+	this.fwdRba_ArxmlGen_CalParamLongName("rba_Runtime Calibration Variable")->
+	this.fwdRba_ArxmlGen_CalParamAddrMethodRef("/RB/RBA/Common/CentralElements/SwAddrMethods/CALIB")->
+
+
+	// create DataInit
+	this.fwdRba_ArxmlGen_CalParamDataInitSubOwnRef(DataInit )
+;
+
+/* Create and forward values for Input Selection Calibration Variable */
+create rba_ArxmlGen_CalParam this rba_Runtime_BSWMD_InputSelection(String name, rba_ArxmlGen_Comp ArxmlGenComp):
+let ApplDataType = ArxmlGenComp.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_Runtime_InputSelection_b_ApplType"):
+    this.fwdShortName(name)->
+    this.fwdRba_ArxmlGen_CalParamApplDataTypeOwnRef(ApplDataType)->
+    this.fwdRba_ArxmlGen_CalParamCategory("Simple")->
+    this.fwdRba_ArxmlGen_CalParamDispFormat("%1.0f")->
+    this.fwdRba_ArxmlGen_CalParamLongName("rba_Runtime Input Selection to change between degugger and INCA, 0 indicates Debugger, Non-Zero indicates Calibration ")->
+    this.fwdRba_ArxmlGen_CalParamAddrMethodRef("/RB/RBA/Common/CentralElements/SwAddrMethods/CALIB")->
+    this.fwdRba_ArxmlGen_CalParamInitValue(0)
+;
+
+/* Forwarding Data Initialization structure */
+create rba_ArxmlGen_DataInit this rba_Runtime_BSWMD_Create_Recordf(String name, rba_ArxmlGen_DataInit f0, rba_ArxmlGen_DataInit f1, rba_ArxmlGen_DataInit f2) :
+	let list = this.rba_ArxmlGen_DataInitSubOwnRef:
+
+	this.fwdShortName(name)->
+	this.fwdRba_ArxmlGen_DataInitCategory("Struct") ->
+	list.fwd(f0) ->
+	list.fwd(f1) ->
+	list.fwd(f2)
+;
+
+/* Forwarding the Elements according to concurrent measurement configured */
+create rba_ArxmlGen_DataInit this rba_Runtime_BSWMD_Create_InnerArray(Integer Meas, List[rba_ArxmlGen_DataInit] ele) :
+    let DataInit_Array = this.rba_ArxmlGen_DataInitSubOwnRef:
+    let Array_List = {}:
+	this.fwdShortName("configs_ast_Init_elements_idElement_u32")->
+	this.fwdRba_ArxmlGen_DataInitCategory("Array") ->
+	0.upTo(Meas-1).select(e1|Array_List.add(ele.selectFirst(e|e.shortName == rba_Runtime_Synbolic_Name(e1, "elementsGroup"))))->
+    DataInit_Array.fwdAll(Array_List)
+
+;
+
+/* Forward structure elements for Data Initialization*/
+create rba_ArxmlGen_DataInit this rba_Runtime_BSWMD_Create_InnerRecordInit(String name, rba_ArxmlGen_DataInit idTask, rba_ArxmlGen_DataInit idElem) :
+  let list = this.rba_ArxmlGen_DataInitSubOwnRef:
+  this.fwdShortName(name)->
+  this.fwdRba_ArxmlGen_DataInitCategory("Struct") ->
+  list.fwd(idTask) ->
+  list.fwd(idElem)
+;
+
+/* Initialize the Data elements*/
+create rba_ArxmlGen_DataInit this rba_Runtime_BSWMD_Create_InputTst_Calib_InitVal(String name):
+	this.fwdShortName(name)->
+	this.fwdRba_ArxmlGen_DataInitCategory("Simple")->
+	this.rba_ArxmlGen_DataInitValue.add(0)
+;

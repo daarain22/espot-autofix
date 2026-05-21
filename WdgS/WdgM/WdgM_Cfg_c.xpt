@@ -1,0 +1,542 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\WdgM$
+ * $Class_____:XPT$
+ * $Name______:WdgM_Cfg_c$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::WdgMModule»
+«IMPORT bsw::McuModule»
+«EXTENSION templates::mathlib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION WdgM_Genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+
+«DEFINE xPandWdgM_Cfg_c(int variant) FOR Autosar-»
+«FILE "WdgM_Cfg.c"-»
+«Copyright_getComment()»
+
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+*/
+#include "WdgM.h"
+#include "Os.h"
+#if (!defined(OS_AR_RELEASE_MAJOR_VERSION) || (OS_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(OS_AR_RELEASE_MINOR_VERSION) || (OS_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+#include "WdgM_Prv.h"
+
+/*
+ **********************************************************************************************************************
+ * Defines/Macros
+ **********************************************************************************************************************
+*/
+
+#define WDGM_START_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+«IF this.wdgM.wdgMGeneral.wdgMDefensiveBehavior == true && this.wdgM.wdgMGeneral.wdgMDevErrorDetect == true»«
+IF this.wdgM.wdgMGeneral.wdgMCallerIds.wdgMCallerId.reject(e|e.toInteger().toString() == "null").size > 0»
+CONST(uint16, WDGM_CONST_FAST_UNSPECIFIED) WdgM_CallerIds[«this.wdgM.wdgMGeneral.wdgMCallerIds.wdgMCallerId.reject(e|e.toInteger().toString() == "null").size»] =
+{
+	«FOREACH this.wdgM.wdgMGeneral.wdgMCallerIds.wdgMCallerId.reject(e|e.toInteger().toString() == "null") AS obj SEPARATOR ','»
+    «obj.toString()»«ENDFOREACH»
+};«ELSE»/* No Valid WdgMCallerId configured so corresponding code is not generated. «ENDIF»«ENDIF»
+«IF this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size > 0»
+CONST(WdgM_CheckpointType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_Checkpoint[«this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size»] =
+{	«setProperty("WdgM_Checkpoint" , 0)»
+	«appendSpace("/* PtrToCheckpointDyn", "45")»  «
+    appendSpace("Comment */", "Comment */".length.toString())»
+	«FOREACH this.wdgM.wdgMGeneral.wdgMSupervisedEntity.sortBy(e|e.wdgMSupervisedEntityId) AS Obj-»
+	«FOREACH Obj.wdgMCheckpoint.sortBy(e|e.wdgMCheckpointId) AS CpObj»
+	{   «appendSpace("&WdgM_CheckpointDyn[" + getProperty("WdgM_Checkpoint").toString() + "]", "45")»«
+	     appendSpace("/* WdgMSupervisedEntityId: " + Obj.wdgMSupervisedEntityId.toString() + ", WdgMCheckpointId: " + CpObj.wdgMCheckpointId.toString() + " */", "60")»«
+			setProperty("WdgM_Checkpoint" , WdgM_Prv_GetNextIndex(getProperty("WdgM_Checkpoint").toString().asInteger(), 1))»}«
+			WdgM_Prv_dataPrintComma_u8(Obj.wdgMCheckpoint.wdgMCheckpointId, CpObj.wdgMCheckpointId)-»«ENDFOREACH»«
+			WdgM_Prv_dataPrintComma_u8(Obj.parent.wdgMSupervisedEntity.
+			sortBy(e|e.wdgMSupervisedEntityId).wdgMSupervisedEntityId, Obj.wdgMSupervisedEntityId)-»
+	«ENDFOREACH»
+};«ELSE»/* No WdgMCheckpoint configured with valid WdgMCheckpointId so Array of Strucutre is not generated. */«ENDIF»
+
+«IF this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size > 0»
+CONST(WdgM_SupervisedEntityType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_SupervisedEntity[«this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size»]=
+{	«setProperty("WdgM_Checkpoint" , 0)»
+    «appendSpace("/* NoOfCheckpoint", "28")»  «
+    appendSpace("PartionEnabled", "25")»  «
+    appendSpace("TimerId", "45")»  «
+    appendSpace("OsApplicationId", "45")»  «
+    appendSpace("PtrToCheckpoint", "45")»  «
+    appendSpace("PtrToSupervisedEntityDyn", "45")»  «
+    appendSpace("Comment */", "Comment */".length.toString())»
+    «FOREACH this.wdgM.wdgMGeneral.wdgMSupervisedEntity.sortBy(e|e.wdgMSupervisedEntityId) AS obj SEPARATOR ','»
+    {  «appendSpace(obj.wdgMCheckpoint.size.toString(), "25")»,  «
+        IF obj.wdgMEcucPartitionRef != null»«appendSpace("TRUE", "25")»«ELSE»«
+        appendSpace("FALSE", "25")»«ENDIF»,  «
+        IF obj.wdgMOSCounter != null»«
+        appendSpace(obj.wdgMOSCounter.shortName.toString(), "45")»«
+        ELSE»«
+        appendSpace("WDGM_INVALID_TIMER_ID", "45")»«
+        ENDIF»,  «
+        IF obj.wdgMOsApplicationRef != null»«
+        appendSpace(obj.wdgMOsApplicationRef.shortName.toString(), "45")»«
+        ELSE»«
+        appendSpace("INVALID_OSAPPLICATION", "45")»«
+        ENDIF»,  «
+        IF obj.wdgMCheckpoint.size > 0»«
+        appendSpace("&WdgM_Checkpoint[" + getProperty("WdgM_Checkpoint").toString() + "]", "45")»«
+        ELSE»«
+        appendSpace("NULL_PTR","25")»«
+        ENDIF»,  «
+        appendSpace("&WdgM_SupervisedEntityDyn[" + obj.wdgMSupervisedEntityId.toString() + "]", "45")»«
+        appendSpace("/* WdgMSupervisedEntityId: " + obj.wdgMSupervisedEntityId.toString() + " */", "45")»«
+        setProperty("WdgM_Checkpoint", WdgM_Prv_GetNextIndex(getProperty("WdgM_Checkpoint").toString().asInteger(), obj.wdgMCheckpoint.size.toString().asInteger()))»}«ENDFOREACH»
+};«ELSE»/* No Valid WdgMSupervisedEntity with valid WdgMSupervisedEntityId configured so corresponding code is not generated. */«ENDIF»
+«IF variant == 1»«EXPAND xPandWdgMConfigSet(this.wdgM.wdgMConfigSet, "") FOR this-»«ENDIF»
+#define      WDGM_STOP_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+«IF variant == 1»«EXPAND xPandWdgMVariableDefinitions FOR this-»«ENDIF»
+/*
+ ***************************************************************************************************
+ * Dynamic Variables
+ ***************************************************************************************************
+ */
+
+#define WDGM_START_SEC_VAR_FAST_CLEARED_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+
+/* TRACE[WDGM200] Values of local supervsion should be described in WdgM_LocalStatusType */
+VAR(WdgM_SupervisedEntityDynType, WDGM_VAR_FAST_CLEARED_UNSPECIFIED) WdgM_SupervisedEntityDyn[«IF this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size > 0»«
+this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size»«ELSE»1«ENDIF»];  /* WDGM242 */
+VAR(WdgM_CheckpointDynType, WDGM_VAR_FAST_CLEARED_UNSPECIFIED) WdgM_CheckpointDyn[«IF this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size > 0»«
+this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size»«ELSE»1«ENDIF»];
+
+#define WDGM_STOP_SEC_VAR_FAST_CLEARED_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+
+«ENDFILE»
+«ENDDEFINE»
+
+«DEFINE xPandWdgMConfigSet(WdgMConfigSet PbConfigSet, String PbConfigSetAffix) FOR Autosar-»
+«IF PbConfigSet.wdgMMode.wdgMAliveSupervision.size > 0»
+CONST(WdgM_AliveSupervisionType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_AliveSupervision«PbConfigSetAffix»[«PbConfigSet.wdgMMode.wdgMAliveSupervision.size»] =
+{
+    «appendSpace("/* MinMargin", "20")»  «
+    appendSpace("MaxMargin", "25")»  «
+    appendSpace("AliveSupervisionCheckpointId", "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»  «
+    appendSpace("SupervisedEntityId", "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»  «
+    appendSpace("ExpectedAliveIndications", "ExpectedAliveIndications".length.toString())»  «
+    appendSpace("SupervisionReferenceCycle", "SupervisionReferenceCycle".length.toString())»  «
+    appendSpace("Comment */", "Comment */".length.toString())»
+    «FOREACH PbConfigSet.wdgMMode.wdgMAliveSupervision.sortBy(e|e.parent.wdgMModeId) AS obj SEPARATOR ','»
+    {   «appendSpace(obj.wdgMMinMargin.toString(), "20")»,  «
+        appendSpace(obj.wdgMMaxMargin.toString(), "20")»,  «
+        IF obj.wdgMAliveSupervisionCheckpointRef != null && obj.wdgMAliveSupervisionCheckpointRef.wdgMCheckpointId.toString() != "null"»«
+        appendSpace(obj.wdgMAliveSupervisionCheckpointRef.wdgMCheckpointId.toString(), "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_DISTINCT_CHECKPOINTS", "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMAliveSupervisionCheckpointRef != null && obj.wdgMAliveSupervisionCheckpointRef.parent.wdgMSupervisedEntityId.toString() != "null"»«
+        appendSpace(obj.wdgMAliveSupervisionCheckpointRef.parent.wdgMSupervisedEntityId.toString(), "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_SUPERVISED_ENTITIES", "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMExpectedAliveIndications.toString() != "null"»«
+        appendSpace(obj.wdgMExpectedAliveIndications.toString(), "ExpectedAliveIndications".length.toString())»«
+        ELSE»«
+        appendSpace("0", "ExpectedAliveIndications".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMSupervisionReferenceCycle.toString() != "null"»«
+        appendSpace(obj.wdgMSupervisionReferenceCycle.toString(), "SupervisionReferenceCycle".length.toString())»«
+        ELSE»«
+        appendSpace("0", "SupervisionReferenceCycle".length.toString())»«
+        ENDIF»«
+        appendSpace("/* WdgMMode: " + obj.parent.wdgMModeId.toString() + "  " + "AliveSuperVision: " + obj.shortName.toString() + " */", "80")»}«ENDFOREACH»
+};«ELSE»/* No WdgMAliveSupervision configured so corresponding code is not generated. */«ENDIF»
+
+«IF PbConfigSet.wdgMMode.wdgMDeadlineSupervision.size > 0»
+CONST(WdgM_DeadlineSupervisionType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_DeadlineSupervision«PbConfigSetAffix»[«PbConfigSet.wdgMMode.wdgMDeadlineSupervision.size»] =
+{
+    «appendSpace("/* StartCheckpointId", "/* WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»  «
+    appendSpace("StopCheckpointId", "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»  «
+    appendSpace("SupervisedEntityId(WDGM313)", "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»  «
+    appendSpace("DeadlineMin(in Counter ticks)", "DeadlineMin(in Counter ticks)".length.toString())»  «
+    appendSpace("DeadlineMax(in Counter ticks)", "DeadlineMax(in Counter ticks)".length.toString())»  «
+    appendSpace("Comment */", "46")»
+    «FOREACH PbConfigSet.wdgMMode.wdgMDeadlineSupervision.sortBy(e|e.parent.wdgMModeId) AS obj SEPARATOR ','»
+    {   «IF obj.wdgMDeadlineStartRef != null && obj.wdgMDeadlineStartRef.wdgMCheckpointId.toString() != "null"»«
+        appendSpace(obj.wdgMDeadlineStartRef.wdgMCheckpointId.toString(), "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_DISTINCT_CHECKPOINTS", "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMDeadlineStopRef != null && obj.wdgMDeadlineStopRef.wdgMCheckpointId.toString() != "null"»«
+        appendSpace(obj.wdgMDeadlineStopRef.wdgMCheckpointId.toString(), "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_DISTINCT_CHECKPOINTS", "WDGM_NO_OF_DISTINCT_CHECKPOINTS".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMDeadlineStartRef != null && obj.wdgMDeadlineStartRef.parent.wdgMSupervisedEntityId.toString() != "null"»«
+        appendSpace(obj.wdgMDeadlineStartRef.parent.wdgMSupervisedEntityId.toString(), "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_SUPERVISED_ENTITIES", "WDGM_NO_OF_SUPERVISED_ENTITIES".length.toString())»«
+        ENDIF»,  «
+        IF this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == "MCU_RB_TIMER"»«
+        IF obj.wdgMDeadlineMin.toString() != "null"»«
+        LET this.mcu.eContents.typeSelect(McuModuleConfiguration).collect(e|e.mcuClockSettingConfig.mcuClockReferencePoint.select(e|e.shortName == "F_MCU_SYSTIMER").mcuClockReferencePointFrequency).get(0).get(0) AS McuSysTimerFreq»«
+        appendSpace(WdgM_Prv_GetTicks(obj.wdgMDeadlineMin, 1 / McuSysTimerFreq).toString(), "DeadlineMin(in Counter ticks)".length.toString())»«
+        ENDLET»«
+        ELSE»«
+        appendSpace("0", "DeadlineMin(in Counter ticks)".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMDeadlineMax.toString() != "null"»«
+        LET this.mcu.eContents.typeSelect(McuModuleConfiguration).collect(e|e.mcuClockSettingConfig.mcuClockReferencePoint.select(e|e.shortName == "F_MCU_SYSTIMER").mcuClockReferencePointFrequency).get(0).get(0) AS McuSysTimerFreq»«
+        appendSpace(WdgM_Prv_GetTicks(obj.wdgMDeadlineMax, 1 / McuSysTimerFreq).toString(), "DeadlineMax(in Counter ticks)".length.toString())»«
+        ENDLET»«
+        ELSE»«
+        appendSpace("0", "DeadlineMax(in Counter ticks)".length.toString())»«
+        ENDIF»«
+        ELSE»«
+        IF obj.wdgMDeadlineMin.toString() != "null" && obj.wdgMDeadlineStartRef.parent.wdgMOSCounter.osSecondsPerTick > 0»«
+        appendSpace(WdgM_Prv_GetTicks(obj.wdgMDeadlineMin, obj.wdgMDeadlineStartRef.parent.wdgMOSCounter.osSecondsPerTick).toString(), "DeadlineMin(in Counter ticks)".length.toString())»«
+        ELSE»«
+        appendSpace("0", "DeadlineMin(in Counter ticks)".length.toString())»«
+        ENDIF»,  «
+        IF obj.wdgMDeadlineMax.toString() != "null" && obj.wdgMDeadlineStartRef.parent.wdgMOSCounter.osSecondsPerTick > 0»«
+        appendSpace(WdgM_Prv_GetTicks(obj.wdgMDeadlineMax, obj.wdgMDeadlineStartRef.parent.wdgMOSCounter.osSecondsPerTick).toString(), "DeadlineMax(in Counter ticks)".length.toString())»«
+        ELSE»«
+        appendSpace("0", "DeadlineMax(in Counter ticks)".length.toString())»«
+        ENDIF»«
+        ENDIF»«
+        appendSpace("/* WdgMMode: " + obj.parent.wdgMModeId.toString() + "  " + "DeadlineSuperVision: " + obj.shortName.toString() + " */", "80")»}«ENDFOREACH»
+};«ELSE»/* No WdgMDeadlineSupervision configured so corresponding code is not generated. */«ENDIF»
+
+«IF PbConfigSet.wdgMMode.wdgMLocalStatusParams.size > 0»
+CONST(WdgM_LocalStatusParamsType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_LocalStatusParams«PbConfigSetAffix»[«PbConfigSet.wdgMMode.wdgMLocalStatusParams.size»] =
+{
+    «appendSpace("/* FailedAliveSupervisionRefCycleTol", "49")»  «
+    appendSpace("SupervisedEntityId", "46")»  «
+    appendSpace("Comment */", "46")»
+    «FOREACH PbConfigSet.wdgMMode.wdgMLocalStatusParams.sortBy(e|e.parent.wdgMModeId) AS obj SEPARATOR ','»
+    {   «IF obj.wdgMFailedAliveSupervisionRefCycleTol.toString() != "null"»«
+    	appendSpace(obj.wdgMFailedAliveSupervisionRefCycleTol.toString(), "45")»«
+        ELSE»«
+        appendSpace("0", "45")»«
+    	ENDIF»,  «
+    	IF obj.wdgMLocalStatusSupervisedEntityRef != null && obj.wdgMLocalStatusSupervisedEntityRef.wdgMSupervisedEntityId.toString() != "null"»«
+    	appendSpace(obj.wdgMLocalStatusSupervisedEntityRef.wdgMSupervisedEntityId.toString(), "45")»«
+        ELSE»«
+        appendSpace("WDGM_NO_OF_SUPERVISED_ENTITIES", "45")»«
+        ENDIF»  «
+        appendSpace("/* WdgMMode: " + obj.parent.wdgMModeId.toString() + "  " + "WdgMLocalStatusParams: " + obj.shortName.toString() + " */", "80")»}«ENDFOREACH»
+};«ELSE»/* No WdgMLocalStatusParams configured so corresponding code is not generated. */«ENDIF»
+
+«IF PbConfigSet.wdgMMode.wdgMTrigger.size > 0»
+CONST(WdgM_TriggerType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_Trigger«PbConfigSetAffix»[«PbConfigSet.wdgMMode.wdgMTrigger.size»] =
+{
+    «appendSpace("/* TriggerConditionValue(in mili seconds)", "49")»  «
+    appendSpace("DeviceIdx", "46")»  «
+    appendSpace("TriggerModeType", "26")»  «
+    appendSpace("Comment */", "46")»
+    «FOREACH PbConfigSet.wdgMMode.wdgMTrigger.sortBy(e|e.parent.wdgMModeId) AS obj SEPARATOR ','»
+    {   «IF obj.wdgMTriggerConditionValue.toInteger().toString() != "null"»«
+    	appendSpace(obj.wdgMTriggerConditionValue.toString(), "45")»«
+        ELSE»«
+        appendSpace("0", "45")»«
+		ENDIF»,  «
+		IF obj.wdgMTriggerWatchDogRef != null &&
+		obj.wdgMTriggerWatchDogRef.wdgMWatchdogDeviceRef != null &&
+		obj.wdgMTriggerWatchDogRef.wdgMWatchdogDeviceRef.wdgIfDriverRef != null»«
+        appendSpace(obj.wdgMTriggerWatchDogRef.wdgMWatchdogName.toString(), "45")»«
+        ELSE»«
+        appendSpace("WDGM_INVALID_WDGIF_DEVICE_INDEX", "45")»«
+        ENDIF»,  «
+        IF obj.wdgMWatchDogMode.toString() != "null" && obj.wdgMWatchDogMode.toString() != ""»«
+        appendSpace(obj.wdgMWatchDogMode.toString(), "25")»«
+        ELSE»«
+        appendSpace("WDGIF_OFF_MODE", "25")»«
+        ENDIF»  «
+        appendSpace("/* WdgMMode: " + obj.parent.wdgMModeId.toString() + "  " + "WdgMTrigger: " + obj.shortName.toString() + " */", "80")»}«ENDFOREACH»
+};«ELSE»/* No WdgMTrigger configured so corresponding code is not generated. */«ENDIF»
+
+«IF PbConfigSet.wdgMMode.size > 0»
+CONST(WdgM_PrvModeType, WDGM_CONST_FAST_UNSPECIFIED) WdgM_PrvMode«PbConfigSetAffix»[«PbConfigSet.wdgMMode.size»] =
+{	«setProperty("WdgM_AliveSupervision" , 0)»«
+	setProperty("WdgM_DeadlineSupervision" , 0)»«
+	setProperty("WdgM_LocalStatusParams" , 0)»«
+	setProperty("WdgM_Trigger" , 0)»«
+	EXPAND xPandWdgMUniqueSupervisionCycleList FOR this-»«
+    EXPAND xPandWdgMUniqueSupervisionCycleInMiliSecondList FOR this-»
+    «appendSpace("/* ExpiredSupervisionCycleTol", "45")»  «
+	IF this.wdgM.wdgMGeneral.wdgMRbRteDisabled == null ||
+	this.wdgM.wdgMGeneral.wdgMRbRteDisabled == false»«
+	appendSpace("SchMWdgMSupervisionCycle", "55")»«ENDIF»  «
+    appendSpace("SupervisionCycle(in mili seconds)", "46")»  «
+    appendSpace("NoOfAliveSupervision", "46")»  «
+    appendSpace("NoOfDeadlineSupervision", "46")»  «
+    appendSpace("NoOfLocalStatusParams", "46")»  «
+    appendSpace("NoOfTrigger", "46")»  «
+    appendSpace("PtrToAliveSupervision", "46")»  «
+    appendSpace("PtrToDeadlineSupervision", "46")»  «
+    appendSpace("PtrToLocalStatusParams", "46")»  «
+    appendSpace("PtrToTrigger", "46")»  «
+    appendSpace("Comment */", "46")»
+    «FOREACH PbConfigSet.wdgMMode.sortBy(e|e.wdgMModeId) AS obj SEPARATOR ','»
+    {   «IF obj.wdgMExpiredSupervisionCycleTol.toString() != "null"»«
+    	appendSpace(obj.wdgMExpiredSupervisionCycleTol.toString(), "45")»«
+        ELSE»«
+        appendSpace("0", "45")»«
+		ENDIF»,  «
+       	IF this.wdgM.wdgMGeneral.wdgMRbRteDisabled == null || this.wdgM.wdgMGeneral.wdgMRbRteDisabled == false»«
+       	IF obj.wdgMSupervisionCycle.toInteger().toString() != "null" && getProperty("WdgM_UniqueSupervisionCycleList").toString().split(",").indexOf(
+       	obj.wdgMSupervisionCycle.toString()) != -1»«
+       	appendSpace("RTE_MODE_WdgMSupervisionCycle_SUPERVISION_CYCLE_" + getProperty("WdgM_UniqueSupervisionCycleList").toString().split(",").indexOf(obj.wdgMSupervisionCycle.toString()), "55")»«
+        ELSE»«
+        appendSpace("RTE_TRANSITION_WdgMSupervisionCycle", "55")»«
+        ENDIF»,  «
+       	ENDIF»«
+       	IF obj.wdgMSupervisionCycle.toInteger().toString() != "null" && getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().split(",").indexOf(
+       	WdgM_Prv_GetProduct(obj.wdgMSupervisionCycle, 1000).toString()) != -1»«
+       	appendSpace("WDGM_SUPERVISION_CYCLE_" + getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().split(",").indexOf(
+       	WdgM_Prv_GetProduct(obj.wdgMSupervisionCycle, 1000).toString()), "45")»«
+        ELSE»«
+        appendSpace("WDGM_INVALID_SUPERVISION_CYCLE", "45")»«
+       	ENDIF»,  «
+       	appendSpace(obj.wdgMAliveSupervision.size.toString(), "45")»,  «
+       	appendSpace(obj.wdgMDeadlineSupervision.size.toString(), "45")»,  «
+       	appendSpace(obj.wdgMLocalStatusParams.size.toString(), "45")»,  «
+       	appendSpace(obj.wdgMTrigger.size.toString(), "45")»,  «
+       	IF obj.wdgMAliveSupervision.size > 0»«
+       	appendSpace("&WdgM_AliveSupervision" + PbConfigSetAffix + "[" + getProperty("WdgM_AliveSupervision" ).toString() + "]", "45")»«
+        ELSE»«
+        appendSpace("NULL_PTR", "45")»«
+       	ENDIF»,  «
+       	IF obj.wdgMDeadlineSupervision.size > 0»«
+       	appendSpace("&WdgM_DeadlineSupervision" + PbConfigSetAffix + "[" + getProperty("WdgM_DeadlineSupervision" ).toString() + "]", "45")»«
+        ELSE»«
+        appendSpace("NULL_PTR", "45")»«
+       	ENDIF»,  «
+       	IF obj.wdgMLocalStatusParams.size > 0»«
+       	appendSpace("&WdgM_LocalStatusParams" + PbConfigSetAffix + "[" + getProperty("WdgM_LocalStatusParams" ).toString() + "]", "45")»«
+        ELSE»«
+        appendSpace("NULL_PTR", "45")»«
+       	ENDIF»,  «
+       	IF obj.wdgMTrigger.size > 0»«
+       	appendSpace("&WdgM_Trigger" + PbConfigSetAffix + "[" + getProperty("WdgM_Trigger" ).toString() + "]", "45")»«
+        ELSE»«
+        appendSpace("NULL_PTR", "45")»«
+       	ENDIF»  «
+       	setProperty("WdgM_AliveSupervision", WdgM_Prv_GetNextIndex(getProperty("WdgM_AliveSupervision").toString().asInteger(), obj.wdgMAliveSupervision.size.toString().asInteger()))»«
+       	setProperty("WdgM_DeadlineSupervision", WdgM_Prv_GetNextIndex(getProperty("WdgM_DeadlineSupervision").toString().asInteger(), obj.wdgMDeadlineSupervision.size.toString().asInteger()))»«
+       	setProperty("WdgM_LocalStatusParams", WdgM_Prv_GetNextIndex(getProperty("WdgM_LocalStatusParams").toString().asInteger(), obj.wdgMLocalStatusParams.size.toString().asInteger()))»«
+       	setProperty("WdgM_Trigger", WdgM_Prv_GetNextIndex(getProperty("WdgM_Trigger").toString().asInteger(), obj.wdgMTrigger.size.toString().asInteger()))»«
+        appendSpace("/* WdgMMode: " + obj.shortName.toString() + " */", "45")»}«ENDFOREACH»
+};«ELSE»/* Error: Number of WdgMMode with valid WdgMModeId configured should be atleast 1. */ «ENDIF»
+
+CONST(WdgM_ConfigType, WDGM_CONST_FAST_UNSPECIFIED)  «IF PbConfigSetAffix == ""»WdgMConfigSet«ELSE»«PbConfigSet.shortName.toString()»«ENDIF» =
+{
+    «IF PbConfigSet.wdgMInitialMode.shortName.toString() == "null"»«
+    appendSpace("WDGM_INVALID_MODE_INDEX", "60")»,«
+    ELSE»«
+    appendSpace(PbConfigSet.wdgMInitialMode.wdgMModeId.toString(), "60")», /* InitialMode */«
+    ENDIF»
+    «IF PbConfigSet.wdgMSleepMode.shortName.toString() == "null"»«
+    appendSpace("WDGM_INVALID_MODE_INDEX", "60")»,«
+    ELSE»«
+    appendSpace(PbConfigSet.wdgMSleepMode.wdgMModeId.toString(), "60")», /* SleepMode */«
+    ENDIF»
+    «IF PbConfigSet.wdgMMode.size == 0»«
+    appendSpace("0", "60")»«
+    ELSE»«
+    appendSpace(PbConfigSet.wdgMMode.size.toString(), "60")»«
+    ENDIF», /* NoOfMode */
+    «IF PbConfigSet.wdgMDemEventParameterRefs == null»«
+    appendSpace("WDGM_INVALID_DEM_EVENT_ID", "60")
+    »«ELSE»«
+    appendSpace("DemConf_DemEventParameter_" + PbConfigSet.wdgMDemEventParameterRefs.wDGM_E_IMPROPER_CALLER.shortName.toString(), "60")»«
+    ENDIF», /* ErrorImproperCaller */
+    «IF PbConfigSet.wdgMDemEventParameterRefs == null»«
+    appendSpace("WDGM_INVALID_DEM_EVENT_ID", "60")»«
+    ELSE»«
+    appendSpace("DemConf_DemEventParameter_" + PbConfigSet.wdgMDemEventParameterRefs.wDGM_E_MONITORING.shortName.toString(), "60")»«
+    ENDIF», /* ErrorMonitoring */
+    «IF PbConfigSet.wdgMDemEventParameterRefs == null»«
+    appendSpace("WDGM_INVALID_DEM_EVENT_ID", "60")»«
+    ELSE»«
+    appendSpace("DemConf_DemEventParameter_" + PbConfigSet.wdgMDemEventParameterRefs.wDGM_E_SET_MODE.shortName.toString(), "60")»«
+    ENDIF», /* ErrorSetMode */
+    «IF PbConfigSet.wdgMMode.wdgMDeadlineSupervision.size > 0 && this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size > 0»«
+    appendSpace("&WdgM_RunningCounterValue[0]", "60")»«
+    ELSE»«
+    appendSpace("NULL_PTR", "60")»«
+    ENDIF», /* PtrToRunningCounterValue */
+    «IF PbConfigSet.wdgMMode.wdgMDeadlineSupervision.size > 0 && this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size > 0»«
+    appendSpace("&WdgM_DeadlineIndices[0]", "60")»«
+    ELSE»«
+    appendSpace("NULL_PTR", "60")»«
+    ENDIF», /* PtrToDeadlineIndices */
+    «IF PbConfigSet.wdgMMode.size > 0»«
+    appendSpace("&WdgM_PrvMode" + PbConfigSetAffix + "[0]", "60")»«
+    ELSE»«
+    appendSpace("NULL_PTR", "60")»«
+    ENDIF»  /* PtrToMode */
+};
+«ENDDEFINE»
+
+«DEFINE xPandWdgMUniqueSupervisionCycleList FOR Autosar»«
+	setProperty("WdgM_UniqueSupervisionCycleList", "")»«
+	FOREACH this.wdgM.wdgMConfigSet.wdgMMode.reject(e|e.wdgMModeId.toInteger().toString() == "null").wdgMSupervisionCycle.reject(e|e.toInteger().toString() == "null").sortBy(e|e) AS Obj»«
+		IF getProperty("WdgM_UniqueSupervisionCycleList").toString().split(",").indexOf(Obj.toString()) == -1 -»«
+			setProperty("WdgM_UniqueSupervisionCycleList", getProperty("WdgM_UniqueSupervisionCycleList").toString() +","+ Obj.toString())»«
+		ENDIF»«
+	ENDFOREACH»«
+	setProperty("WdgM_UniqueSupervisionCycleList", getProperty("WdgM_UniqueSupervisionCycleList").toString().replaceFirst(",", "").trim().toString())»«
+ENDDEFINE»
+
+«DEFINE xPandWdgMUniqueSupervisionCycleInMiliSecondList FOR Autosar»«
+	setProperty("WdgM_UniqueSupervisionCycleInMiliSecondList", "")»«
+	FOREACH this.wdgM.wdgMConfigSet.wdgMMode.reject(e|e.wdgMModeId.toInteger().toString() == "null").wdgMSupervisionCycle.reject(e|e.toInteger().toString() == "null").sortBy(e|e) AS Obj»«
+		IF getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().split(",").indexOf(WdgM_Prv_GetProduct(Obj, 1000).toString()) == -1 -»«
+			setProperty("WdgM_UniqueSupervisionCycleInMiliSecondList", getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString() +"," + WdgM_Prv_GetProduct(Obj, 1000).toString())»«
+		ENDIF»«
+	ENDFOREACH»«
+	setProperty("WdgM_UniqueSupervisionCycleInMiliSecondList", getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().replaceFirst(",", "").trim().toString())»«
+ENDDEFINE»
+
+«DEFINE xPandWdgMVariableDefinitions FOR Autosar-»
+
+/*
+ ***************************************************************************************************
+ * Variables
+ ***************************************************************************************************
+ */
+
+«IF this.wdgM.eContents.typeSelect(WdgMConfigSet).wdgMMode.wdgMDeadlineSupervision.size > 0 &&
+this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMCheckpoint.size > 0»
+#define WDGM_START_SEC_VAR_FAST_CLEARED_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+VAR(TickType, WDGM_VAR_FAST_CLEARED_UNSPECIFIED)  WdgM_RunningCounterValue[WDGM_MAX_DEADLINE_SUPERVISIONS];
+#define WDGM_STOP_SEC_VAR_FAST_CLEARED_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+
+#define WDGM_START_SEC_VAR_FAST_CLEARED_16
+#include "WdgM_Cfg_MemMap.h"
+VAR(uint16, WDGM_VAR_FAST_CLEARED_16) WdgM_DeadlineIndices[«WdgM_Prv_GetProduct(this.wdgM.eContents.typeSelect(WdgMConfigSet).wdgMMode.sortBy(e|e.wdgMDeadlineSupervision.size).last().wdgMDeadlineSupervision.size, 2)»];
+#define WDGM_STOP_SEC_VAR_FAST_CLEARED_16
+#include "WdgM_Cfg_MemMap.h"
+«ELSE»
+/* There is no deadline Supervision configured in valid WdgMMode so corresponding Variables, data types are not defined....!!! */
+«ENDIF»
+
+«ENDDEFINE»
+
+«REM»WdgM_PBcfg.c file generation definition«ENDREM»
+«DEFINE xPandWdgM_PBcfg_c(int variant) FOR Autosar-»
+«FILE "WdgM_PBcfg.c"-»
+«Copyright_getComment()»
+
+«IF variant == 1»
+/* As it is "VARIANT-PRE-COMPILE", Empty WdgM_PBcfg.c:  */
+«ELSE»
+
+#include "WdgM.h"
+#include "WdgM_Prv.h"
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+*/
+/*TRACE[WDGM127] This file contains all post build configurations*/
+
+#include "Os.h" /* specified in SWS. required for GetElapsedCounterValue Api */
+#if (!defined(OS_AR_RELEASE_MAJOR_VERSION) || (OS_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(OS_AR_RELEASE_MINOR_VERSION) || (OS_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+/*
+ *********************************************************************************************************
+ * Defines/Macros
+ *********************************************************************************************************
+*/
+
+#define WDGM_START_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+
+«FOREACH this.wdgM.eContents.typeSelect(WdgMConfigSet) AS PbConfigSet ITERATOR PbConfigSetItr»
+/* WdgMConfigSet: «PbConfigSet.shortName-» */
+«EXPAND WdgM_Cfg_c::xPandWdgMConfigSet(PbConfigSet, "_" + PbConfigSetItr.counter0.toString()) FOR this-»
+«ENDFOREACH»
+#define WDGM_STOP_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "WdgM_Cfg_MemMap.h"
+
+«EXPAND WdgM_Cfg_c::xPandWdgMVariableDefinitions FOR this-»
+
+«ENDIF»
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 MAL6KOR
+ *   CSCRM00788009: Increasing the range of Min and Max Margin for Alive 
+ *   Supervision
+ *   CSCRM00788007: Update in checks for Min and Max margin for Alive 
+ *   Supervision
+ * 
+ * AR40.6.1.0; 0     30.04.2015 ABI5KOR
+ *   CSCRM00631752: Updated to reduce locking period
+ * 
+ * AR40.6.0.0; 0     16.01.2015 JGU4KOR
+ *   CSCRM00725008: Modified for E01/2015 release
+ * 
+ * AR40.4.0.0; 3     03.12.2013 JGU4KOR
+ *     CSCRM00572711: Review changes for Compiler Abstraction
+ * 
+ * AR40.4.0.0; 2     31.10.2013 JGU4KOR
+ *   CSCRM00572711: Correction of Compiler Abstraction used in reference to BSW 
+ *   coding guidelines
+ * 
+ * AR40.4.0.0; 1     08.10.2013 MAL6KOR
+ *   MemMap Review Changes done
+ * 
+ * AR40.4.0.0; 0     01.10.2013 MAL6KOR
+ *   CSCRM00523731 : Provide MemMap header for each COMP
+ * 
+ * AR40.3.0.0; 2     17.07.2013 SKH8KOR
+ *   QAC and Review findings
+ * 
+ * AR40.3.0.0; 1     28.06.2013 SKH8KOR
+ *   Update for CSCRM00527734 (reduce locking), CSCRM00528347 (script validation
+ *    checks)
+ * 
+ * AR40.3.0.0; 0     15.05.2013 SKH8KOR
+ *     CSCRM00527734 , CSCRM00528348, CSCRM00461733
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

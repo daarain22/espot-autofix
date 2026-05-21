@@ -1,0 +1,190 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_WdgSConfAdapt$
+* $Class_____:EXT$
+* $Name______:rba_WdgSConfAdapt_WdgIf_Forward$
+* $Variant___:AR40.3.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::rba_WdgSConfAdaptModule;
+import bsw::WdgIfModule;
+import bsw::WdgModule;
+import bsw::McuModule;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_WdgIf_Forward
+Description: This is the main function for forwarding called from rba_WdgSConfAdapt_WdgIf_Forward.oaw.
+***********************************************************************************************/
+Void rba_WdgSConfAdapt_WdgIf_Forward(Autosar auto):
+    rba_WdgSConfAdapt_WdgIfFixed_Forward(auto)->
+    rba_WdgSConfAdapt_WdgIfVariable_Forward(auto)
+;
+
+/*****************************  Fixed part Implementation *************************************/
+rba_WdgSConfAdapt_WdgIfFixed_Forward(Autosar auto):
+    auto.fwdWdgIf(createWdgIf())->
+    auto.wdgIf.fwdWdgIfGeneral(createWdgIfGeneralFixed())
+;
+
+create bsw::WdgIfModule::WdgIf this createWdgIf():
+    this.fwdShortName("WdgIf")
+;
+
+create bsw::WdgIfModule::WdgIfGeneral this createWdgIfGeneralFixed():
+    this.fwdShortName("WdgIfGeneral")->
+    this.fwdWdgIfVersionInfoApi(true)
+;
+
+/*****************************  Variable part Implementation ***********************************/
+rba_WdgSConfAdapt_WdgIfVariable_Forward(Autosar auto):
+    rba_WdgSConfAdapt_WdgIfGeneralVariable_Forward(auto)->
+    rba_WdgSConfAdapt_WdgIfConfigsetVariable_Forward(auto)
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_WdgIfGeneralVariable_Forward
+Description: This is the function to forward variable configurations inside WdgIfGeneral container
+***********************************************************************************************/
+rba_WdgSConfAdapt_WdgIfGeneralVariable_Forward(Autosar auto):
+    let detenable = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DevErrorDetect:
+    let extwdgdev = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_ExtWdgModuleName:
+    auto.wdgIf.wdgIfGeneral.fwdWdgIfDevErrorDetect(detenable)->
+
+    switch(extwdgdev) {
+        case'rba_IoExtCy327' :
+        {
+            auto.wdgIf.wdgIfGeneral.fwdWdgIfRbExtWdgModuleName(extwdgdev)
+        }
+        case'rba_IoExtCj721' :
+        {
+            auto.wdgIf.wdgIfGeneral.fwdWdgIfRbExtWdgModuleName(extwdgdev)
+        }
+        case'rba_IoExtL9779' :
+        {
+            auto.wdgIf.wdgIfGeneral.fwdWdgIfRbExtWdgModuleName(extwdgdev)
+        }
+        default:
+        {
+            /*If No device is configured, do not forwrd any value */
+        }
+    }
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_WdgIfConfigsetVariable_Forward
+Description: This is the function to forward variable configurations inside WdgIf config set container
+***********************************************************************************************/
+Void rba_WdgSConfAdapt_WdgIfConfigsetVariable_Forward(Autosar auto):
+
+    //Get Cpu type to decide to create WdgIfDevice based on Cpu type
+    let cputype = auto.mcu.mcuRbCpuConfiguration.mcuRbCpuType:
+
+    // Read the all configured Wdg containers
+    let wdgcontainers = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgContainer.sortBy(e|e.shortName):
+
+    //Call function to create WdgIfDevice for number of Wdg containers configured in rba_WdgSConfAdat
+    wdgcontainers.select(e|(rba_WdgSConfAdapt_WdgIf_CreateWdgIfDeviceVariable_Fwd(auto, wdgcontainers.indexOf(e), cputype)))
+;
+
+/***************************************************************************************************
+Function Name: rba_WdgSConfAdapt_WdgIf_CreateWdgIfDevice
+Description: Function to decide on creation of WdgIfDevices based on the Cpu type configured
+***************************************************************************************************/
+private rba_WdgSConfAdapt_WdgIf_CreateWdgIfDeviceVariable_Fwd(Autosar auto, Integer index, String cputype ):
+
+    //Read the confiugred internal watchdog from the list where the index is pointing
+    let internalwdg = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgContainer.get(index).rba_WdgSConfAdapt_InternalWdg:
+
+    if(cputype.split("MCU_RB_").get(1).startsWith("IFX")) then {
+        switch (internalwdg) {
+            case 'Peripheral_Wdg' : {
+
+                auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu0",index))
+            }
+            case 'Peripheral_Safety_Wdg' : {
+
+                auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralSafety",index))
+            }
+            case 'Locked_Wdg' : {
+
+                auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu1",index))
+            }
+            case 'Performance_Wdg' : {
+
+                auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu2",index))
+            }
+            //Throw error for unknown core tpye
+            default : {
+                /* execution will never reach this part of code as build will break in  Wdg forwarding action if any
+                internal watchdog other than valid values is configured */
+            }
+
+        } //End of switch statement
+      }
+      //Check whether it is JDP/ST device or not
+    else if((cputype.split("MCU_RB_").get(1).startsWith("JDP")) || (cputype.split("MCU_RB_").get(1).startsWith("ST")))then {
+        switch (internalwdg) {
+             case 'Peripheral_Wdg' : {
+
+                auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu2",index))
+            }
+            case 'Locked_Wdg' : {
+
+                 auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu0",index))
+            }
+            case 'Performance_Wdg' : {
+
+                 auto.wdgIf.wdgIfDevice.fwd(createWdgIfConfig(auto,"WdgGeneralCpu1",index))
+            }
+            default : {
+                /* execution will never reach this part of code as build will break in  Wdg forwarding action if any
+                internal watchdog other than valid values is configured */
+            }
+        }//End of switch statement
+    }//end of else if condition
+;
+
+/***************************************************************************************************
+Function Name: createWdgIfConfig
+Description: Function to create WdgIfDevice
+***************************************************************************************************/
+create bsw::WdgIfModule::WdgIfDevice this createWdgIfConfig(Autosar auto, String wdgGeneralName, Integer index):
+    //part of the WdgIfDevice shortname(EX: Cpu0, Cpu1..) is extracted from Wdg driver shortname and added as suffix
+    this.fwdWdgIfDevice__KEY("WdgIfDevice_"+wdgGeneralName.split("WdgGeneral").get(1))->
+    this.fwdWdgIfDeviceIndex(index)->
+    // WdgGeneral container is provided as a reference to WdgIfDevice
+    this.fwdWdgIfDriverRef(auto.wdg.wdgGeneral.select(e|e.shortName == wdgGeneralName).get(0))
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.3.1.0; 0     04.03.2015 MAL6KOR
+*   CSCRM00752353: oAW script abort on errors
+* 
+* AR40.3.0.0; 0     08.01.2015 MAL6KOR
+*   CSCRM00714093: rba_WdgSConfAdapt improvements
+* 
+* AR40.2.0.0; 0     02.07.2014 MAL6KOR
+*   CSCRM00677142 : Check and correct BASD header's in C and H file for WdgS
+* 
+* AR40.1.0.0; 0     02.05.2014 SKH8KOR
+*   First Version - CSCRM00631724
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

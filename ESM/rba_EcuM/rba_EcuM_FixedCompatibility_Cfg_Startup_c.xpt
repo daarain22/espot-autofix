@@ -1,0 +1,244 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\rba_EcuM$
+ * $Class_____:XPT$
+ * $Name______:rba_EcuM_FixedCompatibility_Cfg_Startup_c$
+ * $Variant___:AR40.6.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+«IMPORT bsw::rba_EcuMModule»
+
+«EXTENSION ESM::rba_EcuM::scripts::rba_EcuM_FixedCompatibility_Misc»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "rba_EcuM_FixedCompatibility_Cfg_Startup.c"»
+
+«Copyright_getComment()»
+
+
+/*
+ **************************************************************************************************
+ * Includes
+ **************************************************************************************************
+ */
+
+#include "rba_EcuM_FixedCompatibility_Callout.h"
+#include "rba_EcuM_FixedCompatibility_PBCfg.h"
+#include "EcuM_Callout.h"
+#include "EcuM_PBcfg.h"
+
+«IF this.rba_EcuM.rba_EcuMGeneral.rba_EcuM_FixedAddon_Compatibility_Enable == true»
+«REM»The below loop is to remove the duplicate header inclusion from Startup Configuration. It will include the list of modules from the first EcuMConfiguration container«ENDREM»
+«FOREACH this.rba_EcuM.rba_EcuM_RemoveDuplicateHeader_StartupCfg_a() AS rba_EcuMModuleID-»
+ #include "«rba_EcuMModuleID».h"
+«ENDFOREACH»
+«ENDIF»
+
+
+
+/*************************************************************************************************
+							CALLOUTS
+*************************************************************************************************/
+#define RBA_ECUM_START_SEC_CALLOUT_CODE
+#include "rba_EcuM_Cfg_MemMap.h"
+/***************************************************************************************************
+ Function name    : EcuM_AL_DriverInitTwo
+ Syntax           : void EcuM_AL_DriverInitTwo( void )
+ Description      : This callout shall provide driver initialization of drivers which need OS
+                     and do not need to wait for the NvM_ReadAll job to finish.
+ Parameter        : void
+ Return value     :
+ ***************************************************************************************************/
+«REM»Generate the list of all the EcuMDriverInitListTwo item which is configured in first rba_EcuMConfiguration container«ENDREM»
+FUNC(void , RBA_ECUM_CALLOUT_CODE) EcuM_AL_DriverInitTwo(void)
+{
+«REM»check for rba_EcuM fixed compatibility add-on is enabled, if it is enabled the below lines will executed«ENDREM»
+«IF this.rba_EcuM.rba_EcuMGeneral.rba_EcuM_FixedAddon_Compatibility_Enable == true»
+«IF this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListTwo != null-»
+     uint8 cntrloop_u8;
+    uint8 rba_EcuM_Prv_config_index = 0;
+    /*Pointer variable to get the EcuM PB configuration*/
+    P2CONST(EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) rba_EcuM_Rb_adrConfigPtr_st;
+    /*Pointer variable to hold the  rba_EcuM PB configuration*/
+    P2CONST(rba_EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) ConfigPtr;
+    /*Calling of function EcuM_DeterminePbConfiguration to get the EcuM Postbuild configuration*/
+    rba_EcuM_Rb_adrConfigPtr_st = EcuM_DeterminePbConfiguration();
+
+    /*Array of rba_EcuM configurations*/
+    P2CONST(rba_EcuM_ConfigType, AUTOMATIC, RBA_ECUM_APPL_CONST) rba_EcuM_Prv_Configurations_au8[«this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»]=
+    {«FOREACH this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration) AS e SEPARATOR ","»    «REM»Getting all the rba_EcuM configurations«ENDREM»
+    &«e.shortName»«
+    ENDFOREACH»
+    };
+    /*Array of EcuM configurations*/
+    P2CONST(EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) EcuM_Prv_Configurations_au8[«this.ecuM.eContents.typeSelect(EcuMConfiguration).size»]=
+    {«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration) AS e SEPARATOR ","» «REM»Getting all the EcuM configurations«ENDREM»
+    &«e.shortName»«
+    ENDFOREACH»
+    };
+    /*Array which is holding the rba_EcuM configuration index mapping with respect to EcuM configurations*/
+    uint8 rba_EcuM_Prv_Configuration_array_map_au8[«this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»]= {«
+      LET this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration) AS rba_EcuMConfig»«
+      LET this.ecuM.eContents.typeSelect(EcuMConfiguration) AS EcuMConfig»«REM»calling mapping function with parametes as EcuM and rba_EcuM configurations«ENDREM»«
+      rba_EcuM_ConfigMap (rba_EcuMConfig,EcuMConfig).toString(",")»«ENDLET»«
+      ENDLET»};
+      /*Configuration mapping of rba_EcuM configurations with respect to EcuM configrations*/
+      for(cntrloop_u8 = 0; cntrloop_u8 < «this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»;cntrloop_u8++ )
+      {
+         if(rba_EcuM_Rb_adrConfigPtr_st == EcuM_Prv_Configurations_au8[cntrloop_u8])
+         {
+           rba_EcuM_Prv_config_index = rba_EcuM_Prv_Configuration_array_map_au8[cntrloop_u8];
+           ConfigPtr = rba_EcuM_Prv_Configurations_au8 [rba_EcuM_Prv_config_index];
+         }
+      }
+
+ «IF this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListTwo != null-»«
+	FOREACH this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListTwo.rba_EcuMDriverInitItem AS rba_ecumDriverInitItem-»
+		«IF  rba_ecumDriverInitItem.rba_EcuMModuleID != "Det" -»
+			«rba_ecumDriverInitItem.rba_EcuMModuleID-»_«rba_ecumDriverInitItem.rba_EcuMModuleService-»«
+				IF (rba_ecumDriverInitItem.rba_EcuMRbModuleIsPbCapable == true || rba_EcuM_IsModulePBCapable_b(rba_ecumDriverInitItem.rba_EcuMModuleID) == true)
+				»(ConfigPtr->«rba_ecumDriverInitItem.rba_EcuMModuleID»InitConfigPtr);
+				«REM»If Non-Autosar module is capable of post build configuration than pass the congif pointer for the module«ENDREM»«ELSE»();
+			«ENDIF-»«
+			ENDIF»«
+	ENDFOREACH-»«
+ENDIF-»
+«ELSE»
+/* No Items configured in Driver Initialization two*/
+«ENDIF»
+«REM» if fixed compatibility mode is ot enabled  below lines will executed«ENDREM»
+«ELSEIF  this.rba_EcuM.rba_EcuMGeneral.rba_EcuM_FixedAddon_Compatibility_Enable == false»
+/*This file is empty because rba_EcuM Fixed Addon is not configured or feature is disabled */
+«ENDIF»
+}
+/***************************************************************************************************
+ Function name    : EcuM_AL_DriverInitThree
+ Syntax           : void EcuM_AL_DriverInitThree( const EcuM_ConfigType* ConfigPtr )
+ Description      : This callout shall provide driver initialization of drivers which need OS and
+                     need to wait for the NvM_ReadAll job to finish.
+ Parameter        : Void
+ Return value     :
+ ***************************************************************************************************/
+FUNC(void , RBA_ECUM_CALLOUT_CODE) EcuM_AL_DriverInitThree(void)
+{
+«REM»check for rba_EcuM fixed compatibility add-on is enabled, if it is enabled the below lines will executed«ENDREM»
+«IF this.rba_EcuM.rba_EcuMGeneral.rba_EcuM_FixedAddon_Compatibility_Enable == true»
+«IF this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListThree != null-»
+    uint8 cntrloop_u8;
+    uint8 rba_EcuM_Prv_config_index = 0;
+    /*Pointer variable to get the EcuM PB configuration*/
+    P2CONST(EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) rba_EcuM_Rb_adrConfigPtr_st;
+    /*Pointer variable to hold the  rba_EcuM PB configuration*/
+    P2CONST(rba_EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) ConfigPtr;
+    /*Calling of function EcuM_DeterminePbConfiguration to get the EcuM Postbuild configuration*/
+    rba_EcuM_Rb_adrConfigPtr_st = EcuM_DeterminePbConfiguration();
+
+    /*Array of rba_EcuM configurations*/
+    P2CONST(rba_EcuM_ConfigType, AUTOMATIC, RBA_ECUM_APPL_CONST) rba_EcuM_Prv_Configurations_au8[«this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»]=
+    {«FOREACH this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration) AS e SEPARATOR ","»  «REM»Getting all the rba_EcuM configurations«ENDREM»
+    &«e.shortName»«
+    ENDFOREACH»
+    };
+    /*Array of EcuM configurations*/
+    P2CONST(EcuM_ConfigType, AUTOMATIC, ECUM_APPL_CONST) EcuM_Prv_Configurations_au8[«this.ecuM.eContents.typeSelect(EcuMConfiguration).size»]=
+    {«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration) AS e SEPARATOR ","»   «REM»Getting all the EcuM configurations«ENDREM»
+    &«e.shortName»«
+    ENDFOREACH»
+    };
+    /*Array which is holding the rba_EcuM configuration index mapping with respect to EcuM configurations*/
+    uint8 rba_EcuM_Prv_Configuration_array_map_au8[«this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»]= {«
+      LET this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration) AS rba_EcuMConfig»«
+      LET this.ecuM.eContents.typeSelect(EcuMConfiguration) AS EcuMConfig»«REM»calling mapping function with parametes as EcuM and rba_EcuM configurations«ENDREM»«
+      rba_EcuM_ConfigMap (rba_EcuMConfig,EcuMConfig).toString(",")»«ENDLET»«
+      ENDLET»};
+      /*Configuration mapping of rba_EcuM configurations with respect to EcuM configrations*/
+      for(cntrloop_u8 = 0; cntrloop_u8 < «this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).size»;cntrloop_u8++ )
+      {
+         if(rba_EcuM_Rb_adrConfigPtr_st == EcuM_Prv_Configurations_au8[cntrloop_u8])
+         {
+           rba_EcuM_Prv_config_index = rba_EcuM_Prv_Configuration_array_map_au8[cntrloop_u8];
+           ConfigPtr = rba_EcuM_Prv_Configurations_au8 [rba_EcuM_Prv_config_index];
+         }
+      }
+«IF this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListThree != null-»«
+	FOREACH this.rba_EcuM.eContents.typeSelect(rba_EcuMConfiguration).first().rba_EcuMDriverInitListThree.rba_EcuMDriverInitItem AS rba_ecumDriverInitItem-»
+		«IF  rba_ecumDriverInitItem.rba_EcuMModuleID != "Det" -»
+			«rba_ecumDriverInitItem.rba_EcuMModuleID-»_«rba_ecumDriverInitItem.rba_EcuMModuleService-»«
+				IF (rba_ecumDriverInitItem.rba_EcuMRbModuleIsPbCapable == true || rba_EcuM_IsModulePBCapable_b(
+				rba_ecumDriverInitItem.rba_EcuMModuleID) == true)-»(ConfigPtr->«rba_ecumDriverInitItem.rba_EcuMModuleID»InitConfigPtr);
+				«REM»If Non-Autosar module is capable of post build configuration than pass the congif pointer for the module«ENDREM»«ELSE»();
+				«ENDIF-»
+		«ENDIF-»«
+	ENDFOREACH-»«
+ENDIF-»
+«ELSE»
+/*No Items configured in Driver initialization three*/
+«ENDIF»
+«REM» if fixed compatibility mode is ot enabled  below lines will executed«ENDREM»
+«ELSEIF  this.rba_EcuM.rba_EcuMGeneral.rba_EcuM_FixedAddon_Compatibility_Enable == false»
+/*This file is empty because rba_EcuM Fixed Addon is not configured or feature is disabled */
+«ENDIF»
+}
+#define RBA_ECUM_STOP_SEC_CALLOUT_CODE
+#include "rba_EcuM_Cfg_MemMap.h"
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.1.0; 0     16.04.2015 KEL1COB
+ *   rba_EcuM : CSCRM00762460,CSCRM00762459: Diamler IOT requirements
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.4.0.0; 3     21.11.2013 JNA5COB
+ *   CSCRM00589391:OffPreOS behaviour of EcuM
+ * 
+ * AR40.4.0.0; 2     04.10.2013 KEL1COB
+ *   CSCRM00566051: oAW Type system error
+ * 
+ * AR40.4.0.0; 1     04.10.2013 KEL1COB
+ *   CSCRM00566051 : oAW TypeSysterm Error
+ * 
+ * AR40.4.0.0; 0     07.08.2013 JNA5COB
+ *   CSCRM00523739: [ESM] Provide a MemMap header for each COMP (AR4.0.x)
+ * 
+ * AR40.1.0.0; 3     28.06.2013 JNA5COB
+ *   review points updated
+ * 
+ * AR40.1.0.0; 2     21.06.2013 JNA5COB
+ *   CSCRM00528276: Review points updated - EI100332FOR0140
+ * 
+ * AR40.1.0.0; 1     18.06.2013 JNA5COB
+ *   CSCRM00528276: Review points updated
+ * 
+ * AR40.1.0.0; 0     05.06.2013 JNA5COB
+ *   Initial version
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+

@@ -1,0 +1,144 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import AUTOSAR_Com::EcucModuleDefs::Com;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComSignalGroup;
+import system::fibex4multiplatform;
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::flexraytopology;
+import system::cantopology;
+import system::lintopology;
+import system::ethernettopology;
+
+extension Com_CreateGwSignal;
+extension Com_CreateGwSignalGroup;
+extension Com_CreateGWGroupSignal;
+extension templates::EcuExtractor;
+
+
+create ComGwMapping this createComGwMappings(ISignalMapping iSignalMapping, ComConfig comConfig):
+
+
+    setShortName("ComGwMapping" + comConfig.ComGwMappings.size)->
+    // Allows to create source
+    (
+	    if (iSignalMapping.sourceSignal.iSignal != null) then (
+	       (
+		        let comSignal = getComSignalReference(iSignalMapping.sourceSignal):
+
+		        if (comSignal != null) then (
+		           setComGwSource(createComGwSourceISignal(this,iSignalMapping.sourceSignal.iSignal, comSignal))
+		        ) else (
+
+		           setComGwSource(createComGwSourceISignalforComGroupSignal(this,iSignalMapping.sourceSignal.iSignal, getComGroupSignalReference(iSignalMapping.sourceSignal, "Rx")))
+		        )
+	       )
+
+	    ) else (
+
+	        setComGwSource(createComGwSourceISignalGroup(this,iSignalMapping.sourceSignal.iSignalGroup, getComSignalGroupReference(iSignalMapping.sourceSignal)))
+	    )
+    ) ->
+
+    // Allows to create destination
+    (
+	    if (iSignalMapping.targetSignal.iSignal != null) then (
+           (
+	           let comSignal1 = getComSignalReference(iSignalMapping.targetSignal):
+
+	           if (comSignal1 != null) then
+	           (
+	               this.ComGwDestinations.add(createComGwDestinationISignal(this,iSignalMapping.targetSignal.iSignal, comSignal1))
+	           ) else (
+
+	               this.ComGwDestinations.add(createComGwDestinationISignalforComGroupSignal(this,iSignalMapping.targetSignal.iSignal,  getComGroupSignalReference(iSignalMapping.targetSignal, "Tx")))
+	           )
+	       )
+	    ) else (
+
+	       this.ComGwDestinations.add(createComGwDestinationISignalGroup(this,iSignalMapping.targetSignal.iSignalGroup, getComSignalGroupReference(iSignalMapping.targetSignal)))
+	    )
+    )->
+    comConfig.ComGwMappings.add(this)
+;
+
+String getProtocol(PhysicalChannel physicalChannel):
+
+    if CanPhysicalChannel.isInstance(physicalChannel) then (
+        "CAN"
+    ) else if FlexrayPhysicalChannel.isInstance(physicalChannel) then (
+        "FR"
+    ) else if LinPhysicalChannel.isInstance(physicalChannel) then (
+        "LIN"
+    ) else if EthernetPhysicalChannel.isInstance(physicalChannel) then(
+        "ETH"
+    ) else (
+        ""
+    )
+;
+
+
+String getDirectionType(ISignalTriggering iSignalTriggering):
+    (getCommunicationDirection(iSignalTriggering) == "IN") ? "Rx" : "Tx"
+;
+
+String getCommunicationDirection(ISignalTriggering iSignalTriggering):
+    iSignalTriggering.iSignalPorts.first().communicationDirection.toString()
+;
+
+ComSignal getComSignalReference(ISignalTriggering iSignalTriggering):
+    let direction = getDirectionType(iSignalTriggering):
+    if (direction == "Rx") then (
+        getComSignalRx(iSignalTriggering.iSignal.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+    ) else (
+        getComSignalTx(iSignalTriggering.iSignal.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+    )
+;
+
+ComSignalGroup getComSignalGroupReference(ISignalTriggering iSignalTriggering):
+     let direction = getDirectionType(iSignalTriggering):
+     if (direction == "Rx") then (
+
+        getComSignalGroupRx(iSignalTriggering.iSignalGroup.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+     ) else (
+
+        getComSignalGroupTx(iSignalTriggering.iSignalGroup.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+     )
+;
+
+ComGroupSignal getComGroupSignalReference(ISignalTriggering iSignalTriggering, String direction):
+
+     if (direction == "Rx") then (
+
+        getComGroupSignalRx(iSignalTriggering.iSignal.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+     ) else (
+
+        getComGroupSignalTx(iSignalTriggering.iSignal.shortName + "_" + getProtocol(iSignalTriggering.physicalChannel) + "_" + direction)
+     )
+;
+
+ComSignal getComSignalRx(String comSignalName):
+    getMap(ComSignal, "ComSignalRx").selectFirst(e | e.shortName == comSignalName)
+;
+
+ComSignal getComSignalTx(String comSignalName):
+    getMap(ComSignal, "ComSignalTx").selectFirst(e | e.shortName == comSignalName)
+;
+
+ComSignalGroup getComSignalGroupRx(String comSignalGroupName):
+    getMap(ComSignalGroup, "ComSignalGroupRx").selectFirst(e | e.shortName == comSignalGroupName)
+;
+
+ComSignalGroup getComSignalGroupTx(String comSignalGroupName):
+    getMap(ComSignalGroup, "ComSignalGroupTx").selectFirst(e | e.shortName == comSignalGroupName)
+;
+
+ComGroupSignal getComGroupSignalRx(String comGroupSignalName):
+    getMap(ComGroupSignal, "ComGroupSignalRx").selectFirst(e | e.shortName == comGroupSignalName)
+;
+
+ComGroupSignal getComGroupSignalTx(String comGroupSignalName):
+    getMap(ComGroupSignal, "ComGroupSignalTx").selectFirst(e | e.shortName == comGroupSignalName)
+;

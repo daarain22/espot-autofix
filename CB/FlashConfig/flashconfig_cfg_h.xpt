@@ -1,0 +1,253 @@
+«IMPORT bsw»
+«IMPORT bsw::rba_FlashConfigModule»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::flashConfig::common::flashconfig_util»
+
+«REM»«EXTENSION rba_CBConf::rba_cbconf_gen»«ENDREM»
+
+«DEFINE Root FOR Autosar»
+«FILE "flashConfig_Cfg.h"-»
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ ***************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Filename__:$
+ * $Author____:$
+ * $Function__:$
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $FDEF______:$
+ *
+ * List of changes
+ * $History$
+ ***************************************************************************************************
+ </RBHead>*/
+
+«Copyright_getComment()»
+
+#ifndef _FLASHCONFIG_CFG_H_
+#define _FLASHCONFIG_CFG_H_
+
+#include "Std_Types.h"
+#include "rba_CBConf.h"
+#include "CBFlashBlock.h"
+#include "CBFlashSubBlock.h"
+
+
+«IF isDrive(this)==false-»
+#define FLASHCONFIG_IN_ASW FALSE
+«ELSE-»
+#define FLASHCONFIG_IN_ASW TRUE
+«ENDIF-»
+
+«IF this.rba_BootCtrl.getChildByName("rba_BootCtrl_ScComCfg")!=null»
+#define FLASHCONFIG_CBPWR_PORT_INIT_MANUAL FALSE
+«ELSE-»
+#define FLASHCONFIG_CBPWR_PORT_INIT_MANUAL TRUE
+«ENDIF-»
+
+«IF isDrive(this)==false-»
+/*
+ * The block definitions
+ */
+«LET this.rba_FlashConfig AS flashConfig»
+«FOREACH flashConfig.rba_FlashBlockContainer AS flashBlock -»
+extern CBFlashBlock_Config_t* «flashBlock.shortName.toString()»;
+«ENDFOREACH»
+«ENDLET»
+«ENDIF-»
+
+/*
+ * The list of all blocks used in normal operation
+ */
+extern CBFlashBlock_Config_t* FlashConfig_SoftwareBlocks[];
+«LET this.rba_FlashConfig AS flashConfig»
+typedef enum
+{
+«FOREACH flashConfig.rba_UserConfiguration.rba_UserConfigItem AS ConfigItem-»
+	FLASHCONFIG_USERTYPES_«ConfigItem.shortName.toString().toUpperCase()» = «crc16(ConfigItem.shortName.toString())»,
+«ENDFOREACH-»
+
+} FlashConfig_UserConfigItem_e;
+
+typedef struct rba_UserConfigItem
+{
+	 uint32 					uniqueID;
+	 uint32                     length;
+	 uint32                     arraySize;
+	 void*     	                address;
+
+} FlashConfig_UserConfigItem_t;
+
+«IF flashConfig.rba_UserConfiguration !=null-»
+
+extern FlashConfig_UserConfigItem_t FlashConfig_AllUserConfigurationItems[]  __attribute__ ((asection(".FlashConfigAll","f=aw")));
+«REM»
+typedef struct «flashConfig.rba_UserConfiguration.rba_UserConfiguration__KEY»
+{
+«FOREACH flashConfig.rba_UserConfiguration.rba_UserConfigItem  AS ConfigItem-»
+	FlashConfig_UserConfigItem_t «ConfigItem.shortName.toString()»;
+«ENDFOREACH-»
+} «flashConfig.rba_UserConfiguration.rba_UserConfiguration__KEY»_t;
+«ENDREM»
+«ENDIF»
+
+«ENDLET»
+
+«LET this.rba_FlashConfig AS flashConfig»
+typedef struct FlashConfig_Config_s
+{
+	 uint32 					numFlashBlocks;
+	 uint32 					numUserConfigItems;
+	 FlashConfig_UserConfigItem_t*	allUserConfiguration_ptr;
+	 CBFlashBlock_Config_t     	allBlocks[«this.rba_FlashConfig.rba_FlashBlockContainer.size»];
+
+} FlashConfig_Config_t;
+«ENDLET»
+typedef struct FlashConfig_ValidatorTypes_s
+{
+	 uint32 					uniqueID;
+	 CBVerify_Verify_t*     	validationType;
+
+} FlashConfig_ValidatorTypes_t;
+
+typedef struct FlashConfig_FlashDriverType_s
+{
+	 uint32 					uniqueID;
+	 CBFlashType_Flash_t*     	flashType;
+
+} FlashConfig_FlashDriverType_t;
+
+«LET this.rba_FlashConfig AS flashConfig»
+extern FlashConfig_ValidatorTypes_t FlashConfig_validatorTypes[«flashConfig.rba_FlashVerificationAlgorithm.size»];
+extern FlashConfig_FlashDriverType_t FlashConfig_flashDriverTypes[«flashConfig.rba_FlashDriverType.size»];
+
+/**
+ * enum for flash Drivers
+ */
+typedef enum
+{
+«FOREACH flashConfig.rba_FlashDriverType AS flashDriver -»
+	FLASHCONFIG_FLASHDRIVERTYPE_«flashDriver.shortName.toString().toUpperCase()» = «crc16(flashDriver.rba_FlashDriverType__KEY)» ,
+«ENDFOREACH»
+} FlashConfig_FlashTypes_t;
+
+/**
+ * enum for Validators
+ */
+typedef enum
+{
+«FOREACH flashConfig.rba_FlashVerificationAlgorithm AS verficationAlgo -»
+	FLASHCONFIG_VALIDATOR_«verficationAlgo.shortName.toString().toUpperCase()» = «crc16(verficationAlgo.rba_FlashVerificationAlgorithm__KEY)»,
+«ENDFOREACH»
+} FlashConfig_ValidatorType_t;
+
+
+«ENDLET»
+
+extern FlashConfig_Config_t FlashConfig_AllSoftwareBlocks  __attribute__ ((asection(".FlashConfigStart","f=aw")));
+
+/**
+ * defines for TPROT configuration: FLASHCONFIG_TPROT_FIREWALL_CONFIG and FLASHCONFIG_TPROT_FIREWALL_IS_ENABLED definitions
+ * for the CBFlashInterface
+ */
+
+#define FLASHCONFIG_TPROT_FIREWALL_DISABLED 1 /* TPROT Firewall is not active */
+#define FLASHCONFIG_TPROT_FIREWALL_FULL     2 /* TPROT Firewall is active, with full buffersize => up to 10(?) InfoBLocks can be programmed at a time */
+#define FLASHCONFIG_TPROT_FIREWALL_LIMITED  3 /* TPROT Firewall is active, with lean buffersize => only 1 InfoBLock can be programmed at a time */
+
+«LET this.rba_FlashConfig AS flashConfig»
+«IF flashConfig.rba_FlashConfigGeneral.rba_FlashConfigTprotFirewallSupport == true»
+#define FLASHCONFIG_TPROT_FIREWALL_CONFIG     FLASHCONFIG_TPROT_FIREWALL_FULL
+«ELSE»
+#define FLASHCONFIG_TPROT_FIREWALL_CONFIG     FLASHCONFIG_TPROT_FIREWALL_DISABLED
+«ENDIF»
+#define FLASHCONFIG_TPROT_FIREWALL_IS_ENABLED (FLASHCONFIG_TPROT_FIREWALL_CONFIG != FLASHCONFIG_TPROT_FIREWALL_DISABLED)
+#define FLASHCONFIG_ECUSECU_IS_ENABLED 	 FLASHCONFIG_TPROT_FIREWALL_IS_ENABLED
+
+/**
+ * defines for Flash driver debugging or error reason calculation in CBFlashTypeFls
+ */
+«IF flashConfig.rba_FlashConfigGeneral.rba_FlashConfigErrorReasonSupport == true»
+#define FLASHDRIVER_ERROR_REASON_SUPPORTED TRUE
+«ELSE»
+#define FLASHDRIVER_ERROR_REASON_SUPPORTED     FALSE
+«ENDIF»
+/**
+ * define for deCompression is supported by the Flash driver or not
+ */
+«IF flashConfig.rba_FlashConfigGeneral.rba_FlashConfigCompressionSupport == true»
+#define FLASHDRIVER_DECOMPRESSING_SUPPORT TRUE
+«ELSE»
+#define FLASHDRIVER_DECOMPRESSING_SUPPORT     FALSE
+«ENDIF»
+/**
+ * define for Customer specific Signature check is Supported or not
+ */
+«IF flashConfig.rba_FlashConfigGeneral.rba_FlashConfigCustomerSignatureSupport != null»
+«IF flashConfig.rba_FlashConfigGeneral.rba_FlashConfigCustomerSignatureSupport == true»
+#define FLASHDRIVER_CUSTOMER_SIGNATURE_SUPPORT TRUE
+«ELSE»
+#define FLASHDRIVER_CUSTOMER_SIGNATURE_SUPPORT     FALSE
+«ENDIF»
+«ELSE»
+#define FLASHDRIVER_CUSTOMER_SIGNATURE_SUPPORT     FALSE
+«ENDIF»
+«ENDLET»
+
+
+/**************************************************************************************************************************************/
+
+«LET this.rba_FlashConfig AS flashConfig»
+
+«ENDLET»
+
+
+«LET this.rba_FlashConfig AS flashConfig-»
+«ENDLET»
+/*
+ * The nuber of blocks in the array FlashConfig_SoftwareBlocks
+ */
+uint32 FlashConfig_NumOfSoftwareBlocks(void);
+«REM»
+/*
+ * The ini-process for the all flash blocks configuration
+ */
+void FlashConfig_allFlashBlocks_ini(void);
+
+/*
+ * The reini-process for the all flash blocks configuration
+ */
+void FlashConfig_allFlashBlocks_reini(void);
+
+«ENDREM»
+
+
+
+
+
+/* _FLASHCONFIG_CFG_H_ */
+#endif
+
+«ENDFILE»
+«ENDDEFINE»

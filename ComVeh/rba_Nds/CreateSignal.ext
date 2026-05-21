@@ -1,0 +1,225 @@
+import system::cantopology;
+import fibexcore::corecommunication;
+import system::fibexcore::corecommunication;
+import computationmethod;
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Signal;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Signal::rba_Nds_NetworkRepresentation;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Signal::rba_Nds_NetworkRepresentation::rba_Nds_DirectRepresentation;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Signal::rba_Nds_NetworkRepresentation::rba_Nds_RationalFunctionRepresentation;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::io;
+extension transformation::NDSUtils::NDSHelpers;
+extension transformation::Signals::GuardedSignalAccess;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension templates::mathlib;
+
+
+
+/* create NDS signals for CAN                                                      */
+create rba_Nds_Signal createRba_Nds_Signal(ISignal ISignal_AR):
+
+   let AssignedCompuMethodList = ((ISignal_AR.networkRepresentationProps == null) ? (getEmptyCompuMethodList()) : (ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.compuMethod)):
+   let MyCompuScales = GetCompuScales(AssignedCompuMethodList):
+   let MyBaseTypeEncoding = ((ISignal_AR.networkRepresentationProps == null) ? ("") : (ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.baseType.baseTypeDefinition.typeSelect(basetypes::BaseTypeDirectDefinition).baseTypeEncoding.first())):
+//   let MyCompuNumeratorList = GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.compuScaleContents.typeSelect(computationmethod::CompuScaleRationalFormula).compuRationalCoeffs.compuNumerator.vs.gGetMixedText():
+//   let MyCompuDenominatorList = GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.compuScaleContents.typeSelect(computationmethod::CompuScaleRationalFormula).compuRationalCoeffs.compuDenominator.vs.gGetMixedText():
+   let MyLanguageAvailableSorted = ((ISignal_AR.systemSignal.desc != null) ? (ISignal_AR.systemSignal.desc.l2s.l.toList().sortBy(e|e.toString() == {"EN", "FOR-ALL", "DE"})) : ("-".toCharList())):
+
+   this.setShortName(getShortNamePreFix("Signal") + ISignal_AR.shortName)->
+
+   /* memorize to get speed access when setting container references */
+   ISignal_AR.setProperty("rbaNdsSignal", this)->
+
+   this.setAttributeReference("rba_Nds_BitSize", ISignal_AR.length)->
+   ((ISignal_AR.systemSignal.desc == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_Description", ISignal_AR.systemSignal.desc.l2s.selectFirst(e|e.l.toString() == MyLanguageAvailableSorted.first().toString()).getMixedText())))->
+   this.setAttributeReference("rba_Nds_Name",ISignal_AR.shortName)->
+   this.setAttributeReference("rba_Nds_Encoding", ((MyBaseTypeEncoding == "2C") ? "SIGNED" : "UNSIGNED"))->
+
+/*---------- evaluation which NDS methods have to be applied, based on used CompuMethod type ---------------*/
+
+   if (AssignedCompuMethodList.isEmpty == false) then
+   (
+	   /* check which method is used on system description level */
+
+	   /* IDENTICAL method */
+	   if (AssignedCompuMethodList.first().category == "IDENTICAL") then
+	   (
+	      this.rba_Nds_NetworkRepresentations.addAll(AssignedCompuMethodList.createRba_Nds_NetworkRepresentation("DirectRepresentation", ISignal_AR))
+	   )->
+
+	   /* LINEAR method */
+	   if (AssignedCompuMethodList.first().category.toString() == "LINEAR") then
+	   (
+	      /* Bits assigned to LINEAR method always will be set to DirectRepresentation */
+	      if (ISignal_AR.length == 1) then
+	      (
+	        // info("Signal: " + ISignal_AR.shortName)->
+	        // debug("DirectRepresentation: " + AssignedCompuMethodList)->
+	        /* no offset, numerator = 1.0 && denominator == 1.0 -> handle as DirectRepresentation on NDS level */
+	        this.rba_Nds_NetworkRepresentations.addAll(AssignedCompuMethodList.createRba_Nds_NetworkRepresentation("DirectRepresentation", ISignal_AR))
+	      )
+	      else
+	      (
+	        // info("Signal: " + ISignal_AR.shortName)->
+	        // debug("RationalFunctionRepresentation: " + AssignedCompuMethodList)->
+	        /* LINEAR but with offset or specific numerator, denominator -> handle as RationalFunctionRepresentation on NDS level */
+	        this.rba_Nds_NetworkRepresentations.addAll(AssignedCompuMethodList.createRba_Nds_NetworkRepresentation("RationalFunctionRepresentation", ISignal_AR))
+	      )
+	   )->
+
+	    /* SCALE_LINEAR method */
+	    if (AssignedCompuMethodList.first().category.toString() == "SCALE_LINEAR") then
+	    (
+	       null
+	    )->
+
+	    /* SCALE_LINEAR_AND_TEXTABLE method */
+	    if (AssignedCompuMethodList.first().category.toString() == "SCALE_LINEAR_AND_TEXTTABLE") then
+	    (
+	       null
+	    )->
+
+	    /* RAT_FUNC method */
+	    if (AssignedCompuMethodList.first().category.toString() == "RAT_FUNC") then
+	    (
+	       null
+	    )->
+
+	    /* SCALE_RAT_FUNC method */
+	    if (AssignedCompuMethodList.first().category.toString() == "SCALE_RAT_FUNC") then
+	    (
+	       null
+	    )->
+
+	    /* SCALE_RATIONAL_AND_TEXTABLE method */
+	    if AssignedCompuMethodList.first().category.toString() == "SCALE_RATIONAL_AND_TEXTTABLE" then
+	    (
+	       null
+	    )->
+	     /* TEXTABLE method */
+	    if (AssignedCompuMethodList.first().category.toString() == "TEXTTABLE") then
+	    (
+	        counterReset("LocalCompuScaleCounter")->
+	//        info("Signal: " + ISignal_AR.shortName)->
+	//        debug("TextualRepresentation: " + AssignedCompuMethodList)->
+
+	        /* add a rba_Nds_NetworkRepresentation for every single CompuScale */
+	        this.rba_Nds_NetworkRepresentations.addAll(MyCompuScales.createRba_Nds_NetworkRepresentation(ISignal_AR))
+	    )
+    )
+    else
+    (
+        info("no CompuMethod available for: " + ISignal_AR.shortName)
+    )->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                          NetworkRepresentation (choice container)                      */
+/* -------------------------------------------------------------------------------------- */
+
+/* create network representation */
+create rba_Nds_NetworkRepresentation createRba_Nds_NetworkRepresentation(CompuMethod CompuMethod_AR, String RepresentationSubtype, ISignal ISignal_AR):
+
+   this.setShortName(getShortNamePreFix("NetworkRepresentation") + ISignal_AR.shortName + "_" + CompuMethod_AR.shortName)->
+
+   if RepresentationSubtype == "DirectRepresentation" then
+   (
+     if (CompuMethod_AR.category == "IDENTICAL") then
+     (
+        this.setRba_Nds_DirectRepresentation(ISignal_AR.createRba_Nds_DirectRepresentation("IDENTICAL"))
+     )
+	 else
+	 (
+	    this.setRba_Nds_DirectRepresentation(ISignal_AR.createRba_Nds_DirectRepresentation())
+     )->
+     null
+   )->
+   if RepresentationSubtype == "RationalFunctionRepresentation" then
+   (
+     this.setRba_Nds_RationalFunctionRepresentation(createRba_Nds_RationalFunctionRepresentation(ISignal_AR))->
+     null
+   )->
+   if RepresentationSubtype == "TextualRepresentation" then
+   (
+     null
+   )->
+   null
+;
+
+/* create network representation */
+create rba_Nds_NetworkRepresentation createRba_Nds_NetworkRepresentation(CompuScale CompuScale_AR, ISignal ISignal_AR):
+
+   this.setShortName(getShortNamePreFix("NetworkRepresentation") + counterGet("LocalCompuScaleCounter").toString() + "_" + ISignal_AR.shortName)->
+   counterInc("LocalCompuScaleCounter")->
+   this.setRba_Nds_TextualRepresentation(createRba_Nds_TextualRepresentation(CompuScale_AR, ISignal_AR))->
+   null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                      NetworkRepresentation -> DirectRepresentation                     */
+/* -------------------------------------------------------------------------------------- */
+
+/* create the direct repesentation methods */
+create rba_Nds_DirectRepresentation createRba_Nds_DirectRepresentation(ISignal ISignal_AR):
+
+   let AssignedCompuMethodList = ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.compuMethod:
+
+   this.setAttributeReference("rba_Nds_MinValue", GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.lowerLimit.first().gValue)->
+   this.setAttributeReference("rba_Nds_MaxValue", GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.upperLimit.first().gValue)->
+   ((AssignedCompuMethodList.first().unit == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_Unit", AssignedCompuMethodList.first().unit.shortName)))
+;
+/* create the direct repesentation methods */
+create rba_Nds_DirectRepresentation createRba_Nds_DirectRepresentation(ISignal ISignal_AR, String RepresentationSubtype):
+
+   let AssignedCompuMethodList = ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.compuMethod:
+   let SignalRange =  2.powerOf(ISignal_AR.length):
+   let MyBaseTypeEncoding = ((ISignal_AR.networkRepresentationProps == null) ? ("") : (ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.baseType.baseTypeDefinition.typeSelect(basetypes::BaseTypeDirectDefinition).baseTypeEncoding.first())):
+
+   this.setAttributeReference( "rba_Nds_MinValue", ((MyBaseTypeEncoding == "2C") ? ((SignalRange/-2).toString()) : ("0") ))->
+   this.setAttributeReference( "rba_Nds_MaxValue", ((MyBaseTypeEncoding == "2C") ? ((SignalRange/2 - 1).toString()) : ((SignalRange - 1).toString()) ))->
+   ((AssignedCompuMethodList.first().unit == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_Unit", AssignedCompuMethodList.first().unit.shortName)))
+;
+/* -------------------------------------------------------------------------------------- */
+/*                      NetworkRepresentation -> RationalFunctionRepresentation           */
+/* -------------------------------------------------------------------------------------- */
+
+/* create the rational function representation methods */
+create rba_Nds_RationalFunctionRepresentation createRba_Nds_RationalFunctionRepresentation(ISignal ISignal_AR):
+
+   let AssignedCompuMethodList = ((ISignal_AR.networkRepresentationProps == null) ? (getEmptyCompuMethodList()) : (ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.compuMethod)):
+   let MyCompuNumeratorList = GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.compuScaleContents.typeSelect(computationmethod::CompuScaleRationalFormula).compuRationalCoeffs.compuNumerator.vs.gGetMixedText():
+   let MyCompuDenominatorList = GetCompuContent_CompuIndependent(AssignedCompuMethodList).typeSelect(computationmethod::CompuScales).compuScales.compuScaleContents.typeSelect(computationmethod::CompuScaleRationalFormula).compuRationalCoeffs.compuDenominator.vs.gGetMixedText():
+   let MyMinPhysicalValue = getPhysicalLowerLimit(AssignedCompuMethodList):
+   let MyMaxPhysicalValue = getPhysicalUpperLimit(AssignedCompuMethodList):
+
+   ((AssignedCompuMethodList.first().unit == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_Unit", AssignedCompuMethodList.first().unit.shortName)))->
+   this.setAttributeReference("rba_Nds_MinNetworkValue", RecalcNetValue_PhysValue(MyMinPhysicalValue.toString(), MyCompuNumeratorList, MyCompuDenominatorList, ISignal_AR))->
+   this.setAttributeReference("rba_Nds_MaxNetworkValue", RecalcNetValue_PhysValue(MyMaxPhysicalValue.toString(), MyCompuNumeratorList, MyCompuDenominatorList, ISignal_AR))->
+   this.setAttributeReference("rba_Nds_MinPhysicalValue", MyMinPhysicalValue)->
+   this.setAttributeReference("rba_Nds_MaxPhysicalValue", MyMaxPhysicalValue)->
+   this.setAttributeReference("rba_Nds_Numerator0", MyCompuNumeratorList.first())->                                                  /* N0 */
+   this.setAttributeReference("rba_Nds_Numerator1", MyCompuNumeratorList.last())->                                                   /* N1 */
+   this.setAttributeReference("rba_Nds_Denominator0", MyCompuDenominatorList.first())->                                              /* D0 */
+   this.setAttributeReference("rba_Nds_Denominator1", (MyCompuDenominatorList.size == 2) ? (MyCompuDenominatorList.last()) : "")     /* D1 */
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                      NetworkRepresentation -> TextualRepresentation                    */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_TextualRepresentation createRba_Nds_TextualRepresentation(CompuScale CompuScale_AR, ISignal ISignal_AR):
+
+   let AssignedCompuMethodList = ISignal_AR.networkRepresentationProps.SwDataDefPropsVariants.compuMethod:
+
+   this.setAttributeReference("rba_Nds_MinNetworkValue", CompuScale_AR.lowerLimit.gValue)->
+   this.setAttributeReference("rba_Nds_MaxNetworkValue",  CompuScale_AR.upperLimit.gValue)->
+   this.setAttributeReference("rba_Nds_TextualValue", CompuScale_AR.compuScaleContents.eAllContents.typeSelect(computationmethod::CompuConstTextContent).first().vt)->
+   this.setAttributeReference("rba_Nds_Unit", AssignedCompuMethodList.first().unit.shortName)
+;

@@ -1,0 +1,405 @@
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.codegen.cantrcv
+ *    Package/Class Name                    :    templates/cantrcv/cantrcv_cfg_c.xpt
+ *    Current Version                    :    1.0
+ *  Author(s)                       :   Juergen Schaeffer (CDG-SMT/ESB2)
+ *  Date Created                    :   07-October-2011
+ *
+ *    Description: This Template is to generate .c code for printing
+ *  AUTOSAR CANTRCV module. This is the main template that will in
+ *  turn call all the other templates for different containers
+ *
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     cantrcv_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *         _ cantrcv_cfgc.xpt                (Current Template)
+ *           |
+ *             |
+ *             |_ copyright.xpt
+ *             |
+ *              |_ templates::cantrcv::cantrcv_cfgc_channelconfig
+ *
+ */
+«ENDREM»
+«REM»Import Block«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CanTrcvModule»
+«IMPORT bsw::FrTrcvModule»
+«IMPORT emf»
+«REM» End of Import Block«ENDREM»
+
+«REM»Extension Block«ENDREM»
+«EXTENSION templates::cantrcv::common::cantrcv_model_constants»
+«EXTENSION templates::cantrcv::common::cantrcv_genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«REM»End of Extension Block«ENDREM»
+
+«REM»Main Block«ENDREM»
+«DEFINE Root FOR Autosar»
+ «IF this.canTrcv.size > 0-»
+  «EXPAND main FOR ecu -»
+ «ELSE»
+  «FILE H_FILE_NAME() -»
+// not configured -> empty file
+  «ENDFILE-»
+ «ENDIF -»
+«ENDDEFINE»
+«REM»End of Main Block«ENDREM»
+
+«REM»File Block«ENDREM»
+«DEFINE main FOR Ecu»
+
+«this.setProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX",0)»
+«this.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",0)»
+«this.setProperty("CANTRCV_CFG_SPI_TJA1145_USED",false)»
+«this.setProperty("CANTRCV_CFG_TJA1145_MAX",CanTrcv_get_CANTRCV_CFG_TJA1145_MAX())»
+«this.setProperty("CANTRCV_CFG_TJA1145_No" ,0)»
+
+«this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN", "CANTRCV_WU_NOT_SUPPORTED") -»
+«this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_POWER_ON", "CANTRCV_WU_NOT_SUPPORTED") -»
+«this.setProperty("CANTRCV_CFG_WU_BY_PIN_AND_POWER_ON", "CANTRCV_WU_NOT_SUPPORTED") -»
+«this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON", "CANTRCV_WU_NOT_SUPPORTED") -»
+«this.setProperty("CANTRCV_CFG_BUS_ERR_FLAG_GENERAL", false) -»
+«this.setProperty("CanTrcv_TJA1145_SpiArrayPos",0)»
+«this.setProperty("CANTRCV_CFG_RB_INDICATION_BEHAVIOUR","CANTRCV_INDICATION_ASYNC" )»
+
+«this.setProperty("CanTrcv_SymbolicNameList","")»
+
+«FOREACH canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS trcv ITERATOR i»
+    «IF trcv.canTrcvGeneral.canTrcvHardwareType == "TJA1145"»
+        «LET trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName AS sequence»
+        «LET sequence.spiJobAssignment.first().spiChannelList.first().spiChannelAssignment AS channel -»
+
+        «this.setProperty("CANTRCV_CFG_SPI_TJA1145_USED",true)»
+
+        «REM» Counter of Tja1145 (used in CanTrcv_SpiArray_ast) «ENDREM»
+        «trcv.setProperty("CANTRCV_CFG_TJA1145_No", this.getProperty("CANTRCV_CFG_TJA1145_No"))»
+        «IncPropWithInt(this, "CANTRCV_CFG_TJA1145_No", 1)»
+
+        «trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX",0)»
+        «trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",0)»
+
+        «canTrcv_Tja1145_SetProperties(trcv)»
+        «REM» CANTRCV_CFG_RB_INDICATION_BEHAVIOUR is only relevant for TJA1145 «ENDREM»
+        «IF trcv.canTrcvGeneral.canTrcvRbIndicationBehaviour != null -»
+            «IF trcv.canTrcvGeneral.canTrcvRbIndicationBehaviour != "" -»
+                «IF trcv.canTrcvGeneral.canTrcvRbIndicationBehaviour == "CANTRCV_INDICATION_IMMEDIATELY" -»
+                    «this.setProperty("CANTRCV_CFG_RB_INDICATION_BEHAVIOUR","CANTRCV_INDICATION_IMMEDIATELY") -»
+                «ENDIF»
+            «ENDIF»
+        «ENDIF -»
+        «ENDLET»
+        «ENDLET»
+
+    «ENDIF»
+
+    «IF trcv.canTrcvChannel.first().canTrcvPartialNetwork != null»
+      «IF trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBusErrFlag != null»
+        «IF trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBusErrFlag == true»
+          «this.setProperty("CANTRCV_CFG_BUS_ERR_FLAG_GENERAL", true) -»
+        «ENDIF»
+      «ENDIF»
+    «ENDIF»
+
+    «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin != null -»
+        «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin != "" -»
+            «IF this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN") == "CANTRCV_WU_NOT_SUPPORTED"»
+                «this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN",trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin) -»
+            «ENDIF»
+        «ENDIF»
+    «ENDIF -»
+    «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower != null -»
+        «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower != "" -»
+            «IF this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_POWER_ON") == "CANTRCV_WU_NOT_SUPPORTED"»
+                «this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_POWER_ON",trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower) -»
+            «ENDIF»
+        «ENDIF»
+    «ENDIF -»
+    «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower != null -»
+        «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower != "" -»
+            «IF this.getProperty("CANTRCV_CFG_WU_BY_PIN_AND_POWER_ON") == "CANTRCV_WU_NOT_SUPPORTED"»
+                «this.setProperty("CANTRCV_CFG_WU_BY_PIN_AND_POWER_ON",trcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower) -»
+            «ENDIF»
+        «ENDIF»
+    «ENDIF -»
+    «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower != null -»
+        «IF trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower != "" -»
+            «IF this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON") == "CANTRCV_WU_NOT_SUPPORTED"»
+                «this.setProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON",trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower) -»
+            «ENDIF»
+        «ENDIF»
+    «ENDIF -»
+
+    «REM» Symbolic Names for Channel «ENDREM»
+    «LET trcv.canTrcvChannel.first().shortName AS name»
+    «IF canTrcv.canTrcvChannel.shortName.select(e|e == name).size == 1»
+        «AppendPropWithString(this,"CanTrcv_SymbolicNameList","#define  CanTrcvConf_CanTrcvChannel_" + name +"   " + trcv.canTrcvChannel.first().canTrcvChannelId.toString()  + "  // CanTrcv : " + trcv.shortName)»
+    «ELSE»
+        «AppendPropWithString(this,"CanTrcv_SymbolicNameList","// #define  CanTrcvConf_CanTrcvChannel_" + name +"   " + trcv.canTrcvChannel.first().canTrcvChannelId.toString() + "  // CanTrcv : " + trcv.shortName + "!! Commented out because CanTrcvChannel Shortname is not unique !!")»
+    «ENDIF»
+      «IF i.lastIteration == false»
+        «AppendPropWithString(this,"CanTrcv_SymbolicNameList","\n")»
+      «ENDIF»
+    «ENDLET»
+
+«ENDFOREACH»
+
+«this.setProperty("CanTrcvGetVersionInfo",false)»
+«this.setProperty("CanTrcvWakeUpSupport",canTrcv_Get_CanTrcvWakeUpSupport(this)) -»
+«this.setProperty("CANTRCV_CFG_CLEAR_WUPREASON_IN_SETWAKEUPMODE",false) -»
+«this.setProperty("CANTRCV_HW_PN_SUPPORT",false) -»
+«this.setProperty("CanTrcvDetEnabled",canTrcv_Get_CanTrcvDetEnabled(this)) -»
+«this.setProperty("CanTrcvDemEnabled",true) -»
+«this.setProperty("CanTrcvUseAsr31Api",0) -»
+«this.setProperty("CANTRCV_CY327_USED",false) -»
+«this.setProperty("CANTRCV_CY327_WAKEPIN_USED",false) -»
+«this.setProperty("CANTRCV_CFG_SPI_USED",canTrcv_Get_CANTRCV_CFG_SPI_USED(this)) -»
+«this.setProperty("CANTRCV_CFG_SPI_SEQ_MAX",canTrcv_Get_CANTRCV_CFG_SPI_SEQ_MAX(this)) -»
+«this.setProperty("CANTRCV_CFG_SPI_DATA_MAX",0) -»
+«this.setProperty("CANTRCV_CFG_TJA1145_USED",false) -»
+
+ «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+  «this.setProperty("CANTRCV_CFG_DIO_DEFAULT_TMP",true) -»
+  «IF Trcv.canTrcvGeneral.canTrcvUseAsr31Api == true -»
+   «IF this.getProperty("CanTrcvUseAsr31Api") == 0 -»
+    «this.setProperty("CanTrcvUseAsr31Api",2) -»
+   «ENDIF -»
+   «IF this.getProperty("CanTrcvUseAsr31Api") == 1 -»
+    «this.setProperty("CanTrcvUseAsr31Api",3) -»
+   «ENDIF -»
+  «ELSE -»
+   «IF this.getProperty("CanTrcvUseAsr31Api") == 0 -»
+    «this.setProperty("CanTrcvUseAsr31Api",1) -»
+   «ENDIF -»
+   «IF this.getProperty("CanTrcvUseAsr31Api") == 2 -»
+    «this.setProperty("CanTrcvUseAsr31Api",3) -»
+   «ENDIF -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvClearWupReasonInSetWakeupMode == true -»
+   «this.setProperty("CANTRCV_CFG_CLEAR_WUPREASON_IN_SETWAKEUPMODE",true) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvGetVersionInfo == true -»
+   «this.setProperty("CanTrcvGetVersionInfo",true) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvDevErrorDetect == true -»
+   «this.setProperty("CanTrcvDemEnabled",true) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvChannel.first().canTrcvHwPnSupport == true -»
+   «this.setProperty("CANTRCV_HW_PN_SUPPORT",true) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType == "CY327" -»
+   «this.setProperty("CANTRCV_CY327_USED",true) -»
+   «this.setProperty("CANTRCV_CFG_DIO_DEFAULT_TMP",false) -»
+   «IF Trcv.canTrcvChannel.size >0 -»
+    «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvDioAccess != null -»
+     «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvDioAccess.canTrcvDioChannelAccess.size > 0 -»
+      «this.setProperty("CANTRCV_CY327_WAKEPIN_USED",true) -»
+     «ENDIF -»
+    «ENDIF -»
+   «ENDIF -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType == "CS9XX" -»
+   «this.setProperty("CANTRCV_CFG_DIO_DEFAULT_TMP",false) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType == "TJA1145" -»
+      «this.setProperty("CANTRCV_CFG_DIO_DEFAULT_TMP",false) -»
+      «this.setProperty("CANTRCV_CFG_TJA1145_USED",true) -»
+
+      «REM» «IncPropWithInt(this,"CANTRCV_CFG_SPI_SEQ_MAX",1)» «ENDREM»
+      «Trcv.getProperty("CanTrcv_SpiPos").toString()»
+      «Trcv.getProperty("CanTrcv_SpiPos").toString().asInteger()»
+      «this.getProperty("CanTrcv_TJA1145_SpiArrayPos")»
+      «this.setProperty("CANTRCV_CFG_SPI_DATA_MAX",Trcv.getProperty("CanTrcv_SpiPos"))»    «REM» canTrcv_Tja1145_SetProperties has to be called first «ENDREM»
+«REM»
+      «IF this.getProperty("CANTRCV_CFG_SPI_SEQ_MAX").toString().asInteger() < 2 -»
+        «this.setProperty("CANTRCV_CFG_SPI_SEQ_MAX",2) -»
+      «ENDIF -»
+      «IF this.getProperty("CANTRCV_CFG_SPI_SEQ1_DIAG_MAX").toString().asInteger() < 100 -»
+        «this.setProperty("CANTRCV_CFG_SPI_SEQ1_DIAG_MAX",100) -»
+      «ENDIF -»
+      «IF this.getProperty("CANTRCV_CFG_SPI_SEQ1_MANUAL_MAX").toString().asInteger() < 2 -»
+        «this.setProperty("CANTRCV_CFG_SPI_SEQ1_MANUAL_MAX",2) -»
+      «ENDIF -»
+«ENDREM»
+  «ENDIF -»
+  «IF this.getProperty("CANTRCV_CFG_DIO_DEFAULT_TMP") == true -»
+      «this.setProperty("CANTRCV_CFG_DIO_DEFAULT",true) -»
+  «ENDIF -»
+ «ENDFOREACH-»
+
+ «REM» Generating file with name "CanTrcv_Cfg.c" «ENDREM»
+ «REM» Writing the Copyright info which is present in different xPAND template«ENDREM»
+«FILE H_FILE_NAME() -»
+«EXPAND templates::cantrcv::common::cantrcv_copyright::copyrightDefine FOR this-»
+«EXPAND templates::CanTrcv::common::cantrcv_comment::header("CanTrcv") -»
+
+#ifndef CANTRCV_CFG_H_
+#define CANTRCV_CFG_H_
+
+«EXPAND templates::CanTrcv::common::cantrcv_comment::headerDefines FOR this-»
+
+#define CANTRCV_PRV_GEN_MAJOR_VERSION    «GLOBALVAR CANTRCV_GEN_MAJOR_VERSION»
+#define CANTRCV_PRV_GEN_MINOR_VERSION    «GLOBALVAR CANTRCV_GEN_MINOR_VERSION»
+#define CANTRCV_PRV_GEN_PATCH_VERSION    «GLOBALVAR CANTRCV_GEN_PATCH_VERSION»
+
+#define CANTRCV_CFG_CONFIGURED
+
+#define CANTRCV_VARIANT                «canTrcv_Get_Variant_String(ecu)»
+
+#define CANTRCV_CFG_NUMBER_OF_CANTRCV  «canTrcv_Get_CANTRCV_CFG_NUMBER_OF_CANTRCV(ecu)»u
+«REM» #define CANTRCV_CFG_NUMBER_OF_ALL_TRCV «this.canTrcv.size + this.canTrcv.size + this.linTrcv.size» «ENDREM»
+
+«this.canTrcv.setProperty("TrcvCount",0) -»
+«this.canTrcv.setProperty("LastLine","") -»
+«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+#define CANTRCV_«Trcv.shortName.toString().toUpperCase()»    «this.canTrcv.getProperty("TrcvCount")»      /*  Index for «Trcv.shortName.toString()» «Trcv.canTrcvGeneral.canTrcvHardwareType-» */
+ «this.canTrcv.setProperty("TrcvCount",this.canTrcv.getProperty("TrcvCount").toString().asInteger() + 1) -»
+«ENDFOREACH -»
+#define CANTRCV_IDX_LIST«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i-»
+ «IF this.canTrcv.getProperty("LastLine").toString().compareTo("") != 0-»
+«this.canTrcv.getProperty("LastLine").toString()+", "-»
+ «ENDIF-»
+«this.canTrcv.setProperty("LastLine","CANTRCV_" + Trcv.shortName.toUpperCase())-»
+«ENDFOREACH-»
+«IF this.canTrcv.getProperty("LastLine").toString().compareTo("") != 0 -»
+«this.canTrcv.getProperty("LastLine") -»
+«ENDIF -»
+
+«IF (Ecu.getProperty("frTrcv") != null)-»
+ «this.setProperty("canTrcv_FrTrcvNo",this.frTrcv.size) -»
+«ELSE»
+ «this.setProperty("canTrcv_FrTrcvNo",0) -»
+«ENDIF -»
+#define CANTRCV_INDEX_OFFSET  «this.getProperty("canTrcv_FrTrcvNo")»
+
+«"/* Symbolic Names for CanTrcvChannelId */"»
+«this.getProperty("CanTrcv_SymbolicNameList")»
+
+/* Wakeup Enabled if one CanTrcv is configured with CANTRCV_WAKEUP_BY_POLLING = ON */
+#define CANTRCV_CFG_WAKEUP_BY_NODE_USED «SetStdOnOff( (Boolean)(this.getProperty("CanTrcvWakeUpSupport")))»
+
+#ifndef CANTRCV_ECUM_USED   // Value could be overwritten in integrator code
+# define CANTRCV_ECUM_USED   «SetStdOnOff( canTrcv_Get_EcuMUsed(this))»
+#endif
+/* Wakeup Reason functionality in SetWakeupMode */
+#define CANTRCV_CFG_CLEAR_WUPREASON_IN_SETWAKEUPMODE «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CFG_CLEAR_WUPREASON_IN_SETWAKEUPMODE")))»
+
+/* Enables partial network API */
+#define CANTRCV_HW_PN_SUPPORT «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_HW_PN_SUPPORT")))»
+
+/* As defined in AR SWS parameter configures the availability of CanTrcv_GetVersionInfo */
+#define CANTRCV_GET_VERSION_INFO «SetStdOnOff( (Boolean)(this.getProperty("CanTrcvGetVersionInfo")))»
+
+/* enables/disables DET (at least for one trcv)*/
+#define CANTRCV_CFG_DET_ENABLE   «SetStdOnOff( (Boolean)(this.getProperty("CanTrcvDetEnabled")))»
+
+/* enables/disables DEM (at least for one trcv)*/
+#define CANTRCV_CFG_DEM_ENABLE   «SetStdOnOff( (Boolean)(this.getProperty("CanTrcvDemEnabled")))»
+
+#define CANTRCV_CFG_CY327_USED              «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CY327_USED")))»
+#define CANTRCV_CFG_CY327_WAKEPIN_USED      «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CY327_WAKEPIN_USED")))»
+#define CANTRCV_CFG_DIO_DEFAULT             «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CFG_DIO_DEFAULT")))»
+#define CANTRCV_CFG_SPI_USED                «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CFG_SPI_USED")))»
+#define CANTRCV_CFG_SPI_SEQ_MAX             «this.getProperty("CANTRCV_CFG_SPI_SEQ_MAX").toString()»
+#define CANTRCV_CFG_SPI_DATA_MAX            «this.getProperty("CANTRCV_CFG_SPI_DATA_MAX")»
+#define CANTRCV_INDICATION_ASYNC            0
+#define CANTRCV_INDICATION_IMMEDIATELY      1
+#define CANTRCV_CFG_RB_INDICATION_BEHAVIOUR «this.getProperty("CANTRCV_CFG_RB_INDICATION_BEHAVIOUR")»
+
+/* SPI: STD_ON: external buffers are used; STD_OFF: internal buffers are used */
+/* value is set according SPI_CHANNEL_BUFFERS_ALLOWED */
+#define CANTRCV_SPI_EXTERNBUFFER            «SetStdOnOff( canTrcv_Get_SPI_EXTERNBUFFER(this))»
+#define CANTRCV_CFG_SPI_TJA1145_USED        «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CFG_SPI_TJA1145_USED")))»
+#define CANTRCV_CFG_CS9XX_USED              «SetStdOnOff( canTrcv_Get_CANTRCV_CFG_CS9XX_USED(this))»
+#define CANTRCV_CFG_BUS_ERR_FLAG_GENERAL    «SetStdOnOff( (Boolean)(this.getProperty("CANTRCV_CFG_BUS_ERR_FLAG_GENERAL")))»
+«IF (Boolean)(this.getProperty("CANTRCV_CFG_SPI_TJA1145_USED")) == true -»
+#define CANTRCV_CFG_TJA1145_MAX             «this.getProperty("CANTRCV_CFG_TJA1145_MAX").toString()»
+#define CANTRCV_CFG_TJA1145_SPI_INIT_MAX    «this.getProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX").toString()»
+#define CANTRCV_CFG_TJA1145_SPI_CTRL_MAX    «this.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString()»
+#define CANTRCV_CFG_TJA1145_SPI_CTRL_RW_MAX «this.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_RW_MAX").toString()»
+«ENDIF»
+
+«IF this.canTrcv.canTrcvGeneral.canTrcvHardwareType.exists(e|e == "TJA1145") -»
+«LET this.canTrcv.selectFirst(e | e.canTrcvGeneral.canTrcvHardwareType == "TJA1145") AS trcv -»
+#define CANTRCV_CFG_TJA1145_READ_ONLY_MASK  0x0100uL
+#define CANTRCV_CFG_TJA1145_SPI_REG0A_A     «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG0A_A")»
+#define CANTRCV_CFG_TJA1145_SPI_LK2C_MASK        0x04u  // 0x20 to 0x2F -
+#define CANTRCV_CFG_TJA1145_SPI_LK1C_MASK        0x02u  // 0x10 to 0x1F -
+#define CANTRCV_CFG_TJA1145_SPI_LK0C_MASK        0x01u  // 0x06 to 0x09 -
+#define CANTRCV_CFG_TJA1145_SPI_REG01       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG01")»
+#define CANTRCV_CFG_TJA1145_SPI_MC_AND_MASK      0x0007u // Mask to read out Mode
+#define CANTRCV_CFG_TJA1145_SPI_MC_NM_AND_MASK   0xFEF8u // Mask for normal Mode and Cleared ReadOnlyBit
+#define CANTRCV_CFG_TJA1145_SPI_MC_NM_OR_MASK    0x0007u // Mask for normal Mode
+#define CANTRCV_CFG_TJA1145_SPI_MC_SM_AND_MASK   0xFEF8u // Mask for sleep Mode and Cleared ReadOnlyBit
+#define CANTRCV_CFG_TJA1145_SPI_MC_SM_OR_MASK    0x0001u // Mask for sleep Mode
+#define CANTRCV_CFG_TJA1145_SPI_MC_SBM_AND_MASK  0xFEF8u // Mask for standby Mode and Cleared ReadOnlyBit
+#define CANTRCV_CFG_TJA1145_SPI_MC_SBM_OR_MASK   0x0004u // Mask for standby Mode
+#define CANTRCV_CFG_TJA1145_SPI_REG20            «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG20")»
+#define CANTRCV_CFG_TJA1145_SPI_CMC_NM_AND_MASK  (~(CANTRCV_CFG_TJA1145_READ_ONLY_MASK + 3uL))    // Mask for normal Mode
+#define CANTRCV_CFG_TJA1145_SPI_CMC_NM_OR_MASK   «trcv.getCanTrcvCMC("NORMAL")»    // Mask for normal Mode
+#define CANTRCV_CFG_TJA1145_SPI_CMC_SM_AND_MASK  (~(CANTRCV_CFG_TJA1145_READ_ONLY_MASK + 3uL))    // Mask for sleep Mode
+#define CANTRCV_CFG_TJA1145_SPI_CMC_SM_OR_MASK   «trcv.getCanTrcvCMC("SLEEP")»    // Mask for sleep Mode
+#define CANTRCV_CFG_TJA1145_SPI_CMC_SBM_AND_MASK (~(CANTRCV_CFG_TJA1145_READ_ONLY_MASK + 3uL))    // Mask for standby Mode
+#define CANTRCV_CFG_TJA1145_SPI_CMC_SBM_OR_MASK  «trcv.getCanTrcvCMC("STANDBY")»    // Mask for standby Mode
+#define CANTRCV_CFG_TJA1145_SPI_CPNC_MASK        0x10u
+#define CANTRCV_CFG_TJA1145_SPI_REG4C       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG4C")»
+#define CANTRCV_CFG_TJA1145_SPI_REG03       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG03")»
+#define CANTRCV_CFG_TJA1145_SPI_REG22       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG22")»
+#define CANTRCV_CFG_TJA1145_SPI_CFS_MASK    1u
+#define CANTRCV_CFG_TJA1145_SPI_CBSS_MASK   8u
+#define CANTRCV_CFG_TJA1145_SPI_CTS_MASK    128u
+#define CANTRCV_CFG_TJA1145_SPI_REG4B       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG4B")»
+#define CANTRCV_CFG_TJA1145_SPI_WPVS_MASK   0x02u
+#define CANTRCV_CFG_TJA1145_SPI_REG60       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG60")»
+#define CANTRCV_CFG_TJA1145_SPI_WPE_MASK    0x08u
+#define CANTRCV_CFG_TJA1145_SPI_REG61       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG61")»
+#define CANTRCV_CFG_TJA1145_SPI_PO_MASK     0x10u
+#define CANTRCV_CFG_TJA1145_SPI_REG63       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG63")»
+#define CANTRCV_CFG_TJA1145_SPI_CW_MASK     0x01u
+#define CANTRCV_CFG_TJA1145_SPI_PO_MASK     0x10u
+#define CANTRCV_CFG_TJA1145_SPI_CBS_MASK    0x10u
+#define CANTRCV_CFG_TJA1145_SPI_REG64       «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG64")»
+#define CANTRCV_CFG_TJA1145_SPI_WPR_MASK    0x02u
+#define CANTRCV_CFG_TJA1145_SPI_WPF_MASK    0x01u
+#define CANTRCV_CFG_TJA1145_SPI_REG0A_E     «trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_REG0A_E")»
+
+/* enables multiple wakeup reasons */
+#define CANTRCV_CFG_WU_BY_BUS_AND_PIN                «this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN")»
+#define CANTRCV_CFG_WU_BY_BUS_AND_POWER_ON           «this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_POWER_ON")»
+#define CANTRCV_CFG_WU_BY_PIN_AND_POWER_ON           «this.getProperty("CANTRCV_CFG_WU_BY_PIN_AND_POWER_ON")»
+#define CANTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON   «this.getProperty("CANTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON")»
+«ENDLET -»
+«ENDIF - »
+
+/* enables/disables ASR3 Api(for all trcv)*/
+«IF this.getProperty("CanTrcvUseAsr31Api")==0 -»
+#define CANTRCV_CFG_USE_ASR31_API   STD_OFF    /* default value */
+«ELSEIF this.getProperty("CanTrcvUseAsr31Api")==1 -»
+#define CANTRCV_CFG_USE_ASR31_API   STD_OFF
+«ELSEIF this.getProperty("CanTrcvUseAsr31Api")==2 -»
+#define CANTRCV_CFG_USE_ASR31_API   STD_ON
+«ELSE -»
+#define CANTRCV_CFG_USE_ASR31_API   STD_OFF    /* Error in configuration */
+error "CanTrcvUseAsr31Api is not configured consistent!"
+«"CanTrcvUseAsr31Api is not configured consistent!".throwError()  -»
+«ENDIF -»
+
+#endif
+
+«ENDFILE-»
+«ENDDEFINE»
+

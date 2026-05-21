@@ -1,0 +1,743 @@
+/*********************************************************************************/
+/*                                                                               */
+/*   ASAP2 Meta description for ETK/XETK                                         */
+/*                                                                               */
+/*   Used data types:                                                            */
+/*                                                                               */
+/*   A2ML       ASAP2          Windows  Explanation                              */
+/*   ---------------------------------------------------------                   */
+/*   uchar      UBYTE          BYTE     unsigned 8 Bit                           */
+/*   char       SBYTE          char     signed 8 Bit                             */
+/*   uint       UWORD          WORD     unsigned integer 16 Bit                  */
+/*   int        SWORD          int      signed integer 16 Bit                    */
+/*   ulong      ULONG          DWORD    unsigned integer 32 Bit                  */
+/*   long       SLONG          LONG     signed integer 32 Bit                    */
+/*   float      FLOAT32_IEEE            float 32 Bit                             */
+/*                                                                               */
+/*                                                                               */
+/*   AML Version V1.0, 2008                                                      */
+/*                                                                               */
+/*   Change History:                                                             */
+/*                                                                               */
+/*   Version  Date           Author          Modification                        */
+/*   ========================================================================    */
+/*   V1.0.1   26-Oct-2007    ETAS-PHW        Added Advanced Code Check           */
+/*                                           parameters                          */
+/*   V1.0.2   28-May-2008    ETAS-PSW        ASAP1B_Bypass removed               */
+/*   V1.1.0   16-Dec-2008    ETAS-PHW        Added global version to device list */
+/*                                           Added display names to device list  */
+/*                                           Removed TP_BLOB version             */
+/*                                           Removed QP_BLOB version             */
+/*                                           Added Trace Windows and Triggers    */
+/*   V1.2.0   26-Nov-2010    ETAS-NE         Added Accumulated measurement       */
+/*                                           - flag "DISTAB_COLLECTION_MODE"     */
+/*                                             for display table in TP-Blob      */
+/*                                           - new block "ACCUMULATION_MODE" in  */
+/*                                             QP_BLOB with parameters for       */
+/*                                             accumulated measurement           */
+/*                                           Added Stimulation Raster Support    */
+/*                                           Added One-Shot-Measurement Support  */
+/*   V1.3.0   03-Nov-2011    ETAS-NE         ETK_XETK_LIST - ETK:                */
+/*                                           - add CONFIG features.              */
+/*                                           - either ETK_CFG or CONFIG feature  */
+/*                                             shall be defined.                 */
+/*   V2.0     13-Apr-2012    ETAS-NE         Add project identification:         */
+/*                                              - PROJECT_IDENTIFICATION         */
+/*                                           Add data freeze definitions:        */
+/*                                             - reserved memory segments:       */
+/*                                               WRITE_AT_DATA_UPDATE            */
+/*                                               USE_FLASH, USE_ECU_FLASH, ERASE */
+/*                                             - TP_BLOB: DATA_FREEZE            */
+/*                                           Add DISTAB17 definitions in TP_BLOB:*/
+/*                                             - ECU_EVENT_LIST                  */
+/*                                             - TABLE_ALIGNMENT                 */
+/*                                             - EVENT_CONFIG_OUTPUT_AREA        */
+/*                                             - DATA_ACQUISITION                */
+/*                                             - ECU_PROPERTY                    */
+/*                                             - TRIGGER_CFG                     */
+/*                                           Change QP_BLOB according DISTAB17:  */
+/*                                             - renaming: raster -> event       */
+/*                                             - add ECU_PROPERTY                */
+/*                                           Allow only one block TIMER_CFG      */
+/*                                           Allow ETK specific TRACE_TRIGGER_CFG*/
+/*                                           Add / change page switching:        */
+/*                                             - add OMD page switch: OMD        */
+/*                                           Add user specific error code text:  */
+/*                                             - ECU_DEFINED_ERRORCODES          */
+/*********************************************************************************/
+
+/*********************************************************************************/
+/*                                                                               */
+/* For a correct working of the (X)ETK, the following MEMORY_SEGMENTs            */
+/* have to  be specified in the section 'MOD_PAR' of the ASAP2 file:             */
+/*                                                                               */
+/*  /begin MEMORY_SEGMENT                                                        */
+/*     Dataxxxx ""  DATA FLASH <mem. location> <address> <size> <mirrors>        */
+/*  /end MEMORY_SEGMENT                                                          */
+/*                                                                               */
+/*  /begin MEMORY_SEGMENT                                                        */
+/*     Codexxxx ""  CODE FLASH <mem. location> <address> <size> <mirrors>        */
+/*  /end MEMORY_SEGMENT                                                          */
+/*                                                                               */
+/*  /begin MEMORY_SEGMENT                                                        */
+/*     ExRAM "ExRAM for DISTAB" VARIABLES RAM EXTERN <address><size><mirrors>    */
+/*  /end MEMORY_SEGMENT                                                          */
+/*                                                                               */
+/*********************************************************************************/
+
+  "ETK_XETK" struct
+  {
+    taggedstruct 
+    {
+      block "ETK_XETK_LIST" struct 
+      {
+        /* defines the version of the used AML */
+        enum 
+        {
+          "ETK_XETK_AML_VERSION_2_0_0" = 0x020000
+        };
+        
+        taggedstruct 
+        {        
+          "PROJECT_IDENTIFICATION" char[256];
+
+                                /* The ETK_XETK_ID is used as reference (ETK_XETK_REF)*/
+                                /* by other IF_DATA XETK feature descriptions.        */
+                                /* Therefor it must be unique within ETK and XETK.    */
+                                /* It is intended that numbers beginning with "1"     */
+                                /* are used. The "0" is reserved for future use.      */
+          (block "ETK"  struct
+          {
+            ulong;                /* ETK_XETK_ID         the unique identifier        */
+            enum                  /* DEVICE_COMM_SPEED   fix comm speed on ETK line   */ 
+            {                     /*                     to 8/100 MBit/s              */                                  
+              "INTERFACE_SPEED_8MBIT"   = 1,
+              "INTERFACE_SPEED_100MBIT" = 2
+            };
+
+            taggedstruct 
+            {
+              "ETK_CFG" (uchar)*; /* config string for existing ETKs                   */
+
+              ("CONFIG" struct
+              {
+                char[256];        /* DEVICE_PARAM        parameter                     */
+                char[256];        /* DEVICE_PARAM_VALUE  value                         */
+              })*;
+              
+              "RESET_CFG" ulong;  /* reset config word. not used for serial ETKs       */
+              "DISPLAY_NAME" char[256]; /* name for display */
+            };
+          })*;
+
+          (block "XETK" struct
+          {
+            ulong;                /* ETK_XETK_ID  the unique identifier                */
+            taggedstruct 
+            {
+              ("CONFIG" struct
+              {
+                char[256];        /* DEVICE_PARAM        parameter                     */
+                char[256];        /* DEVICE_PARAM_VALUE  value                         */
+              })*;
+              "DISPLAY_NAME" char[256]; /* name for display */
+            };
+          })*;
+        
+          block "RASTER_CHECK" struct 
+          {
+            taggedstruct 
+            {
+              "OFFLINE_DEVICE" ulong; /* default device used for offline raster check, displayed in INCA HWC*/
+            };
+            enum /* default for online raster check */ 
+            {  
+              "ONLINE_RESPECT_OFFLINE_LIMIT" = 1,
+              "ONLINE_USE_CONNECTED_DEVICE_ONLY" = 2
+            };
+          };
+        };
+      };
+      
+      /* Description of an address mapping between addresses in the view of the */
+      /* EPROM of the ECU (and ASAP2) and the addresses in the scope of the ETK */
+      /* IF_DATA section used with MEMORY_SEGMENT (can be missing if no         */
+      /* differences between the 2 views)                                       */
+
+      ("ADDRESS_MAPPING" struct
+      {
+        ulong;              /* Start address of MEMORY_SEGMENT */
+        ulong;              /* mapped start address for ETK    */
+        ulong;              /* Length of mapped address range  */
+        taggedstruct
+        {
+          "ETK_XETK_REF" (ulong)*; /* references to used ETKs  */
+        };
+      })*;
+      
+      /* IF_DATA section used with MEMORY_SEGMENT                             */
+      /* defines whether the memory is located (emulated) in the XETK or      */
+      /* or whether the XETK accesses the memory via serial interface, e.g.   */
+      /* debug interface                                                      */
+      (block "ETK_XETK_ACCESS" struct
+      {
+        taggedunion
+        {
+          "NOT_RELEVANT_FOR_ETK_XETK";      /* do not touch the segment                    */
+          "ETK_XETK_EMULATION_MEMORY";      /* XETK DPR, memory is located in XETK         */
+          "SERIAL_INTERFACE" struct         /* e.g. debug interface, memory located in ECU */
+          {
+            taggedstruct 
+            {
+              "PHYSICAL_ADDRESS" ulong;
+            };
+          };
+        };
+        taggedstruct
+        {
+          "ETK_XETK_REF" (ulong)*; /* references to used ETKs  */
+        };
+      })*;
+      
+      /* IF_DATA section used with RESERVED MEMORY_SEGMENT to control data freeze */
+	  "WRITE_AT_DATA_UPDATE" struct 
+	  {
+        enum 
+        {
+          "USE_FILE" = 0,
+          "USE_ECU_FLASH" = 1,
+          "ERASE" = 2
+        };
+	  };	/* if set, the segment shall be freezed while data freeze */
+      "ETK_XETK_REF" (ulong)*; /* references to used ETKs         */
+      
+      /* description of the trace window */
+      (block "TRACE_WINDOW" struct
+      {
+        ulong;      /* START_ADDRESS  start address of the trace window */
+        ulong;      /* SIZE           size of the trace window          */
+        taggedstruct 
+        {
+          "PHYSICAL_ADDRESS" ulong;
+        };
+        taggedstruct {
+          ("CONFIG" struct
+          {
+            char[256];        /* TRACE_PARAM        parameter           */
+            char[256];        /* TRACE_PARAM_VALUE  value               */
+          })*;
+        };
+      })*;
+
+
+      "DEFAULT_RASTERS" (ulong)*; /* used in MEASUREMENT definitions; refers  */
+                                  /* to the RSTR_ID field of the QP_BLOB      */
+
+      block "TP_BLOB" struct
+      {
+        enum                   /* BYTE_ORDER */
+        {
+          "BYTE_ORDER_MSB_FIRST" = 1,
+          "BYTE_ORDER_MSB_LAST" = 2
+        };
+
+        taggedstruct {
+          block "DISTAB_CFG" struct 
+          {
+            uint;             /* DISTAB_NBR        distab version */
+            taggedstruct 
+            {
+              "DISTAB_12_DAT_MOD" enum 
+              {
+                "DAT_MOD_BYTE" = 1,
+                "DAT_MOD_WORD" = 2
+              };
+            };
+            taggedstruct 
+            {
+              "DISTAB_COLLECTION_VERSION" enum 
+              { /* Main switch: accumulated measurement parameter in QP-BLOB allowed  */
+                "STANDARD" = 0,              /* default value,if mising               */
+                "ACCUMULATED_VERSION_1" = 1  /* Distab header defined for version 1   */
+              };
+            };
+          };
+          
+          (block "ECU_EVENT_LIST" struct
+          {
+            ulong; /* start address of ECU event list        */
+            taggedstruct  
+            {    
+              "ETK_XETK_REF" (ulong)*; 
+            };
+          })*;
+          
+		  "TABLE_ALIGNMENT" enum { /* alignment of event config and data area */
+			"ALIGNMENT_2_BYTE" = 2,
+			"ALIGNMENT_4_BYTE" = 4,
+			"ALIGNMENT_8_BYTE" = 8,
+			"ALIGNMENT_16_BYTE" = 16
+		  };
+          
+          (block "EVENT_CONFIG_OUTPUT_AREA" struct
+          {
+            ulong; /* start of event config area */
+            ulong; /* size in bytes of event config area */
+            ulong; /* start of event output area */
+            ulong; /* size in bytes of event output area */
+            taggedstruct
+            {
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs            */  
+            };
+          })*;
+
+          (block "DATA_ACQUISITION" struct
+          {
+            taggedstruct
+            {
+              ("PRIORITY_RANGE" struct 
+              {
+                ulong;  /* first priority */
+                ulong;  /* last priority */
+              })*;
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs            */  
+            };
+          })*;
+          
+          (block "ECU_PROPERTY" struct {
+            taggedstruct 
+            {
+              "OVERALL_PERFORMANCE" struct
+              {
+                ulong;       /* overall variables per second */
+                ulong;       /* overall bytes per second     */
+              };
+              ("CORE_PERFORMANCE" struct
+              {
+                ulong;     /* core                       */
+                ulong;     /* variables per second       */
+                ulong;     /* bytes per second           */
+              })*;
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs */  
+            };
+          })*;
+          
+          /* List of triggers provided by the ECU for services */
+          (block "TRIGGER_CFG" struct 
+          {
+            taggedstruct
+            {
+              ("TRIGGER" struct
+              {
+                ulong;        /* TRG_NBR: the number of the hardware trigger */
+                taggedunion { /* TRG_TYPE: trigger type */
+                  "DIRECT";
+                  "INDIRECT";                  
+                };
+                taggedstruct {
+                  "ECU_ID" struct {
+                    uint; /* ECU_ID, to be written in trigger of the event configuration */
+                  };
+                };
+              })*;
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs            */  
+            };
+          })*;
+		  
+          block "TIMER_CFG" struct
+          {
+            /* Description of Timers used for triggering  */
+
+            taggedstruct
+            {
+              ("TIMER" struct {
+                uint;            /* TIMER_ID          Timer number (start with 1) */
+                ulong;           /* TIMER_TIME        Time in us                  */
+              })*;
+            };
+          };
+
+          (block "TRACE_TRIGGER_CFG" struct
+          {          
+            taggedstruct 
+            {
+              ("TRACE_TRIGGER" struct 
+              {
+                /* Description of Trace trigger                                                       */               
+                uint;               /* TRACE_TRIGGER_ID  Trace Trigger number (start with 1)          */
+                ulong;              /* ADDRESS           Address of write access to raise the trigger */
+                taggedstruct 
+                {
+                  ("CONFIG" struct
+                  {
+                    char[256];        /* TRACE_TRIGGER_PARAM        parameter   */
+                    char[256];        /* TRACE_TRIGGER_PARAM_VALUE  value       */
+                  })*;
+                };
+              })*;
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs               */  
+            };
+          })*;
+
+          (block "RESERVED_MEMORY" struct
+          {
+            /* Description of 'reserved ranges' (especially in the data or code   */
+            /* ranges; e.g. location of the display tables) that are excluded     */
+            /* from checksum verification. If the 3 display tables stand close    */
+            /* together, the size of the reserved memory is calculated by the     */
+            /* following formula:                                                 */
+            /*          size = (highest start address of the 3 distabs)           */
+            /*                  + ((size of this distab) + 2) * 4                 */
+            /*                  - (lowest start address of the 3 distabs)         */
+
+            ulong;           /* RES_MEM_ADDR       Start address                  */
+            ulong;           /* RES_MEM_LEN        Length in bytes                */
+            enum {           /* RES_MEM_LOCATION   Location                       */
+              "INTERN"  = 0,
+              "EXTERN"  = 1
+            };
+            enum {           /* RES_MEM_APPL       application                    */
+              "MEASUREMENT" = 0,
+              "BYPASS"    = 1
+            };
+            enum {           /* RES_MEM_USAGE      usage                          */
+              "CHECKSUM_EXCLUDE_ONLY" = 0,
+              "ECU_DISTAB_INPUT"      = 1,
+              "ECU_DISTAB_OUTPUT"     = 2,
+              "ECU_DISTAB_INOUT"      = 3
+            };
+            taggedstruct
+            {
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs                 */
+            };
+          })*;
+
+          (block "MAILBOX" struct
+          {
+            /* Description of the ETK mailbox that is used for communication      */
+            /* between the ECU and the application program (e.g. for programming  */
+            /* data into the ECU flash)                                           */
+
+            ulong;           /* ETK_MBX_TEST_PATTERN  Test pattern for the ECU to    */
+                             /*                       detect a valid mailbox         */
+            enum {           /* ETK_MBX_IN_MEM_PAGE   Memory page (code, data,       */
+                             /*                       external RAM) used for         */
+                             /*                       communication from application */
+                             /*                       program to ECU                 */
+              "CODE"  = 1,
+              "DATA"  = 2,
+              "RAM" = 3
+            };
+            ulong;           /* ETK_MBX_IN_BUF_ADDR   Base address of buffer for       */
+                             /*                       communication application -> ECU */
+            ulong;           /* ETK_MBX_IN_BUF_LEN    Length of buffer for             */
+                             /*                       communication application -> ECU */
+            enum {           /* ETK_MBX_OUT_MEM_PAGE  Memory page (code, data,         */
+                             /*                       external RAM) used for           */
+                             /*                       communication ECU -> application */
+              "CODE"  = 1,
+              "DATA"  = 2,
+              "RAM" = 3
+            };
+            ulong;           /* ETK_MBX_OUT_BUF_ADDR  Base address of buffer for       */
+                             /*                       communication ECU -> application */
+            ulong;           /* ETK_MBX_OUT_BUF_LEN   Length of buffer for             */
+                             /*                       communication ECU -> application */
+            ulong;           /* ETK_MBX_TYPE          Mailbox type                     */
+
+            enum {           /* ETK_MBX_VERSION       Mailbox version                  */
+              "MB_VERSION_1_0" = 0x100
+            };
+            taggedstruct {               /*     references to used ETKs       */
+              "ETK_XETK_REF" (ulong)*;   /*     ref to ETK_XETK_ID            */
+            };
+          })*;
+
+          block "TRIGGER_SEGMENT_BASE" struct 
+          {
+            ulong;           /* TRGSEGAD      Trigger segment address */
+            taggedstruct
+            {
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs     */
+            };
+          };
+
+          block "CODE_CHK" struct {
+            /* A check, whether program and data are matching can be performed,   */
+            /* if the ECU copies a certain 'program identifier' (e.g. the code    */
+            /* checksum) into the external RAM and the same identifier is stored  */
+            /* in the data range. The ETK driver can read and compare both        */
+            /* identifier and issue an error message, if the both identifiers do  */
+            /*  not match.                                                        */
+
+            ulong;           /* CDE_CHK_INT_ADDR   ETK: address of program        */
+                             /*                    identifier in the data         */
+                             /*                    range PRG_DATA                 */
+            ulong;           /* CDE_CHK_EXT_ADDR   ETK: address of program        */
+                             /*                    identifier in the              */
+                             /*                    external RAM PRG_ERAM          */
+            uint;            /* CDE_CHK_LEN        ETK: length of program         */
+                             /*                    identifier in the data         */
+                             /*                    range (max. 32 bytes)          */
+            taggedstruct
+            {
+              "PATTERN_REFRESH_TIMEOUT" struct 
+              {
+                uint;          /* CDE_CHK_TIM timeout in ms                       */
+              };
+            };
+            /* If all parameters contain 0x0 values, no check is performed        */
+
+            taggedstruct 
+            {
+                "ERROR_BEHAVIOR" enum {     /* reaction of MC tool to ECU when    */
+                "PERMANENT_RESET" = 0,      /* code check fails                   */
+                "NO_RESET"        = 1
+              };
+
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs                 */
+            };
+          };
+
+          (block "PRESENCE_PATTERN" struct 
+          {
+            ulong;           /* address of ETK recognition pattern        */
+            taggedstruct
+            {
+              "PATTERN" (uchar)*;      /* bytes used for presence check   */
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs         */
+            };
+          })*;
+
+          block "COLDSTART_HANDSHAKE" struct
+          {
+            ulong;           /* COLDSTART_PATTERN_ADDR  address of ETKS cold    */
+                             /*                         start pattern           */
+            taggedstruct {
+              "WAIT" (uchar)*;   /* pattern                                     */
+
+              "READY" (uchar)*;  /* pattern                                     */
+
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs               */
+            };
+          };
+
+          block "PAGE_SWITCH_METHOD" struct 
+          {
+            ulong;               /* Page Switch Method version                    */
+            taggedstruct {
+              "MAILBOX" struct {
+                ulong;           /* MBX_VERSION          Version of mailbox       */
+                ulong;           /* MBX_PAGE_SETUP_TIME  max time the ECU needs   */
+                                 /*                      to set up page in ms     */
+                ulong;           /* MBX_ADDR             Start address of table   */
+              };
+  
+              "AUTOSTART_BEHAVIOR" enum {
+                "LAST_ACTIVE_PAGE" = 0, /* Table to be filled by INCA with info */
+                                        /* for the current active page          */
+                "ALWAYS_WP"        = 1, /* Request field to be filled by INCA   */
+                                        /* always with info for working page    */
+                "ALWAYS_RP"        = 2  /* Request field to be filled by INCA   */
+                                        /* always with info for reference page  */
+              };
+  
+              "OCT_WORKINGPAGE" struct {
+                ulong;       /* OCT_TYPE         Type of table                  */
+                ulong;       /* OCT_ADDR         Start address of table         */
+                ulong;       /* OCT_LEN          max Length of table in byte    */
+              };
+  
+              "OCT_REFERENCEPAGE" struct {
+                ulong;       /* OCT_TYPE         Type of table                  */
+                ulong;       /* OCT_ADDR         Start address of table         */
+                ulong;       /* OCT_LEN          max Length of table in byte    */
+              };
+              
+              "OMD" struct {
+                ulong;       /* OMD_ADDRESS                 Address of OMD                               */
+                ulong;       /* OMD_CID                     CID of OMD                                   */
+                ulong;       /* OMD_VERSION                 Version of OMD table                         */
+                ulong;       /* OMD_MAX_LEN                 Max. length of OMD in bytes                  */
+                ulong;       /* OMD_NUMBER_OF_EMU_HANDLES   Number of EMU handles in table.              */
+                             /*                             Value should match with the uC capabilities. */
+              };
+
+              "CODE_CHK_PATTERN_WP" struct {
+                ulong;     /* CDE_CHK_WP_ADDR  address of code check pattern in working page */
+              };
+
+              "ETK_XETK_REF" (ulong)*; /* references to used ETKs */
+            };
+          };
+          
+          block "ECU_DEFINED_ERRORCODES" struct 
+          {
+            taggedstruct {
+              ("ERROR_ENTRY" struct {
+              ulong;                /* Error code; must be unique!                                 */
+              char[256];            /* Error message used by INCA for the code previously defined. */
+              })*;
+            };
+          };
+
+
+          block "CAL_WAKEUP" taggedstruct 
+          {
+            "CAL_WAKEUP_PIN" ulong;     /* 1 = wake up enabled, 0 = disabled  */
+            "CAL_TOOL_PRESENT" struct {
+              ulong;               /* CAL_TOOL_PATTERN_ADDR    address for the pattern        */
+              ulong;               /* CAL_TOOL_PATTERN         pattern                        */
+              ulong;               /* CAL_TOOL_ECU_TIMEOUT     ECU timeout for shut down in s */
+            };
+            "ETK_XETK_REF" (ulong)*;
+          };
+        
+          (block "DATA_FREEZE" taggedstruct
+          {
+            ("CONFIG" struct {
+              char[256]; /* DATA freeze config feature parameter   */
+              char[256]; /* DATA freeze config feature value       */
+            })*;
+            "ETK_XETK_REF" (ulong)*;
+          })*; 
+        
+        };
+      };
+
+      (block "SOURCE" struct
+      {
+        /* Description of the acquisition (trigger) levels supplied by the ECU  */
+
+        struct  
+        {
+          char [100];        /* Source name                                     */
+          int;               /* CSE unit according to Asap1b (minimal period    */
+                             /* duration) of the acqisition raster              */
+          long;              /* Minimal period number measured in the CSE unit  */
+        };
+        taggedstruct
+        {
+          block "QP_BLOB" struct
+          {
+            uint;  /* RSTR_ID         unique id. Is referred to in the measurement sections       */
+            uint;  /* RSTR_PRIO       event priority, higher number = higher priority             */
+            ulong; /* RSTR_MIN_TIME   worst case minimum raster time in us, 0 is not considered in the raster check */
+            taggedstruct {
+              (block "ETK_XETK_SPECIFIC" struct
+              {
+                taggedunion {            /* TRG_GEN raster trigger generation                     */
+                  "TRG_NBR" struct 
+                  {
+                    uint;                /* hardware trigger number                               */
+                  };
+                  "TIMER_REF" struct 
+                  {
+                    uint;                /* TIMER_REF         reference to TIMER_ID               */
+                  };
+                  "TRACE_TRIGGER_REF" struct
+                  {
+                    uint;                /* TRACE_TRIGGER_REF reference to trace TRACE_TRIGGER_ID */
+                  };
+                  "STIM_EVENT" struct
+                  {
+                    uint;                /* STIM_EVENT the "event" for the stimulation action */
+                  };
+                  "START_MEASUREMENT_EVENT" struct
+                  {
+                    uint;                /* the "event" generated at the start of the measurement */
+                  };
+                  
+                };
+                taggedunion {            /* TRG_TYPE          trigger type                   */
+                  "DIRECT";
+                  "INDIRECT" struct{
+                    ulong;               /* TRG_FLG_ADDR      Flag for indirect trigger      */
+                  };                  
+                };
+                
+                taggedstruct 
+                { /* definition for Accumulation mode; */
+                  block "ACCUMULATION_MODE" struct 
+                  {
+                    uint;  /* SUB_SAMPLES no. of samples to be collected  */
+                           /* before trigger to ETK is generated          */
+                    taggedstruct 
+                    {
+                      /* Measurement Variable size restrictions.                        */ 
+                      /* If missing ECU supports all  for accumulated measurement.      */
+                      /* Can be used multiple times to exclude different variable sizes */
+                      ("DATA_TYPE_RESTRICTION" enum 
+                      {  
+                        "NO_BYTES"   = 1,  /* no byte values allowed   */
+                        "NO_2BYTES"  = 2,  /* no 2 byte values allowed */
+                        "NO_4BYTES"  = 3,  /* no 4 byte values allowed */
+                        "NO_8BYTES"  = 4   /* no 8 byte values allowed */
+                      })*;
+
+                      /* Method for alignment of sub sample entries */
+                      "SUB_SAMPLE_BUFFER_ALIGNMENT" enum 
+                      {
+                        "_2BYTES" = 1,  /* 2 bytes */
+                        "_4BYTES" = 2,  /* 4 bytes */
+                        "_8BYTES" = 3   /* 8 bytes */
+                      };
+                    };
+                  };
+                };
+
+                taggedstruct {
+                  block "DISTAB_LAYOUT" struct {
+                    ulong;                   /* DSPL_ADDRTBL_ADDR address of display address     */
+                                             /*                   table                          */
+                    uint;                    /* DSPL_ADDRTBL_MAX  maximum number of variables    */
+                                             /*                   in display address table       */
+                    ulong;                   /* DSPL_OUTTBL_ADDR  address of display output      */
+                                             /*                   table                          */
+                    uint;                    /* DSPL_OUTTBL_LEN   maximum size of display output */
+                                             /*                   table in bytes                 */
+                  };
+
+                  block "BYPASS_LAYOUT" struct {
+                    ulong;               /* BYPS_OUTTBL_ADDR  address of the bypass output   */
+                                         /*                   table                          */
+                    ulong;               /* BYPS_OUTTBL_LEN   maximum size of bypass output  */
+                                         /*                   table in byte                  */
+                  };
+                  
+                  "ETK_XETK_REF" (ulong)*; /* references to used ETKs                        */
+
+                  /* special entries to make this raster usable for 3rd party tools:       */
+
+                  "RESERVED_RASTER_DISTAB_SETUP_XETK";  /* INCA configures the XETK raster */
+                                                        /* for use with 3rd party tool     */
+                                                        /* XETK sets up DISTAB             */
+                  "RESERVED_RASTER_DISTAB_IGNORE_XETK"; /* INCA configures the XETK raster */
+                                                        /* for use with 3rd party tool     */
+                                                        /* XETK ignores DISTAB             */
+                                                        /* (does not setup DISTAB)         */
+                };
+                
+                taggedstruct {
+                  block "ECU_PROPERTY" struct {
+                    taggedstruct {
+                      "PERFORMANCE" struct
+                      {
+                        ulong;     /* core                       */
+                        ulong;     /* variables per second       */
+                        ulong;     /* bytes per second           */
+                      };
+                      "NOT_ALLOWED_8_BITS";  /* 8 bit variables are not allowed               */
+                      "NOT_ALLOWED_16_BITS"; /* 16 bit variables are not allowed              */
+                      "NOT_ALLOWED_32_BITS"; /* 32 bit variables are not allowed              */
+                      "NOT_ALLOWED_64_BITS"; /* 64 bit variables are not allowed              */
+                    };
+                  };
+                };
+              })*;
+            };
+          };
+        };
+      })*;
+    };
+  };

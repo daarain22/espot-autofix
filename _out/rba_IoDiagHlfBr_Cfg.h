@@ -1,0 +1,4 @@
+#ifndef RBA_IODIAGHLFBR_CFG_H
+#define RBA_IODIAGHLFBR_CFG_H
+#define RBA_IODIAGHLFBR_CFG_MODULE_ACTIVE                       STD_OFF
+#endif

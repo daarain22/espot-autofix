@@ -1,0 +1,460 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+
+extension templates::maputil;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+extension rba_Nds_Util;
+extension rba_Nds_MathUtil;
+extension rba_Nds_SignalConvUtil;
+extension rba_Nds_SignalConvCalcUtil;
+extension rba_Nds_PrivSignalConvCalcUtil;
+extension rba_Nds_SignalCommUtil;
+
+
+
+/******************************************************************************************************/
+/*                     FUNCTIONS FOR THE RationalFunction and Units CONVERSION                        */
+/******************************************************************************************************/
+
+/** Interfaces with the expand files to get all values for the signal conversion from Application to Network
+*/
+
+/** Return the A factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Network
+/*  Out: Application
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupAFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::
+    rba_Nds_ReceiveGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("A_l")).toString()
+;
+
+/** Return the B factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Network
+/*  Out: Application
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupBFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("B_l")).toString()
+;
+
+/** Return the C factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Network
+/*  Out: Application
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupCFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("C_l")).toString()
+;
+
+/** Return the D factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Network
+/*  Out: Application
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupDFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("D_l")).toString()
+;
+
+/** Return the shift factor (1<<shift_factor) required to perform the conversion from netRepr to appRepr
+/*  without using real numbers and maximazing the accuracy.
+/*  i.e. OutVal = 0.5 * InVal ==> shift_factor = 1; OutVal = 1 * InVal / 2
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+*/
+cached String rba_Nds_getGroupShiftFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("ShiftFactor")
+;
+
+/** Return the value (1<<shift_factor) required to perform the conversion from netRepr to appRepr.
+/*  i.e. shift_factor 3 ==> shiftFactorToMultiply 1<<3 = 8
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+*/
+cached String rba_Nds_getGroupShiftFactorToMultiply(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("ShiftFactorToMultiply")
+;
+
+/** Return the signal class required to perform the conversion from netRepr to appRepr.
+/*  The signal class defines how the network (input) and application (output) representations are defined:
+/*      IN_TEXTUAL_OUT_TEXTUAL
+/*      IN_TEXTUAL_OUT_DIRECT
+/*      IN_TEXTUAL_OUT_CALCULATED
+/*      IN_DIRECT_OUT_TEXTUAL
+/*      IN_DIRECT_OUT_DIRECT
+/*      IN_CALCULATED_OUT_TEXTUAL
+/*      CALCULATED:
+/*      i.e. IN_TEXTUAL_OUT_DIRECT: for input a textual representation is configured and for output a direct representation.
+*/
+cached String rba_Nds_getSignalGroupClass(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("SignalClass")
+;
+
+/** Return the TextualValue defined in the netRepr.
+/*  In case no Textual Representation is defined for this conversion, null is returned.
+*/
+cached String rba_Nds_getGroupTextualNet(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("InTextualValue")
+;
+
+/** Return the TextualValue defined in the netRepr.
+/*  In case no Textual Representation is defined for this conversion, null is returned.
+*/
+cached String rba_Nds_getGroupTextualApp(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("OutTextualValue")
+;
+
+/** Return a list with the factors that are needed to perform the conversion from netRepr to appRepr.
+/*  The goal is not to perform unneded operations.
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  i.e. For OutVal = (0 + 5 * InVal) / (2 + 0 * InVal) the relevant factors are B and C, so "BC" is returned.
+*/
+cached String rba_Nds_getGroupRelevantFactors(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("RelevantFactors")
+;
+
+/** Return the type of the input Signal from netRepr. Depending on the Encoding and BitSize.
+/*  i.e. uint16, sint8, etc.
+*/
+cached String rba_Nds_getGroupNetType(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("InType")
+;
+
+/** Return the type of the output variable from appRepr. Depending on the DataType.
+/*  i.e. uint16, sint8, etc.
+*/
+cached String rba_Nds_getGroupAppType(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassRx(netRepr, txSigConv)
+    ):
+    map.get("OutType")
+;
+
+
+/** Interfaces with the expand files to get all values for the signal conversion from Application to Network
+*/
+/** Return the A factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Application
+/*  Out: Network
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupAFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("A_l")).toString()
+;
+
+/** Return the B factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Application
+/*  Out: Network
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupBFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("B_l")).toString()
+;
+
+/** Return the C factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Application
+/*  Out: Network
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupCFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("C_l")).toString()
+;
+
+/** Return the D factor for the pair netRepr and appRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  In: Application
+/*  Out: Network
+/*  A, B, C, D, InVal, OutVal: are no floats. The needed shift is performed to perform correctly this calculation.
+*/
+cached String rba_Nds_getGroupDFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    ((Integer)map.get("D_l")).toString()
+;
+
+/** Return the shift factor (1<<shift_factor) required to perform the conversion from appRepr to netRepr
+/*  without using real numbers and maximazing the accuracy.
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+*/
+cached String rba_Nds_getGroupShiftFactor(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("ShiftFactor")
+;
+
+/** Return the value (1<<shift_factor) required to perform the conversion from appRepr to netRepr
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+*/
+cached String rba_Nds_getGroupShiftFactorToMultiply(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("ShiftFactorToMultiply")
+;
+
+/** Return the signal class required to perform the conversion from appRepr to netRepr
+/*  The signal class defines how the application (input) and network (output) representations are defined:
+/*      IN_TEXTUAL_OUT_TEXTUAL
+/*      IN_TEXTUAL_OUT_DIRECT
+/*      IN_TEXTUAL_OUT_CALCULATED
+/*      IN_DIRECT_OUT_TEXTUAL
+/*      IN_DIRECT_OUT_DIRECT
+/*      IN_CALCULATED_OUT_TEXTUAL
+/*      CALCULATED:
+/*      i.e. IN_TEXTUAL_OUT_DIRECT: for input a textual representation is configured and for output a direct representation.
+*/
+cached String rba_Nds_getSignalGroupClassTx(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("SignalClass")
+;
+
+/** Return the TextualValue defined in the netRepr.
+/*  In case no Textual Representation is defined for this conversion, null is returned.
+*/
+cached String rba_Nds_getGroupTextualNet(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("OutTextualValue")
+;
+
+/** Return the TextualValue defined in the appRepr.
+/*  In case no Textual Representation is defined for this conversion, null is returned.
+*/
+cached String rba_Nds_getGroupTextualApp(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("InTextualValue")
+;
+
+/** Return a list with the factors that are needed to perform the conversion from appRepr to netRepr.
+/*  The goal is not to perform unneded operations.
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+/*  i.e. For OutVal = (0 + 5 * InVal) / (2 + 0 * InVal) the relevant factors are B and C, so "BC" is returned.
+*/
+cached String rba_Nds_getGroupRelevantFactors(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("RelevantFactors")
+;
+
+/** Return the type of the input variable from appRepr. Depending on the DataType.
+/*  i.e. uint16, sint8, etc.
+*/
+cached String rba_Nds_getGroupNetType(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("OutType")
+;
+
+/** Return the type of the output Signal from netRepr. Depending on the Encoding and BitSize.
+/*  i.e. uint16, sint8, etc.
+*/
+cached String rba_Nds_getGroupAppType(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let map = appRepr != null ? (
+        rba_Nds_Prv_calculateSignalClass(netRepr, appRepr, txSigConv)
+    ): (
+        rba_Nds_Prv_calculateSignalClassTx(netRepr, txSigConv)
+    ):
+    map.get("InType")
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:$
+**********************************************************************************************************************
+</BASDKey>*/

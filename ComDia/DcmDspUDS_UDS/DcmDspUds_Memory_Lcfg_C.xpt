@@ -1,0 +1,265 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspUds_Memory_Lcfg_C$
+* $Variant___:AR40.10.0.0$
+* $Revision__:2$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::Dcmdspuds_Uds_Model_Constants»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_GenUtils»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValGen_Utils»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValUtils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«DEFINE expandEcu FOR Ecu»
+«IF this.dcm != null-»
+	«EXPAND RMBAConfig FOR dcm»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE RMBAConfig FOR Dcm»
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmReadMemoryByAddress")||GetServiceHandler(e).contains("Dcm_DcmWriteMemoryByAddress") || (GetServiceHandler(e).contains("Dcm_DcmRequestUpload") &&  e.dcmDsdSidTabServiceId==53)).size > 0)»
+«EXPAND expandEcuRMBAStructure FOR dcmConfigSet.dcmDsp»
+«ENDIF»
+«ENDDEFINE»
+
+
+«DEFINE expandEcuRMBAStructure FOR DcmDsp-»
+«IF dcmDspMemory != null-»
+«EXPAND expandRMBAconfigstructure FOR this.dcmDspMemory-»
+«EXPAND expandWMBAconfigstructure FOR this.dcmDspMemory-»
+«EXPAND expandReqUploadConfigStructure FOR this.dcmDspMemory-»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE expandRMBAconfigstructure FOR DcmDspMemory-»
+«IF !this.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.isEmpty»
+/*
+****************************************************************************************************
+          RMBA Configuration Structure
+****************************************************************************************************
+*/
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST (Dcm_RMBAConfig_tst, DCM_CONST) Dcm_RMBAConfig_cast []=
+{
+«FOREACH this.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo AS ReadMemory ITERATOR iter SEPARATOR ",\r\n"-»
+	{
+		«IF isIntegerValue(ReadMemory.dcmDspReadMemoryRangeLowRB.toString())-»
+		«ReadMemory.dcmDspReadMemoryRangeLowRB.toString().asInteger().Hex()-»,	/*Lower memory address range allowed for reading*/
+		«ELSE-»
+		«ReadMemory.dcmDspReadMemoryRangeLowRB.toString()-»,	/*Lower memory address range allowed for reading*/
+		«ENDIF-»
+		«IF isIntegerValue(ReadMemory.dcmDspReadMemoryRangeHighRB.toString())-»
+		«ReadMemory.dcmDspReadMemoryRangeHighRB.toString().asInteger().Hex()-»,		/*High memory address range allowed for reading*/
+		«ELSE-»
+		«ReadMemory.dcmDspReadMemoryRangeHighRB.toString()-»,		/*High memory address range allowed for reading*/
+		«ENDIF-»
+		«EXPAND templates::dcm::dcmdspuds::dcmdspuds_uds::_conf::scripts::templates::dcmdspuds_uds_lcfg_c::genBitMaskSecurityLevel FOR ReadMemory.dcmDspReadMemoryRangeSecurityLevelRef-» 	/* Allowed Read Security levels */
+		«EXPAND templates::dcm::dcmdspuds::dcmdspuds_uds::_conf::scripts::templates::dcmdspuds_uds_lcfg_c::genBitMaskSessionLevel FOR ReadMemory.dcmDspReadMemoryRangeSessionLevelRef-» 	/* Allowed Read Session levels */
+		«IF ReadMemory.dcmDspReadMemoryRangeUserModeRuleFnc!=null && ReadMemory.dcmDspReadMemoryRangeUserModeRuleFnc.compareTo("NULL_PTR")!=0-»
+		&«ReadMemory.dcmDspReadMemoryRangeUserModeRuleFnc»,    /* User specific Mode Rule function configured */
+		«ELSE-»
+		NULL_PTR,                                              /* No User specific Mode Rule function configured */
+		«ENDIF-»
+		«IF (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!=null && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.size>0 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.select(e|e.dcmDspReadMemoryRangeModeRuleRef!=null).size>0) -»
+		«IF ReadMemory.dcmDspReadMemoryRangeModeRuleRef != null -»
+		&Dcm_«ReadMemory.dcmDspReadMemoryRangeModeRuleRef.shortName.toString()-»,					/*Function pointer to Mode rule checks*/
+		«ELSE-»
+		NULL_PTR,		/*Function pointer to Mode rule checks*/
+		«ENDIF-»
+		«ENDIF-»
+		«IF ReadMemory.parent.parent.dcmDspUseMemoryId== true &&  ReadMemory.parent.dcmDspMemoryIdValue != null-»
+		«ReadMemory.parent.dcmDspMemoryIdValue-»		/*Value of Memory Identifier to select the desired memory device*/
+		«ELSE-»
+		0			/*Value of Memory Identifier to select the desired memory device*/
+		«ENDIF-»
+	}
+«ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+FUNC(uint16,DCM_CODE) Dcm_RmbacalculateTableSize_u16(void)
+{
+  return ((uint16)(sizeof(Dcm_RMBAConfig_cast))/(uint16)(sizeof(Dcm_RMBAConfig_tst)));
+}
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE expandWMBAconfigstructure FOR DcmDspMemory-»
+«IF !this.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.isEmpty»
+/*
+****************************************************************************************************
+          WMBA Configuration Structure
+****************************************************************************************************
+*/
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST (Dcm_WMBAConfig_tst, DCM_CONST) Dcm_WMBAConfig_cast []=
+{
+«FOREACH this.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo AS WriteMemory ITERATOR iter SEPARATOR ",\r\n"-»
+	{
+		«IF isIntegerValue(WriteMemory.dcmDspWriteMemoryRangeLowRB.toString())-»
+		«WriteMemory.dcmDspWriteMemoryRangeLowRB.toString().asInteger().Hex()-»,		/*Lower memory address range allowed for writing*/
+		«ELSE-»
+		«WriteMemory.dcmDspWriteMemoryRangeLowRB-»,		/*Lower memory address range allowed for writing*/
+		«ENDIF-»
+		«IF isIntegerValue(WriteMemory.dcmDspWriteMemoryRangeHighRB.toString())-»
+		«WriteMemory.dcmDspWriteMemoryRangeHighRB.toString().asInteger().Hex()-»,         /*Highmemory address range allowed for writing*/
+		«ELSE-»
+		«WriteMemory.dcmDspWriteMemoryRangeHighRB-»,         /*Highmemory address range allowed for writing*/
+		«ENDIF-»
+		«EXPAND templates::dcm::dcmdspuds::dcmdspuds_uds::_conf::scripts::templates::dcmdspuds_uds_lcfg_c::genBitMaskSecurityLevel FOR WriteMemory.dcmDspWriteMemoryRangeSecurityLevelRef-» 	/* Allowed Write Security levels */
+		«EXPAND templates::dcm::dcmdspuds::dcmdspuds_uds::_conf::scripts::templates::dcmdspuds_uds_lcfg_c::genBitMaskSessionLevel FOR WriteMemory.dcmDspWriteMemoryRangeSessionLevelRef-» 	/* Allowed Write Session levels */
+		«IF WriteMemory.dcmDspWriteMemoryRangeUserModeRuleFnc!=null && WriteMemory.dcmDspWriteMemoryRangeUserModeRuleFnc.compareTo("NULL_PTR")!=0-»
+		&«WriteMemory.dcmDspWriteMemoryRangeUserModeRuleFnc»,    /* User specific Mode Rule function configured */
+		«ELSE-»
+		NULL_PTR,                                              /* No User specific Mode Rule function configured */
+		«ENDIF-»
+		«IF (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!=null && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.size>0 && ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.select(e|e.dcmDspWriteMemoryRangeModeRuleRef!=null).size>0) -»
+		«IF WriteMemory.dcmDspWriteMemoryRangeModeRuleRef != null -»
+		&Dcm_«WriteMemory.dcmDspWriteMemoryRangeModeRuleRef.shortName.toString()-»,					/*Function pointer to Mode rule checks*/
+		«ELSE-»
+		NULL_PTR,		/*Function pointer to Mode rule checks*/
+		«ENDIF-»
+		«ENDIF-»
+		«IF WriteMemory.parent.parent.dcmDspUseMemoryId== true && WriteMemory.parent.dcmDspMemoryIdValue != null-»
+		«WriteMemory.parent.dcmDspMemoryIdValue-»		/*Value of Memory Identifier to select the desired memory device*/
+		«ELSE-»
+		0			/*Value of Memory Identifier to select the desired memory device*/
+		«ENDIF-»
+	}
+«ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+FUNC(uint16,DCM_CODE) Dcm_WmbacalculateTableSize_u16(void)
+{
+  return ((uint16)(sizeof(Dcm_WMBAConfig_cast))/(uint16)(sizeof(Dcm_WMBAConfig_tst)));
+}
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+
+
+
+«ENDDEFINE»
+
+
+«DEFINE expandReqUploadConfigStructure FOR DcmDspMemory-»
+«IF !this.dcmDspMemoryIdInfo.dcmDspUploadMemoryRangeInfo.isEmpty»
+/*
+****************************************************************************************************
+          RequestUpload Configuration Structure
+****************************************************************************************************
+*/
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST (Dcm_RequestUploadConfig_tst, DCM_CONST) Dcm_RequestUploadConfig_cast []=
+{
+«FOREACH this.dcmDspMemoryIdInfo.dcmDspUploadMemoryRangeInfo AS UploadMemory ITERATOR iter SEPARATOR ",\r\n"-»
+    {
+        «UploadMemory.dcmDspUploadMemoryRangeLow.Hex()-»,     /*Lower memory address range allowed for upload*/
+        «UploadMemory.dcmDspUploadMemoryRangeHigh.Hex()-»,     /*Lower memory address range allowed for upload*/
+        «EXPAND templates::dcm::dcmdspuds::dcmdspuds_uds::_conf::scripts::templates::dcmdspuds_uds_lcfg_c::genBitMaskSecurityLevel FOR UploadMemory.dcmDspUploadMemoryRangeSecurityLevelRef-»     /* Allowed Write Security levels */
+        «IF UploadMemory.parent.parent.dcmDspUseMemoryId== true && UploadMemory.parent.dcmDspMemoryIdValue != null-»
+        «UploadMemory.parent.dcmDspMemoryIdValue-»       /*Value of Memory Identifier to select the desired memory device*/
+        «ELSE-»
+        0           /*Value of Memory Identifier to select the desired memory device*/
+        «ENDIF-»
+    }
+«ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+FUNC(uint16,DCM_CODE) Dcm_RequestUploadCalculateTableSize_u16(void)
+{
+  return ((uint16)(sizeof(Dcm_RequestUploadConfig_cast))/(uint16)(sizeof(Dcm_RequestUploadConfig_tst)));
+}
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+
+
+
+«ENDDEFINE»
+
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 2     14.07.2015 WUG3ABT
+*   Checkout by wug3abt
+* 
+* AR40.10.0.0; 1     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.10.0.0; 0     14.05.2015 CRA4KOR
+*   CSCRM00775361
+* 
+* AR40.8.0.0; 3     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 2     19.05.2014 GET1COB
+*   CSCRM00653655
+* 
+* AR40.8.0.0; 1     15.04.2014 GET1COB
+*   CSCRM00656134
+* 
+* AR40.8.0.0; 0     13.02.2014 GET1COB
+*   CSCRM00600136
+* 
+* AR40.7.0.0; 6     13.12.2013 GIN9COB
+*   CSCRM00601981
+* 
+* AR40.7.0.0; 5     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 4     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+

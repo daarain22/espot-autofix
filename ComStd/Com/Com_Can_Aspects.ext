@@ -1,0 +1,184 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:EXT$
+* $Name______:Com_Can_Aspects$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/* Include the following modules */
+import emf;
+import bsw;
+
+import bsw::ComModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+extension templates::PduR::common::PduR_GenUtils_If_PBcfg_c;
+extension templates::PduR::common::PduR_ValGenUtils_Var2_Var3;
+
+
+/* to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::Com_GenerateId_IdConstants;
+
+/* below api will give all the Com transmit pdu's */
+private List[ComIPdu] Com_getAllComTXIPdus(Com this):
+    comConfig.comIPdu.select(e|e.comIPduDirection.toString()== "SEND")
+;
+
+/* below api willbe used to check whether the ipdu is configured for periodic or mixxed and return false if otherwise */
+private boolean Com_isTimePeriodFactorEnabled(ComIPdu this)    :
+    comTxIPdu != null && comTxIPdu.comTxModeTrue != null && comTxIPdu.comTxModeTrue.comTxMode !=null &&
+    (comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()=="PERIODIC" ||
+    comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()== "MIXED")
+    && (comTxIPdu.comTxModeTrue.comTxMode.comTxModeTimePeriod != null) ? true : false
+;
+
+/* below api will return the period factor of the passed ipdu to the function */
+private Integer Com_getTimePeriodFactor(ComIPdu this) :
+let TimePeriodFactor = comTxIPdu.comTxModeTrue.comTxMode.comTxModeTimePeriod:
+let TimeBase = this.parent.comTimeBase.get(0).comTxTimeBase:
+TimePeriodFactor != null ?    (TimePeriodFactor/TimeBase).toInteger() : 0
+;
+
+/* returns the list of comipdu which is period or mixed in nature */
+/* also the list is sorted based on the ipdu timing based on the configuration */
+private cached List[ComIPdu] Com_getAllComTxIPdusWithTimeFactor(Com this):
+let list =    Com_getAllComTXIPdus().select(e|e.Com_isTimePeriodFactorEnabled()).sortBy(e|e.Com_getTimePeriodFactor()):
+list
+;
+
+
+
+/* the below api will return the time period factor of the matching pdu*/
+/* matching pdu with respect to the PduR Routing path Source Pdu Reference and Com Pdu Id Reference should match */
+Integer Com_getIpduTimingBasedOnPduRRPSrcRef(Ecu ecu, String PduSrcPduRefShortName):
+Com_getAllComTxIPdusWithTimeFactor(ecu.com).select(e|e.comPduIdRef.shortName == PduSrcPduRefShortName).first().Com_getTimePeriodFactor()
+;
+
+/* the below api will return true or false based on the Pdur Src Pdu Ref */
+/* this function is used to determine wheter the transmit com ipdu will be routed directly to canif or not */
+Boolean Com_IsComTxIPdusWithTimeFactor(Ecu ecu, String PduSrcPduRefShortName):
+Com_getAllComTxIPdusWithTimeFactor(ecu.com).exists(e|e.comPduIdRef.shortName == PduSrcPduRefShortName)
+;
+
+// willbe overridden by Aspects
+Boolean Com_Aspects_doesComOwnSrPdu( PduRRoutingPath this ):
+false
+;
+
+/* the below api will return the list of routing paths for which the com is the source and
+canif is the destination. this also ensure that the com pdu is of periodic or mixed in nature and
+ignore other pdu routing from com */
+cached List[PduRRoutingPath] Com_getAllComOwnedSrcPdusAndCanIfDestPdus(PduR this)  :
+    pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select( path |
+    path.Com_Aspects_doesComOwnSrPdu() && path.PduR_checkIfDestPduPresentInModule("CANIF") &&
+    Com_IsComTxIPdusWithTimeFactor(this.parent,path.pduRSrcPdu.pduRSrcPduRef.shortName))
+;
+
+/* below api makes use of the list return from Com_getAllComOwnedSrcPdusAndCanIfDestPdus and
+sort the list based on the com ipdu timing factor. this function is used by Com_getIndexOfSortedPduRRP
+to return the index for setting the buffer id of can hardware object */
+cached List[PduRRoutingPath] Com_getAllComOwnedSrcPdusAndCanIfDestPdus_SortedOnPduTiming(PduR this):
+Com_getAllComOwnedSrcPdusAndCanIfDestPdus(this).sortBy(e|Com_getIpduTimingBasedOnPduRRPSrcRef(this.parent,e.pduRSrcPdu.pduRSrcPduRef.shortName))
+;
+
+
+/* these are interfaces which are exposed outside to can id generation */
+
+/* Can generate id algorithm */
+/* 1. collect all the PDUR routing path with Com Pdu as source, Canif as destination and com ipdu must be periodic or mixed */
+/* 2. sort the pdu routing list based on the Ipdu timing */
+/* 3. the below 2 api will be accessed via aspects, 1 return whether the canif tx pdu reference is present in the collected list
+        and other will return the index of the list matching the passed canif tx pdu reference short name */
+
+
+/* the below api check whether the canif tx pdu ref belongs to the list of pdu configured from Com to CanIf */
+around *Com_Aspects_IsCanHwObjLinkedToCom(Ecu ecu, String CanIfTxPduRef):
+Com_getAllComOwnedSrcPdusAndCanIfDestPdus(ecu.pduR).exists(e|e.pduRDestPdu.exists(f|f.pduRDestPduRef.shortName == CanIfTxPduRef))
+;
+
+/* the below api will give the index of that list which contains the routing path from Com to Canif sorted based on Ipdu timing */
+around *Com_Aspects_getIndexOfSortedPduRRP(Ecu ecu, String CanIfTxPduRef):
+let MatchingRoutingPath = Com_getAllComOwnedSrcPdusAndCanIfDestPdus_SortedOnPduTiming(ecu.pduR).select(e|e.pduRDestPdu.select(f|f.pduRDestPduRef.shortName == CanIfTxPduRef).size>0).first():
+Com_getAllComOwnedSrcPdusAndCanIfDestPdus_SortedOnPduTiming(ecu.pduR).indexOf(MatchingRoutingPath)
+;
+
+/* debugging information
+print the routing path names of the function Com_getAllComOwnedSrcPdusAndCanIfDestPdus and Com_getAllComOwnedSrcPdusAndCanIfDestPdus_SortedOnPduTiming
+to find out whether the path are properly sorted.
+if the list of comipdu is not proper, then debug this fuinction Com_getAllComTxIPdusWithTimeFactor
+*/
+
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   CSCRM00688823	[Com]  Support Signal Gateway according to 4.0.3
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+*   CSCRM00721506	[CUBAS] ComSrv:EcucParamDef improvements regarding 
+*   PostBuildSelectable support, only AR4.0
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00684117	Com4.0: Correct the multiple Inclusion Macro name according to
+*    coding rules
+*   CSCRM00621295	[Com Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+*   CSCRM00675923	Com4.0: Correct the multiple Inclusion Macro name according to
+*    coding rules
+*   CSCRM00672785	[Com-AR40] Com_Constraints.ext: ComSignals - Validation Error
+*   CSCRM00683412	[Com40]BSWDM shall contain the configured value fo the main 
+*   cycle.
+*   CSCRM00678330	[COM Ar40]BSW03/14 ComStack BMW Anpassung fuer _PduControl  
+*   _PduCtrl_C - Platform
+*   CSCRM00683522	[ComStd]BSW03/14 ComStack BMW Anpassung fuer 
+*   Com_TriggerTransmit - Platform
+*   CSCRM00682381	[ComStd]BSW03/14 ComStack BMW Anpassung fuer kein Warning bei 
+*   konfiguierter aber nicht vorhandener PDU Gruppe - Platform
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* AR40.8.0.0; 0     07.05.2013 SMO2COB
+*   CSCRM00528068 : [COM4.0]Provide Aspect files for support of ComDrv
+* 
+* AR40.8_2013-04; 0     06.05.2013 SMO2COB
+*   CSCRM00528068: [COM4.0]Provide Aspect files for support of ComDrv
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

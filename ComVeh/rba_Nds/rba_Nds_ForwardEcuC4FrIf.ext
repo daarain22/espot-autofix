@@ -1,0 +1,84 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_PduCommUtil;
+extension rba_Nds_EcuUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardEcuC4FrIf(Autosar model):
+if(model.rba_Nds != null) then (
+    isEcuCModelAvailable(model) ? (
+        let pdus = model.ecuC.ecucPduCollection.pdu:
+        pdus.fwdAll(model.rba_Nds.rba_Nds_getFlexRayConnectors().rba_Nds_getPdusRxFlexRay().createFrIfRxPdu()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_getFlexRayConnectors().rba_Nds_getPdusTxFlexRay().createFrIfTxPdu())
+    ) : (
+        info("") ->
+        info(">>> EcuC model not available. Forwarding not executed. <<<") ->
+        info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isEcuCModelAvailable(Autosar this):
+    Autosar.getProperty("ecuC") != null
+;
+
+/***************/
+/* rba_Nds_Pdu */
+/***************/
+private cached List[rba_Nds_Pdu] getrba_Nds_FrRxPdus(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.rba_Nds_FlexRayReceiveFrame.rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef
+;
+
+private cached List[rba_Nds_Pdu] getrba_Nds_FrTxPdus(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.rba_Nds_FlexRayTransmitFrame.rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef
+;
+
+/*******/
+/* Pdu */
+/*******/
+private create Pdu createFrIfRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getFrIfRxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+private create Pdu createFrIfTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getFrIfTxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+String EcuC_getFrIfRxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getFrIfRxPduNamePostfix()
+;
+
+String EcuC_getFrIfTxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getFrIfTxPduNamePostfix()
+;
+
+private String getFrIfRxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_FrIf2" + rbaNdsPdu.getFrIfUpperLayer()
+;
+
+private String getFrIfTxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_" + rbaNdsPdu.getFrIfUpperLayer() + "2FrIf"
+;
+
+private String getFrIfUpperLayer(rba_Nds_Pdu rbaNdsPdu):
+    switch (rbaNdsPdu.rba_Nds_PduType)
+    {
+        case "APPLICATION" : "PduR"
+        case "NM" : "FrNm"
+        case "TP" : "FrTp"
+        case "XCP" : "FrXcp"
+        default : "FrCdd"
+    }
+;

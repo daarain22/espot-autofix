@@ -1,0 +1,330 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_Cfg_h$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+«EXTENSION templates::mathlib»
+«EXTENSION ESM::EcuM::scripts::util::EcuM_Misc»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_Cfg.h"»
+«Copyright_getComment()»
+
+#ifndef ECUM_CFG_H
+#define ECUM_CFG_H
+
+/*****************************************************************************************************
+* 									Includes
+*****************************************************************************************************/
+#include "EcuM_Generated_Types.h"
+#include "EcuM_Types.h"
+
+#include "Mcu.h" /* specified in SWS. required for Mcu_ResetType */
+#if (!defined(MCU_AR_RELEASE_MAJOR_VERSION) || (MCU_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(MCU_AR_RELEASE_MINOR_VERSION) || (MCU_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+
+/*****************************************************************************************************
+ *                                   CONFIGURATION PARAMETERS
+ ****************************************************************************************************/
+«REM»Configuration parameters for enabling or disabling EcuM Version info«ENDREM»
+#define	ECUM_VERSION_INFO_API	(STD_«IF this.ecuM.ecuMGeneral.ecuMVersionInfoApi==true»ON«ELSE»OFF«ENDIF»)
+
+«REM»Configuration parameters for enabling or disabling Development Errors«ENDREM»
+#define ECUM_DEV_ERROR_DETECT 	«IF this.ecuM.ecuMGeneral.ecuMDevErrorDetect == true»(STD_ON) «ELSE»(STD_OFF)«ENDIF»
+
+«REM»Configuration parameters for enabling or disabling DET errors «ENDREM»
+#define ECUM_INCLUDE_DET «IF this.ecuM.ecuMGeneral.ecuMIncludeDet == true»(STD_ON)«ELSE»(STD_OFF)«ENDIF»
+
+«REM»Check ecuMEnableDefBehaviour is enabled or not «ENDREM»
+#define ECUM_DEF_BEHAVIOUR_ENABLED «IF this.ecuM.ecuMGeneral.ecuMEnableDefBehaviour == true»(STD_ON)«ELSE»(STD_OFF)«ENDIF»
+
+«REM»Enable the Multicore pre-compile switch if the number of OS cores is more than 1«ENDREM»
+#define ECUM_CFG_MULTICORE_ENABLED	«IF (this.os != null && this.os.osOS.osNumberOfCores != null) &&
+                                              (this.os.osOS.osNumberOfCores> 1)»(STD_ON)«ELSE»(STD_OFF)«ENDIF»
+
+
+«REM»Enable the EcuM_OnGoOffOne callout precompile switch if EcuM_OnGoOffOne callout added via configuration«ENDREM»«
+IF (this.ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout != null)»#define ECUM_CFG_ON_GOOFFONE«ENDIF»
+
+«REM»Enable the EcuM_OnGoOffTwo callout precompile switch if EcuM_OnGoOffTwo callout added via configuration«ENDREM»«
+IF this.ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout != null»#define ECUM_CFG_ON_GOOFFTWO«ENDIF»
+
+«REM»Enable the EcuM_AL_SwitchOff callout precompile switch if EcuM_AL_SwitchOff callout added via configuration«ENDREM»«
+IF this.ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout != null»#define ECUM_CFG_AL_SWITCHOFF«ENDIF»
+
+/* todo: configuration parameters for Alarm Clock */
+#define ECUM_ALARM_CLOCK_PRESENT    STD_OFF
+
+/*If ECUM_SLEEP_SUPPORT_ENABLE is true all the api's related to sleep will be active else disabled */
+#define ECUM_SLEEP_SUPPORT_ENABLE «IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+	ecuMSleepMode.size != 0 && this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+		ecuMSleepMode.exists(e|e.ecuMSleepModeMcuModeRef !=null) && this.ecuM.eContents.typeSelect
+			(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMNormalMcuModeRef !=null» TRUE «ELSE» FALSE «ENDIF»
+
+
+
+/* Number of Sleep modes */
+«LET this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMSleepMode.
+	sortBy(e|e.ecuMSleepModeId).select(e|e.ecuMSleepModeMcuModeRef!=null) AS sleepmodes»
+#define ECUM_CFG_NUM_SLEEP_MODES  ((uint8)«IF sleepmodes.size !=0»«sleepmodes.size»«ELSE»0«ENDIF»)
+«ENDLET»
+
+#if ECUM_SLEEP_SUPPORT_ENABLE
+#define ECUM_NORMAL_MCU_MODE ((Mcu_ModeType)«IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+ecuMFlexConfiguration.ecuMNormalMcuModeRef != null» McuConf_McuModeSettingConf_«this.ecuM.eContents.typeSelect
+    (EcuMConfiguration).first().ecuMFlexConfiguration.ecuMNormalMcuModeRef.shortName»«ENDIF»)
+
+typedef	struct
+{
+	boolean	IsCPUSuspend;      			 	 /*Tells whether CPU is halted in this sleepMode*/
+	Mcu_ModeType  EquivalentMcuMode;				/*uint16 should be replaced with McuModeType once it is available*/
+	EcuM_WakeupSourceType	WakeupSourceMask;	/*Store the OR-ed value of all the Wkup Soure masks Selected*/
+}EcuM_Cfg_dataSleepModeStruct_tst;
+
+#endif
+
+/* Number of OS cores */
+#define ECUM_CFG_NUM_OS_CORES	((uint16)«IF this.os == null || this.os.osOS.
+    osNumberOfCores == null || this.os.osOS.osNumberOfCores == 0»1«ELSE»«this.os.osOS.osNumberOfCores»«ENDIF»)
+    «REM»If the number of OS cores is configured as 0 than provide the number of OS core as 1. Otherwise generate the
+    configured number of OS cores«ENDREM»
+
+/* Number of Reset modes */
+#define ECUM_CFG_NUM_RESET_MODES	(«this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.
+    ecuMResetMode.size»U)«REM»The number of reset mode configured in the first EcuMConfiguration container will be
+    generated«ENDREM»
+
+/* Number of configured go down caller */
+#define ECUM_CFG_GODOWN_CALLER_ARR_LEN	(«this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.
+    ecuMGoDownAllowedUsers.ecuMGoDownAllowedUserRef.size»U)«REM»The number of go down callers configured in the first
+    EcuMConfiguration container will be generated«ENDREM»
+
+/* Number of configured wakeup sources */
+#define ECUM_NUM_OF_WKP_SOURCES («this.ecuM.ecuMConfiguration.ecuMCommonConfiguration.ecuMWakeupSource.size»U)
+
+/* Size of the Shutdown Info stack */
+#define ECUM_CFG_SHUTDOWN_STACK_SIZE «
+IF this.ecuM.ecuMGeneral.eContents.select(e|e.name == "EcuMRbShutdownInfoStackSize").isEmpty-» (0U)
+«REM»If shutdown info stack size is not configured than provide 0, otherwise generate the configured shutdown info stack
+size«ENDREM»
+	«ELSE-» («this.ecuM.ecuMGeneral.ecuMRbShutdownInfoStackSize»U)
+	«ENDIF-»
+/*
+If EcuMRbShutdownInfoStackSize parameter is configured and it is not zero then it will set the ECUM_CFG_NVM_BLOCK_CONFIGURED to TRUE
+ and NvM block identifier should be displayed other wise it set the flag to FALSE
+*/«
+IF ((this.ecuM.ecuMGeneral.eContents.select(e|e.name == "EcuMRbShutdownInfoStackSize").isEmpty) ||
+		(this.ecuM.ecuMGeneral.ecuMRbShutdownInfoStackSize == 0))»
+#define ECUM_CFG_NVM_BLOCK_CONFIGURED FALSE
+«ELSE»
+#define ECUM_CFG_NVM_BLOCK_CONFIGURED TRUE«
+ENDIF»
+
+«IF  this.os.osOS.osNumberOfCores > 1»
+#define ECUM_CFG_SLAVE_CORE_TIMEOUT ((uint8)«(0.1 / this.ecuM.ecuMGeneral.ecuMMainFunctionPeriod).toInteger()»)«
+ENDIF»«REM»If the number of OS cores  is more than 1 than generate the #define for slave core timeout«ENDREM»
+
+/* The total number of shutdown causes configured */
+#define ECUM_CFG_NUM_SHUTDOWN_CAUSE «this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.
+		ecuMShutdownCause.size»«REM»The number of shutdown causes configured in the first EcuMConfiguration container
+		will be generated«ENDREM»
+/* As per current implementation this is a fixed value and does not depend upon configuration */
+#define ECUM_CFG_LENGTH_OF_HASH		(16)
+
+typedef struct
+{
+    boolean IsComChannelPresent	;			 /*For checking whether the com channel referance is given or not*/
+    uint8 ComChannelReferance;				 /* For Mapping Comm channel as Wakeupsource*/
+    Mcu_ResetType   ResetReason;             /*For Mapping the actual reset reason from Mcu Driver to the Wakeup Source*/
+    uint16  ValidationTimeout;               /*in multiples of no of mainfunction cycles*/
+    boolean IsWakeupSourcePolling;           /*Boolean variable holds whether wakeup source needs polling or not */
+    EcuM_WakeupSourceType   WakeupSourceId;  /*uint32 each bit defines a wkp source */
+}EcuM_Cfg_dataWkupSrcStruct_tst;
+
+#define ECUM_START_SEC_CONFIG_DATA_8
+#include "EcuM_Cfg_MemMap.h"
+extern CONST( uint8, ECUM_CONST ) EcuM_Cfg_dataPreCompileHash_au8[ECUM_CFG_LENGTH_OF_HASH];
+#define ECUM_STOP_SEC_CONFIG_DATA_8
+#include "EcuM_Cfg_MemMap.h"
+
+#define ECUM_START_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+extern CONST( EcuM_Cfg_dataWkupSrcStruct_tst,  ECUM_CONST)  EcuM_Cfg_idxWakeupSourcesPC_au32[ECUM_NUM_OF_WKP_SOURCES];
+#define ECUM_STOP_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+
+#if ECUM_SLEEP_SUPPORT_ENABLE
+#define ECUM_START_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+extern CONST( EcuM_Cfg_dataSleepModeStruct_tst  ,  ECUM_CONST)  EcuM_Cfg_idxSleepModes_au32[ECUM_CFG_NUM_SLEEP_MODES];
+#define ECUM_STOP_SEC_CONST_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+#endif
+
+#define ECUM_START_SEC_CONST_16
+#include "EcuM_Cfg_MemMap.h"
+#if(ECUM_DEF_BEHAVIOUR_ENABLED == STD_ON)
+	extern CONST( uint16, ECUM_CONST) EcuM_Cfg_idxGoDownValidCallerArr_au16[ECUM_CFG_GODOWN_CALLER_ARR_LEN];
+#endif
+#define ECUM_STOP_SEC_CONST_16
+#include "EcuM_Cfg_MemMap.h"
+
+/* All Configured Sleep Modes */
+«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMSleepMode.
+	sortBy(e|e.ecuMSleepModeId).select(e|e.ecuMSleepModeMcuModeRef!=null) AS Sleepmodes -»
+#define EcuMConf_EcuMSleepMode_«Sleepmodes.shortName -»  ((uint8)«Sleepmodes.ecuMSleepModeId -»)
+«ENDFOREACH -»
+/*  Macros for EcuM Wakeup source type */
+#define  ECUM_NO_WKUP_SRC               ((uint32)0)
+
+#define  ECUM_WKUP_SRC_START_BIT_MASK   ((uint32)0x00000001)
+
+
+/* Unconfigured Wakeup Sources*/
+#define  ECUM_UNCONFIGURED_WKP_SOURCES  (~ECUM_KNOWN_WAKEUP_SOURCES)
+
+/* Basic wakeup sources */
+#define  ECUM_UNINTENDED_RESET_MSK      (uint32) (  EcuMConf_EcuMWakeupSource_ECUM_WKSOURCE_INTERNAL_RESET | \
+                                                    EcuMConf_EcuMWakeupSource_ECUM_WKSOURCE_EXTERNAL_WDG | \
+                                                    EcuMConf_EcuMWakeupSource_ECUM_WKSOURCE_INTERNAL_WDG | \
+                                                    EcuMConf_EcuMWakeupSource_ECUM_WKSOURCE_POWER | \
+                                                    EcuMConf_EcuMWakeupSource_ECUM_WKSOURCE_RESET \
+                                         )
+
+/* All configured wakeup sources */«
+LET this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMWakeupSource.size AS size»
+#define  ECUM_KNOWN_WAKEUP_SOURCES      (uint32) («
+	FOREACH this.ecuM.ecuMConfiguration.ecuMCommonConfiguration.ecuMWakeupSource AS wakeupsource ITERATOR i»EcuMConf_EcuMWakeupSource_«
+		wakeupsource.shortName»«IF i.counter0 == (size-1)» \«ELSE» | \«ENDIF»
+		«ENDFOREACH»)«
+ENDLET»
+
+/* All configured wakeup sources with validation timeout */
+«LET EcuM_Wkups_with_validation(this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration).size AS s»
+#define  ECUM_WAKEUP_SOURCES_WITH_VALIDATION    «IF s != 0»(uint32)(«
+           FOREACH EcuM_Wkups_with_validation(this.ecuM.ecuMConfiguration.ecuMCommonConfiguration) AS wakeup ITERATOR i»«
+              IF i.counter0 != (s-1)»EcuMConf_EcuMWakeupSource_«wakeup»| \«ELSE»EcuMConf_EcuMWakeupSource_«wakeup» \«
+              ENDIF»
+           «ENDFOREACH»)«
+           ELSE» (uint32)(0x00u)«
+ENDIF»
+«ENDLET»
+
+/* All configured wakeup sources without validation timeout */
+«LET EcuM_Wkups_without_validation(this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration).size AS s»
+#define  ECUM_WAKEUP_SOURCES_WITHOUT_VALIDATION    «IF s != 0» (uint32)(«
+               FOREACH EcuM_Wkups_without_validation(this.ecuM.ecuMConfiguration.ecuMCommonConfiguration) AS wakeup ITERATOR i»«
+                  IF i.counter0 != (s-1)»EcuMConf_EcuMWakeupSource_«wakeup»| \«ELSE»EcuMConf_EcuMWakeupSource_«wakeup» \«
+                  ENDIF»
+               «ENDFOREACH»)«
+            ELSE» (uint32)(0x00u)«
+ENDIF»
+«ENDLET»
+
+/*Wakeup Source id in Hex*/«
+LET 1 AS int»«
+	FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMWakeupSource AS wakeupsource»
+#define EcuMConf_EcuMWakeupSource_«wakeupsource.shortName» ((EcuM_WakeupSourceType)«
+		IF int.shiftLeftOperand(wakeupsource.ecuMWakeupSourceId).Hex() != "0xFFFFFFFF80000000" » «int.shiftLeftOperand
+			(wakeupsource.ecuMWakeupSourceId).Hex()»u)«
+			ELSE»0x80000000u)«REM»Generate the Hex ID for all the configured wakeup sources. But for the 32th wakeup
+			source, the above method to generate Hex Id is not working, therefore if 32th wakeup source is configured
+			than provide 0x80000000u as it's Hex ID«ENDREM»«
+		ENDIF»«
+	ENDFOREACH»«
+ENDLET»
+
+/*Among the known configured Wakeup mask filtering out the basic five unintended wakeups --> Used in StartupTwo*/
+#define  ECUM_NON_BASIC_WKUPS_MSK       ((ECUM_KNOWN_WAKEUP_SOURCES^ECUM_UNINTENDED_RESET_MSK))
+
+«REM»Generate the Symbolic name of all the Flex user with it's user id configured in the first EcuMConfiguration
+container«ENDREM»
+/* All configured EcuMFlexUser--> Symbolic name is generated for EcuMFlexUser*/
+«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMFlexUserConfig AS
+    EcuMFlexUser -»
+#define	EcuMConf_EcuMFlexUserConfig_«EcuMFlexUser.shortName -»	((uint16)«EcuMFlexUser.ecuMFlexUser -»)
+«ENDFOREACH -»
+
+«REM»Generate the Symbolic name of all the reset mode with it's reset mode id configured in the first EcuMConfiguration
+container«ENDREM»
+/* All configured Reset Modes--> Symbolic name is generated for EcuMResetModeId*/
+«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMResetMode.
+    sortBy(e|e.ecuMResetModeId) AS EcuMResetMode -»
+#define	EcuMConf_EcuMResetMode_«EcuMResetMode.shortName -»	((EcuM_ResetType)«EcuMResetMode.ecuMResetModeId -»)
+«ENDFOREACH -»
+
+«REM»Generate the Symbolic name of all the EcuMShutdownCause with it's EcuMShutdownCauseId configured in the first
+EcuMConfiguration container«ENDREM»
+/* All configured EcuMShutdownCauses--> Symbolic name is generated for EcuMShutdownCauseId*/
+«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMShutdownCause.
+    sortBy(e|e.ecuMShutdownCauseId) AS EcuMShutdownCause -»
+#define EcuMConf_EcuMShutdownCause_«EcuMShutdownCause.shortName -»    ((EcuM_ShutdownCauseType)«EcuMShutdownCause.
+    ecuMShutdownCauseId -»)
+«ENDFOREACH -»
+
+#endif /*ECUM_CFG_H*/
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     25.06.2015 KEL1COB
+ *   Misra 2012 analysis & Rework
+ * 
+ * AR40.6.1.0; 0     30.04.2015 RMU9COB
+ *   CSCRM00636819_ImplementationOfEcuMGoHalt- Variant updated
+ * 
+ * AR40.6.0.0; 1     29.04.2015 RMU9COB
+ *   CSCRM00636819_ImplementationOfEcuMGoHalt
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 1     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.5.1.0; 0     03.09.2014 JNA5COB
+ *   CSCRM00696981:Provide Debug variables to EcuM shutdown callout Api's
+ * 
+ * AR40.5.0.0; 0     25.06.2014 KEL1COB
+ *   CSCRM00636785 : Symbolic name for shutdown cause added
+ * 
+ * AR40.4.1.0; 0     05.05.2014 JNA5COB
+ *   CSCRM00620964:Split bsw implementation
+ * 
+ * AR40.4.0.0; 12     10.01.2014 KEL1COB
+ *   Bsw Split up - merged from AR40.4.0.0_CSCRM00594498
+ * 
+ * AR40.4.0.0; 11     02.01.2014 RRJ2COB
+ *   CSCRM00536533:SLEEP PHASE_TEST FINDINGS FIXED
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

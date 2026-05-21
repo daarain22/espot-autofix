@@ -1,0 +1,2247 @@
+/*
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ *  Linker command file for
+ *  - locating grouped sections in memory space
+ *  - create empty output sections as placeholder for SB/CB/TPROT
+ *  - defining linker symbols not related to output section of group.inv
+ *
+ * special output sections of final link run for small data addressing mode :
+ * IFX
+ *    Sections              Registers   Label           Usage
+ *    .sbss  / .sdata       A0          _SMALL_DATA_    Core 0 RAM
+ *    .sbss2 / .sdata2      A1          _SMALL_DATA2_   Core 1 RAM
+ *    .sbss3 / .sdata3      A8          _SMALL_DATA3_   Core 2 RAM
+ *    .sbss4 / .sdata4      A9          _SMALL_DATA4_   DSERAP=PTA
+ *
+ * JDP
+ *    Sections              Registers   Label           Usage
+ *    .sbss   / .sdata      R13         _SDA_BASE_      DSERAP=PTA
+ *    .sbss2  / .sdata2     R2          _SDA2_BASE_     SYSRAM
+ *    .sbss14 / .sdata14    R14         _SDA14_BASE_    RAM_ALL         requires compiler switch -mfixed-sda
+ *    .sbss15 / .sdata15    R15         _SDA15_BASE_    Core 0 RAM      requires compiler switch -mfixed-sda
+ *    .sbss16 / .sdata16    R16         _SDA16_BASE_    Core 1 RAM      requires compiler switch -mfixed-sda
+ *    .sbss17 / .sdata17    R17         _SDA17_BASE_    Core 2 RAM      requires compiler switch -mfixed-sda
+ *
+ *  Implementation hints:
+ *  - Input sections for small data addressing must be .sbss.* / .sdata.*
+ *  - There should be no wildcards in section names.
+ *  - Wildcards should be handled in group.inv
+ *  - Linker may append jump islands to output section after the last expression.
+ *    So *_END labels may not be located at the end of a section containing code.
+ *  - Empty ram sections with . operations must have no (NOLOAD)
+ *
+ *  - It is required, that all start addresses and sizes of output sections are a multiple of 8
+ *  - If a section with NOLOAD does not have any data content, it will shift the start of the following section!
+ *    Therefore do not use NOLOAD for sections which only reserve memory using . = operator!
+ *
+ *  If objects where included directly linke can.o(.text) then esure that case sensitve system the entry works also.
+ *  Example: [c/C]an*.o(.text)
+ *
+ **********************************************************************************************************************
+ */
+
+#define LINK_RUN
+
+
+/* This number has to be changed, if there are memlay interface changes to be integrated */
+#define MEMLAY_LOCATE_VERSION 0001
+
+#include "Mcu_Cfg_Machine.h"
+#include "rba_MemLay_Linker_Cfg.h"
+#include "rba_MemLay_Static_Linker.h"
+
+
+#include "rba_cbconf_flashconfig_cfg.h"
+
+
+#include "rba_BootCtrl_Cfg.h"
+#include "rba_Reg_baseAddr.h"
+
+
+#define MEMLAY_CONST_AREA               ASW0_Flash
+#define MEMLAY_LOADDATA_AREA            ASW0_Flash
+#define MEMLAY_INTVECT_AREA             ASW0_Flash
+#ifdef RBA_MEMLAY_MPRAM_AREA_OLDA
+    #define MEMLAY_MPRAM_AREA               OLDA
+#else
+    #define MEMLAY_MPRAM_AREA               RAM0
+#endif
+
+/* Workaround: DMA must be switchable due to Bug in JDP (DMI not usable for DMA) */
+#if(MCU_RB_MACHINE_FAM == MCU_RB_JDP_UC1)
+#    define MEMLAY_DMA_AREA               SYSRAM
+#else
+#    define MEMLAY_DMA_AREA               RAM0
+#endif
+
+/* Different LayOut because JDP has only Reset Safe Ram in SysRam */
+#if ((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2))
+#    define MEMLAY_PORST_AREA             SYSRAM
+#else
+#    define MEMLAY_PORST_AREA             RAM0
+#endif
+
+/* Macros for generating section names depending on small register mapping */
+#define concat2(part1, part2) part1##part2
+#define concat3(part1, part2, part3) part1##part2##part3
+#if(MCU_RB_MACHINE_FAM == MCU_RB_JDP_UC1)
+    #if 0   /* -mfixed-sda  required */
+        /* JDP without consistent -mfixed-sda for all objects and libraries */
+        #define SMALL_PTA
+        #define SMALL_RAM1      2
+        #define SBASE(small_area)   concat3(_SDA,small_area,_BASE_)
+        _SDA14_BASE_ = 0;
+        _SDA15_BASE_ = 0;
+        _SDA16_BASE_ = 0;
+        _SDA17_BASE_ = 0;
+    #else
+        /* JDP with consistent -mfixed-sda for all objects and libraries */
+        #define SMALL_PTA
+        #define SMALL_SYSRAM0    2
+        #define SMALL_RAM_ALL   14  /* do not modify as it is currently hardcoded in rba_MemLay_IMemDMemInit() */
+        #define SMALL_RAM0      15
+        #define SMALL_RAM1      16
+        #define SMALL_RAM2      17
+        #define SBASE(small_area)   concat3(_SDA,small_area,_BASE_)
+    #endif
+#else
+    /* IFX */
+    #define SMALL_RAM0
+    #define SMALL_RAM1       2
+    #define SMALL_RAM2       3
+    #define SMALL_PTA        4
+    #define SBASE(small_area)   concat3(_SMALL_DATA,small_area,_)
+#endif
+#define SBSS(small_area)    concat2(.sbss,small_area)
+#define SDATA(small_area)   concat2(.sdata,small_area)
+
+
+/* Temporaray fix address, wie finde ich Target_Start ??? */
+start = RBA_BOOTCTRL_ELF_START_ADR;
+ENTRY(start)
+
+MEMORY
+{
+    #ifdef RBA_CBCONF_FLASHCONFIG_AREA_START
+    flashConfigArea :   org = RBA_CBCONF_FLASHCONFIG_AREA_START,
+                        len = (RBA_CBCONF_FLASHCONFIG_AREA_END - RBA_CBCONF_FLASHCONFIG_AREA_START)+1
+    #endif
+    ASW0_Flash  :   org = RBA_MEMLAY_ASW0_START,
+                    l   = RBA_MEMLAY_ASW0_END +1 - RBA_MEMLAY_ASW0_START
+    #ifdef RBA_MEMLAY_ASW1_START
+    ASW1_Flash  :   org = RBA_MEMLAY_ASW1_START,
+                    l   = RBA_MEMLAY_ASW1_END +1 - RBA_MEMLAY_ASW1_START
+    #else
+    ASW1_Flash  :   org = 0, l = 0
+    #endif
+    #ifdef RBA_MEMLAY_ASW2_START
+    ASW2_Flash  :   org = RBA_MEMLAY_ASW2_START,
+                    l   = RBA_MEMLAY_ASW2_END +1 - RBA_MEMLAY_ASW2_START
+    #else
+    ASW2_Flash  :   org = 0, l = 0
+    #endif
+
+    #ifdef RBA_MEMLAY_DS0_START
+    DS0_Flash   :   org = RBA_MEMLAY_DS0_START,
+                    l   = RBA_MEMLAY_DS0_END +1 - RBA_MEMLAY_DS0_START
+    #else
+    DS0_Flash   :   org = 0, l = 0
+    #endif
+
+    #ifdef RBA_MEMLAY_VDS_START
+    VDS_Flash   :   org = RBA_MEMLAY_VDS_START,
+                    l   = RBA_MEMLAY_VDS_END +1 - RBA_MEMLAY_VDS_START
+    #else
+    VDS_Flash   :   org = 0, l = 0
+    #endif
+
+    BootCode    :   org = RBA_MEMLAY_BOOTCTRL_ABSOLUT_START,
+                    l   = RBA_MEMLAY_BOOTCTRL_END + 1 - RBA_MEMLAY_BOOTCTRL_ABSOLUT_START
+    RAM0        :   org = RBA_MEMLAY_RAM0_START,
+                    l   = RBA_MEMLAY_REAL_RAM0_END +1 - RBA_MEMLAY_RAM0_START
+    #ifdef RBA_MEMLAY_RAM1_START
+    RAM1        :   org = RBA_MEMLAY_RAM1_START,
+                    l   = RBA_MEMLAY_REAL_RAM1_END +1 - RBA_MEMLAY_RAM1_START
+    #else
+    RAM1        :   org = 0, l = 0
+    #endif
+    #ifdef RBA_MEMLAY_RAM2_START
+    RAM2        :   org = RBA_MEMLAY_RAM2_START,
+                    l   = RBA_MEMLAY_RAM2_END +1 - RBA_MEMLAY_RAM2_START
+    #else
+    RAM2        :   org = 0, l = 0
+    #endif
+
+/* - 64 Because of prefetch for Pram. So that no prefetch access over PRam border is possible */
+    PRAM_ALL    :   org = RBA_MEMLAY_CODE_RAM_ALL,
+                    l   = RBA_MEMLAY_CODE_RAM_ALL_SIZE - 64
+
+    PRAM0       :   org = RBA_MEMLAY_PRAM0_START,
+                    l   = RBA_MEMLAY_PRAM0_END +1 - RBA_MEMLAY_PRAM0_START - 64
+    #ifdef RBA_MEMLAY_PRAM1_START
+    PRAM1       :   org = RBA_MEMLAY_PRAM1_START,
+                    l   = RBA_MEMLAY_PRAM1_END +1 - RBA_MEMLAY_PRAM1_START - 64
+    #else
+    PRAM1       :   org = 0, l = 0
+    #endif
+    #ifdef RBA_MEMLAY_PRAM2_START
+    PRAM2       :   org = RBA_MEMLAY_PRAM2_START,
+                    l   = RBA_MEMLAY_PRAM2_END +1 - RBA_MEMLAY_PRAM2_START - 64
+    #else
+    PRAM2       :   org = 0, l = 0
+    #endif
+    #ifdef RBA_MEMLAY_SYSRAM_START
+    SYSRAM      :   org = RBA_MEMLAY_SYSRAM_START,
+                    l   = RBA_MEMLAY_REAL_SYSRAM_END +1 - RBA_MEMLAY_SYSRAM_START
+    #else
+    SYSRAM      :   org = 0, len = 0
+    #endif
+    #ifdef RBA_MEMLAY_SYSRAM2_START
+    SYSRAM2     :   org = RBA_MEMLAY_SYSRAM2_START,
+                    l   = RBA_MEMLAY_SYSRAM2_END +1 - RBA_MEMLAY_SYSRAM2_START
+    #else
+    SYSRAM2     :   org = 0, len = 0
+    #endif
+
+    /* Emulation Device RAM                                    */
+    #ifdef RBA_MEMLAY_EDRAM_START
+    edram       :   org = RBA_MEMLAY_EDRAM_START,
+                    l   = RBA_MEMLAY_EDRAM_END +1 - RBA_MEMLAY_EDRAM_START
+    #else
+    edram       :   org = 0, len = 0
+    #endif
+
+    /* olda area == virtual write only memory */
+    #ifdef RBA_MEMLAY_OLDA_START
+    OLDA        :   org = RBA_MEMLAY_OLDA_START,
+                    l   = RBA_MEMLAY_OLDA_END + 1 - RBA_MEMLAY_OLDA_START
+    #else
+    OLDA        :   org = 0, l = 0
+    #endif
+
+    CB_FIXRAM   :   org = RBA_MEMLAY_CB_FIXRAM_START,
+                    l   = RBA_MEMLAY_CB_FIXRAM_END +1 -RBA_MEMLAY_CB_FIXRAM_START
+
+    /* Dummy area for unspecified input sections. Size 0      */
+    /* causes an linker error if there is an input section    */
+    /* not considered in linker command file.                 */
+    must_be_empty         : org = 0, len = 0
+
+}
+
+SECTIONS
+{
+    .bootCode :
+    {
+    } > BootCode
+    #ifdef RBA_CBCONF_FLASHCONFIG_AREA_START
+    /*locate all the Flash config stuctures in the config area*/
+    .flashConfigData :
+    {
+        __FLASHCONFIG_FLASH_START = .;
+        *(.FlashConfigStart)
+        *(.FlashConfigAll)
+        __FLASHCONFIG_FLASH_END = . - 1;
+    }> flashConfigArea
+
+     __FLASHCONFIG_FLASH_SIZE = SIZEOF(.flashConfigData);
+     /*Fill the empty flash config area with Zeros*/
+    .flashConfigData_empty :
+    {
+        __FLASHCONFIG_FLASH_EMPTY_START = .;
+        BYTE(0x00)
+        . += ((RBA_CBCONF_FLASHCONFIG_AREA_END - RBA_CBCONF_FLASHCONFIG_AREA_START) - __FLASHCONFIG_FLASH_SIZE ) ;
+        __FLASHCONFIG_FLASH_EMPTY_END = . - 1;
+    }> flashConfigArea
+    _. = ASSERT((ABSOLUTE(FlashConfig_AllSoftwareBlocks) == RBA_CBCONF_FLASHCONFIG_AREA_START ), "Assertion failed: FlashConfig_AllSoftwareBlocks address is not equal to  RBA_CBCONF_FLASHCONFIG_AREA_START");
+    #endif
+    .cb_fixram (NOLOAD) :
+    {
+      *(.Section_cbFixRam)
+    }> CB_FIXRAM
+
+    /***********************************************************/
+    /***********************************************************/
+    /*                                                         */
+    /*          Flash: prolog and fix sections                 */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+    .asw0_prolog :
+    {
+        __ASW0_START = .;
+        *(.ASW0_prolog)
+        . = ALIGN(0x100);
+        __ASW0_DATASTART = .;
+    } > ASW0_Flash
+
+    #ifdef RBA_MEMLAY_ASW1_START
+    .asw1_prolog :
+    {
+        __ASW1_START = .;
+        *(.ASW1_prolog)
+        . = ALIGN(0x100);
+        __ASW1_DATASTART = .;
+    } > ASW1_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_ASW2_START
+    .asw2_prolog :
+    {
+        __ASW2_START = .;
+        *(.ASW2_prolog)
+        . = ALIGN(0x100);
+        __ASW2_DATASTART = .;
+    } > ASW2_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_DS0_START
+    .ds0_prolog :
+    {
+        __DS0_START = .;
+        *(.DS0_prolog)
+        . = ALIGN(0x100);
+        __DS0_DATASTART = .;
+    } > DS0_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_VDS_START
+    .vds_prolog :
+    {
+        __VDS_START = .;
+        *(.VDS_prolog)
+        . = ALIGN(0x100);
+        __VDS_DATASTART = .;
+    } > VDS_Flash
+    #endif
+
+    .ASW0_main :
+    {
+        /* Main should be the first here */
+        *(.main)
+        . = ALIGN(0x100);
+        __INT_HNDLR_EXCEPTION_TAB_START = .;
+        *(.IntHndlrExceptionTab)
+        *(Os_Cat1_vle .Os_Cat1_vle)
+        *(Os_text_vle .Os_text_vle)
+        . = ALIGN(8);
+    } > ASW0_Flash
+
+    .ASW0_CycChkSum :
+    {
+        . = ALIGN(8);
+        *(.ASW0_SecCycChkAry)
+        . = ALIGN(8);
+    } > ASW0_Flash
+
+    #ifdef RBA_MEMLAY_ASW1_START
+    .ASW1_CycChkSum :
+    {
+        . = ALIGN(8);
+        *(.ASW1_SecCycChkAry)
+        . = ALIGN(8);
+    } > ASW1_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_ASW2_START
+    .ASW2_CycChkSum :
+    {
+        . = ALIGN(8);
+        *(.ASW2_SecCycChkAry)
+        . = ALIGN(8);
+    } > ASW2_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_DS0_START
+    .DS0_CycChkSum :
+    {
+        . = ALIGN(8);
+        *(.DS0_SecCycChkAry)
+        . = ALIGN(8);
+    } > DS0_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_VDS_START
+    .VDS_CycChkSum :
+    {
+        . = ALIGN(8);
+        *(.VDS_SecCycChkAryS)
+        . = ALIGN(8);
+    } > VDS_Flash
+    #endif
+    /***********************************************************/
+    /***********************************************************/
+    /*                                                         */
+    /*        RAM: cleared and non protected sections          */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+
+    /***********************************************************/
+    /*            start of cleared (= non protected) RAM       */
+    /***********************************************************/
+    .ram0_start :
+    {
+        . = ALIGN(8);
+        __RAM0_START   = .;
+        __RAM0_USER_START   = .;
+        __RBA_ETKS_TBM_RAM0WINDOW1_START   = .;
+    } > RAM0
+    .ram1_start :
+    {
+        . = ALIGN(8);
+        __RAM1_START   = .;
+        __RAM1_USER_START   = .;
+        __RBA_ETKS_TBM_RAM1WINDOW1_START   = .;
+    } > RAM1
+    .ram2_start :
+    {
+        . = ALIGN(8);
+        __RAM2_START   = .;
+        __RAM2_USER_START   = .;
+        __RBA_ETKS_TBM_RAM2WINDOW1_START   = .;
+    } > RAM2
+    .pram0_start :
+    {
+        . = ALIGN(8);
+        __PRAM0_START   = .;
+    } > PRAM0
+    .pram1_start :
+    {
+        . = ALIGN(8);
+        __PRAM1_START   = .;
+    } > PRAM1
+    .pram2_start :
+    {
+        . = ALIGN(8);
+        __PRAM2_START   = .;
+    } > PRAM2
+    .sysram_start :
+    {
+        . = ALIGN(8);
+        __SYSRAM_START = .;
+    } > SYSRAM
+    .sysram2_start :
+    {
+        . = ALIGN(8);
+        __SYSRAM2_START = .;
+    } > SYSRAM2
+
+    /*****************************************************************************************/
+    /* "RAM ALL" sections:                                                                   */
+    /* Section for variables, which are instantiated on each core under using the same name. */
+    /*****************************************************************************************/
+    #if(MCU_RB_MACHINE_FAM == MCU_RB_JDP_UC1)
+    /* On JDP small adressing at beginning of local RAM is used for addressing RAM_ALL area. */
+    #  ifdef SMALL_RAM_ALL
+    SBSS(SMALL_RAM_ALL) RBA_MEMLAY_DATA_RAM_ALL (NOLOAD) : FLAGS(aws)
+    {
+        SBASE(SMALL_RAM_ALL) = .; /* small data register is initialized to start of area */
+        . = ALIGN(8);
+        *(.sbss.ram_all)
+        . = ALIGN(8);
+    }
+    __RAM_ALL_SIZE = SIZEOF(SBSS(SMALL_RAM_ALL));
+    #  else
+    __RAM_ALL_SIZE = 0;
+    #  endif
+    #else
+    /* On IFX abs18 adressing at beginning of local RAM (max 16kByte) is used for addressing RAM_ALL area. */
+    .zbss.ram_all RBA_MEMLAY_DATA_RAM_ALL (NOLOAD) :
+    {
+        . = ALIGN(8);
+        *(.zbss.ram_all)
+        . = ALIGN(8);
+    }
+    __RAM_ALL_SIZE = SIZEOF(.zbss.ram_all);
+    #endif
+
+    .bss.ram0_all :
+    {
+        __RAM0_ALL_START = .;
+        . = . + __RAM_ALL_SIZE;
+        . = ALIGN(8);
+    } > RAM0
+    #ifdef RBA_MEMLAY_RAM1_START
+    .bss.ram1_all :
+    {
+        __RAM1_ALL_START = .;
+        . = . + __RAM_ALL_SIZE;
+        . = ALIGN(8);
+    } > RAM1
+    #endif
+    #ifdef RBA_MEMLAY_RAM2_START
+    .bss.ram2_all :
+    {
+        __RAM2_ALL_START = .;
+        . = . + __RAM_ALL_SIZE;
+        . = ALIGN(8);
+    } > RAM2
+    #endif
+
+    /***********************************************************/
+    /* SysRam for AMU in IFX case                              */
+    /***********************************************************/
+    #if(MCU_RB_MACHINE_FAM == MCU_RB_IFX_UC1)
+    #ifdef RBA_AMU_CFG_MEMORY_REQUEST
+    .amu_sysram  :
+    {
+        __AMU_SYSRAM_START = .;
+        . = . + (RBA_AMU_CFG_MEMORY_REQUEST * 4);
+    } > SYSRAM
+    #endif
+    #endif
+
+    /***********************************************************/
+    /* Bits and 18 bit absolute addressed Variables in RAM     */
+    /* Atention: address range is limited by hardware,         */
+    /*           16 kbyte from Start of Segment                */
+    /***********************************************************/
+    #if(MCU_RB_MACHINE_FAM != MCU_RB_JDP_UC1)
+    /* absolute addressing only available for IFX */
+    /* no absolute addressing in deveolpement device: Ram must start with 0xX0000000 */
+    .zbss.ram0 (NOLOAD) : FLAGS(awz)
+    {
+        *(.zbss.ram0)
+        . = ALIGN(8);
+    } > RAM0
+
+    .zbss.ReIni.var0 (NOLOAD) : FLAGS(awz)
+    {
+        __REINI_ZBSS_VAR0_START = .;
+        *(.zbss.ReIni.var0)
+        . = ALIGN(8);
+        __REINI_ZBSS_VAR0_END = . - 1;
+    } > RAM0
+    __REINI_ZBSS_VAR0_SIZE = SIZEOF(.zbss.ReIni.var0);
+    .zbss.ram1 (NOLOAD) : FLAGS(awz)
+    {
+        *(.zbss.ram1)
+        *(.zbss.accpr)
+        . = ALIGN(8);
+    } > RAM1
+    .zbss.ReIni.var1 (NOLOAD) : FLAGS(awz)
+    {
+        __REINI_ZBSS_VAR1_START = .;
+        *(.zbss.ReIni.var1)
+		*(.zbss.ReIni.accpr)
+        . = ALIGN(8);
+        __REINI_ZBSS_VAR1_END = . - 1;
+    } > RAM1
+	__REINI_ZBSS_VAR1_SIZE = SIZEOF(.zbss.ReIni.var1);
+
+
+    .zbss.ram2 (NOLOAD) : FLAGS(awz)
+    {
+        *(.zbss.ram2)
+        . = ALIGN(8);
+    } > RAM2
+
+    .zbss.ReIni.var2 (NOLOAD) : FLAGS(awz)
+    {
+        __REINI_ZBSS_VAR2_START = .;
+        *(.zbss.ReIni.var2)
+        . = ALIGN(8);
+        __REINI_ZBSS_VAR2_END = . - 1;
+    } > RAM2
+	__REINI_ZBSS_VAR2_SIZE = SIZEOF(.zbss.ReIni.var2);
+    /* initialized variables: values loaded from FLASH */
+    /* no absolute addressing in deveolpement device Ram must start with 0xX0000000 */
+    .zdata.initvar0 : FLAGS(awzl)
+    {
+        __INITVAR0_ZDATA_START = .;
+        . = ALIGN(8);
+		*(.zdata.ReIni.var0)
+        . = ALIGN(8);
+        __INITVAR_REINI_VAR0_END = . - 1;
+        *(.zdata.initvar0)
+        . = ALIGN(8);
+    } > RAM0 AT> MEMLAY_LOADDATA_AREA
+    __INITVAR0_ZDATA_SIZE = SIZEOF(.zdata.initvar0);
+	__INITVAR_ZDATA_REINI_VAR0_SIZE = __INITVAR_REINI_VAR0_END + 1 - __INITVAR0_ZDATA_START;
+
+    .initvar0_load LOADADDR(.zdata.initvar0) :
+    {
+        __INITVAR0_ZDATA_FLASH_START = .;
+        . += __INITVAR0_ZDATA_SIZE;
+    }
+
+    .zdata.initvar1 : FLAGS(awzl)
+    {
+        __INITVAR1_ZDATA_START = .;
+        . = ALIGN(8);
+        /* ReIni area must start at begin of section */
+        *(.zdata.ReIni)
+	*(.zdata.ReIni.var1)
+        . = ALIGN(8);
+        __INITVAR_REINI_VAR1_END = . - 1;	
+        *(.zdata.initvar1)
+        . = ALIGN(8);
+    } > RAM1 AT> MEMLAY_LOADDATA_AREA
+    __INITVAR1_ZDATA_SIZE = SIZEOF(.zdata.initvar1);
+	__INITVAR_ZDATA_REINI_VAR1_SIZE = __INITVAR_REINI_VAR1_END + 1 - __INITVAR1_ZDATA_START;
+
+    .zdata_initvar1_load LOADADDR(.zdata.initvar1) :
+    {
+        __INITVAR1_ZDATA_FLASH_START = .;
+        . += __INITVAR1_ZDATA_SIZE;
+    }
+
+    .zdata.initvar2 : FLAGS(awzl)
+    {
+        __INITVAR2_ZDATA_START = .;
+        . = ALIGN(8);
+		*(.zdata.ReIni.var2)
+        . = ALIGN(8);
+        __INITVAR_REINI_VAR2_END = . - 1;
+        *(.zdata.initvar2)
+        . = ALIGN(8);
+    } > RAM2 AT> MEMLAY_LOADDATA_AREA
+    __INITVAR2_ZDATA_SIZE = SIZEOF(.zdata.initvar2);
+	__INITVAR_ZDATA_REINI_VAR2_SIZE = __INITVAR_REINI_VAR2_END + 1 - __INITVAR2_ZDATA_START;
+	
+    .zdata_initvar2_load LOADADDR(.zdata.initvar2) :
+    {
+        __INITVAR2_ZDATA_FLASH_START = .;
+        . += __INITVAR2_ZDATA_SIZE;
+    }
+    /* #if(MCU_RB_MACHINE_FAM != MCU_RB_JDP_UC1) */
+    #endif
+    /***********************************************************/
+    /* Code in PMI scratch pad RAM (load from FLASH)           */
+    /***********************************************************/
+    /* Section for variable with different value on each core */
+
+    .code_pram_all :
+    {
+        __PRAM_FNC_ALL_START = .;
+        *(.code_pram_all)
+        #if(MCU_RB_MACHINE_FAM == MCU_RB_JDP_UC1)
+        /*for JDP all pram code must located in pram_all because otherwise runtime is bad. (every access trough crossbar) */
+        *(.code_pram_0)
+        *(.code_pram_1)
+        *(.code_pram_2)
+        *(.KnDet_pram)
+        #endif
+       . = ALIGN(8);
+    } > PRAM_ALL AT> MEMLAY_LOADDATA_AREA
+
+    __PRAM_FNC_ALL_SIZE = SIZEOF(.code_pram_all);
+    __PRAM_FNC_ALL_END = __PRAM_FNC_ALL_START + __PRAM_FNC_ALL_SIZE - 1;
+
+    .code_pram_all_load LOADADDR(.code_pram_all):
+    {
+        __PRAM_FNC_ALL_FLASH_START = .;
+        . += __PRAM_FNC_ALL_SIZE;
+        __PRAM_FNC_ALL_FLASH_END = . - 1;
+    }
+
+    .code_pram0_all :
+    {
+        . = . + __PRAM_FNC_ALL_SIZE;
+        . = ALIGN(8);
+    } > PRAM0
+
+    .code_pram1_all :
+    {
+        . = . + __PRAM_FNC_ALL_SIZE;
+        . = ALIGN(8);
+    } > PRAM1
+
+    #ifdef RBA_MEMLAY_PRAM2_START
+    .code_pram2_all :
+    {
+        . = . + __PRAM_FNC_ALL_SIZE;
+        . = ALIGN(8);
+    } > PRAM2
+    #endif
+
+    .code_pram_0 :
+    {
+        __PRAM_FNC_0_START = .;
+        *(.code_pram_0)
+        /* Attention must be same device like .KnDet_Ram */
+        *(.KnDet_spram)
+        . = ALIGN(8);
+    } > PRAM0 AT> MEMLAY_LOADDATA_AREA
+    __PRAM_FNC_0_SIZE = SIZEOF(.code_pram_0);
+    __PRAM_FNC_0_END = __PRAM_FNC_0_START + __PRAM_FNC_0_SIZE - 1;
+
+    .code_pram_0_load LOADADDR(.code_pram_0):
+    {
+        __PRAM_FNC_0_FLASH_START = .;
+        . += __PRAM_FNC_0_SIZE;
+        __PRAM_FNC_0_FLASH_END = . - 1;
+    }
+
+    .code_pram_1 :
+    {
+        __PRAM_FNC_1_START = .;
+        *(.code_pram_1)
+        . = ALIGN(8);
+    } > PRAM1 AT> MEMLAY_LOADDATA_AREA
+    __PRAM_FNC_1_SIZE = SIZEOF(.code_pram_1);
+    __PRAM_FNC_1_END = __PRAM_FNC_1_START + __PRAM_FNC_1_SIZE - 1;
+
+    .code_pram_1_load LOADADDR(.code_pram_1):
+    {
+        __PRAM_FNC_1_FLASH_START = .;
+        . += __PRAM_FNC_1_SIZE;
+        __PRAM_FNC_1_FLASH_END = . - 1;
+    }
+
+    #ifdef RBA_MEMLAY_PRAM2_START
+    .code_pram_2 :
+    {
+        __PRAM_FNC_2_START = .;
+        *(.code_pram_2)
+        . = ALIGN(8);
+    } > PRAM2 AT> MEMLAY_LOADDATA_AREA
+    __PRAM_FNC_2_SIZE = SIZEOF(.code_pram_2);
+    __PRAM_FNC_2_END = __PRAM_FNC_2_START + __PRAM_FNC_2_SIZE - 1;
+
+    .code_pram_2_load LOADADDR(.code_pram_2):
+    {
+        __PRAM_FNC_2_FLASH_START = .;
+        . += __PRAM_FNC_2_SIZE;
+        __PRAM_FNC_2_FLASH_END = . - 1;
+    }
+    #endif
+
+    /********************************************************************************/
+    /* Variables in PMI scratch pad RAM                                             */
+    /*                                                                              */
+    /********************************************************************************/
+
+    .bss.pram0 (NOLOAD) :
+    {
+        __PRAM0_VAR_START = .;
+        *(.bss.pram)
+        *(.bss.pram0)
+        . = ALIGN(8);
+        __PRAM0_VAR_END = . - 1;
+    } > PRAM0
+    __PRAM0_VAR_SIZE = SIZEOF(.bss.pram0);
+
+    .bss.pram1 (NOLOAD) :
+    {
+        __PRAM1_VAR_START = .;
+        *(.bss.pram1)
+        . = ALIGN(8);
+        __PRAM1_VAR_END = . - 1;
+    } > PRAM1
+    __PRAM1_VAR_SIZE = SIZEOF(.bss.pram1);
+     #ifdef RBA_MEMLAY_PRAM2_START
+    .bss.pram2 (NOLOAD) :
+    {
+        __PRAM2_VAR_START = .;
+        *(.bss.pram2)
+        . = ALIGN(8);
+        __PRAM2_VAR_END = . - 1 ;
+    } > PRAM2
+    __PRAM2_VAR_SIZE = SIZEOF(.bss.pram2);
+    #endif
+
+    /***********************************************************/
+    /*           special alignment RAM                         */
+    /***********************************************************/
+    .dma_buffer (NOLOAD) :
+    {
+        __DMA_BUFFER_START = .;
+        *(.bss.dma_buffer)
+        __DMA_BUFFER_END = . -1;
+    } > MEMLAY_DMA_AREA
+
+    .data.initDma :
+    {
+        __DMA_INIT_BUFFER_START = .;
+        *(.data.initvar.dma_buffer)
+        LONG(0);
+		. = ALIGN(8);
+        __DMA_INIT_BUFFER_END = . -1;
+    } > MEMLAY_DMA_AREA AT> MEMLAY_LOADDATA_AREA
+
+    __INITDMA_DATA_SIZE = SIZEOF(.data.initDma);
+    .data.initDma_load LOADADDR(.data.initDma) :
+    {
+        __INITDMA_DATA_FLASH_START = .;
+        . += __INITDMA_DATA_SIZE;
+    }
+
+    .huge_ram0_align :
+    {
+        /* RAM can contain data, which needs up to 32768 byte alignment */
+        /* __HUGE_ALIGN_RAM0_ALIGN is calculated in group.inv. It is always 2^n.   */
+        . = ALIGN(__HUGE_ALIGN_RAM0_ALIGN);
+        __HUGE_ALIGN_RAM0_START = .;
+    } > RAM0
+    .huge_align_ram0 __HUGE_ALIGN_RAM0_START (NOLOAD) :
+    {
+        *(.bss.ram0_big)
+		. = ALIGN(8);
+        __HUGE_ALIGN_RAM0_END = . - 1 ;
+    } > RAM0
+
+    .huge_ram1_align :
+    {
+        /* RAM can contain data, which needs up to 32768 byte alignment */
+        /* __HUGE_ALIGN_RAM1_ALIGN is calculated in group.inv. It is always 2^n.   */
+        . = ALIGN(__HUGE_ALIGN_RAM1_ALIGN);
+        __HUGE_ALIGN_RAM1_START = .;
+    } > RAM1
+    .huge_align_ram1 __HUGE_ALIGN_RAM1_START (NOLOAD) :
+    {
+        *(.bss.ram1_big)
+        . = ALIGN(8);
+		__HUGE_ALIGN_RAM1_END = . - 1 ;
+    } > RAM1
+
+    .huge_ram2_align :
+    {
+        /* RAM can contain data, which needs up to 32768 byte alignment */
+        /* __HUGE_ALIGN_RAM2_ALIGN is calculated in group.inv. It is always 2^n.   */
+        . = ALIGN(__HUGE_ALIGN_RAM2_ALIGN);
+        __HUGE_ALIGN_RAM2_START = .;
+    } > RAM2
+    .huge_align_ram2 __HUGE_ALIGN_RAM2_START (NOLOAD) :
+    {
+        *(.bss.ram2_big)
+        . = ALIGN(8);
+		__HUGE_ALIGN_RAM2_END = . - 1 ;
+    } > RAM2
+
+    .huge_sysram_align :
+    {
+        /* RAM can contain data, which needs up to 32768 byte alignment */
+        /* __HUGE_ALIGN_SYSRAM_ALIGN is calculated in group.inv. It is always 2^n.   */
+        . = ALIGN(__HUGE_ALIGN_SYSRAM_ALIGN);
+        __HUGE_ALIGN_SYSRAM_START = .;
+    } > SYSRAM
+    .huge_align_sysram __HUGE_ALIGN_SYSRAM_START (NOLOAD) :
+    {
+        *(.bss.sysram_big)
+        . = ALIGN(8);
+		__HUGE_ALIGN_SYSRAM_END = . - 1 ;
+    } > SYSRAM
+
+    /***********************************************************/
+    /* 16 bit register A0 relative addressed Variables in RAM  */
+    /* Attention: address range is limited to 64kByte          */
+    /***********************************************************/
+
+    /* initialized variables: values loaded from FLASH */
+    SDATA(SMALL_RAM0) :
+    {
+        SBASE(SMALL_RAM0) = . + 0x8000;
+        __INITVAR0_SDATA_START = .;
+        #define RBA_MEMLAY_SFGD_REL0
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_REL0
+        *(.sdata.ReIni.var0)
+        . = ALIGN(8);
+        __INITVAR_REINI_VAR0_END = . - 1;	
+        *(.sdata.initvar0)
+        /* Attention: .sdata.ram0_Common must be last because direct location to .sbss.ram0_Common */
+        *(.sdata.ram0_Common)
+		. = ALIGN(8);
+        __INITVAR0_SDATA_END = . - 1;
+    } > RAM0 AT> MEMLAY_LOADDATA_AREA
+
+	__INITVAR_SDATA_REINI_VAR0_SIZE = __INITVAR_REINI_VAR0_END + 1 - __INITVAR0_SDATA_START;
+   #define RBA_MEMLAY_SFGD_SIZE0
+
+    #include "rba_MemLay_Sfgd_Group_Cfg.h"
+    #undef RBA_MEMLAY_SFGD_SIZE0
+    __INITVAR0_SDATA_SIZE = __INITVAR0_SDATA_END - __INITVAR0_SDATA_START + 1;
+
+    .initvar0_sdata_load LOADADDR(SDATA(SMALL_RAM0)) :
+    {
+        __INITVAR0_SDATA_FLASH_START = .;
+        #define RBA_MEMLAY_SFGD_FLASH0
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_FLASH0
+        . += __INITVAR0_SDATA_SIZE ;
+    }
+
+    SBSS(SMALL_RAM0) (NOLOAD) : FLAGS(aws)
+    {
+        /* Attention: .sbss.ram0_Common must be first because direct location to .sdata.ram0_Common */
+        *(.sbss.ram0_Common)
+        *(.sbss.var0)
+        . = ALIGN(8);
+		__REINI_SBSS_VAR0_START = .;
+		*(.sbss.ReIni.var0)
+        . = ALIGN(8);
+        __REINI_SBSS_VAR0_END = . - 1;
+    } > RAM0
+	__REINI_SBSS_VAR0_SIZE = __REINI_SBSS_VAR0_END + 1 - __REINI_SBSS_VAR0_START;
+    /***********************************************************/
+
+    /* initialized variables: values loaded from FLASH */
+    SDATA(SMALL_RAM1) :
+    {
+        SBASE(SMALL_RAM1) = . + 0x8000;
+        __INITVAR1_SDATA_START = .;
+        #define RBA_MEMLAY_SFGD_REL1
+
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_REL1
+        /* ReIni area must start at begin of section */
+        *(.sdata.ReIni)
+	*(.sdata.ReIni.var1)
+        . = ALIGN(8);		
+        __INITVAR_REINI_VAR1_END = . - 1;
+        *(.sdata.accpr)
+        *(.sdata.initvar1)
+        *(.sdata.ptavectAdaptive0) /* PTA-vector to adaptive calibration labels */
+
+        /* Attention: .sdata.ram1_Common must be last because direct location to .sbss.ram1_Common */
+        *(.sdata.ram1_Common)
+		. = ALIGN(8);
+        __INITVAR1_SDATA_END = . - 1;
+
+    } > RAM1 AT> MEMLAY_LOADDATA_AREA
+
+    #define RBA_MEMLAY_SFGD_SIZE1
+    #include "rba_MemLay_Sfgd_Group_Cfg.h"
+    #undef RBA_MEMLAY_SFGD_SIZE1
+
+    __INITVAR_SDATA_REINI_VAR1_SIZE = __INITVAR_REINI_VAR1_END + 1 - __INITVAR1_SDATA_START;
+    __INITVAR1_SDATA_SIZE = __INITVAR1_SDATA_END - __INITVAR1_SDATA_START + 1;
+
+    .initvar1_sdata_load LOADADDR(SDATA(SMALL_RAM1)) :
+    {
+        __INITVAR1_SDATA_FLASH_START = .;
+        #define RBA_MEMLAY_SFGD_FLASH1
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_FLASH1
+        . += __INITVAR1_SDATA_SIZE;
+    }
+
+    SBSS(SMALL_RAM1) (NOLOAD) : FLAGS(aws)
+    {
+        /* Attention: .sbss.ram1_Common must be first because direct location to .sdata.ram1_Common */
+        *(.sbss.ram1_Common)
+        *(.sbss.var1)
+        *(.sbss.accpr)
+        . = ALIGN(8);
+
+       __REINI_SBSS_VAR1_START = .;
+       *(.sbss.ReIni)
+        *(.sbss.ReIni.var1)
+		*(.sbss.ReIni.accpr)
+        . = ALIGN(8);
+        __REINI_SBSS_VAR1_END = . - 1;
+    } > RAM1
+    __REINI_SBSS_VAR1_SIZE = __REINI_SBSS_VAR1_END + 1 - __REINI_SBSS_VAR1_START;
+
+    /***********************************************************/
+
+    /* initialized variables: values loaded from FLASH */
+    SDATA(SMALL_RAM2) :
+    {
+        SBASE(SMALL_RAM2) = . + 0x8000;
+        __INITVAR2_SDATA_START = .;
+        #define RBA_MEMLAY_SFGD_REL2
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_REL2
+        *(.sdata.ReIni.var2)
+        . = ALIGN(8);
+        __INITVAR_REINI_VAR2_END = . - 1;
+        *(.sdata.initvar2)
+        /* Attention: .sdata.ram2_Common must be last because direct location to .sbss.ram2_Common */
+        *(.sdata.ram2_Common)
+		. = ALIGN(8);
+        __INITVAR2_SDATA_END = . - 1;
+    } > RAM2 AT> MEMLAY_LOADDATA_AREA
+    __INITVAR_SDATA_REINI_VAR2_SIZE = __INITVAR_REINI_VAR2_END + 1 - __INITVAR2_SDATA_START;
+
+    #define RBA_MEMLAY_SFGD_SIZE2
+    #include "rba_MemLay_Sfgd_Group_Cfg.h"
+    #undef RBA_MEMLAY_SFGD_SIZE2
+
+    __INITVAR2_SDATA_SIZE = __INITVAR2_SDATA_END - __INITVAR2_SDATA_START + 1;
+
+    .initvar2_sdata_load LOADADDR(SDATA(SMALL_RAM2)) :
+    {
+        __INITVAR2_SDATA_FLASH_START = .;
+        #define RBA_MEMLAY_SFGD_FLASH2
+        #include "rba_MemLay_Sfgd_Group_Cfg.h"
+        #undef RBA_MEMLAY_SFGD_FLASH2
+        . += __INITVAR2_SDATA_SIZE;
+    }
+
+    SBSS(SMALL_RAM2) (NOLOAD) : FLAGS(aws)
+    {
+        /* Attention: .sbss.ram2_Common must be first because direct location to .sdata.ram2_Common */
+        *(.sbss.ram2_Common)
+        *(.sbss.var2)
+        . = ALIGN(8);
+		__REINI_SBSS_VAR2_START = .;
+        *(.sbss.ReIni.var2)
+        . = ALIGN(8);
+        __REINI_SBSS_VAR2_END = . - 1;
+    } > RAM2
+	 __REINI_SBSS_VAR2_SIZE = __REINI_SBSS_VAR2_END + 1 - __REINI_SBSS_VAR2_START;
+    /***********************************************************/
+    #ifdef SMALL_SYSRAM0
+    /* only JDP provides enough registers for SYSRAM small addressing */
+
+    /* initialized variables: values loaded from FLASH */
+    SDATA(SMALL_SYSRAM0) : FLAGS(awsl)
+    {
+        SBASE(SMALL_SYSRAM0) = . + 0x8000;
+        __INITVARSYS_SDATA_START = .;
+		*(.sdata.ReIni.varsys)
+        . = ALIGN(8);
+        __INITVAR_REINI_VARSYS_END = . - 1;
+        *(.sdata.initvarsys)
+        /* Attention: .sdata.sysram_Common must be last because direct location to .sbss.sysram_Common */
+        *(.sdata.sysram_Common)
+        . = ALIGN(8);
+    } > SYSRAM AT> MEMLAY_LOADDATA_AREA
+
+    __INITVAR_SDATA_REINI_VARSYS_SIZE = __INITVAR_REINI_VARSYS_END + 1 - __INITVARSYS_SDATA_START;
+	__INITVARSYS_SDATA_SIZE = SIZEOF(SDATA(SMALL_SYSRAM0));
+    .initvarsys_sdata_load LOADADDR(SDATA(SMALL_SYSRAM0)) :
+    {
+        __INITVARSYS_SDATA_FLASH_START = .;
+        . += __INITVARSYS_SDATA_SIZE;
+    }
+
+    SBSS(SMALL_SYSRAM0) (NOLOAD) : FLAGS(aws)
+    {
+         /* Attention: .sbss.sysram_Common must be first because direct location to .sdata.ram2_Common */
+        *(.sbss.sysram_Common)
+        *(.sbss.varsys)
+        /* Attention: .sdata.sysram_Common must be last because direct location to .sdata.sysram_Common */
+        *(.sdata.sysram_Common)
+        . = ALIGN(8);
+		__REINI_SBSS_VARSYS_START = .;
+        *(.sbss.ReIni.varsys)
+        . = ALIGN(8);
+        __REINI_SBSS_VARSYS_END = . - 1;
+    } > SYSRAM
+	__REINI_SBSS_VARSYS_SIZE = __REINI_SBSS_VARSYS_END + 1 - __REINI_SBSS_VARSYS_START;
+    #endif
+
+    /***********************************************************/
+    /* 32 bit absolute addressed Variables in RAM              */
+    /***********************************************************/
+    /* initialized variables: values loaded from FLASH */
+    .ram0_align32 :
+    {
+        . = ALIGN(32);
+    } > RAM0
+    .data.initvar0 :
+    {
+        __INITVAR0_DATA_START = .;
+		/* ReIni area must start at begin of section */
+        *(.data.ReIni.var0)
+        . = ALIGN(8);
+        __INITVAR0_DATA_REINI_VAR0_END = . - 1;
+        *(.data.initvar0)
+        /* Attention: .data.ram0_Common must be last because direct location to .bss.ram0_Common */
+        *(.data.ram0_Common)
+        . = ALIGN(8);
+    } > RAM0 AT> MEMLAY_LOADDATA_AREA
+    __INITVAR0_DATA_SIZE = SIZEOF(.data.initvar0);
+	__INITVAR0_DATA_REINI_VAR0_SIZE = __INITVAR0_DATA_REINI_VAR0_END + 1 - __INITVAR0_DATA_START;
+    .data.initvar0_load LOADADDR(.data.initvar0) :
+    {
+        __INITVAR0_DATA_FLASH_START = .;
+        . += __INITVAR0_DATA_SIZE;
+    }
+
+    .ram1_align32 :
+    {
+        . = ALIGN(32);
+    } > RAM1
+    .data.initvar1 :
+    {
+        __INITVAR1_DATA_START = .;
+        /* ReIni area must start at begin of section */
+        *(.data.ReIni)
+	*(.data.ReIni.var1)
+        . = ALIGN(8);
+
+        __INITVAR1_DATA_REINI_VAR1_END = . - 1;
+        *(.data.accpr)
+        *(.data.initvar1)
+        /* Attention: .data.ram1_Common must be last because direct location to .bss.ram1_Common */
+        *(.data.ram1_Common)
+        . = ALIGN(8);
+    } > RAM1 AT> MEMLAY_LOADDATA_AREA
+
+    __INITVAR1_DATA_SIZE = SIZEOF(.data.initvar1);
+	__INITVAR1_DATA_REINI_VAR1_SIZE = __INITVAR1_DATA_REINI_VAR1_END + 1 - __INITVAR1_DATA_START;
+    .data_initvar1_load LOADADDR(.data.initvar1) :
+    {
+        __INITVAR1_DATA_FLASH_START = .;
+        . += __INITVAR1_DATA_SIZE;
+    }
+
+    .ram2_align32 :
+    {
+        . = ALIGN(32);
+    } > RAM2
+    .data.initvar2 :
+    {
+        __INITVAR2_DATA_START = .;
+        . = ALIGN(8);
+		*(.data.ReIni.var2)
+        . = ALIGN(8);
+        __INITVAR2_DATA_REINI_VAR2_END = . - 1;
+        *(.data.initvar2)
+        /* Attention: .data.ram2_Common must be last because direct location to .bss.ram2_Common */
+        *(.data.ram2_Common)
+        . = ALIGN(8);
+    } > RAM2 AT> MEMLAY_LOADDATA_AREA
+
+    __INITVAR2_DATA_SIZE = SIZEOF(.data.initvar2);
+	__INITVAR2_DATA_REINI_VAR2_SIZE = __INITVAR2_DATA_REINI_VAR2_END + 1 - __INITVAR2_DATA_START;
+	
+    .data_initvar2_load LOADADDR(.data.initvar2) :
+    {
+        __INITVAR2_DATA_FLASH_START = .;
+        . += __INITVAR2_DATA_SIZE;
+    }
+
+    .SYSRAM_align32 :
+    {
+        . = ALIGN(32);
+    } > SYSRAM
+    .data.initvarsys :
+    {
+        __INITVARSYS_DATA_START = .;
+        . = ALIGN(8);
+		*(.data.ReIni.varsys)
+        . = ALIGN(8);
+        __INITVARSYS_DATA_REINI_VARSYS_END = . - 1;
+        *(.data.initvarsys)
+        /* Attention: .data.sysram_Common must be last because direct location to .bss.sysram_Common */
+        *(.data.sysram_Common)
+        . = ALIGN(8);
+    } > SYSRAM AT> MEMLAY_LOADDATA_AREA
+
+    __INITVARSYS_DATA_SIZE = SIZEOF(.data.initvarsys);
+	__INITVARSYS_DATA_REINI_VARSYS_SIZE = __INITVARSYS_DATA_REINI_VARSYS_END + 1 - __INITVARSYS_DATA_START;
+    .data_initvarsys_load LOADADDR(.data.initvarsys) :
+    {
+        __INITVARSYS_DATA_FLASH_START = .;
+        . += __INITVARSYS_DATA_SIZE;
+    }
+    /***********************************************************/
+    /* non initialised ASW variables:                          */
+    /* - monitored variables                                   */
+    /* - 32-bit absolute addressed variables                   */
+    /***********************************************************/
+
+    .ram0_Common (NOLOAD) :
+    {
+        /* Attention: .bss.ram0_Common must be first because direct location to .data.ram0_Common */
+        *(.bss.ram0_Common)
+        . = ALIGN(8);
+    } > RAM0
+    .ram1_Common (NOLOAD) :
+    {
+        /* Attention: .bss.ram1_Common must be first because direct location to .data.ram1_Common */
+        *(.bss.ram1_Common)
+        . = ALIGN(8);
+    } > RAM1
+    .ram2_Common (NOLOAD) :
+    {
+        /* Attention: .bss.ram2_Common must be first because direct location to .data.ram2_Common */
+        *(.bss.ram2_Common)
+        . = ALIGN(8);
+    } > RAM2
+    .sysram_Common (NOLOAD) :
+    {
+        /* Attention: .bss.sysram_Common must be first because direct location to .data.sysram_Common */
+        *(.bss.sysram_Common)
+        . = ALIGN(8);
+    } > SYSRAM
+
+    .sysram.ReIni (NOLOAD) :
+    {
+        __REINI_BSS_VARSYS_START = .;
+        *(.bss.ReIni.varsys)
+        . = ALIGN(8);
+        __REINI_BSS_VARSYS_END = . - 1;
+    } > SYSRAM
+    __REINI_BSS_VARSYS_SIZE = SIZEOF(.sysram.ReIni);
+	.ram0.ReIni.var0 (NOLOAD) :
+    {
+        __REINI_BSS_VAR0_START = .;
+        *(.bss.ReIni.var0)
+        . = ALIGN(8);
+        __REINI_BSS_VAR0_END = . - 1;
+    } > RAM0
+	__REINI_BSS_VAR0_SIZE = SIZEOF(.ram0.ReIni.var0);
+	
+	.ram1.ReIni.var1 (NOLOAD) :
+    {
+        __REINI_BSS_VAR1_START = .;
+		*(.bss.ReIni)
+        *(.bss.ReIni.var1)
+		*(.bss.ReIni.accpr)
+        . = ALIGN(8);
+        __REINI_BSS_VAR1_END = . - 1;
+    } > RAM1	
+    __REINI_BSS_VAR1_SIZE = SIZEOF(.ram1.ReIni.var1);
+	
+	.ram2.ReIni.var2 (NOLOAD) :
+    {
+        __REINI_BSS_VAR2_START = .;
+        *(.bss.ReIni.var2)
+        . = ALIGN(8);
+        __REINI_BSS_VAR2_END = . - 1;
+    } > RAM2	
+    __REINI_BSS_VAR2_SIZE = SIZEOF(.ram2.ReIni.var2);
+	
+	.sysram.ReIni.varsys (NOLOAD) :
+    {
+        __REINI_BSS_VARSYS_START = .;
+        *(.bss.ReIni.varsys)
+        . = ALIGN(8);
+        __REINI_BSS_VARSYS_END = . - 1;
+    } > SYSRAM	
+    __REINI_BSS_VARSYS_SIZE = SIZEOF(.sysram.ReIni.varsys);
+
+    .ram0_pbs (NOLOAD) :
+    {
+        __PBS_BSS_START = .;
+		*(.bss.pbs)
+        . = ALIGN(8);
+		__PBS_BSS_END = . - 1;
+    } > RAM0
+
+    .ram0 (NOLOAD) :
+    {
+        *(.bss.ram0)
+        *(.bss.ram)
+        . = ALIGN(8);
+    /* ToDO: Workaround until full RAM from CPU 0 is accessable for JDP */
+    #if(MCU_RB_MACHINE_FAM == MCU_RB_IFX_UC1)
+    } > RAM0
+    #else
+    } > SYSRAM
+    #endif
+
+    .ram0_KnDet (NOLOAD) :
+    {
+        /* Attention must be same device like .KnDet_pram */
+       . = ALIGN(0x200);
+        *(.KnDet_Ram)
+        . = ALIGN(8);
+    } > RAM0
+
+    .ram1 (NOLOAD) :
+    {
+        *(.bss.ram1)
+        *(.bss.accpr)
+        . = ALIGN(8);
+    } > RAM1
+    .ram2 (NOLOAD) :
+    {
+        *(.bss.ram2)
+        . = ALIGN(8);
+    } > RAM2
+    .sysram (NOLOAD) :
+    {
+        *(.bss.sysram)
+    } > SYSRAM
+    .sysram2 (NOLOAD) :
+    {
+        *(.bss.sysram2)
+    } > SYSRAM2
+
+    #ifdef RBA_MEMLAY_EDRAM_START
+    /***********************************************************/
+    /*                                                         */
+    /*                   EMULATION DEVICE                      */
+    /*                                                         */
+    /***********************************************************/
+    /* Accessing this area on a non ED device causes a trap.   */
+    /***********************************************************/
+    .edram (RBA_MEMLAY_EDRAM_START) (NOLOAD) :
+    {
+        /* calibration memory in EDRAM: calibration data driver is responsible for init */
+        __EDRAM_DYN0_START = .;
+        . += RBA_MEMLAY_EDRAM_DYN_END + 1 - ABSOLUTE(.);
+        __EDRAM_DYN0_END   = . - 1;
+
+        /* EDRAM_FIXCAL area for adaptive calibration data (for Bypass only!) */
+        __EDRAM_FIXCAL_START = .;
+        /* Area is initialized by EtkS_FirstInit on PowerFail when ETKS is present, */
+        /* or by Dme_FirstInit when ETKS is not present.                            */
+        *(.bss.edram_fixcal .bss.edram_fixcal..*)
+        *(.caldata_rba_byptab)
+        *(.caldata_rba_svbbetk)
+		*(.EdRam_FixCal)
+        . = ALIGN(0x8);
+        __EHOOKS_EDRAM_START = .;
+        /* Area for EHooks */
+         . = . + RBA_MEMLAY_EDRAM_EHOOKS_SIZE;
+        #ifdef RBA_MEMLAY_MPRAM_AREA_OLDA
+        . += RBA_MEMLAY_EDRAM_END + 1 - __EDRAM_FIXVAR_SIZE - __MPRAM_SIZE - ABSOLUTE(.);
+        #else
+        . += RBA_MEMLAY_EDRAM_END + 1 - __EDRAM_FIXVAR_SIZE - ABSOLUTE(.);
+        #endif
+        __EHOOKS_EDRAM_END = . - 1;
+        __EDRAM_FIXCAL_END = . - 1;
+        __EDRAM_FIXVAR_START = .;
+        /* EDRAM_FIXVAR area for static variables in EDRAM */
+        *(.EdRam_FixVar)
+        . = ALIGN(0x8);
+        __EDRAM_OLDA_START = .;
+        #ifdef RBA_MEMLAY_MPRAM_AREA_OLDA
+            #if(MCU_RB_MACHINE_FAM == MCU_RB_IFX_UC1)
+                /* IFX: Mirror for OLDA data. Overlay Redirection done by rba_DME driver. Therefore 32k alignment offset must be retained */
+                . += __MPRAM_SIZE;
+            #else
+                /* JDP: OLDA data. Write access is possible even for series devices. */
+                /* .bss.mpram must be the only input section, as size of it is used for position calculation  */
+                *(.bss.mpram)
+            #endif
+        #endif
+        __EDRAM_OLDA_END   = . - 1;
+        __EDRAM_FIXVAR_END = . - 1;
+    } > edram
+
+    __EDRAM_ETKS_OMD_SIZE   = __EDRAM_ETKS_OMD_END  + 1 - __EDRAM_ETKS_OMD_START;
+    __EDRAM_FIXCAL_SIZE     = __EDRAM_FIXCAL_END    + 1 - __EDRAM_FIXCAL_START;
+    __EDRAM_CLEAR_SIZE      = __EDRAM_CLEAR_END     + 1 - __EDRAM_CLEAR_START;
+    __EDRAM_PROTECTED_SIZE  = __EDRAM_PROTECTED_END + 1 - __EDRAM_PROTECTED_START;
+    __EDRAM_STANDBY_SIZE    = __EDRAM_STANDBY_END   + 1 - __EDRAM_STANDBY_START;
+    __EDRAM_ETKS_SIZE       = __EDRAM_ETKS_END      + 1 - __EDRAM_ETKS_START;
+    __EDRAM_DYN0_SIZE       = __EDRAM_DYN0_END      + 1 - __EDRAM_DYN0_START;
+    __EDRAM_FREE_SIZE       = __EHOOKS_EDRAM_END    + 1 - __EHOOKS_EDRAM_START;
+    __EDRAM_OLDA_SIZE       = __EDRAM_OLDA_END      + 1 - __EDRAM_OLDA_START;
+    #endif
+
+    /***********************************************************/
+    /*                                                         */
+    /*          Measurement Points                             */
+    /*                                                         */
+    /***********************************************************/
+    /* Write only section. Read access may cause a trap.       */
+    /* Can be located in: ram0, ram1, ram2, olda               */
+    /***********************************************************/
+    #if(MCU_RB_MACHINE_FAM == MCU_RB_IFX_UC1)
+    /* Fill start of OLDA area to align the data to the end.                */
+    /* Do not write to this area, as this may overwrite other EDRAM content */
+    .olda_free :
+    {
+    #ifdef RBA_MEMLAY_MPRAM_AREA_OLDA
+        . += (RBA_MEMLAY_OLDA_END + 1 - __MPRAM_SIZE - ABSOLUTE(.));
+    #else
+        . += (RBA_MEMLAY_OLDA_END + 1 - ABSOLUTE(.));
+    #endif
+    } > OLDA
+    __OLDA_FREE_SIZE = SIZEOF(.olda_free);
+    __OLDA_SIZE      = __MPRAM_SIZE;
+    #endif
+
+    .mpram (NOLOAD) :
+    {
+        /* .bss.mpram must be the only input section, as size of it is used for position calculation"  */
+        *(.bss.mpram)
+    } > MEMLAY_MPRAM_AREA
+
+    /***********************************************************/
+    /***********************************************************/
+    /*                                                         */
+    /*          RAM: fix sections at end for monitoring        */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+    .asw_mon (NOLOAD) :
+    {
+        *(.bss.mon)
+        . = ALIGN(8);
+    } > RAM1
+
+    .ram0_user_end :
+    {
+        . = ALIGN(8);
+        __RAM0_USER_END   = . - 1;
+        __RBA_ETKS_TBM_RAM0WINDOW1_END   = . -1;
+    } > RAM0
+    __RAM0_USER_SIZE = __RAM0_USER_END + 1 - __RAM0_USER_START;
+
+    #ifdef RBA_MEMLAY_RAM1_START
+    .ram1_user_end :
+    {
+        . = ALIGN(8);
+        __RAM1_USER_END   = . - 1;
+        __RBA_ETKS_TBM_RAM1WINDOW1_END   = . -1;
+    } > RAM1
+    __RAM1_USER_SIZE = __RAM1_USER_END + 1 - __RAM1_USER_START;
+    #endif
+
+    #ifdef RBA_MEMLAY_RAM2_START
+    .ram2_user_end :
+    {
+        . = ALIGN(8);
+        __RAM2_USER_END   = . - 1;
+        __RBA_ETKS_TBM_RAM2WINDOW1_END   = . -1;
+    } > RAM2
+    __RAM2_USER_SIZE = __RAM2_USER_END + 1 - __RAM2_USER_START;
+    #endif
+
+	/* Do not move this section, otherwise it will be overwritten in RAM test in startup for Monitoring*/
+    .ram_firstavailable (NOLOAD) :
+    {
+        *(.bss.ram_firstavailable)
+        . = ALIGN(8);
+    } > RAM0
+
+    /***********************************************************/
+    /* ASW monitored data in RAM. For monitoring support,      */
+    /* it must be located directly before csa and stack.       */
+    /***********************************************************/
+    .asw_user_mon (NOLOAD) :
+    {
+        *(.bss.user_mon_nc)
+        . = ALIGN(32);
+        __RAM1_CORE_PROT_START = .;
+        *(.bss.user_mon_cc)
+        . = ALIGN(8);
+    } > RAM1
+
+    /***********************************************************/
+    /* ASW user stack in RAM   (Stack used from Bottom)        */
+    /* (Therefore Start is at the end of CSA Section)          */
+    /***********************************************************/
+    .asw_stack0 :
+    {
+        . = ALIGN(32);       /* stack must be 8 byte aligned */
+        __ASW_STACK0_START = .;
+        __RAM0_CORE_PROT_START = .;
+        . = . + RBA_MEMLAY_STACK_CPU0;
+        . = ALIGN(8);
+        __ASW_STACK0_INIT = .;
+        . += 8; /* reserve space for underflow check pattern and initial copy of LR register for JDP (8 bytes = 4 Backchain + 4 LR Save area) */
+        __RBA_MULTISTACKTRACE_UNDERFLOW0 = .;
+        . += 8; /* reserve space for rba_MultiStackTrace underflow pattern */
+        __ASW_STACK0_END = . - 1;
+    } > RAM0
+
+    #ifdef RBA_MEMLAY_RAM1_START
+    .asw_stack1 :
+    {
+        . = ALIGN(8);       /* stack must be 8 byte aligned */
+        __ASW_STACK1_START = .;
+        . = . + RBA_MEMLAY_STACK_CPU1;
+        . = ALIGN(8);
+        __ASW_STACK1_INIT = .;
+        . += 8; /* reserve space for underflow check pattern and initial copy of LR register for JDP (8 bytes = 4 Backchain + 4 LR Save area) */
+        __RBA_MULTISTACKTRACE_UNDERFLOW1 = .;
+        . += 8; /* reserve space for rba_MultiStackTrace underflow pattern */
+        __ASW_STACK1_END = . - 1;
+    } > RAM1
+    #else
+    __RAM1_CORE_PROT_START = 0;
+    __RAM1_CORE_PROT_END = 0;
+    #endif
+
+    #ifdef RBA_MEMLAY_RAM2_START
+    .asw_stack2 :
+    {
+        . = ALIGN(32);       /* stack must be 8 byte aligned */
+        __ASW_STACK2_START = .;
+        __RAM2_CORE_PROT_START = .;
+        . = . + RBA_MEMLAY_STACK_CPU2;
+        . = ALIGN(8);
+        __ASW_STACK2_INIT = .;
+        . += 8; /* reserve space for underflow check pattern and initial copy of LR register for JDP (8 bytes = 4 Backchain + 4 LR Save area) */
+        __RBA_MULTISTACKTRACE_UNDERFLOW2 = .;
+        . += 8; /* reserve space for rba_MultiStackTrace underflow pattern */
+        __ASW_STACK2_END = . - 1;
+    } > RAM2
+    #else
+    __RAM2_CORE_PROT_START = 0;
+    __RAM2_CORE_PROT_END = 0;
+    #endif
+
+    /***********************************************************/
+    /* ASW CSA (context save area) in RAM                      */
+    /***********************************************************/
+    .asw_csa0 (__ASW_STACK0_END + 1) (NOLOAD) :
+    {
+        . = ALIGN(64);      /* CSA must be 64 byte aligned */
+	__RBA_MULTISTACKTRACE_CSA0_END = .;
+        *(.asw_csa0)
+ 	__RBA_MULTISTACKTRACE_CSA0_START = .;
+	. += 8; /* reserve space for underflow check pattern */
+        . = ALIGN(32);
+        __ASW0_CSA0_END = . -1;
+        __RAM0_CORE_PROT_END = . -1;
+    } > RAM0
+
+    #ifdef RBA_MEMLAY_RAM1_START
+    .asw_csa1 (__ASW_STACK1_END + 1) (NOLOAD) :
+    {
+        /* section must be aligned to 64 byte at second link run */
+        . = ALIGN(64);
+	__RBA_MULTISTACKTRACE_CSA1_END = .;
+        *(.asw_csa1)
+ 	__RBA_MULTISTACKTRACE_CSA1_START = .;
+	. += 8; /* reserve space for underflow check pattern */
+        . = ALIGN(32);
+        __ASW0_CSA1_END = . -1;
+        __RAM1_CORE_PROT_END = . -1;
+    } > RAM1
+    #endif
+
+    #ifdef RBA_MEMLAY_RAM2_START
+    .asw_csa2 (__ASW_STACK2_END + 1) (NOLOAD) :
+    {
+        . = ALIGN(64);      /* CSA must be 64 byte aligned */
+	__RBA_MULTISTACKTRACE_CSA2_END = .;
+        *(.asw_csa2)
+ 	__RBA_MULTISTACKTRACE_CSA2_START = .;
+	. += 8; /* reserve space for underflow check pattern */
+        . = ALIGN(32);
+        __ASW0_CSA2_END = . -1;
+        __RAM2_CORE_PROT_END = . -1;
+    } > RAM2
+    #endif
+
+    /***********************************************************/
+    /*                                                         */
+    /*          RAM: protected and free sections at end        */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+
+    .ram0_end (__ASW0_CSA0_END + 1) (NOLOAD) : {__RAM0_END = . - 1;} > RAM0
+    __RAM0_SIZE = __RAM0_END + 1 - __RAM0_START;
+    #ifdef RBA_MEMLAY_RAM1_START
+    .ram1_end (__ASW0_CSA1_END + 1) (NOLOAD) : {__RAM1_END = . - 1;} > RAM1
+    __RAM1_SIZE = __RAM1_END + 1 - __RAM1_START;
+    #endif
+    #ifdef RBA_MEMLAY_RAM2_START
+    .ram2_end (__ASW0_CSA2_END + 1) (NOLOAD) : {__RAM2_END = . - 1;} > RAM2
+    __RAM2_SIZE = __RAM2_END + 1 - __RAM2_START;
+    #endif
+    .pram0_end (NOLOAD) : {__PRAM0_END = . - 1;} > PRAM0
+    __PRAM0_SIZE = __PRAM0_END + 1 - __PRAM0_START;
+    #ifdef RBA_MEMLAY_PRAM1_START
+    .pram1_end (NOLOAD) : {__PRAM1_END = . - 1;} > PRAM1
+    __PRAM1_SIZE = __PRAM1_END + 1 - __PRAM1_START;
+    #endif
+    #ifdef RBA_MEMLAY_PRAM2_START
+    .pram2_end (NOLOAD) : {__PRAM2_END = . - 1;} > PRAM2
+    __PRAM2_SIZE = __PRAM2_END + 1 - __PRAM2_START;
+    #endif
+    .sysram_end (NOLOAD) : {__SYSRAM_END = . - 1;} > SYSRAM
+    __SYSRAM_SIZE = __SYSRAM_END + 1 - __SYSRAM_START;
+    .sysram2_end (NOLOAD) : {__SYSRAM2_END = . - 1;} > SYSRAM2
+    __SYSRAM2_SIZE = __SYSRAM2_END + 1 - __SYSRAM2_START;
+
+
+
+    /***********************************************************/
+    /* RAM for Reset, which is cleared in early boot stage     */
+    /***********************************************************/
+
+    /* Must set to 0xD8008000 to be bigger then (RBA_MEMLAY_EXTERN_TEMPRAM_END) */
+    __START_OF_NON_VOL_RAM0 = MAX( (RBA_MEMLAY_EXTERN_TEMPRAM_END), __RAM0_END ) +1;
+    #ifdef RBA_MEMLAY_RAM1_START
+    __START_OF_NON_VOL_RAM1 = MAX( (RBA_MEMLAY_EXTERN_TEMPRAM1_END), __RAM1_END ) +1;
+    #endif
+    #ifdef RBA_MEMLAY_RAM2_START
+    __START_OF_NON_VOL_RAM2 = MAX( (RBA_MEMLAY_EXTERN_TEMPRAM2_END), __RAM2_END ) +1;
+    #endif
+    #ifdef RBA_MEMLAY_SYSRAM_START
+    __START_OF_NON_VOL_SYSRAM = MAX( (RBA_MEMLAY_EXTERN_TEMPSYSRAM_END), __SYSRAM_END ) +1;
+    #endif
+
+    /***********************************************************/
+    /* protected RAM: survives software reset, ram0/ram1 only  */
+    /* - ENVRAM (emulated non volatile RAM)                    */
+    /* - protected RAM                                         */
+    /***********************************************************/
+    #if (!((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2)))
+    .ram0_prot __START_OF_NON_VOL_RAM0 (NOLOAD) :
+    {
+        . = ALIGN(8);
+        __PROTRAM0_START = . ;
+        __RBA_ETKS_TBM_RAM0WINDOW2_START   = . ;
+        *(.bss.protram0)
+        . = ALIGN(8);
+        __PROTRAM0_END = . - 1;
+    } > RAM0
+    __PROTRAM0_SIZE = SIZEOF(.ram0_prot);
+
+    #ifdef RBA_MEMLAY_RAM1_START
+    .ram1_prot __START_OF_NON_VOL_RAM1 (NOLOAD) :
+    {
+        . = ALIGN(8);
+        __PROTRAM1_START = . ;
+        __RBA_ETKS_TBM_RAM1WINDOW2_START   = . ;
+        *(.bss.protram1)
+        *(.bss.protram)
+	*(.bss.protram.accpr)
+        . = ALIGN(8);
+        __ENVRAM_START = . ;
+        *(.bss.envram.accpr)
+        *(.bss.envram)
+        . = ALIGN(8);
+        . = MAX( . , __ENVRAM_START + RBA_MEMLAY_ENVRAM_CONF_SIZE);
+        __ENVRAM_END = . - 1;
+        __SUPPLYMEM_START = . ;
+        *(.bss.supplymem)
+        . = ALIGN(8);
+        . = MAX( . , __SUPPLYMEM_START + 13);
+        __SUPPLYMEM_END = . - 1;
+        . = ALIGN(8);
+        __PROTRAM1_END = . - 1;
+    } > RAM1
+    __PROTRAM1_SIZE = SIZEOF(.ram1_prot);
+    #endif
+
+    #ifdef RBA_MEMLAY_RAM2_START
+    .ram2_prot __START_OF_NON_VOL_RAM2 (NOLOAD) :
+    {
+        . = ALIGN(8);
+        __PROTRAM2_START = . ;
+        __RBA_ETKS_TBM_RAM2WINDOW2_START   = . ;
+        *(.bss.protram2)
+        . = ALIGN(8);
+        __PROTRAM2_END = . - 1;
+    } > RAM2
+    __PROTRAM2_SIZE = SIZEOF(.ram2_prot);
+    #endif
+    #endif
+
+    #ifdef RBA_MEMLAY_SYSRAM_START
+    .sysram_prot __START_OF_NON_VOL_SYSRAM (NOLOAD) :
+    {
+        . = ALIGN(8);
+        __PROTSYSRAM_START = . ;
+        #if ((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_ST_UC1_DEV3PLUS_C1))
+        *(.bss.protram)
+        *(.bss.protram0)
+        *(.bss.protram1)
+        *(.bss.protram.accpr)	
+        *(.bss.protram2)
+        . = ALIGN(8);
+        __ENVRAM_START = . ;
+        *(.bss.envram.accpr)
+        *(.bss.envram)
+        . = ALIGN(8);
+        . = MAX( . , __ENVRAM_START + RBA_MEMLAY_ENVRAM_CONF_SIZE);
+        __ENVRAM_END = . - 1;
+        __SUPPLYMEM_START = . ;
+        *(.bss.supplymem)
+        . = ALIGN(8);
+        . = MAX( . , __SUPPLYMEM_START + 13);
+        __SUPPLYMEM_END = . - 1;
+        #endif
+        . = ALIGN(8);
+        __PROTSYSRAM_END = . - 1;
+    } > SYSRAM
+    __PROTSYSRAM_SIZE = SIZEOF(.sysram_prot);
+    #endif
+
+    __ENVRAM_SIZE = __ENVRAM_END + 1 - __ENVRAM_START;
+	__SUPPLYMEM_SIZE = __SUPPLYMEM_END + 1 - __SUPPLYMEM_START;
+
+    .ram0_free :
+    {
+        . = ALIGN(8);
+        __RAM0_FREE_START = . ;
+        #if ((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2))
+        . += RBA_MEMLAY_REAL_RAM0_END + 1 - ABSOLUTE(.);
+        #else
+        . += RBA_MEMLAY_REAL_RAM0_END + 1 - __PORSTRAM_SIZE - ABSOLUTE(.);
+        #endif
+        __RAM0_FREE_END = . - 1 ;
+        __RBA_ETKS_TBM_RAM0WINDOW2_END   = . -1;
+    } > RAM0
+    __RAM0_FREE_SIZE = SIZEOF(.ram0_free);
+
+
+    #ifdef RBA_MEMLAY_SYSRAM_START
+    .sysram_free (__PROTSYSRAM_END + 1) (NOLOAD):
+    {
+        . = ALIGN(8);
+        __SYSRAM_FREE_START = . ;
+        #if ((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2))
+        . += RBA_MEMLAY_REAL_SYSRAM_END + 1 - __PORSTRAM_SIZE - ABSOLUTE(.);
+        #else
+        . += RBA_MEMLAY_REAL_SYSRAM_END + 1 - ABSOLUTE(.);
+        #endif
+        __SYSRAM_FREE_END = . - 1 ;
+    } > SYSRAM
+    __SYSRAM_FREE_SIZE = SIZEOF(.sysram_free);
+    #else
+    __SYSRAM_FREE_START = 0;
+    __SYSRAM_FREE_SIZE = 0;
+    #endif
+
+    .porst_clrd_ram (NOLOAD) :
+    {
+        . = ALIGN(8);
+        __RAM_PORST_CLRD_START = . ;
+        *(.bss.porst_clrd)
+        . = ALIGN(8);
+        __RAM_PORST_CLRD_END = . - 1 ;
+    } > MEMLAY_PORST_AREA
+
+    #ifdef RBA_MEMLAY_RAM1_START
+    .ram1_free :
+    {
+        . = ALIGN(8);
+        __RAM1_FREE_START = . ;
+        . += RBA_MEMLAY_REAL_RAM1_END + 1 - ABSOLUTE(.);
+        __RAM1_FREE_END = . - 1 ;
+        __RBA_ETKS_TBM_RAM1WINDOW2_END   = . -1;
+    } > RAM1
+    __RAM1_FREE_SIZE = SIZEOF(.ram1_free);
+    #endif
+
+    #ifdef RBA_MEMLAY_RAM2_START
+    .ram2_free :
+    {
+        . = ALIGN(8);
+        __RAM2_FREE_START = . ;
+        . += RBA_MEMLAY_RAM2_END + 1 - ABSOLUTE(.);
+        __RAM2_FREE_END = . - 1 ;
+        __RBA_ETKS_TBM_RAM2WINDOW2_END   = . -1;
+    } > RAM2
+    __RAM2_FREE_SIZE = SIZEOF(.ram2_free);
+    #endif
+
+    #ifdef RBA_MEMLAY_SYSRAM2_START
+    .sysram2_free :
+    {
+        . = ALIGN(8);
+        __SYSRAM2_FREE_START = . ;
+        . += RBA_MEMLAY_SYSRAM2_END + 1 - ABSOLUTE(.);
+        __SYSRAM2_FREE_END = . - 1 ;
+    } > SYSRAM2
+    __SYSRAM2_FREE_SIZE = SIZEOF(.sysram2_free);
+    #endif
+
+    #ifdef RBA_MEMLAY_PRAM0_START
+    .pram0_free :
+    {
+        . = ALIGN(8);
+        __PRAM0_FREE_START = . ;
+        . += RBA_MEMLAY_PRAM0_END + 1 - 64 - ABSOLUTE(.);
+        __PRAM0_FREE_END = . - 1 ;
+    } > PRAM0
+    __PRAM0_FREE_SIZE = SIZEOF(.pram0_free);
+    #endif
+
+    #ifdef RBA_MEMLAY_PRAM1_START
+    .pram1_free :
+    {
+        . = ALIGN(8);
+        __PRAM1_FREE_START = . ;
+        . += RBA_MEMLAY_PRAM1_END + 1 - 64 - ABSOLUTE(.);
+        __PRAM1_FREE_END = . - 1 ;
+    } > PRAM1
+    __PRAM1_FREE_SIZE = SIZEOF(.pram1_free);
+    #endif
+
+    #ifdef RBA_MEMLAY_PRAM2_START
+    .pram2_free :
+    {
+        . = ALIGN(8);
+        __PRAM2_FREE_START = . ;
+        . += RBA_MEMLAY_PRAM2_END + 1 - 64 - ABSOLUTE(.);
+        __PRAM2_FREE_END = . - 1 ;
+    } > PRAM2
+    __PRAM2_FREE_SIZE = SIZEOF(.pram2_free);
+    #endif
+
+    /**********************************************************/
+    /*                                                        */
+    /*        Linker Labels for TBM                           */
+    /*                                                        */
+    /**********************************************************/
+    /* RAM0 */
+    __RBA_ETKS_TBM_RAM0WINDOW1_SIZE   = __RBA_ETKS_TBM_RAM0WINDOW1_END + 1 - __RBA_ETKS_TBM_RAM0WINDOW1_START;
+	#if (!((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_ST_UC1_DEV3PLUS_C1)))
+    __RBA_ETKS_TBM_RAM0WINDOW2_SIZE   = __RBA_ETKS_TBM_RAM0WINDOW2_END + 1 - __RBA_ETKS_TBM_RAM0WINDOW2_START;
+	#endif
+    /* RAM1 */
+	#ifdef RBA_MEMLAY_RAM1_START
+    __RBA_ETKS_TBM_RAM1WINDOW1_SIZE   = __RBA_ETKS_TBM_RAM1WINDOW1_END + 1 - __RBA_ETKS_TBM_RAM1WINDOW1_START;
+	 #if (!((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_ST_UC1_DEV3PLUS_C1)))
+    __RBA_ETKS_TBM_RAM1WINDOW2_SIZE   = __RBA_ETKS_TBM_RAM1WINDOW2_END + 1 - __RBA_ETKS_TBM_RAM1WINDOW2_START;
+	#endif
+	#endif
+    /* RAM2 */
+	#ifdef RBA_MEMLAY_RAM2_START
+    __RBA_ETKS_TBM_RAM2WINDOW1_SIZE   = __RBA_ETKS_TBM_RAM2WINDOW1_END + 1 - __RBA_ETKS_TBM_RAM2WINDOW1_START;
+	#if (!((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV2_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV3_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_ST_UC1_DEV3PLUS_C1)))
+    __RBA_ETKS_TBM_RAM2WINDOW2_SIZE   = __RBA_ETKS_TBM_RAM2WINDOW2_END + 1 - __RBA_ETKS_TBM_RAM2WINDOW2_START;
+	#endif
+	#endif
+
+   /***********************************************************/
+    /***********************************************************/
+    /*                                                         */
+    /*          Flash: non fix sections                        */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+
+    /***********************************************************/
+    /* 32-bit absolute addressed constants in ASW Flash         */
+    /***********************************************************/
+    .asw_const :
+    {
+        . = ALIGN(8);
+        *(.rodata.default)
+        *(.rodata.Mcs)
+        . = ALIGN(0x20);
+    } > MEMLAY_CONST_AREA
+
+
+    #ifdef RBA_MEMLAY_ASW2_START
+    .asw2_const :
+    {
+        . = ALIGN(8);
+        *(.rodata.asw2)
+        *(.Section_ASW2_InfoTable)
+        . = ALIGN(8);
+    } > ASW2_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_ASW1_START
+    .asw1_const :
+    {
+        . = ALIGN(8);
+        *(.rodata.asw1)
+        *(.Section_ASW1_InfoTable)
+        . = ALIGN(8);
+    } > ASW1_Flash
+    #endif
+
+    .asw0_const :
+    {
+        . = ALIGN(8);
+        *(.rodata.asw2)  /* if ASW2 area not defined */
+        *(.rodata.asw1)  /* if ASW1 area not defined */
+        *(.rodata.asw0)
+        *(.rodata.Mo_CodeNoCyclicCheck)
+        *(.Section_ASW0_InfoTable)
+        . = ALIGN(8);
+    } > ASW0_Flash
+
+
+    /***************************************************************/
+    /* - monitored code                                            */
+    /***************************************************************/
+
+    .code_mon_start :
+    {
+        __MONITOR_CODE_START = . ;
+    }> ASW0_Flash
+    .code_mon :
+    {
+        *(.text.Mo_CodeCyclicCheck .text.Mo_CodeCyclicCheck..*)
+        *(.text_vle.Mo_CodeCyclicCheck)
+        LONG(0);
+    }> ASW0_Flash
+    .rodata_mon :
+    {
+        *(.rodata.Mo_CodeCyclicCheck)
+        . = ALIGN(8);
+    }> ASW0_Flash
+    .code_mon_end :
+    {
+        __MONITOR_CODE_END = . -1 ;
+    }> ASW0_Flash
+
+
+    /***********************************************************/
+    /*                                                         */
+    /* Flash interrupt vector table                            */
+    /*                                                         */
+    /***********************************************************/
+    /* Interrupt vector table is located in PRAM if MEMLAY_INTVECT_AREA is not defined */
+    #ifdef MEMLAY_INTVECT_AREA
+    .asw_inttab_align :
+    {
+        /* Interrupt vector table must be aligned to its size      */
+        /* __SIZE_INTTAB must be 2^n. This is checked in group.inv */
+        LONG(0);
+        . = ALIGN(__SIZE_INTTAB);
+    } > MEMLAY_INTVECT_AREA
+    .asw_inttab :
+    {
+        *(.inttab)          /* must be the first input section after ALIGN(__SIZE_INTTAB) */
+        . = ALIGN(8);
+    } > MEMLAY_INTVECT_AREA
+    #endif
+
+    #ifdef RBA_MEMLAY_ASW2_START
+    .asw2_code_align :
+    {
+        /* 32 byte alignment to allow 32 byte alignment in .asw2_code without linker warning */
+        . = ALIGN(0x20);
+    } > ASW2_Flash
+    .asw2_code :
+    {
+        *(.asw2_code)
+        . = ALIGN(8);
+    } > ASW2_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_ASW1_START
+    .asw1_code_align :
+    {
+        /* 32 byte alignment to allow 32 byte alignment in .asw1_code without linker warning */
+        . = ALIGN(0x20);
+    } > ASW1_Flash
+    .asw1_code :
+    {
+        *(.asw1_code)
+        . = ALIGN(8);
+    } > ASW1_Flash
+    #endif
+
+    .asw0_code_align :
+    {
+        /* 32 byte alignment to allow 32 byte alignment in .asw0_code without linker warning */
+        . = ALIGN(0x20);
+    } > ASW0_Flash
+    .ASW0 :
+    {
+        *(.dma_code)
+        *(.asw2_code)  /* if ASW2 area not defined */
+        *(.asw1_code)  /* if ASW1 area not defined */
+        *(.asw0_code)
+        *(.text.ifx_dev2)
+        *(.text.Mo_CodeNoCyclicCheck)
+        *(.text_vle.Mo_CodeNoCyclicCheck)
+        . = ALIGN(8);
+    }> ASW0_Flash
+
+    /***********************************************************/
+    /* DSERAP vector table in ASW Flash                        */
+    /* - register relative addressed                           */
+    /* - last non bypass entry in asw, as table grows with     */
+    /*   internal bypass                                       */
+    /* - only two DSERAP areas are supported by DME driver     */
+    /***********************************************************/
+    SDATA(SMALL_PTA) :
+    {
+        . = ALIGN(8);
+        SBASE(SMALL_PTA) = . ;
+        __PTA_STARTVECT = .;
+        *(.sdata.ptavect0)
+        #ifdef RBA_MEMLAY_EHOOKS_DSERAP_SIZE
+        /* The following lines are replaced by *(SORT(.sdata.ptavect_rba_BypEhooks*));
+           It can be removed with rba_Byp 1.22.0 and newer, if backwards compatibility to old EHOOKS tool is not required
+        */
+        __PTA_VECT_EHOOKS0 = .;                 /* --> This line can be removed, if backward compatibility to old EHOOKS tool is not required */
+        LONG(ABSOLUTE(__EHOOKS_DSERAP_START));  /* --> This line can be removed, if backward compatibility to old EHOOKS tool is not required */
+        /* End of lines to remove with rba_Byp 1.22.0 and newer */
+        *(SORT(.sdata.ptavect_rba_BypEhooks*));
+        #endif
+        __PTA_ENDVECT = .;
+        /* Generate last element of vector table pointing behind last D-SERAP structure */
+        LONG(__PTA_DATA_END + 1);
+        . = ALIGN(8);
+    } > ASW0_Flash
+    __PTAVECT_SIZE = __PTA_ENDVECT - __PTA_STARTVECT;
+    __DME_VECTTAB_ELEMENTS = __PTAVECT_SIZE / 4 ;
+
+    /*************************************************************************************************/
+    /* Flash DMA source data
+    /*************************************************************************************************/
+    /* Must not cross 32k alignment border on ifx target. */
+    /* For minimum alignment gap it should be located right before the epilog */
+    .rodata_dma_gap_start :
+    {
+        __RODATA_DMA_GAP_START = . ;
+    }> ASW0_Flash
+    __RODATA_DMA_START = MAX(__RODATA_DMA_GAP_START, (__RODATA_DMA_GAP_START + __DMA_CONST_SIZE) & 0xFFFF8000);
+    .rodata.dma (__RODATA_DMA_START):
+    {
+        *(.rodata.dma)
+        . = ALIGN(8);
+    }> ASW0_Flash
+
+    /***********************************************************/
+    /* Flash dataset 0:                                        */
+    /***********************************************************/
+    .ds0_data_start :
+    {
+        __DS0_DATA_FLASH_START = .;
+        *(.Section_DS0_InfoTable)
+        . = ALIGN(8);
+        *(.caldata0)
+		*(.rodata.caldata.a4..*)
+		*(.rodata.caldata.a1..*)
+		*(.rodata.caldata.a2..*)
+			*(.caldataDataNoPTA_HDRPSOL)
+    } > DS0_Flash
+    .ds0_data_end :
+    {
+        __PTA_DATA_START = . ;
+        *(.ptadata0)
+        __EHOOKS_DSERAP_START = __DS0_FREE_START;
+        #ifdef RBA_MEMLAY_EHOOKS_DSERAP_SIZE
+        . += RBA_MEMLAY_EHOOKS_DSERAP_SIZE;
+        #ifdef RBA_MEMLAY_EHOOKS_DSERAP_MAXSIZE
+        . += RBA_MEMLAY_DS0_END -RBA_MEMLAY_EPILOG_SIZE + 1 - ABSOLUTE(.);
+        #endif
+        #endif
+        __EHOOKS_DSERAP_END = __DS0_FREE_END;
+        __PTA_DATA_END = . - 1 ;
+        __DS0_DATA_FLASH_END = . - 1 ;
+    } > DS0_Flash
+    #ifdef RBA_MEMLAY_VDS_START
+    .vds_data_start :
+    {
+        __VDS_DATA_FLASH_START = .;
+        *(.Section_VDS_InfoTable) *(.Section_VDS_InfoTable.*)
+        . = ALIGN(8);
+        *(.rodata.vds_infoblock) *(.rodata.vds_infoblock..*)
+    } > VDS_Flash
+    .vds_data_end :
+    {
+
+        __VDS_DATA_FLASH_END = . - 1 ;
+    } > VDS_Flash
+    #endif
+
+    /***********************************************************/
+    /***********************************************************/
+    /*                                                         */
+    /*          Flash: free and epilog sections                */
+    /*                                                         */
+    /***********************************************************/
+    /***********************************************************/
+
+    /***********************************************************/
+    /* Flash 0                                                 */
+    /***********************************************************/
+	.asw0_free :
+    {
+        . = ALIGN(8);
+        __ASW0_FREE_START = . ;
+        . += RBA_MEMLAY_ASW0_END + 1 - RBA_MEMLAY_EPILOG_SIZE - ABSOLUTE(.);
+        __ASW0_FREE_END = . - 1 ;
+    } > ASW0_Flash
+	
+    .asw0_epilog :
+    {
+        . = ALIGN(32);
+        __ASW0_END = . - 1 ;
+        __ASW0_EPILOG_START = . ;
+        *(.ASW0_epilog)
+        . = ALIGN(64);
+        __ASW0_EPILOG_END = . - 1 ;
+    } > ASW0_Flash
+    
+
+    /***********************************************************/
+    /* Flash 1                                                 */
+    /***********************************************************/
+    #ifdef RBA_MEMLAY_ASW1_START
+	.asw1_free :
+    {
+        . = ALIGN(8);
+        __ASW1_FREE_START = . ;
+        . += RBA_MEMLAY_ASW1_END + 1 - RBA_MEMLAY_EPILOG_SIZE - ABSOLUTE(.);
+        __ASW1_FREE_END = . - 1 ;
+    } > ASW1_Flash
+	
+    .asw1_epilog :
+    {
+        . = ALIGN(32);
+        __ASW1_END = . - 1 ;
+        __ASW1_EPILOG_START = . ;
+        *(.ASW1_epilog)
+        . = ALIGN(64);
+        __ASW1_EPILOG_END = . - 1 ;
+    } > ASW1_Flash    
+    #endif
+
+    /***********************************************************/
+    /* Flash 2                                                 */
+    /***********************************************************/
+    #ifdef RBA_MEMLAY_ASW2_START
+	.asw2_free :
+    {
+        . = ALIGN(8);
+        __ASW2_FREE_START = . ;
+        . += RBA_MEMLAY_ASW2_END + 1 - RBA_MEMLAY_EPILOG_SIZE - ABSOLUTE(.);
+        __ASW2_FREE_END = . - 1 ;
+    } > ASW2_Flash
+	
+    .asw2_epilog :
+    {
+        . = ALIGN(32);
+        __ASW2_END = . - 1 ;
+        __ASW2_EPILOG_START = . ;
+        *(.ASW2_epilog)
+        . = ALIGN(64);
+        __ASW2_EPILOG_END = . - 1 ;
+    } > ASW2_Flash    
+    #endif
+    /***********************************************************/
+    /* DS0                                                     */
+    /***********************************************************/
+	.ds0_free :
+    {
+        . = ALIGN(8);
+        __DS0_FREE_START = . ;
+        . += RBA_MEMLAY_DS0_END + 1 - RBA_MEMLAY_EPILOG_SIZE - ABSOLUTE(.);
+        __DS0_FREE_END = . - 1 ;
+    } > DS0_Flash
+	
+    .ds0_epilog :
+    {
+        . = ALIGN(32);
+        __DS0_END = . - 1 ;
+        __DS0_EPILOG_START = . ;
+        *(.DS0_epilog)
+        /* Workaround: Bug in ETK HW: access in calibation handle size */
+        #if ((MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4) || (MCU_RB_MACHINE_TYPE == MCU_RB_JDP_UC1_DEV4_C2) || (MCU_RB_MACHINE_TYPE == MCU_RB_IFX_UC1_DEV4) || (MCU_RB_MACHINE_TYPE == MCU_RB_IFX_UC1_DEV4_B))
+        . = ALIGN(0x10000);
+        #else
+        . = ALIGN(0x8000);
+        #endif
+        __DS0_EPILOG_END = . - 1 ;
+    } > DS0_Flash    
+
+    /***********************************************************/
+    /* VDS                                                     */
+    /***********************************************************/
+    #ifdef RBA_MEMLAY_VDS_START
+    .vds_free :
+    {
+        . = ALIGN(8);
+        LONG(0);
+        __VDS_FREE_START = . ;
+        . += RBA_MEMLAY_VDS_END -RBA_MEMLAY_EPILOG_SIZE + 1 - ABSOLUTE(.);
+        __VDS_FREE_END = . - 1 ;
+    } > VDS_Flash
+
+    .vds_epilog :
+    {
+        . = ALIGN(32);
+        __VDS_END = . - 1 ;
+        __VDS_EPILOG_START = . ;
+        *(.VDS_epilog)
+        . = ALIGN(64);
+        __VDS_EPILOG_END = . - 1 ;
+    } > VDS_Flash
+    #endif
+
+    #ifdef RBA_MEMLAY_ADR_DATA_FRZ_MAILBOX
+    __BOOTCTRL_ADR_DATA_FREEZE_MAILBOX = RBA_MEMLAY_ADR_DATA_FRZ_MAILBOX;
+    #endif
+
+   /* DEBUGGER WERTE */
+   /* DWARF debug sections.
+      Symbols in the DWARF debugging sections are relative to the beginning
+      of the section so we begin them at 0.  */
+   /* DWARF 1 */
+  .debug          0 : { *(.debug) }
+  .line           0 : { *(.line) }
+  /* GNU DWARF 1 extensions */
+  .debug_srcinfo  0 : { *(.debug_srcinfo) }
+  .debug_sfnames  0 : { *(.debug_sfnames) }
+  /* DWARF 1.1 and DWARF 2 */
+  .debug_aranges  0 : { *(.debug_aranges) }
+  .debug_pubnames 0 : { *(.debug_pubnames) }
+  .debug_macinfo  0 : { *(.debug_macinfo) }
+
+   /***********************************************************/
+   /* DISCARD     sections automatically created              */
+   /* by compiler but not really required                     */
+   /***********************************************************/
+    /DISCARD/ :
+    {
+       *(.comment)
+       *(.text.discard)
+       *(.eh_frame)
+    }
+
+
+    /***********************************************************/
+    /*                                                         */
+    /*                virtual sections without memory          */
+    /*                                                         */
+    /***********************************************************/
+
+    /* bit offset information for variables of type "_bit" */
+    .boffs          0 : { KEEP (*(.boffs)) }
+    /* checksum information for link-compatibility */
+    .filechecksum   0 : { KEEP (*(.filechecksum)) }
+
+    /* DWARF 1 */
+    .debug          0 : { *(.debug) }
+    .line           0 : { *(.line) }
+    /* GNU DWARF 1 extensions */
+    .debug_srcinfo  0 : { *(.debug_srcinfo) }
+    .debug_sfnames  0 : { *(.debug_sfnames) }
+    /* DWARF 1.1 and DWARF 2 */
+    .debug_aranges  0 : { *(.debug_aranges) }
+    .debug_pubnames 0 : { *(.debug_pubnames) }
+    .debug_macinfo  0 : { *(.debug_macinfo) }
+
+    .debug_abbrev   0 : { *(.debug_abbrev) }
+    .debug_info     0 : { *(.debug_info) }
+    .debug_info     0 : { *(.debug_info) *(.gnu.linkonce.wi.*) }
+    .debug_line     0 : { *(.debug_line) }
+
+    .debug_frame    0 : { *(.debug_frame) }
+    .debug_ranges   0 : { *(.debug_ranges) }
+    .debug_str      0 : { *(.debug_str) }
+
+    .debug_loc      0 : { *(.debug_loc) }
+    .debug_pubtypes 0 : { *(.debug_pubtypes) }
+    .gnu.attributes 0 : { *(.gnu.attributes) }
+    .PPC.EMB.apuinfo 0 : { *(.PPC.EMB.apuinfo) }
+    .debug_control_flow 0 : { *(.debug_control_flow) }
+
+    .ptadata1      0 : { *(.ptadata1) }
+    .glink 0 : { *(.glink) }
+    .iplt 0 : { *(.iplt) }
+    .rela.iplt 0 : { *(.rela.iplt) }
+
+
+
+    /* Debug section for Vared tool */
+    .VarEd_Info     0 : { *(.VarEd_Info) }
+
+    /* Version info provided by comiler */
+    .version_info   0 : { *(.version_info) }
+
+
+    /* Cause a linker error if there are input sections not    */
+    /* considered in linker command file                       */
+    .unspecified_sections : { *(*) } > must_be_empty
+
+    /* Dummy section to mark end of SECTION statement in map-  */
+    /* file (separate subsequent linker symbols)               */
+    .end : {}
+
+    /* only necessary for Jdp controllers */
+    #if(MCU_RB_MACHINE_FAM == MCU_RB_JDP_UC1)
+    ExcptHndl = 0x08FC1C54;
+    #endif
+}
+
+#include "rba_MemLay_Epilog_Linker_Cfg.h"

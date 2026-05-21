@@ -1,0 +1,217 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Nds$
+* $Class_____:EXT$
+* $Name______:rba_Nds_SignalEcuUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+
+extension rba_Nds_ReferencedUtil;
+extension rba_Nds_SignalGroupCommUtil;
+extension rba_Nds_SignalCommUtil;
+
+
+
+/** Return the Signal Name to be used for macro generation.
+/*  It performs a check to generate a different name (_RX/_TX) in case the same signal is defined for receive and transmit
+/*  This function shall be used by the forwarder and the generator
+/*  Workaround for issue in the importer: it shall be checked if the TransmitPduRef is configured.
+*/
+cached String rba_Nds_getReceiveNetworkPortName(rba_Nds_Signal rbaNdsSignal):
+    let transmitSignals = {}:
+    transmitSignals.addAll(((Autosar)(rbaNdsSignal.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.
+        rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.
+            rba_Nds_TransmitSignalNetworkPort.select(e|e!=null).rba_Nds_SignalInstanceRef.rba_Nds_SignalRef) ->
+    transmitSignals.addAll(((Autosar)(rbaNdsSignal.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.
+        rba_Nds_FlexRayConnector.rba_Nds_FlexRayTransmitFrame.rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.select(e| e != null).
+            rba_Nds_TransmitSignalNetworkPort.select(e|e!=null).rba_Nds_SignalInstanceRef.rba_Nds_SignalRef) ->
+    transmitSignals.contains(rbaNdsSignal) ? rbaNdsSignal.rba_Nds_Name + "_RX" : rbaNdsSignal.rba_Nds_Name
+;
+
+/** Return the Signal Name to be used for macro generation.
+/*  It performs a check to generate a different name (_RX/_TX) in case the same signal is defined for receive and transmit
+/*  This function shall be used by the forwarder and the generator
+/*  Workaround for issue in the importer: it shall be checked if the ReceivePduRef is configured.
+*/
+cached String rba_Nds_getTransmitNetworkPortName(rba_Nds_Signal rbaNdsSignal):
+    let receiveSignals = {}:
+    receiveSignals.addAll(((Autosar)(rbaNdsSignal.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.
+        rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.
+            rba_Nds_ReceiveSignalNetworkPort.select(e|e!=null).rba_Nds_SignalInstanceRef.rba_Nds_SignalRef) ->
+    receiveSignals.addAll(((Autosar)(rbaNdsSignal.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.
+        rba_Nds_FlexRayConnector.rba_Nds_FlexRayReceiveFrame.rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.select(e| e != null).
+            rba_Nds_ReceiveSignalNetworkPort.select(e|e!=null).rba_Nds_SignalInstanceRef.rba_Nds_SignalRef) ->
+    receiveSignals.contains(rbaNdsSignal) ? rbaNdsSignal.rba_Nds_Name + "_TX" : rbaNdsSignal.rba_Nds_Name
+;
+
+cached String rba_Nds_getReceiveApplicationPortName(rba_Nds_ReceiveSignalApplicationPort rxSignalAppPort):
+    rxSignalAppPort.rba_Nds_Name
+;
+
+private cached String rba_Nds_getReceiveApplicationPortName(rba_Nds_ReceiveSignalGroupApplicationPort rxSignalGroupAppPort):
+    rxSignalGroupAppPort.rba_Nds_Name
+;
+
+cached String rba_Nds_getReceiveApplicationPortName(rba_Nds_ReceiveGroupSignalApplicationPort rxGroupSignalAppPort):
+    // typical case for CC
+    rba_Nds_getReceiveApplicationPortName(rxGroupSignalAppPort.parent) + "." + rxGroupSignalAppPort.rba_Nds_Name
+    // for DGS is not yet clear
+;
+
+cached String rba_Nds_getTransmitApplicationPortName(rba_Nds_TransmitSignalApplicationPort txSignalAppPort):
+    txSignalAppPort.rba_Nds_Name
+;
+
+private cached String rba_Nds_getTransmitApplicationPortName(rba_Nds_TransmitSignalGroupApplicationPort txSignalGroupAppPort):
+    txSignalGroupAppPort.rba_Nds_Name
+;
+
+cached String rba_Nds_getTransmitApplicationPortName(rba_Nds_TransmitGroupSignalApplicationPort txGroupSignalAppPort):
+    // typical case for CC
+    rba_Nds_getTransmitApplicationPortName(txGroupSignalAppPort.parent) + "." + txGroupSignalAppPort.rba_Nds_Name
+    // for DGS is not yet clear how it shall be implemented
+;
+
+/** Check if the ReceiveSignalProcessing references to a Network Signal that shall be considered as GroupSignal.
+*/
+cached Boolean rba_Nds_isNetworkGroupSignal(rba_Nds_ReceiveSignalProcessing rxSignalProcessing):
+    rxSignalProcessing.rba_Nds_ReceiveNetworkPortRef.rba_Nds_isGroupSignal()
+;
+
+/** Check if the TransmitSignalProcessing references to a Network Signal that shall be considered as GroupSignal.
+*/
+cached Boolean rba_Nds_isNetworkGroupSignal(rba_Nds_TransmitSignalProcessing txSignalProcessing):
+    txSignalProcessing.rba_Nds_TransmitNetworkPortRef.rba_Nds_isGroupSignal()
+;
+
+
+/** Check if the rba_Nds_ReceiveSignalNetworkPort references to a Network Signal that shall be considered as GroupSignal.
+*/
+cached Boolean rba_Nds_isGroupSignal(rba_Nds_ReceiveSignalNetworkPort rxSignalNetPort):
+    let sigConfAsGroupSig = {}:
+    // get the Signals configured as GroupSignal for the ReceiveSignalProcessing
+    sigConfAsGroupSig.addAll(rxSignalNetPort.parent.rba_Nds_getSignalGroups().rba_Nds_SignalRef)->
+    // is the Signal referenced by the rba_Nds_ReceiveSignalNetworkPort in the list
+    sigConfAsGroupSig.contains(
+        rxSignalNetPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef)
+;
+
+/** Check if the TransmitSignalNetworkPort references to a Network Signal that shall be considered as GroupSignal.
+*/
+cached Boolean rba_Nds_isGroupSignal(rba_Nds_TransmitSignalNetworkPort txSignalNetPort):
+    let sigConfAsGroupSig = {}:
+    // get the Signals configured as GroupSignal for the TransmitSignalProcessing
+    sigConfAsGroupSig.addAll(txSignalNetPort.parent.rba_Nds_getSignalGroups().rba_Nds_SignalRef)->
+    // is the Signal referenced by the TransmitSignalNetworkPort in the list
+    sigConfAsGroupSig.contains(
+        txSignalNetPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef)
+;
+
+
+cached rba_Nds_ReceiveSignalGroupNetworkPort rba_Nds_getRxSignalGroupNetworkPort(rba_Nds_ReceiveSignalNetworkPort rxSigNetPort):
+    let signal = rxSigNetPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef:
+    let signalConfAsGroupList = rxSigNetPort.parent.rba_Nds_getSignalGroups().rba_Nds_getSignals():
+    let rxSigGroupNetPortList = rxSigNetPort.parent.rba_Nds_ReceiveSignalGroupNetworkPort.select(e|e.rba_Nds_getSignals().contains(signal)):
+    rxSigGroupNetPortList.exists(e|e!= null) ? (
+        rxSigGroupNetPortList.first()
+    ): (
+        null
+    )
+;
+
+cached rba_Nds_TransmitSignalGroupNetworkPort rba_Nds_getTxSignalGroupNetworkPort(rba_Nds_TransmitSignalNetworkPort txSigNetPort):
+    let signal = txSigNetPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef:
+    let signalConfAsGroupList = txSigNetPort.parent.rba_Nds_getSignalGroups().rba_Nds_getSignals():
+    let txSigGroupNetPortList = txSigNetPort.parent.rba_Nds_TransmitSignalGroupNetworkPort.select(e|
+        e.rba_Nds_getSignals().contains(signal)):
+    txSigGroupNetPortList.exists(e|e!= null) ? (
+        txSigGroupNetPortList.first()
+    ): (
+        null
+    )
+;
+
+
+/** Return the ReceiveSignalNetworkPort that are configured as part of a ReceiveSignalGroupNetworkPort.
+*/
+cached List[rba_Nds_ReceiveSignalNetworkPort] rba_Nds_getRxSignalNetworkPorts(rba_Nds_ReceiveSignalGroupNetworkPort rxSigGrpNetPort):
+    let signalConfAsGroupList = rxSigGrpNetPort.rba_Nds_getSignals():
+    let rxSigNetPortList = rxSigGrpNetPort.parent.rba_Nds_ReceiveSignalNetworkPort.select(e|
+        signalConfAsGroupList.contains(e.rba_Nds_getSignal())):
+    rxSigNetPortList
+;
+
+/** Return the TransmitSignalNetworkPort that are configured as part of a TransmitSignalGroupNetworkPort.
+*/
+cached List[rba_Nds_TransmitSignalNetworkPort] rba_Nds_getTxSignalNetworkPorts(rba_Nds_TransmitSignalGroupNetworkPort txSigGrpNetPort):
+    let signalConfAsGroupList = txSigGrpNetPort.rba_Nds_getSignals():
+    let txSigNetPortList = txSigGrpNetPort.parent.rba_Nds_TransmitSignalNetworkPort.select(e|
+        signalConfAsGroupList.contains(e.rba_Nds_getSignal())):
+    txSigNetPortList
+;
+
+
+/** Check if the rba_Nds_ReceiveSignalNetworkPort references to a Network Signal of type APPLICATION
+*/
+cached Boolean rba_Nds_isApplication(rba_Nds_ReceiveSignalNetworkPort this):
+    (this.rba_Nds_getSignal().rba_Nds_SignalType == "APPLICATION") ||
+    (this.rba_Nds_getSignal().rba_Nds_SignalType == "")
+;
+
+/** Check if the rba_Nds_ReceiveSignalNetworkPort references to a Network Signal of type ALIVECOUNTER
+*/
+cached Boolean rba_Nds_isAliveCounter(rba_Nds_ReceiveSignalNetworkPort this):
+    (this.rba_Nds_getSignal().rba_Nds_SignalType == "ALIVECOUNTER")
+;
+
+/** Check if the rba_Nds_TransmitSignalNetworkPort references to a Network Signal of type ALIVECOUNTER
+*/
+cached Boolean rba_Nds_isAliveCounter(rba_Nds_TransmitSignalNetworkPort this):
+    (this.rba_Nds_getSignal().rba_Nds_SignalType == "ALIVECOUNTER")
+;
+
+/** Check if the rba_Nds_TransmitSignalNetworkPort references to a Network Signal of type CHECKSUM
+*/
+cached Boolean rba_Nds_isChecksum(rba_Nds_TransmitSignalNetworkPort this):
+    (this.rba_Nds_getSignal().rba_Nds_SignalType == "CHECKSUM")
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes 
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into 
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+* 
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+* 
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+* 
+* AR40.2.0.2; 0     07.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

@@ -1,0 +1,524 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:EXT$
+* $Name______:Com_Cfg_Bswmd_Create$
+* $Variant___:AR40.18.0.2$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/* Define the workspace */
+import bsw;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import emf;
+import bsw::rba_ArxmlGenModule;
+
+extension Com_ModelUtils;
+extension Com_GenUtils;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* Update BSWMD ecuc values for the COM module */
+Void generate(Autosar this):
+    (ecu.com != null && ecu.rba_ArxmlGen != null ?
+    rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName == "Com").Com_generateCalParamsNFrwrdMainFunc() : null )
+;
+Com Com_getComFromAnyLevel(EObject this) :
+    ((Autosar)this.eRootContainer).ecu.com
+;
+
+rba_ArxmlGen_Comp Com_getrbaArxmlgenFromAnyLevel(EObject this) :
+    ((Autosar)this.eRootContainer).ecu.rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName == "Com")
+;
+
+boolean Com_CheckCalibrationStatusFrPduCntrl(EObject this):
+    Com_getComFromAnyLevel().comGeneral.comIPduControlViaCalibration != null &&
+    Com_getComFromAnyLevel().comGeneral.comIPduControlViaCalibration
+;
+
+boolean Com_CheckCalibrationStatusFrCyclPerCalib(EObject this):
+    Com_getComFromAnyLevel().comGeneral.comTxModeCyclePeriodCalibration != null &&
+    Com_getComFromAnyLevel().comGeneral.comTxModeCyclePeriodCalibration
+;
+
+boolean Com_CheckStatusForRxPduTimeoutCalibration(EObject this):
+    Com_getComFromAnyLevel().comGeneral.comRxIpduTimeoutCalibration != null &&
+    Com_getComFromAnyLevel().comGeneral.comRxIpduTimeoutCalibration
+;
+
+Void Com_generateCalParamsNFrwrdMainFunc(rba_ArxmlGen_Comp this) :
+Com_fwdCalibParametersFrIpduGrpControl()->
+/* Calibration of Tx Ipdu periodic factor */
+Com_fwdCalibParametersFrTxPduCyclPeriod()->
+/* Forward Rx Ipdu timeout calibration variables */
+Com_fwdCalibrationParametersForRxPdusWithTimeout()->
+/* Forward the mainfucntionperiod into BSWMD ecucvalues file  */
+Com_fwdMeasurMntParametersFrPduBuf()->
+/* Forward the optional rba_ArxmlGen_ExecEntity  */
+Com_fwdOptrba_ArxmlGen_ExecEntity()->
+/* Forward the mainfucntionperiod into BSWMD ecucvalues file  */
+this.rba_ArxmlGen_ExecEntity.forAll(e|e != null && (e.Com_FrwdMainfucntionPeriodIntoExecEntity()->true))
+;
+
+
+Void Com_fwdOptrba_ArxmlGen_ExecEntity(rba_ArxmlGen_Comp this):
+let comConfg = Com_getComFromAnyLevel().comConfig:
+(comConfg.Com_getComGwSrcSignalList().size > 0) || (comConfg.Com_getComGwSrcGrpSignalList().size>0) ?
+(
+this.rba_ArxmlGen_ExecEntity.fwd(Com_createrba_ArxmlGen_ExecEntity())->
+info("Gw configuration available, Hence rba_ArxmlGen_ExecEntity for GwMainfunction is created ")
+
+)
+:
+(
+  info("No Gw configuration available, Hence rba_ArxmlGen_ExecEntity for GwMainfunction will not be created ")
+)
+;
+
+Void Com_fwdCalibParametersFrIpduGrpControl(rba_ArxmlGen_Comp this):
+    let calParamList = {}:
+Com_CheckCalibrationStatusFrPduCntrl() ?
+(
+    let getAppRef   = this.rba_ArxmlGen_ApplDataType.selectFirst(e|(e != null) && (e.shortName == Com_CalibAppDataType4PduCntrl())):
+    this.Com_getComIPduList().forAll(e|calParamList.
+    add(Com_BSWMDCalParamGen4PduCntrl(e,calParamList,getAppRef))->true)->
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("Forwarding calibration parameters for all Ipdus succesfull ")
+):
+(
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("No forwarding of calibration parameters performed as comIPduControlViaCalibration is disabled ")
+)
+;
+
+Void Com_fwdCalibParametersFrTxPduCyclPeriod(rba_ArxmlGen_Comp this):
+    let calParamList = {}:
+Com_CheckCalibrationStatusFrCyclPerCalib() ?
+(
+    let getAppRef   = this.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_CalibAppDataType4TxPduCyclPeriod()):
+    Com_getComFromAnyLevel().comConfig.Com_cachedTxCyclicPdus().forAll(e|calParamList.
+    add(Com_BSWMDCalParamGen4TxCyclPeriod(e,calParamList,getAppRef))->true)->
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("Forwarding calibration parameters for Tx periodic Ipdus succesfull")
+):
+(
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("No forwarding of calibration parameters for Tx periodic Pdus performed as comTxModeCyclePeriodCalibration is disabled ")
+)
+;
+
+/* Forward Receive PDU Timeout Calibration Parameters */
+Void Com_fwdCalibrationParametersForRxPdusWithTimeout(rba_ArxmlGen_Comp this):
+    let calParamList = {}:
+Com_CheckStatusForRxPduTimeoutCalibration() ?
+(
+    let getAppRef   = this.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_CalibAppDataType4RxPduTimeout()):
+    Com_getComFromAnyLevel().comConfig.Com_cachedRxTimeoutPdus().forAll(e|calParamList.
+    add(Com_BSWMDCalParamGen4RxTimeoutPdus(e,calParamList,getAppRef))->true)->
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("Forwarding calibration parameters for Rx Timeout Ipdus succesfull")
+):
+(
+    this.rba_ArxmlGen_CalParam.fwdAll(calParamList)->
+    info("No forwarding of calibration parameters for Rx Timeout Pdus performed as ComRxIpduTimeoutCalibration is disabled ")
+)
+;
+
+cached List[Integer] Com_createListOfIpduSize(ComConfig this):
+Com_cachedTxIPdus().Com_getIPduSize().toSet().reject(e|e == 0)
+;
+
+/* Forward all the implementation and application data types */
+Void Com_createComBuffImplNApplDataTypes(ComConfig this,rba_ArxmlGen_Comp rbaxmlgen):
+    let ImplDataTypesList = {}:
+    let ApplDataTypesList = {}:
+this.Com_createListOfIpduSize().forAll(e|
+ImplDataTypesList.add(Com_createImplDataTypeFrIpduBuffer(e))->true)->
+    rbaxmlgen.rba_ArxmlGen_ApplDataType.fwdAll(ImplDataTypesList)->
+this.Com_createListOfIpduSize().forAll(e|
+ApplDataTypesList.add(Com_createApplDataTypeFrIpduBuffer(e))->true)->
+    rbaxmlgen.rba_ArxmlGen_ApplDataType.fwdAll(ApplDataTypesList)->
+    info("Forwarding of all the implementation and application data types succesfull ")
+;
+
+Void Com_fwdMeasurMntParametersFrPduBuf(rba_ArxmlGen_Comp this):
+    let MeasParamTxList = {}:
+    let MeasParamRxList = {}:
+    let MeasParamTxDoubleBufList = {}:
+    let ComConfg = Com_getComFromAnyLevel().comConfig:
+    let TxPdus = ComConfg.Com_cachedTxIPdus().reject(e|e.Com_getIPduSize() == 0):
+    let TxPdusWithDoubleBuffer = ComConfg.Com_cachedTxIPdusWithOutNoneMode().reject(e|(e.Com_isDynamicIpdu()) || (e.Com_getIPduSize() == 0)):
+    let BufSize_u8 = Com_TotalSizeofLengthOneSignal(ComConfg):
+    let BufSize_u16 = Com_fetchSignalsWithLengthTwo(ComConfg).size:
+    let BufSize_u32 = Com_fetchSignalsWithLengthFour(ComConfg).size:
+    let AppDataType_u8 = this.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_uint8SigBufferName()):
+    let AppDataType_u16 = this.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_uint16SigBufferName()):
+    let AppDataType_u32 = this.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_uint32SigBufferName()):
+    let ImplDataType_u8 = this.rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Com_uint8SigBufferName_impl()):
+    let ImplDataType_u16 = this.rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Com_uint16SigBufferName_impl()):
+    let ImplDataType_u32 = this.rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Com_uint32SigBufferName_impl()):
+
+/* Tx Ipdu buffers as measurement variables */
+if TxPdus.size> 0 then
+(
+/*Create all the implementation and application data types */
+(
+    ComConfg.Com_createComBuffImplNApplDataTypes(this)
+)->
+    TxPdus.forAll(e|MeasParamTxList.add(Com_MeasParamGen4ComTxIpduBuff(e))->true)->
+    this.rba_ArxmlGen_Measurement.fwdAll(MeasParamTxList)->
+    info("Forwarding Tx Ipdu buffers as Measuerement parameters succesfull")
+)->
+(
+/* Rx signal buffers of size 8 bit as measurement variables */
+(BufSize_u8> 0 ?
+(
+    /* Forward the size of each of the signal buffers into corresponding application datatypes */
+    AppDataType_u8.fwdRba_ArxmlGen_ApplDataTypeNumElements(BufSize_u8)->
+    ImplDataType_u8.fwdRba_ArxmlGen_ImplDataTypeNumElements(BufSize_u8)->
+    this.rba_ArxmlGen_Measurement.fwd(Com_MeasParamGen4ComRxSigBuffSizeu8())
+)
+:
+(
+    AppDataType_u8.fwdRba_ArxmlGen_ApplDataTypeNumElements(1)->
+    ImplDataType_u8.fwdRba_ArxmlGen_ImplDataTypeNumElements(1)
+)
+)->
+    /* Rx signal buffers of size 16 bit as measurement variables */
+(BufSize_u16> 0 ?
+(
+    /* Forward the size of each of the signal buffers into corresponding application datatypes */
+    AppDataType_u16.fwdRba_ArxmlGen_ApplDataTypeNumElements(BufSize_u16)->
+    ImplDataType_u16.fwdRba_ArxmlGen_ImplDataTypeNumElements(BufSize_u16)->
+    this.rba_ArxmlGen_Measurement.fwd(Com_MeasParamGen4ComRxSigBuffSizeu16())
+):
+(
+    AppDataType_u16.fwdRba_ArxmlGen_ApplDataTypeNumElements(1)->
+    ImplDataType_u16.fwdRba_ArxmlGen_ImplDataTypeNumElements(1)
+)
+)->
+
+    /* Rx signal buffers of size 32 bit as measurement variables */
+(BufSize_u32> 0 ?
+(
+    /* Forward the size of each of the signal buffers into corresponding application datatypes */
+    AppDataType_u32.fwdRba_ArxmlGen_ApplDataTypeNumElements(BufSize_u32)->
+    ImplDataType_u32.fwdRba_ArxmlGen_ImplDataTypeNumElements(BufSize_u32)->
+    this.rba_ArxmlGen_Measurement.fwd(Com_MeasParamGen4ComRxSigBuffSizeu32())
+
+):
+(
+    AppDataType_u32.fwdRba_ArxmlGen_ApplDataTypeNumElements(1)->
+    ImplDataType_u32.fwdRba_ArxmlGen_ImplDataTypeNumElements(1)
+
+)
+)->
+
+    /* Forward the size of each of the signal buffers into corresponding implementation datatypes */
+    info("Forwarding Rx Signal buffer size into Appl&Impl datatypes succesfull")
+)->
+(
+/* Tx IPdu double buffers as measurement variables */
+if (ComConfg.parent.comGeneral.comTxDoubleBuffer != false)&&(TxPdusWithDoubleBuffer.size > 0) then
+(
+    TxPdusWithDoubleBuffer.forAll(e|MeasParamTxDoubleBufList.add(Com_MeasParamGen4ComTxDoubleBuff(e))->true)->
+    this.rba_ArxmlGen_Measurement.fwdAll(MeasParamTxDoubleBufList)->
+    info("Forwarding double buffers of Com IPdus as Measuerement parameters succesfull")
+)
+)
+;
+
+/* Short name of application data type used for Com calibration */
+String Com_CalibAppDataType4PduCntrl():
+"Com_uint8"
+;
+
+/* Short name of application data type used for Com calibration */
+String Com_CalibImplDataType4PduCntrl():
+"Com_impl_u8"
+;
+
+/* Short name of application data type used for Com calibration */
+String Com_CalibAppDataType4TxPduCyclPeriod():
+"Com_uint16"
+;
+
+/* Short name of application data type used for Com calibration */
+String Com_CalibAppDataType4RxPduTimeout():
+"Com_uint16"
+;
+
+/* Short name of application data type used to measure Com_SigType_u8  */
+String Com_uint8SigBufferName ():
+"Com_SigBuf_au8"
+;
+/* Short name of application data type used to measure Com_SigType_u16  */
+String Com_uint16SigBufferName ():
+"Com_SigBuf_au16"
+;
+/* Short name of application data type used to measure Com_SigType_u32  */
+String Com_uint32SigBufferName ():
+"Com_SigBuf_au32"
+;
+/* Short name of Implementation data type used to measure Com_SigType_u8  */
+String Com_uint8SigBufferName_impl ():
+"Com_SigBuf_au8_impl"
+;
+/* Short name of Implementation data type used to measure Com_SigType_u16  */
+String Com_uint16SigBufferName_impl ():
+"Com_SigBuf_au16_impl"
+;
+/* Short name of Implementation data type used to measure Com_SigType_32  */
+String Com_uint32SigBufferName_impl ():
+"Com_SigBuf_au32_impl"
+;
+
+/* Short name of application data type used for Com calibration
+String Com_CalibAppDataType4PduBufMeasuremt():
+"Com_au8_app"
+;*/
+
+/* Short name of rba_ArxmlGen_ExecEntity, This will be generated in Com BSWMD file */
+String Com_RxExecEntity ():
+"BSWSE_MainFunctionRx"
+;
+
+/* Short name of rba_ArxmlGen_ExecEntity, This will be generated in Com BSWMD file */
+String Com_TxExecEntity ():
+"BSWSE_MainFunctionTx"
+;
+
+String Com_GwExecEntity ():
+"BSWSE_GwMainFunction"
+;
+
+/* Short name of Addressing reference for calibration parameter of type uint8 variable */
+String Com_CalibParamAddrRef ():
+"/RB/RBA/Common/CentralElements/SwAddrMethods/CALIB"
+;
+
+String Com_MeasurementParamAddrRef():
+"/RB/RBA/Common/CentralElements/SwAddrMethods/INTERNAL_VAR_CLEARED"
+;
+
+/* This function will fetch the Mainfunction period from ComConfig and forward into BSWMD ecuc value file. */
+Void Com_FrwdMainfucntionPeriodIntoExecEntity(rba_ArxmlGen_ExecEntity this):
+let Timebase = Com_getComFromAnyLevel().comConfig.Com_getComTimeBase().first():
+Timebase != null ?
+(this.shortName == Com_RxExecEntity() ?
+(
+info("Forwarding rx main function period(comRxTimeBase) into rba_ArxmlGen_ExecEntity "+this.shortName) ->
+this.fwdRba_ArxmlGen_ExecEntityPeriod(Timebase.comRxTimeBase)
+)
+:(
+(this.shortName == Com_TxExecEntity()) ?
+(
+info("Forwarding tx main function period (comTxTimeBase) into rba_ArxmlGen_ExecEntity "+this.shortName) ->
+this.fwdRba_ArxmlGen_ExecEntityPeriod(Timebase.comTxTimeBase)
+)
+:(
+info("Forwarding gw main function period (ComGwTimeBase) into rba_ArxmlGen_ExecEntity "+this.shortName) ->
+this.fwdRba_ArxmlGen_ExecEntityPeriod(Timebase.comGwTimeBase)
+))
+)
+:
+(info(" >><<WARNING>><< ComTimeBase container is not configured in ComConfig," +
+            "Forwarding tx and rx main function period into rba_ArxmlGen_ExecEntity with value 0.01" ) ->
+this.fwdRba_ArxmlGen_ExecEntityPeriod(0.01))
+;
+
+/* All Com IPdus related items */
+cached List[ComIPdu] Com_getComIPduList(rba_ArxmlGen_Comp this):
+    let getcom = Com_getComFromAnyLevel():
+    getcom.comConfig.comIPdu.exists(e|e != null) ? getcom.comConfig.comIPdu :{}
+;
+
+/* The calibration container is filled with the individual parameters */
+create rba_ArxmlGen_CalParam this Com_BSWMDCalParamGen4PduCntrl(ComIPdu pdu,List[rba_ArxmlGen_CalParam]calParamList,rba_ArxmlGen_ApplDataType appref ):
+    this.fwdRba_ArxmlGen_CalParam__KEY("Com_st"+pdu.shortName+"PduCtrl_C")->
+    this.fwdRba_ArxmlGen_CalParamCategory("Simple")    ->
+    this.fwdRba_ArxmlGen_CalParamDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_CalParamInitValue(1.0)->
+    this.fwdRba_ArxmlGen_CalParamAddrMethodRef(Com_CalibParamAddrRef())->
+    this.fwdRba_ArxmlGen_CalParamLongName("Calibration parameter to control Ipdu "+pdu.shortName+"" )->
+    this.fwdRba_ArxmlGen_CalParamApplDataTypeOwnRef(appref)
+;
+
+
+/* This function is only called for cyclic pdus, so there is no need to check the false part */
+Real Com_getDefaultTxPduTimePeriod(ComIPdu this):
+Com_isTruePeriodic()  ?
+this.comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeTimePeriod().toString().asInteger()
+:this.comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeTimePeriod().toString().asInteger()
+;
+
+
+/* The calibration container is filled with the individual parameters */
+create rba_ArxmlGen_CalParam this Com_BSWMDCalParamGen4TxCyclPeriod(ComIPdu pdu,List[rba_ArxmlGen_CalParam]calParamList,rba_ArxmlGen_ApplDataType appref ):
+    this.fwdRba_ArxmlGen_CalParam__KEY("Com_data"+pdu.shortName+"TxPeriod_C")->
+    this.fwdRba_ArxmlGen_CalParamCategory("Simple") ->
+    this.fwdRba_ArxmlGen_CalParamDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_CalParamInitValue(pdu.Com_getDefaultTxPduTimePeriod())->
+    this.fwdRba_ArxmlGen_CalParamAddrMethodRef(Com_CalibParamAddrRef())->
+    this.fwdRba_ArxmlGen_CalParamLongName("Calibration parameter to control Tx Ipdu periodic factor for "+pdu.shortName+"" )->
+    this.fwdRba_ArxmlGen_CalParamApplDataTypeOwnRef(appref)
+;
+
+/* The calibration container is filled with the individual parameters */
+create rba_ArxmlGen_CalParam this Com_BSWMDCalParamGen4RxTimeoutPdus(ComIPdu pdu,List[rba_ArxmlGen_CalParam]calParamList,rba_ArxmlGen_ApplDataType appref ):
+    this.fwdRba_ArxmlGen_CalParam__KEY("Com_data"+pdu.shortName+"RxTimeout_C")->
+    this.fwdRba_ArxmlGen_CalParamCategory("Simple") ->
+    this.fwdRba_ArxmlGen_CalParamDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_CalParamInitValue(pdu.Com_getRxIPduTimeOutfactor())->
+    this.fwdRba_ArxmlGen_CalParamAddrMethodRef(Com_CalibParamAddrRef())->
+    this.fwdRba_ArxmlGen_CalParamLongName("Calibration parameter to control Rx Ipdu Timeout for "+pdu.shortName+"" )->
+    this.fwdRba_ArxmlGen_CalParamApplDataTypeOwnRef(appref)
+;
+
+/* The measurement container is filled with the individual parameters - Rx IPdus and Tx Double buffers */
+create rba_ArxmlGen_Measurement this Com_MeasParamGen4ComTxDoubleBuff(ComIPdu pdu):
+let appref = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == "Com_applDataType_au8_Size"+pdu.Com_getIPduSize()):
+    this.fwdRba_ArxmlGen_Measurement__KEY("Com_LocalBuf_"+pdu.shortName)->
+    this.fwdRba_ArxmlGen_MeasCategory("Array") ->
+    this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef(Com_MeasurementParamAddrRef())->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(appref)->
+    this.fwdRba_ArxmlGen_MeasLongName("Tx Ipdu Double buffer of IPdu -"+pdu.shortName+"-as a Measurement parameter")
+;
+
+/* The measurement container is filled with the individual parameters - Tx Ipdu buffers */
+create rba_ArxmlGen_Measurement this Com_MeasParamGen4ComTxIpduBuff(ComIPdu pdu):
+let appref = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == "Com_applDataType_au8_Size"+pdu.Com_getIPduSize()):
+    this.fwdRba_ArxmlGen_Measurement__KEY("Com_IpduBuf_"+pdu.shortName)->
+    this.fwdRba_ArxmlGen_MeasCategory("Array") ->
+    this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef(Com_MeasurementParamAddrRef())->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(appref)->
+    this.fwdRba_ArxmlGen_MeasLongName("Tx Ipdu buffer of IPdu -"+pdu.shortName+"- as a Measurement parameter")
+;
+
+/* The measurement container is filled with the individual parameters - Rx Signal buffer of u8 type */
+create rba_ArxmlGen_Measurement this Com_MeasParamGen4ComRxSigBuffSizeu8():
+let appref = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == "Com_SigBuf_au8"):
+    this.fwdRba_ArxmlGen_Measurement__KEY("Com_SigType_u8")->
+    this.fwdRba_ArxmlGen_MeasCategory("Array") ->
+    this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef(Com_MeasurementParamAddrRef())->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(appref)->
+    this.fwdRba_ArxmlGen_MeasLongName("Measurement variable for Signals of type - uint8,sint8,boolean. To refer Individual element
+     in the Buffer array, Fetch Buffer Index from Com_Cfg.c for each signal.")
+;
+/* The measurement container is filled with the individual parameters - Rx Signal buffer of u16 type */
+create rba_ArxmlGen_Measurement this Com_MeasParamGen4ComRxSigBuffSizeu16():
+let appref = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == "Com_SigBuf_au16"):
+    this.fwdRba_ArxmlGen_Measurement__KEY("Com_SigType_u16")->
+    this.fwdRba_ArxmlGen_MeasCategory("Array") ->
+    this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef(Com_MeasurementParamAddrRef())->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(appref)->
+    this.fwdRba_ArxmlGen_MeasLongName("Measurement variable for Signals of type - uint16,sint16. To refer Individual element
+     in the Buffer array, Fetch Buffer Index from Com_Cfg.c for each signal.")
+;
+
+/* The measurement container is filled with the individual parameters - Rx Signal buffer of u32 type */
+create rba_ArxmlGen_Measurement this Com_MeasParamGen4ComRxSigBuffSizeu32():
+let appref = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == "Com_SigBuf_au32"):
+    this.fwdRba_ArxmlGen_Measurement__KEY("Com_SigType_u32")->
+    this.fwdRba_ArxmlGen_MeasCategory("Array") ->
+    this.fwdRba_ArxmlGen_MeasDispFormat("%5.0f")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef(Com_MeasurementParamAddrRef())->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(appref)->
+    this.fwdRba_ArxmlGen_MeasLongName("Measurement variable for Signals of type - uint32,sint32,boolean. To refer Individual element
+     in the Buffer array, Fetch Buffer Index from Com_Cfg.c for each signal.")
+;
+
+create rba_ArxmlGen_ImplDataType this Com_createImplDataTypeFrIpduBuffer(Integer size):
+let subimpl = ({}.add(Com_createImplSubDataType(size))):
+this.fwdRba_ArxmlGen_ImplDataType__KEY("Com_implDataType_au8_Size"+size)->
+this.fwdRba_ArxmlGen_ImplDataTypeCategory("Array")->
+this.fwdRba_ArxmlGen_ImplDataTypeLongName("Implementation data type for Ipdu buffer of Size"+size)->
+this.fwdRba_ArxmlGen_ImplDataTypeNumElements(size)->
+this.rba_ArxmlGen_ImplDataTypeSub.fwdAll(subimpl)
+;
+
+create rba_ArxmlGen_ImplDataTypeSub this Com_createImplSubDataType(Integer size):
+let implsubDataTypeRef = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == Com_CalibImplDataType4PduCntrl()):
+this.fwdRba_ArxmlGen_ImplDataTypeSub__KEY("Subimpl"+size)->
+this.fwdRba_ArxmlGen_ImplDataTypeSubOwnRef(implsubDataTypeRef)
+;
+
+create rba_ArxmlGen_ApplDataType this Com_createApplDataTypeFrIpduBuffer(Integer size):
+let implDatTypeRef = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ImplDataType.selectFirst(e|e.shortName == "Com_implDataType_au8_Size"+size):
+this.fwdRba_ArxmlGen_ApplDataType__KEY("Com_applDataType_au8_Size"+size)->
+this.fwdRba_ArxmlGen_ApplDataTypeCategory("Array")->
+this.fwdRba_ArxmlGen_ApplDataTypeLongName("Implementation data type for Ipdu buffer of Size"+size)->
+this.fwdRba_ArxmlGen_ApplDataTypeNumElements(size)->
+this.fwdRba_ArxmlGen_ApplDataTypeImplOwnRef(implDatTypeRef)->
+this.rba_ArxmlGen_ApplDataTypeSub.fwd(Com_createApplSubDataType(size))
+;
+
+create rba_ArxmlGen_ApplDataTypeSub this Com_createApplSubDataType(Integer size):
+let applsubDataTypeRef = Com_getrbaArxmlgenFromAnyLevel().rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName == Com_CalibAppDataType4PduCntrl()):
+this.fwdRba_ArxmlGen_ApplDataTypeSub__KEY("Subapp"+size)->
+this.fwdRba_ArxmlGen_ApplDataTypeSubOwnRef(applsubDataTypeRef)
+;
+
+create rba_ArxmlGen_ExecEntity this Com_createrba_ArxmlGen_ExecEntity():
+this.fwdRba_ArxmlGen_ExecEntity__KEY("BSWSE_GwMainFunction")->
+this.fwdRba_ArxmlGen_ExecEntityCategory("Schedulable")->
+this.fwdRba_ArxmlGen_ExecEntityImplEntryRef("/AUTOSAR_Com/BswModuleEntrys/Com_MainFunctionRouteSignals")
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.2; 0     24.09.2015 BSH4KOR
+*   CSCRM00977787	[Com] Cycle time shall be calibratable for Rx frames too
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     03.04.2015 BSH4KOR
+*   CSCRM00823946;CSCRM00827954;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM0
+*   0835835
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

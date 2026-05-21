@@ -1,0 +1,220 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:EXT$
+* $Name______:PduR_Forward$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_FileVariationPoint_START */
+import bsw;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw::DemModule;
+import emf;
+
+extension templates::PduR::common::PduR_GenUtils;
+extension templates::PduR::common::PduR_Model_Constants;
+extension templates::PduR::common::PduR_ValGenUtils_Var2_Var3;
+extension templates::PduR::common::PduR_GenUtils_If_PBcfg_c;
+extension templates::PduR::common::PduR_ModelUtils;
+extension templates::PduR::aspects::PduR_AspectStubs;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* PduR DynDEMEvent forwarding*/
+/*
+ * Root function to forward DEM information from PduR to DEM
+ */
+Autosar dynEventCreationForward(Autosar this):
+    (Autosar.getProperty("dem") != null) && (pduR != null) && (dem != null) && (pduR.pduRRoutingTables.pduRDemEventParameterRefs != null)? (
+    info("Starting DEM forwarding over a Routing Table for a configuration:") ->
+    pduR.pduRRoutingTables.PduR_ForwardDynDemParameters()->
+    info("DEM forwarding finished.")
+    ) : info(">>> WARNING <<<: PduR forwarding to DEM not executed because 'PduR' or 'DEM' configuration is not available. Is this intended?") ->
+    this
+;
+
+/*
+ * PduR Routing Tables based execution of DEM parameter forwarding
+ */
+private PduRRoutingTables PduR_ForwardDynDemParameters(PduRRoutingTables this):
+
+    ((pduRDemEventParameterRefs.pduRRbDynCreate_E_INIT_FAILED.toString() == "Standard") ?
+    ((pduRDemEventParameterRefs.pDUR_E_INIT_FAILED == null) ? (
+    // Create a Dem event and push it to Dem
+    let demEventInitFailed = PduR_createDynDemEvent("PDUR_E_INIT_FAILED", "Message router initialization failed"):
+    PduR_getDemFromAnyLevel().demConfigSet.demEventParameter.fwd(demEventInitFailed)->
+
+    // Also push a reference of the newly created DemEvent to PduR DemEventRef
+    this.pduRDemEventParameterRefs.fwdPDUR_E_INIT_FAILED(demEventInitFailed)
+    )
+    : info("- Manually the event reference has been configured, So dynamic creation will not be done "))
+    : info("- Dynamic Dem events Forwarding is not done as it is configured as disabled "))->
+
+    ((pduRDemEventParameterRefs.pduRRbDynCreate_E_PDU_INSTANCE_LOST.toString() == "Standard") ?
+    ((pduRDemEventParameterRefs.pDUR_E_PDU_INSTANCE_LOST == null) ? (
+    // Create a Dem event and push it to Dem
+    let demEventPduInstanceLost = PduR_createDynDemEvent("PDUR_E_PDU_INSTANCE_LOST" ," Loss of a PDU instance occured"):
+    PduR_getDemFromAnyLevel().demConfigSet.demEventParameter.fwd(demEventPduInstanceLost)->
+
+    // Also push a reference of the newly created DemEvent to PduR DemEventRef
+    this.pduRDemEventParameterRefs.fwdPDUR_E_PDU_INSTANCE_LOST(demEventPduInstanceLost)
+    )
+    : info("- Manually the event reference has been configured, So dynamic creation will not be done"))
+    : info("- Dynamic Dem events Forwarding is not done as it is configured as disabled "))
+
+;
+
+private create DemEventParameter this PduR_createDynDemEvent(String demEvent , String description):
+    fwdShortName(demEvent)->
+    fwdDemEventDescription("Reference to the DemEventParameter which shall be issued when " + description)->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(PduR_createDynDemEventClass(demEvent))->
+    fwdDemEventClassRB(PduR_createDynDemEventClassRB(demEvent))->
+    (demEvent == "PDUR_E_INIT_FAILED") ? (
+    fwdDemRbDoc(PduR_createDemRbDocForInitFailed(demEvent))
+    ) : fwdDemRbDoc(PduR_createDemRbDocForPduInstanceLost(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemEventClass this PduR_createDynDemEventClass(String demEvent):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemDebounceAlgorithmClass(PduR_createDemDebounceAlgorithmClass(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemDebounceAlgorithmClass this PduR_createDemDebounceAlgorithmClass(String demEvent):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceMonitorInternal(PduR_createDemDebounceMonitorInternal(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemDebounceMonitorInternal this PduR_createDemDebounceMonitorInternal(String demEvent):
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(PduR_createDemCallbackGetFDC(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemCallbackGetFDC this PduR_createDemCallbackGetFDC(String demEvent):
+    fwdShortName("DemCallbackGetFDC")->
+    fwdDemGeneralCallbackGetFDCFncUsed(true)
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemEventClassRB this PduR_createDynDemEventClassRB(String demEvent):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("PduR")
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemRbDoc this PduR_createDemRbDocForInitFailed(String demEvent):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Initialized variables have the same value after initialization or initialization pointer is not a null pointer.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Initialized variables have different values after initialization and the initialization pointer is a null pointer.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(PduR_createDemRbFDocForInitFailed(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemRbFDoc this PduR_createDemRbFDocForInitFailed(String demEvent):
+    fwdShortName("DemRbFDoc")->
+    fwdDemRbFDocApplObdLaw("none")->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Initialized variables have the same value after initialization or initialization pointer is not a null pointer.</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocMonitoringFrequency("once_per_driving_cycle")->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none")->
+    fwdDemRbFDocMonitoredComponentOther("PDU Router")->
+    fwdDemRbFDocMonitoringStrategyOther("Comparison of expected with determined values")->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Initialized variables have different values after initialization and the initialization pointer is a null pointer.</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocMonitoredComponent(PduR_getDemFromAnyLevel().PduR_getDemRbGDocMonitoredComponent())->
+    fwdDemRbFDocMonitoringStrategy(PduR_getDemFromAnyLevel().PduR_getDemRbGDocMonitoringStrategy())
+;
+
+/* To overcome caching problem, demEvent is expected as an argument from each event*/
+private create DemRbDoc this PduR_createDemRbDocForPduInstanceLost(String demEvent):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">A communication interface layer reports that an error has occured during PDU transmission or the transmission buffer is full.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">A communication interface layer reports that an initialization was successful.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">Information transport between different interface layers currently active.</L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(PduR_createDemRbFDocForPduInstanceLost(demEvent))
+;
+
+/* To overcome caching problem, demEvent is expected as an argument*/
+private create DemRbFDoc this PduR_createDemRbFDocForPduInstanceLost(String demEvent):
+    fwdShortName("DemRbFDoc")->
+    fwdDemRbFDocApplObdLaw("none")->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">A communication interface layer reports that an error has occured during PDU transmission or the transmission buffer is full.</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocMonitoringFrequency("multiple")->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none")->
+    fwdDemRbFDocMonitoredComponentOther("Comparision of expected with determined values")->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">A communication interface layer reports that a transmission was successful.</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>")->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Information transport between different interface layers currently active.</L-5></VERBATIM></COND-INFO>?>")->
+    fwdDemRbFDocMonitoredComponent(PduR_getDemFromAnyLevel().PduR_getDemRbGDocMonitoredComponent())->
+    fwdDemRbFDocMonitoringStrategy(PduR_getDemFromAnyLevel().PduR_getDemRbGDocMonitoringStrategy())
+;
+
+private Dem PduR_getDemFromAnyLevel(EObject this) :
+    ((Autosar)this.eRootContainer).dem
+;
+
+private DemRbGDocMonitoredComponent PduR_getDemRbGDocMonitoredComponent(Dem dem):
+    dem.demGeneral.demRbGDoc != null ? dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component") : null
+;
+
+private DemRbGDocMonitoringStrategy PduR_getDemRbGDocMonitoringStrategy(Dem dem):
+    dem.demGeneral.demRbGDoc != null ? dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy") : null
+;
+/* FC_FileVariationPoint_END */
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00796464	[PduR][IpduM] Test case fixing for continuous integration 
+*   stand
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

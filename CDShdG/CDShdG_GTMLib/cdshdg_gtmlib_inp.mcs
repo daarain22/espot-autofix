@@ -1,0 +1,377 @@
+;# 1 "GTM_InputLib.asm"
+;# 1 "<built-in>"
+;# 1 "<command line>"
+;# 1 "GTM_InputLib.asm"
+;============================================================================
+;
+; Copyright © Robert Bosch GmbH, 2009
+; Robert Bosch GmbH hereby grants to licensee the non-exclusive
+; and non-transferable right to use the software and accompanying
+; documentation for the sole purpose of testing designs delivered
+; by Robert Bosch GmbH to licensee.
+;
+; THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY WARRANTY,
+; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+; OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+; NON-INFRINGEMENT. IN NO EVENT SHALL ROBERT BOSCH GMBH BE LIABLE
+; FOR ANY DIRECT OR INDIRECT DAMAGES, INJURY OR OTHER LIABILITY,
+; ARISING OUT OR IN CONNECTION WITH THE SOFTWARE.
+; ROBERT BOSCH GMBH SHALL NOT BE LIABLE FOR THE ACCURACY OF THE
+; DESIGNS TESTED WITH THE AID OF THE SOFTWARE.
+;
+;============================================================================
+; $Id: DGDIS_test.mcs,v 1.1 2010/11/19 08:02:28 rub1rt Exp $
+;----------------------------------------------------------------------------
+; File : mcs_instrtest.mcs
+; Project : GTM
+;------------------------------------------------------------------------------
+; Author : Sebastian Kaisser, DGS-EC/ESD1
+; Created : 09.2012
+; Last modified : 26.10.2012
+;------------------------------------------------------------------------------
+; Description : CMU_DIV = 4 (100MHz / 5)
+;
+;------------------------------------------------------------------------------
+;# 1 "GTM_InputLib_mcsass.h" 1
+;# 32 "GTM_InputLib.asm" 2
+
+.include "rba_Gtm_mcs24_1.inc"
+.define memid 0
+
+;Definitions for steering Word from header shiftet to correct position when read from/written by MHB
+;-----------------------------------------------------------------------------------------
+;---- InputValues ----
+; Values are represented on the lower 8 Bit (0-7)of local register element
+.define EDGE_DATA_RE_MHB_POS (24 -24)
+.define EDGE_DATA_RE_MHB_MSK (0x01000000/0x01000000)
+.define EDGE_DATA_FE_MHB_POS (25 -24)
+.define EDGE_DATA_FE_MHB_MSK (0x02000000/0x01000000)
+.define EDGE_DATA_DC_MHB_MSK (EDGE_DATA_FE_MHB_MSK+EDGE_DATA_RE_MHB_MSK)
+.define EDGE_GEN_INT_MHB_POS (26 -24)
+.define EDGE_GEN_INT_MHB_MSK (0x04000000/0x01000000)
+.define EDGE_OVR_MOD_MHB_POS (27 -24)
+.define EDGE_OVR_MOD_MHB_MSK (0x08000000/0x01000000)
+.define EDGE_SAV_VAL_MHB_POS (30 -24)
+.define EDGE_SAV_VAL_MHB_MSK (0x40000000/0x01000000)
+.define EDGE_EOS_MHB_POS (31 -24)
+.define EDGE_EOS_MHB_MSK (0x80000000/0x01000000)
+.define EDGE_WORD_MSK (EDGE_DATA_RE_MHB_MSK+EDGE_DATA_FE_MHB_MSK+EDGE_GEN_INT_MHB_MSK+EDGE_OVR_MOD_MHB_MSK+EDGE_SAV_VAL_MHB_MSK+EDGE_EOS_MHB_MSK)
+;---- OutputValues ----
+; Values are represented on the Mid 8 Bit (8-15) of register element
+.define CAPT_DATA_RE_MHB_POS (24 -16)
+.define CAPT_DATA_RE_MHB_MSK (0x01000000/0x00010000)
+.define CAPT_DATA_FE_MHB_POS (25 -16)
+.define CAPT_DATA_FE_MHB_MSK (0x02000000/0x00010000)
+.define CAPT_GEN_INT_MHB_POS (26 -16)
+.define CAPT_GEN_INT_MHB_MSK (0x04000000/0x00010000)
+.define CAPT_OVR_MOD_MHB_POS (27 -16)
+.define CAPT_OVR_MOD_MHB_MSK (0x08000000/0x00010000)
+.define CAPT_TOE_EVT_MHB_POS (28 -16)
+.define CAPT_TOE_EVT_MHB_MSK (0x10000000/0x00010000)
+.define CAPT_LPF_USD_MHB_POS (29 -16)
+.define CAPT_LPF_USD_MHB_MSK (0x20000000/0x00010000)
+.define CAPT_VLD_VAL_MHB_POS (31 -16)
+.define CAPT_VLD_VAL_MHB_MSK (0x80000000/0x00010000)
+.define CAPT_WORD_MSK (CAPT_DATA_RE_MHB_MSK+CAPT_DATA_FE_MHB_MSK+CAPT_GEN_INT_MHB_MSK+CAPT_OVR_MOD_MHB_MSK+CAPT_TOE_EVT_MHB_MSK+CAPT_LPF_USD_MHB_MSK+CAPT_VLD_VAL_MHB_MSK)
+
+; GTM specific defines, to be provided by BSW later
+;--------------------------------------------------
+.define GTM_ACB_10_POS 0x0
+.define GTM_ACB_42_POS 0x2
+.define GTM_ACB_0_MSK 0x1
+.define GTM_ACB_1_MSK 0x2
+.define GTM_ACB_2_MSK 0x4
+.define GTM_ACB_3_MSK 0x8
+
+.define GTM_ACBO43_POS 0x3
+.define GTM_ACBO43_CCU0 0x3 ; ACBO_3
+.define GTM_ACBO43_CCU1 0x4 ; ACBO_4
+
+
+.define GTM_ACB_10_SETOL1 0x1
+.define GTM_ACB_10_SETOL0 0x2
+
+.define GTM_STA_EN_POS 0x0
+.define GTM_STA_EN_L_MSK 0xFFFFFC
+.define GTM_STA_EN_H_MSK 0x1
+
+.define GTM_STA_IRQ_POS 0x1
+.define GTM_STA_IRQ_L_MSK 0xFFFFFD
+.define GTM_STA_IRQ_H_MSK 0x2
+
+.define GTM_STA_ERR_POS 0x2
+.define GTM_STA_MCA_POS 0x3
+.define GTM_STA_CY_POS 0x4
+.define GTM_STA_Z_POS 0x5
+.define GTM_STA_V_POS 0x6
+.define GTM_STA_N_POS 0x7
+.define GTM_STA_CAT_POS 0x8
+.define GTM_STA_CWT_POS 0x9
+.define GTM_STA_SAT_POS 0xA
+.define GTM_STA_SP_CNT_POS 0x10
+
+.define GTM_MHB_S32_SIGN_POS 0x7
+.define GTM_MHB_S32_SIGN_MSK 0x00000080
+
+
+.define REG_ALL1_MSK 0xFFFFFF
+
+; layout / address of the generic pulse channeldata, must fit CDShdg_GTMLib_ChlMCSRam_t
+.define CDSHDG_OFFS_EVENTCTR $0
+.define CDSHDG_OFFS_IRSTATE $4
+.define CDSHDG_OFFS_EDGEDATAADDR $8
+.define CDSHDG_OFFS_STOREDATAADDR $C
+.define CDSHDG_OFFS_CNTRPT $10
+.define CDSHDG_OFFS_MCSWRADDR $14
+.define CDSHDG_OFFS_NUMELM $18
+.define CDSHDG_OFFS_STRTDLY $1C
+.define CDSHDG_OFFS_TISEQEND $20
+.define CDSHDG_OFFS_TIFILDURN $24
+.define CDSHDG_OFFS_STOREDATAACTADDR $28
+.define CDSHDG_OFFS_STACK $2C
+
+
+
+;*****************************************
+; allocate and initialize injection places from $200 to $300 (16 places)
+;*****************************************
+
+
+;*************************************************************************
+; CDSHDG_GTMInputLib
+; r0: after the first event r0: captured CM0
+; r1: after the first event r1: captured CM1
+; r3: used for End time of channel
+; r5: &channeldata[0] (external initialized)
+; r7: &stack (external initialized)
+;*************************************************************************
+cdshdg_gtmlib_input:
+InpLib_init:
+;Setup Stack and so on
+    movl MHB 0x0 ; MHB, r4 = 0 for mwri instruction
+    movl r4 0x0 ; MHB, r4 = 0 for mwri instruction
+    ;; reset the eventctr
+    movl r6 CDSHDG_OFFS_EVENTCTR
+    add r6 r5 ; r6 = &channeldata.eventctr
+    mwri r4 r6 ; channeldata.eventctr = 0
+    ;; reset the irstate
+    movl r6 CDSHDG_OFFS_IRSTATE
+    add r6 r5 ; r6 = &channeldata.irstate
+    mwri r4 r6 ; channeldata.irstate = 0
+    ;; copy storedata_p to storedataact_p
+    movl r6 CDSHDG_OFFS_STOREDATAADDR
+    add r6 r5 ; r6 = &channeldata.storedata_p
+    mrdi r4 r6 ; r4 = channeldata.storedata_p
+    movl r6 CDSHDG_OFFS_STOREDATAACTADDR
+    add r6 r5 ; r6 = &channeldata.storedataact_p
+    mwri r4 r6 ; channeldata.storedataact_p = channeldata.storedata_p
+ ; terminating ARU read to consume old events from TIM
+ ; reload ARU READ adress to r6
+ movl r6 CDSHDG_OFFS_MCSWRADDR ; r6 = addr. offs. --> MCSWrAddr
+ add r6 r5 ; r6 = &Channeldata.MCSWRAddr
+ mrdi r6 r6 ; r6 = MCS WrAddr
+ nardi R0 R1 ; non blocking read from ARU (TIM)
+ movl r0 0x0 ; Killing old value
+ movl r1 0x0 ; Killing old value
+
+InpLib_prepare:
+ ;get data of expected Edge
+    movl r6 CDSHDG_OFFS_EDGEDATAADDR ; r6 = addr. offs. --> pulsedataaddress
+    add r6 r5 ; r6 = &channeldata.pulsedataaddress
+    mrdi r3 r6 ; r3 = &pulsedata[i+0](Single Timeout)
+ mov r4 r3 ; r4 = r4
+ addl r4 0x4 ; move read pointer to next element
+ mwri r4 r6 ; save read pointer to mem
+ mrdi r3 r3 ; r3 = pulsedata
+    mov r4 MHB ; r4 = pulsedata[i+0][24.31] (R4 Steering Bits)
+
+InpLib_BackToLoop:
+ ;Load Sequence timeoutvalue to R2
+ andl r4 EDGE_WORD_MSK ; mask out all possibly set feedback bits
+ movl r6 CDSHDG_OFFS_TISEQEND ; r6 = addr. offs. --> Seqeuence End Time
+ add r6 r5 ; r6 = &Channeldata.SeqEnd
+ mrdi r2 r6 ; r2 = Seqence End moment
+ mov r3 MHB ; r3 = Memory High Bit (Sign for a Sint32)
+ ;reload ARU READ adress to r6
+ movl r6 CDSHDG_OFFS_MCSWRADDR ; r6 = addr. offs. --> MCSWrAddr
+ add r6 r5 ; r6 = &Channeldata.MCSWRAddr
+ mrdi r6 r6 ; r6 = MCS WrAddr
+;-----------------------------------------------
+; r0: empty, r1: Empty, r2: Sequence Time out, r3:, r4: steering bits, r5: Pointer to data, r6:ARU READ ADRESS, r7 pointer to stack
+;-----------------------------------------------
+InpLib_waitForChange:
+ ;Make non blocking read on ARU where R6 is pointing to
+ ;attention! WORKAROUND SHOULD is INTRODUCED HERE! Double nardi-read is neccessary (see ERRATA GTM-IP-110)
+ nardi R0 R1
+ jbs STA GTM_STA_SAT_POS InpLib_nardiBugFix
+    nardi r0 r1
+InpLib_nardiBugFix:
+ ;jump if new Data was read
+ jbs STA GTM_STA_SAT_POS InpLib_NewARUVal
+ ;when sign bit in end of sequence is set(-1), ignore end of sequence
+ jbs r3 GTM_MHB_S32_SIGN_POS InpLib_waitForChange
+ jbs r3 0 InpLib_CheckTimeOutForAg
+ ;Compare Sequence-Timeout Value and TBU_TS0, when R3 is Less, Bit 24 is set
+ mov r0 r2
+ sub r0 TBU_TS0
+ jmp InpLib_CheckTimeOutResult
+InpLib_CheckTimeOutForAg:
+ mov r0 r2
+ sub r0 TBU_TS1
+ ;When Timeout is not reached, jump to loop
+InpLib_CheckTimeOutResult:
+ shr r0 0x10 ;Shift Right by 16 to make a check of upper Bits possible
+ jbc r0 0x7 InpLib_waitForChange
+ ;time out is reached, generate an interrupt on the CPU
+    orl STA GTM_STA_IRQ_H_MSK
+ ;End programm
+ jmp InpLib_EndProgramm
+
+;-----------------------------------------------
+; r0: CMP0, r1: CMP1, r2: empty, r3; single time out, r4: steering bits, r5: Pointer to data, r6:empty, r7 pointer to stack
+;-----------------------------------------------
+InpLib_NewARUVal:
+ ; When firt event, check for Start delay
+ movl r6 CDSHDG_OFFS_EVENTCTR ; r6 = addr. offs. --> Event Cntr
+ add r6 r5 ; r6 = &Channeldata.EventCntr
+ mrdi r6 r6 ; r6 = eventcntr
+ jbc STA GTM_STA_Z_POS InpLib_NotFirstEvt ; Jump when event counter > 0
+ ; check for start delay
+ movl r6 CDSHDG_OFFS_STRTDLY ; r6 = addr. offs. --> StrtDly
+ add r6 r5 ; r6 = &Channeldata.StartDly
+ mrdi r6 r6 ; r6 = Start delay
+ jbs MHB GTM_MHB_S32_SIGN_POS InpLib_NotFirstEvt ; when No Start dely is wished, proceed
+ jbs MHB 0 InpLib_CheckStrtDlyForAg ; when Bit 0 of MHB is set, an Angle is given as start delay (->jmp) else a time
+ atu r0 r6 ; compare Start delay and captured timestamp
+ jbs STA GTM_STA_CY_POS InpLib_BackToLoop ; when start delay is not over yet jump to wait loop
+ jmp InpLib_NotFirstEvt ; when start delay is over proceed
+InpLib_CheckStrtDlyForAg:
+ atu r1 r6 ; compare Start delay and captured angle-stamp
+ jbs STA GTM_STA_CY_POS InpLib_BackToLoop ; when start delay is not over yet jump to wait loop
+ jmp InpLib_NotFirstEvt ; when start delay is over proceed
+ ; When not first event or start delay already over proceed with time out check
+InpLib_NotFirstEvt:
+ ; Check for Time Out Value (TOV)
+ btl ACB GTM_ACB_2_MSK ; Chek for Time out Value Bit in ACB-register (ACB2), when bit is set, timeout happened
+ jbs STA GTM_STA_Z_POS InpLib_CheckEdgeDir ; When bit is not Set (Zero) proceed with tests
+ movl MHB 0x10 ; load MHB with Time out event response word
+ movl r0 0x0 ; set r0 to 0
+ movl r1 0x0 ; set r1 to 0
+ orl r4 EDGE_GEN_INT_MHB_MSK ; set Interrupt request bit in steering bits
+ orl r4 CAPT_TOE_EVT_MHB_MSK ; Set event has triggered time out to feedback bits
+ jmp InpLib_WriteToBuf
+
+InpLib_CheckEdgeDir:
+ ; Check for Edge direction
+ ;btl r4 EDGE_DATA_DC_MHB_MSK ; check for acceptance of both edges (FE &RE)
+ ;jbc STA GTM_STA_Z_POS InpLib_CheckFilterDur ; When zero bit is cleared, both directions are accepted --> procced, else check for direction
+ btl ACB GTM_ACB_0_MSK ; Check for Signal level
+ jbs STA GTM_STA_Z_POS InpLib_SigLow ; When zero bit is set signal level is low -->Falling edge happened
+ ;ACB0 bit high -> RE happened
+ jbc r4 EDGE_DATA_RE_MHB_POS InpLib_BackToLoop ; when no Rising edge expected, jump to loop
+ orl r4 CAPT_DATA_RE_MHB_MSK ; Set Rising edge happened to output word
+ jmp InpLib_CheckFilterDur ; proceed with tests
+InpLib_SigLow:
+ ;ACB0 bit low -> FE happened
+ jbc r4 EDGE_DATA_FE_MHB_POS InpLib_BackToLoop ; when no Falling edge expected, jump to loop
+ orl r4 CAPT_DATA_FE_MHB_MSK ; Set Falling edge happened to output word
+ jmp InpLib_CheckFilterDur ; proceed with tests
+
+InpLib_CheckFilterDur:
+ ;Check for Filter Duration
+ ;When first event, don't check for Filter duration
+ movl r6 CDSHDG_OFFS_EVENTCTR ; r6 = addr. offs. --> Event Cntr
+ add r6 r5 ; r6 = &Channeldata.EventCntr
+ mrdi r6 r6 ; r6 = eventcntr
+ jbs STA GTM_STA_Z_POS InpLib_SaveTiFilt ; Jump when event counter = 0
+ ;Not first event--> Check filter Dur.
+ movl r6 CDSHDG_OFFS_TIFILDURN ; r6 = addr. offs. --> Filter Duration
+ add r6 r5 ; r6 = &Channeldata.FilterDuration
+ mrdi r6 r6 ; r6 = Filter Duration
+ jbs MHB 7 InpLib_SaveTiFilt ; when highest bit of MHB is set, no filter time is desired, jump
+ movl r2 CDSHDG_OFFS_STACK ; r2 = addr. offs. --> Stack pointer
+ add r2 r5 ; r2 = &Channeldata.stackdata
+ mrdi r2 r2 ; r2 = Last Sampled time
+ add r2 r6 ; r2 = tiLastSmpl + tiFilt = earlyest new time
+ atu r0 r2 ; compare sampled timestamp and earlyest allowed timestamp
+ jbs STA GTM_STA_CY_POS InpLib_BackToLoop ; when filter time is not over yet jump to wait loop
+InpLib_SaveTiFilt:
+ ; Save tiLastCap-Value to Stack
+ movl r2 CDSHDG_OFFS_STACK ; r2 = addr. offs. --> Stack pointer
+ add r2 r5 ; r2 = &Channeldata.stackdata
+ mwri r0 r2 ; save Sample point o flast sampling
+ ; check, if value should be saved
+InpLib_CheckSavVal:
+ jbc r4 EDGE_SAV_VAL_MHB_POS InpLib_IncEvntCnt ; Check if Event should be saved
+ orl r4 CAPT_VLD_VAL_MHB_MSK ; if everything is fine up to now, we captrued a valid value.
+
+
+InpLib_WriteToBuf:
+ movl r6 CDSHDG_OFFS_STOREDATAACTADDR ; r6 = addr. offs. --> current store position
+ add r6 r5 ; r6 = &Channeldata.current_store_position
+ mrdi r2 r6 ; r2 = storeevtdata[]
+ jbc r4 EDGE_GEN_INT_MHB_POS InpLib_NoIntFeedback ; when interrupt request bit is not set, proceed
+ orl r4 CAPT_GEN_INT_MHB_MSK ; set event created interrupt to feedback bits
+InpLib_NoIntFeedback:
+ jbc r4 EDGE_OVR_MOD_MHB_POS InpLib_NoOVrModFeedback ; when overwrite mode is not active jump to incrementation of write pointer, else increment write pointer
+ orl r4 CAPT_OVR_MOD_MHB_MSK ; set event is in overwrite mode to feedback bits
+InpLib_NoOVrModFeedback:
+ mov r3 r4 ; copy r3 to r4 (steering and feedback-bits)
+ shr r3 0x8 ; shift r3 feedback-Bits to correct position Bit8->0)
+ mov MHB r3 ; copy R4 to MHB
+ mwri r0 r2 ; write r0 (0) and MHB into upper word of output buffer
+ addl r2 0x4 ; increment write pointer for output buffer
+ movl MHB 0x0 ; set upper MHB bits to zero
+ mwri r1 r2 ; write r1 (0) and MHB into upper word of output buffer
+ jbc r4 EDGE_OVR_MOD_MHB_POS InpLib_IncWrtPtr ; when overwrite mode is not active jump to incrementation of write pointer, else increment write pointer
+ subl r2 0x4 ; set write pointer to beginning of current capture word (overwrite it next time)
+ mwri r2 r6 ; store current output buffer write position
+ jmp InpLib_IncEvntCnt ; proceed
+InpLib_IncWrtPtr:
+ addl r2 0x4 ; set write pointer to beginning of next capture word
+ mwri r2 r6 ; store current output buffer write position
+ jmp InpLib_IncEvntCnt ; proceed
+
+
+InpLib_IncEvntCnt:
+ ; increment event counter
+ movl r6 CDSHDG_OFFS_EVENTCTR ; r6 = addr. offs. --> event counter
+ add r6 r5 ; r6 = &Channeldata.eventCounter
+ mrdi r2 r6 ; r2 = Event counter
+ addl r2 0x1 ; increment event counter
+ mwri r2 r6 ; store event counter
+
+
+InpLib_CheckForInt:
+ ; check if interrupt is requested
+ jbc r4 EDGE_GEN_INT_MHB_POS InpLib_CheckMaxElem ; when interrupt request bit is not set, proceed
+ orl STA GTM_STA_IRQ_H_MSK ; Trigger Interupt
+
+InpLib_CheckMaxElem:
+ jbs r4 EDGE_OVR_MOD_MHB_POS InpLib_BackToLoop ; when overwrite mode is active jump over check for max element
+ jbs r4 EDGE_EOS_MHB_POS InpLib_EndProgrammWInt ; When End-Bit is set in CMD word, jump to end
+ ;reset dismissed counter
+ ;Check also for maximum elements vs. event counter.
+ movl r6 CDSHDG_OFFS_NUMELM ; r6 = addr. offs. --> number of elements
+    add r6 r5 ; r6 = &channeldata.numEle
+ mrdi r3 r6 ; read number of elements
+ movl r6 CDSHDG_OFFS_EVENTCTR ; r6 = addr. offs. --> event counter
+ add r6 r5 ; r6 = &Channeldata.eventCounter
+ mrdi r2 r6 ; Load event counter to r2
+ atu r2 r3 ; compare r2 and r3, when r2=r3 Zero-Bit is set
+ jbs STA GTM_STA_Z_POS InpLib_EndProgrammWInt ; if r2 = r3 ( event counter is euqal to num ele) exit
+InpLib_SyncAftrTimeout:
+ ; check if last saved element was Timeout
+ jbc r4 CAPT_TOE_EVT_MHB_POS InpLib_prepare ; When event was not a timeout, go back to top and read next event
+    movl r6 CDSHDG_OFFS_EDGEDATAADDR ; r6 = addr. offs. --> pulsedataaddress
+    add r6 r5 ; r6 = &channeldata.pulsedataaddress
+ mrdi r4 r6 ; read next element pointer
+ subl r4 0x4 ; set next element pointer back to last entry, which was killed by timeout
+ mwri r4 r6 ; write back read pointer
+ jmp InpLib_prepare ; Jump to wait for event loop
+
+InpLib_EndProgrammWInt:
+ orl STA GTM_STA_IRQ_H_MSK ; Trigger Interupt
+InpLib_EndProgramm:
+ andl STA GTM_STA_EN_L_MSK
+ jmp InpLib_EndProgramm ; Protective for accidental activation without new init

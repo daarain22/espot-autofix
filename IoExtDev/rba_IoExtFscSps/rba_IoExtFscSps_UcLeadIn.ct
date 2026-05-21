@@ -1,0 +1,76 @@
+* ########################################################################################################## *
+*                                                                                                            *
+* Defines used in the whole microcode                                                                        *
+*                                                                                                            *
+* ---------------------------------------------------------------------------------------------------------- *
+
+* -------------------------------------------------------------------------------------- *
+* C O N T R O L   R E G I S T E R                                                        *
+*                                                                                        *
+*     +---+---+---+---+---+---+---+---#---+---+---+---#---+---+---+---#                  *
+*     |PWM| 0 | 0 | 0 | 0 | 0 | 0 | 0 |   |   |   |   |   |   |   |   |                  *
+*     +---+---+---+---+---+---+---+---#---+---+---+---#---+---+---+---#                  *
+*                                     |      SPS control bits         |                  *
+*                                     |(use in case of bit controlled)|                  *
+* -------------------------------------------------------------------------------------- *
+* The lower part of the control register is used to perceive switching commands via SPI  *
+#define   crb_stPwm   b15;      * pwm signal toggle since last switching
+
+* -------------------------------------------------------------------------------------- *
+* FSCSPS_OFFS_DIAG (16bit)                                                               *
+*                                                                                        *
+*     +---+---+---+---#---+---+---+---#---+---+---+---#---+---+---+---#                  *
+*     | 1 |  idxrel   | 1 | 0 | 1 | 0 |OFF|FIN|OL |SCC|SCH|OL |SCC|SCH|                  *
+*     +---+---+---+---#---+---+---+---#---+---+---+---#---+---+---+---#                  *
+*                                     | V |   |  tested   |   error   |                  *
+*                                       AutoDiagnosis forces off                         *
+* -------------------------------------------------------------------------------------- *
+* Error bits (take care by using 8bit defines for 16bit value)
+#define   bit_ERR_SCH                  01h;
+#define   bit_ERR_SCC                  02h; * not used
+#define   bit_ERR_OL                   04h; * not used
+* Tested bits (take care by using 8bit defines for 16bit value)
+#define   bit_TST_SCH                  08h;
+#define   bit_TST_SCC                  10h; * not used
+#define   bit_TST_OL                   20h; * not used
+* Testpulse executed (take care by using 8bit defines for 16bit value)
+#define   bit_FIN                      40h; * not used
+#define   bit_OFF                      80h; * not used
+* Often needed bit combinations
+#define   bits_TST_OL_SCC              30h;
+
+#define   bits_ERR_TST_SCH             09h;  * not used
+#define   bits_ERR_TST_SCC             12h;
+#define   bits_ERR_TST_OL              24h;
+
+#define   bits_ERR_SCC_TST_OL_SCC      32h;
+#define   bits_ERR_OL_TST_OL_SCC       34h;
+
+#define   bits_FIN_TST_SCH             48h;
+#define   bits_FIN_ERR_TST_SCH         49h;
+#define   bits_OFF_ERR_SCH             81h;
+#define   bits_OFF_ERR_TST_SCH         89h;
+
+* Offsets for DRAM cells which are similar over all Predriver
+[%
+    my $dev_obj  = $self_ph->{dev};
+    my @stg_objs = $dev_obj->getStages;
+    my $stg_obj  = $stg_objs[0];
+
+    my $i= 0;
+    foreach my $dram_ph ( $stg_obj->getDram() )
+    {
+        $self_ph->uL( sprintf("#define   FSCSPS_OFFS_%-15s  %02Xh; * %s", $dram_ph->{NAME}, $i++, $dram_ph->{DESC} ) );
+    }
+%]
+
+
+* An ADC conversion needs 11 x ck_ofscmp clock cycles
+* then we have to add 1 because of the jitter
+* ck_ofscmp is always set to 72 => an ADC conversion needs 12 x 72 = 864 ticks (0x318)
+*
+* int(864 % 256) = 60 => Low  byte must be 60
+* int(864 / 256) = 3  => High byte must be 3
+
+#define FSCSPS_CONVWAIT_LO             60;
+#define FSCSPS_CONVWAIT_HI             3;

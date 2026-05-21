@@ -1,0 +1,439 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+#include "common.h"
+#include "dedia.h"
+#include "srv.h"
+#include "prfxxx_msg.h"
+#include "delib_stdsens_auto.h"
+#include "prfxxx_stdsens_auto.h"
+#include "prfxxx_stdsensvdbxxx_auto.h"
+#include "delib_glbdef.h"
+#define CODE_SECTION // to avoid error in macrodef.h
+#include "hesrv_macrodef.h"
+
+#include "delib_stdsensvdlib_dat.h"
+#include "stdsens.h"
+#if(EEPSIGSEL_FEAT==1)
+#include "avs.h"
+#endif
+
+#include "prfxxx_delib_stdsensvdbxxx_dat.h"
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_stdsensvdb1_dat.h"
+#endif //#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1)
+
+#include "delib_stdsensvdlib.h"
+
+/* Safety checks */
+
+/* Temperature/Pressure/Ratio macros: In future all supported sensors should be done here */
+
+
+#ifdef TSENS_FEAT
+  #if(TSENS_FEAT == 1)
+   #define PHYSICAL_ZERO TEMP_CELS_ZERO
+  #endif
+ #endif
+ #ifdef PSENS_FEAT
+  #if(PSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRES_HPA_ZERO
+  #endif
+ #endif
+ #ifdef RSENS_FEAT
+  #if(RSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef RACTSENS_FEAT
+  #if(RACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef AGSENS_FEAT
+  #if(AGSENS_FEAT == 1)
+   #define PHYSICAL_ZERO AG_DEG_ZR
+  #endif
+ #endif
+ #ifdef CNDSENS_FEAT
+#if(CNDSENS_FEAT == 1)
+#define PHYSICAL_ZERO CND_ZERO
+#endif
+#endif
+  #ifdef CURRSENS_FEAT
+  #if(CURRSENS_FEAT == 1)
+   #define PHYSICAL_ZERO RBPTCEL_CURR_ZERO
+  #endif
+ #endif
+    #ifdef STACTSENS_FEAT
+  #if(STACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO FALSE
+  #endif
+ #endif
+  #ifdef SPDSENS_FEAT
+  #if(SPDSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+	#if (EEPSIGSEL_FEAT==1)
+	  #if (ECU_GENR_SY != 6)
+             extern  uint8 PrfXXX_SetswtSig(uint8* SwtVal_pu8);
+             extern  uint8 PrfXXX_GetswtSig(uint8* SwtVal_pu8);
+	  #endif
+	#endif
+	
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables                                                                            */
+/*                                                                                                */
+/**************************************************************************************************/
+
+
+
+
+	#if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT == 1))
+
+      static DELib_StdSens_VD_stat    PrfXXX_VDstaticBXXX;
+    #endif
+   	#if (ADCINDIGOUT_FEAT == 1)
+	   static uint8 PrfXXX_stHysRawValBXXX;
+    #endif
+
+/*****************************************************************************************************/
+
+    void PrfXXX_StdSensVDBXXX_Proc(void)
+    {
+        /**************************************************************************************************/
+           /*                                                                                                */
+           /*    Locals declaration                                                                          */
+           /*                                                                                                */
+         /**************************************************************************************************/
+
+    /* Local variables used in the process body */
+
+ #if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT == 1))
+    sint16 modval;               //Eventuell over DELib_StdSens_VD_msg structure (ein übergabeparameter weniger).
+	#if(FLOAT_FEAT==1)
+	real32 modval_f;
+	#endif
+    DELib_StdSens_VD_msg  VDmsg;
+ #endif
+    #if (GRADIENT_FEAT == 1)
+    DELib_StdSens_GradCal_t     const *Pointer_GradCal;
+    #endif
+
+        /******************************************************************************************************/
+
+#if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT == 1))
+  if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_ENABLE_BP))
+  {
+
+   #if (GRADIENT_FEAT == 1)
+   Pointer_GradCal = &PrfXXX_GradCal;
+   VDmsg.dtActmsg  = &PrfXXX_dabbrevphysBXXX;            /* For having 0 on message _dt also when gradient-calculation is deactivated via swt_Conf (but activated via systemconsant*/
+   #if(DELIB_RQONE00422998_SC == 1 && GRADIENT_FEAT == 1)
+   VDmsg.dtGradThres_C  = PrfXXX_dabbrevphysGradThres_C;
+   VDmsg.gradrngchk  = DFC_PrfXXXGradRngChkBXXX;
+   VDmsg.FIdgradrngchk	 = FId_PrfXXXGradRngChkBXXX;
+   #endif //DELIB_RQONE00422998_SC
+   	#if(FLOAT_FEAT==1)
+	VDmsg.dtActmsg_f  = &PrfXXX_dabbrevphys_fBXXX;
+		VDmsg.tidtPT1_f  = PrfXXX_tidtPT1_f_C;
+		#if(DELIB_RQONE00422998_SC == 1 && GRADIENT_FEAT == 1)
+		VDmsg.dtGradThres_f_C  = PrfXXX_dabbrevphysGradThres_f_C;
+		#endif //DELIB_RQONE00422998_SC == 1
+	#endif
+   #endif
+   
+   	#if (STDSENSCODAVL_FEAT == 1)
+        VDmsg.bCodAvl         = PrfXXX_bCodAvl;
+    #endif
+
+   //VDmsg.stMon       = &PrfXXX_stMonStdSensBXXX;
+   #if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1))
+       #if(OFFSLRN_FEAT == 1)
+         PrfXXX_abbrevphysSensOffsCorrdBXXX    = SrvB_Sub_S32S32_S16(PrfXXX_abbrevphysSensBXXX, PrfXXX_abbrevphysOfsLrnBXXX); 
+         VDmsg.tSensmsg = SrvB_Sub_S32S32_S16(PrfXXX_abbrevphysSensOffsCorrdBXXX, SrvX_IpoMapS16S16(Epm_nEng,AirCtl_qDesVal,PrfXXX_abbrevphysCorrFac_MAP));	 
+       #else
+         PrfXXX_abbrevphysSensOffsCorrdBXXX    = PrfXXX_abbrevphysSensBXXX; 
+         VDmsg.tSensmsg                        = PrfXXX_abbrevphysSensBXXX;
+       #endif
+   #elif(DIGSENS_FEAT == 1)
+   VDmsg.tSensmsg    = PrfXXX_abbrevphysSensBXXX;  
+   #endif
+   VDmsg.stSnsrAvlDSQ_C   = PrfXXX_stSnsrAvlDSQ_C;
+   VDmsg.tDflVal   = PrfXXX_abbrevphysDflVal_C;
+   VDmsg.tunfltmsg   = &PrfXXX_abbrevphysUnFltBXXX;
+   VDmsg.tmsg        = &PrfXXX_abbrevphysBXXX;
+   	#if(FLOAT_FEAT==1)
+	VDmsg.tDflVal_f   = PrfXXX_abbrevphysDflVal_f_C;
+   VDmsg.tSensmsg_f    = PrfXXX_abbrevphysSens_fBXXX;
+   VDmsg.tunfltmsg_f   = &PrfXXX_abbrevphysUnFlt_fBXXX;
+   VDmsg.tmsg_f        = &PrfXXX_abbrevphys_fBXXX;
+   VDmsg.tiPT1_f       = PrfXXX_tiPT1_f_C;
+   #endif
+   VDmsg.frzVal      = FId_PrfXXXFrzValBXXX;
+   VDmsg.rplVal      = FId_PrfXXXRplValBXXX;
+   VDmsg.sens        = DSQ_PrfXXXBXXX;  /*produces Misra warning? Maybe use PREBXX macro for it - To find in hesrv_macrodef.h (branch p_710)*/
+   VDmsg.ats         = PrfXXXBXXX_ATS;
+
+ #if (RELPRES_FEAT==1)
+   VDmsg.envp = EnvP_p;
+   #endif
+   
+   /* code for speed up functionality implementation */
+   #if (SPDUP_FEAT ==1)
+	/* assigning the messages and parameters to a pointer in the local sturcture */
+	VDmsg.SpdUpEpmnEng = Epm_nEng;
+	VDmsg.tprdcmsg = &PrfXXX_abbrevphysPrdcBXXX; /* a local variable is used to point the output messge from the speedup section */
+	#if(FLOAT_FEAT==1)
+	VDmsg.tprdcmsg_f = &PrfXXX_abbrevphysPrdc_fBXXX; /* a local variable is used to point the output messge from the speedup section */
+	VDmsg.tiSpdUpPT1_f       = PrfXXX_tiSpdUpPT1_f_C;
+	#endif
+	VDmsg.tiDelayDT1_CUR   =  PrfXXX_tiDelayDT1_CUR;
+        VDmsg.KdDT1_CUR        =  PrfXXX_KdDT1_CUR;
+	VDmsg.SpdUpCal = &PrfXXX_SpdUpCal;
+   #endif
+   #if(DIGSENSPLAUS_FEAT == 1)
+   VDmsg.stActSensPlaus		= PrfXXX_abbrevphysSensPlausBXXX;
+   #endif
+	/* END OF code for speed up functionality implementation */
+   #if (ADCINDIGOUT_FEAT == 1)
+   VDmsg.stHysRawVal = &PrfXXX_stHysRawValBXXX;
+   VDmsg.RngFltDetn  = DFC_PrfXXXRngFltDetnBXXX;
+   VDmsg.tLoThres_C  = PrfXXX_abbrevphysLoThres_C;
+   VDmsg.tHiThres_C  = PrfXXX_abbrevphysHiThres_C;
+   VDmsg.DigInCal    = &PrfXXX_DigSensCal;
+   #endif
+
+
+   #if(MODVAL_FEAT == 1)
+   modval = PrfXXX_abbrevphysMdlBXXX;
+   #if(FLOAT_FEAT==1)
+   modval_f = PrfXXX_abbrevphysMdl_fBXXX;
+   #endif
+   #else
+   modval = 0;
+   #if(FLOAT_FEAT==1)
+   modval_f = 0;
+   #endif
+   #endif
+
+   DELib_StdSens_VD(&VDmsg,
+              &PrfXXX_StdSensCal,
+               PrfXXX_swtConfStdSensC,
+              &PrfXXX_VDstaticBXXX,
+              &PrfXXX_TransStg,
+			  #if(COL_FLOAT_FEAT==1)
+			  #if(FLOAT_FEAT==1)
+			  &PrfXXX_TransStg_f,
+			  #else
+			  NULL,
+			  #endif
+			  #endif
+              &PrfXXX_RmpSlp,
+			  #if(COL_FLOAT_FEAT==1)
+			  #if(FLOAT_FEAT==1)
+			  &PrfXXX_RmpSlp_f,
+			  #else
+			  NULL,
+			  #endif
+			  #endif
+              modval,
+			  #if(COL_FLOAT_FEAT==1)
+			  #if(FLOAT_FEAT==1)
+			  modval_f,
+			  #else
+			  NULL,
+			  #endif
+			  #endif
+            #if (GRADIENT_FEAT == 1) /* To produce a SW-Trap in case of wrong Application of swt_Conf_C in the function*/
+              Pointer_GradCal,                    /* SW-Trap is better than reading a wrong value from somewhere*/
+            #else
+              NULL,
+            #endif
+              DT
+              );
+			  
+    #if(ADCINDIGOUT_FEAT == 1)
+    PrfXXX_stRawBXXX = VDmsg.stRaw;
+    #endif
+
+
+   /* Perform rationality (plausibility) check through the inline function of the module itself */
+   //PrfXXX_VDPlaus(VDmsg.tSensmsg, VDmsg.tunfltmsg,VDmsg.tmsg, TRUE);
+  }
+  
+ #endif
+   }//Proc
+   
+   #if (EEPSIGSEL_FEAT==1)
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1)
+  #if (ECU_GENR_SY == 6)
+   AVS_SetReturn_t PrfXXX_SetswtSig(AVS_BufMSB_t* SwtVal_pu8, AVS_errorReason_t* ErrorReason)
+   {
+
+	AVS_SetReturn_t retval;
+	*ErrorReason = AVS_E_CONDITIONSNOTCORRECT;
+	
+	retval = Avs_Set(AvsId_PrfXXX_swtSig, SwtVal_pu8);
+	return retval;
+   } 
+   
+  #else
+	
+   uint8 PrfXXX_SetswtSig(uint8* SwtVal_pu8)
+   {
+	AVS_PRFXXX_SWTSIG_U8 = SwtVal_pu8[0]; /* Write to eep element EEP_AVSPOSTDRIVE_MODULE_SWTSIGT_U8 */
+	return AVS_SET_I_SUCCEEDED_E;
+   }
+   
+  #endif
+  
+   
+  /*  GET AVS Function */
+
+  #if (ECU_GENR_SY == 6)
+	
+   AVS_GetReturn_t PrfXXX_GetswtSig(AVS_BufMSB_t* SwtVal_pu8, AVS_errorReason_t* ErrorReason)
+   {
+    AVS_GetReturn_t retval;
+    *ErrorReason = AVS_E_CONDITIONSNOTCORRECT;
+   
+    retval = Avs_Get(AvsId_PrfXXX_swtSig, SwtVal_pu8);
+    return retval;
+   }  
+   
+  #else
+	
+   uint8 PrfXXX_GetswtSig(uint8* SwtVal_pu8)
+   {
+    SwtVal_pu8[0] = AVS_PRFXXX_SWTSIG_U8; /* Right to eep element EEP_AVSPOSTDRIVE_MODULE_SWTSIGT_U8 */
+    return AVS_GET_I_SUCCEEDED_E;
+   }
+  #endif
+  #endif /*(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1)*/  
+  #endif
+
+	void PrfXXX_VDStdSensBXXX_Ini(void)
+	{
+    
+#if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT == 1))
+#if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1))
+    PrfXXX_abbrevphysSensOffsCorrdBXXX = PrfXXX_abbrevphysSensBXXX;
+#endif	
+	if(SrvB_GetBit(PrfXXX_swtConfStdSensC,SENS_SWTCONF_ENABLE_BP))
+  {
+   /*Initialisation for state of PT1 filtered o/p  */
+   SrvX_PT1SetState(&PrfXXX_VDstaticBXXX.tFltState,PrfXXX_abbrevphysSensBXXX);
+   #if(FLOAT_FEAT==1)
+   SrvF_PT1Init((real32)ZERO_FL, &PrfXXX_VDstaticBXXX.PT1State_f);
+   SrvF_PT1Init((real32)ZERO_FL, &PrfXXX_VDstaticBXXX.SpdUpPT1State);
+   SrvF_PT1Init((real32)ZERO_FL, &PrfXXX_VDstaticBXXX.dtPT1State_f);
+   #endif
+   /*Provide living interface for other modules in INI */
+   PrfXXX_abbrevphysBXXX      = PrfXXX_abbrevphysSensBXXX;
+   PrfXXX_abbrevphysUnFltBXXX = PrfXXX_abbrevphysSensBXXX;
+   #if(FLOAT_FEAT==1)
+   PrfXXX_abbrevphys_fBXXX      = PrfXXX_abbrevphysSens_fBXXX;
+   PrfXXX_abbrevphysUnFlt_fBXXX = PrfXXX_abbrevphysSens_fBXXX;
+   #endif
+
+   /* Inialization of messages and state of the DT1 and PT1 filter in speedup functon*/
+   #if (SPDUP_FEAT == 1)
+      PrfXXX_abbrevphysPrdcBXXX = PrfXXX_abbrevphysSensBXXX;
+      SrvX_DT1SetState(&(PrfXXX_VDstaticBXXX.DT1State),PrfXXX_abbrevphysSensBXXX,0L);
+      SrvX_PT1SetState(&(PrfXXX_VDstaticBXXX.PT1State),0L);
+	  #if(FLOAT_FEAT==1)
+	  PrfXXX_VDstaticBXXX.DT1State_f.X = PrfXXX_abbrevphysSens_fBXXX;
+	  PrfXXX_VDstaticBXXX.DT1State_f.Y = 0;
+	  #endif
+   #endif
+   
+   #if (GRADIENT_FEAT == 1)
+			PrfXXX_dabbrevphysBXXX = 0;
+			 #if(FLOAT_FEAT==1)
+			PrfXXX_dabbrevphys_fBXXX = 0;
+			#endif
+   #endif
+  }
+ else
+ {
+	PrfXXX_abbrevphysBXXX      = PrfXXX_abbrevphysDflVal_C;
+	  #if(FLOAT_FEAT==1)
+	  PrfXXX_abbrevphys_fBXXX      = PrfXXX_abbrevphysDflVal_f_C;
+	  #endif
+ 	DSM_RepSignalQuality(DSQ_PrfXXXBXXX,PrfXXX_StdSensCal.DSQSnsrAbsnt_C);
+ }
+ #endif
+	#if(ADCINDIGOUT_FEAT == 1)
+	PrfXXX_stRawBXXX   		 =   0;
+	PrfXXX_stHysRawValBXXX 	 = 	 0;
+	#endif
+	
+	#if((ADCSENS_FEAT == 1) || (PWMSENS_FEAT == 1) || (CANSENS_FEAT == 1) || (SENTSENS_FEAT == 1) || (DIGSENS_FEAT == 1))
+		PrfXXX_VDstaticBXXX.dtActFltState = 0;
+		PrfXXX_VDstaticBXXX.TransStageState.OldVal = 0;
+		PrfXXX_VDstaticBXXX.TransStageState.StateVal = 0;
+		#if(FLOAT_FEAT==1)
+		PrfXXX_VDstaticBXXX.TransStageState_f.OldVal = 0;
+		PrfXXX_VDstaticBXXX.TransStageState_f.StateVal = 0;
+		#endif
+	#endif
+	
+	#if (ADCINDIGOUT_FEAT == 1)
+		PrfXXX_VDstaticBXXX.stDebDigSens.stDebDigIn.XOld = FALSE;
+		PrfXXX_VDstaticBXXX.stDebDigSens.stDebDigIn.Timer = 0;
+	#endif
+	
+	 //PrfXXX_stMonStdSensBXXX = 0;
+	 #if (GRADIENT_FEAT == 1)
+		PrfXXX_dabbrevphysBXXX = 0;
+			#if(FLOAT_FEAT==1)
+			PrfXXX_dabbrevphys_fBXXX = 0;
+			#endif
+ 	 #endif
+
+	}//Ini_End
+
+#undef CODE_SECTION
+#undef PHYSICAL_ZERO

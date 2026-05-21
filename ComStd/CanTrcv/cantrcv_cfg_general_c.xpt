@@ -1,0 +1,122 @@
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.codegen.canTrcv
+ *    Package/Class Name                    :    templates/canTrcv/canTrcv_cfg_c.xpt
+ *    Current Version                    :    1.0
+ *  Author(s)                       :   Juergen Schaeffer (CDG-SMT/ESB2)
+ *  Date Created                    :   07-October-2011
+ *
+ *    Description: This Template is to generate .c code for printing
+ *  AUTOSAR CANTRCV module. This is the main template that will in
+ *  turn call all the other templates for different containers
+ *
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     cantrcv_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *         _ cantrcv_cfgc.xpt                (Current Template)
+ *           |
+ *             |
+ *             |_ copyright.xpt
+ *             |
+ *              |_ templates::cantrcv::cantrcv_cfgc_channelconfig
+ *
+ */
+«ENDREM»
+«REM»Import Block«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CanTrcvModule»
+«IMPORT emf»
+«REM» End of Import Block«ENDREM»
+
+«REM»Extension Block«ENDREM»
+«EXTENSION templates::CanTrcv::common::cantrcv_model_constants»
+«EXTENSION templates::CanTrcv::common::cantrcv_genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«REM»End of Extension Block«ENDREM»
+
+
+
+«REM» Sets genereal attributes of transceivers (used for PB and Precompile)«ENDREM»
+«DEFINE canTrcv_SetTrcvProperties2 FOR Autosar»
+
+ «FOREACH canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS trcv ITERATOR i»
+    «IF trcv.canTrcvGeneral.canTrcvHardwareType == "TJA1145"»
+        «LET trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName AS sequence»
+        «LET sequence.spiJobAssignment.first().spiChannelList.first().spiChannelAssignment AS channel -»
+
+        «AppendPropWithString(this,"CanTrcv_SpiArray_ast",     trcv.getProperty("CanTrcv_SpiArray_ast").toString())»
+        «AppendPropWithString(this,"CanTrcv_CfgSpiChannel_ao", trcv.getProperty("CanTrcv_CfgSpiChannel_ao").toString())»
+        «AppendPropWithString(this,"CanTrcv_PnTrcv_st",        trcv.getProperty("CanTrcv_PnTrcv_st").toString())»
+        «ENDLET»
+        «ENDLET»
+    «ENDIF»
+
+    «REM» Fill CanTrcv_FctP_st «ENDREM»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "    {    // Trcv:" + trcv.shortName + "   Type: " + trcv.canTrcvGeneral.canTrcvHardwareType + "\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_Init").toString() + ",\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_SetOpMode").toString() + ",\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_GetOpMode").toString() + ",\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_GetBusWuReason").toString() + ",\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_SetWakeupMode").toString() + ",\n")»
+    «AppendPropWithString(this,"CanTrcv_FctP_st", "        " + trcv.getProperty("CanTrcv_FctP_tst_CheckWakeup").toString() + "\n")»
+
+    «IF i.lastIteration == true»
+      «AppendPropWithString(this,"CanTrcv_FctP_st", "    }")»
+      «AppendPropWithString(this,"CanTrcv_CddIdMapping_au8", "    (uint8)" + canTrcv_getCddId(trcv) )»
+    «ELSE»
+      «AppendPropWithString(this,"CanTrcv_FctP_st", "    },\n")»
+      «AppendPropWithString(this,"CanTrcv_CddIdMapping_au8", "    (uint8)" + canTrcv_getCddId(trcv) + ",\n")»
+    «ENDIF»
+ «ENDFOREACH»
+
+ «this.setProperty("CanTrcv_TrcvType","") -»        «REM» Content of array CanTrcv_TrcvType[] «ENDREM»
+ «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS trcv -»
+   «this.setProperty("CanTrcv_tmp","CANTRCV_TRCVTYPE_DEFAULT")»
+   «IF trcv.canTrcvGeneral.canTrcvHardwareType == "CY327"»
+    «this.setProperty("CanTrcv_tmp","CANTRCV_TRCVTYPE_CY327")-»
+   «ENDIF -»
+   «IF trcv.canTrcvGeneral.canTrcvHardwareType == "TJA1145" »
+    «this.setProperty("CanTrcv_tmp","CANTRCV_TRCVTYPE_TJA1145")-»
+   «ENDIF»
+   «IF trcv.canTrcvGeneral.canTrcvHardwareType == "CS9XX" »
+    «this.setProperty("CanTrcv_tmp","CANTRCV_TRCVTYPE_CS9XX")-»
+   «ENDIF»
+   «this.setProperty("CanTrcv_TrcvType",this.getProperty("CanTrcv_TrcvType").toString() +  "    "+ this.getProperty("CanTrcv_tmp") + ",\n")-»
+ «ENDFOREACH»
+ «this.setProperty("CanTrcv_TrcvType",this.getProperty("CanTrcv_TrcvType").toString().subString(0,this.getProperty("CanTrcv_TrcvType").toString().length-2)) -»
+
+ «this.setProperty("CanTrcv_Cfg_SpiPos_au8","") -»
+ «this.setProperty("CANTRCV_SPI_USED",false) -»
+ «counterReset("c")-»   «REM» Use same counter for SPI and CanTrcv_PnTrcv_st is used, even if PN not used «ENDREM»
+                        «REM» If an Spi-Trcv without PN or a PN-Trcv without SPI is inplemented, this shall be changed «ENDREM»
+ «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS trcv -»
+  «IF trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1145" -»
+   «this.setProperty("CanTrcv_Cfg_SpiPos_au8",this.getProperty("CanTrcv_Cfg_SpiPos_au8").toString() +  "    "+counterGet("c").toString()+",\n")-»
+   «this.setProperty("CANTRCV_SPI_USED",true) -»
+   «counterInc("c")-»
+  «ELSE -»
+   «this.setProperty("CanTrcv_Cfg_SpiPos_au8",this.getProperty("CanTrcv_Cfg_SpiPos_au8").toString() +  "    0,\n")-»
+  «ENDIF -»
+ «ENDFOREACH -»
+ «IF (this.getProperty("CANTRCV_SPI_USED") == true) -»
+     «this.setProperty("CanTrcv_Cfg_SpiPos_au8",this.getProperty("CanTrcv_Cfg_SpiPos_au8").toString().subString(0,this.getProperty("CanTrcv_Cfg_SpiPos_au8").toString().length-2)) -»
+ «ENDIF -»
+
+«ENDDEFINE»
+
+
+

@@ -1,0 +1,496 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanNm$
+* $Class_____:EXT$
+* $Name______:CanNm_Validate_Val_GenUtils$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ /**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartools.bsw.codegen.cannm
+ *  Package/Class Name              :   templates/cannm/common/cannm_generategenutils.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sameer Kulkarni (RBEI/EAR1)
+ *  Date Created                    :   03-Feb-2009
+ *
+ *  Description: This Template contains some utilities
+    used for validation.
+ *
+ */
+
+
+/*import bsw modules */
+import emf;
+import bsw;
+import bsw::NmModule;
+import bsw::CanNmModule;
+import bsw::EcuCModule;
+import bsw::ComMModule;
+//import bsw::PduRModule;
+
+/*include the following files from templates folder */
+extension templates::mathlib;
+extension templates::CanNm::common::CanNm_GenerateCodeFile_Constants;
+extension templates::CanNm::common::CanNm_Model_Constants;
+extension templates::CanNm::common::aspects::CanNm_AspectStubs;
+/*to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+/* Return false if CanNmNumberOfChannels is not equal to the number of channels configured */
+boolean CanNm_validateNumberOfChannels(CanNmGlobalConfig this):
+   canNmNumberOfChannels == canNmChannelConfig.size
+;
+
+/* Check whether CanNmMsgCycleOffset is less than CanNmMsgCycleTime */
+boolean CanNm_validateCycleOffset(CanNmChannelConfig this):
+    (canNmMsgCycleOffset < canNmMsgCycleTime)
+;
+
+
+/*  Check whether CanNmMsgReducedTime condition is met*/
+boolean CanNm_validateMsgReducedTime(CanNmChannelConfig channel):
+    ((0.5 * channel.canNmMsgCycleTime) <= channel.canNmMsgReducedTime &&
+    channel.canNmMsgReducedTime < channel.canNmMsgCycleTime)
+;
+
+/* Check whether canNmTimeoutTime is multiple of canNmMsgCycleTime */
+Boolean CanNm_validateTimeoutTime(CanNmChannelConfig this):
+    ((canNmTimeoutTime >= canNmMsgCycleTime) && (RemainderOf((canNmTimeoutTime * 1000000).
+    extractMantissaFrmFloatValue().toString() , (canNmMsgCycleTime * 1000000).
+    extractMantissaFrmFloatValue().toString()) == 0))
+;
+
+Boolean CanNm_validateImmediateRestartFeature(CanNmChannelConfig this):
+    !((parent.canNmImmediateRestartEnabled) && (canNmImmediateNmTransmissions > 0))
+;
+
+Boolean CanNm_validateTotalImmediateNmCycleTime(CanNmChannelConfig this):
+    let ImmediateNmCount = canNmImmediateNmTransmissions - 1 :
+    let CanNmTotalImmTime = ((canNmImmediateNmCycleTime * ImmediateNmCount) + canNmMsgCycleOffset):
+    (CanNmTotalImmTime < canNmRepeatMessageTime)
+;
+
+Boolean CanNm_validateMessageTimeout(CanNmChannelConfig this):
+    RemainderOf((canNmMsgTimeoutTime * 1000000).extractMantissaFrmFloatValue().toString() ,
+    (canNmMsgCycleTime * 1000000).extractMantissaFrmFloatValue().toString()) == 0
+;
+
+/* Check whether canNmRepeatMessageTime is multiple of canNmMsgCycleTime */
+Boolean CanNm_validateRepeatMsgTime(CanNmChannelConfig this):
+    ((canNmRepeatMessageTime >= canNmMsgCycleTime) && (RemainderOf((canNmRepeatMessageTime * 1000000)
+    .extractMantissaFrmFloatValue().toString() , (canNmMsgCycleTime * 1000000)
+    .extractMantissaFrmFloatValue().toString()) == 0))
+;
+
+/* Check whether canNmRemoteSleepIndTime is multiple of canNmMsgCycleTime */
+Boolean CanNm_validateRemoteSleepTime(CanNmChannelConfig this):
+    ((canNmRemoteSleepIndTime >= canNmMsgCycleTime) && (RemainderOf((canNmRemoteSleepIndTime * 1000000)
+    .extractMantissaFrmFloatValue().toString() , (canNmMsgCycleTime * 1000000)
+    .extractMantissaFrmFloatValue().toString()) == 0))
+;
+
+Boolean CanNm_validateUserDataLen(CanNmChannelConfig this):
+    (canNmUserDataLength == (CanNm_getPduLength()- CanNm_getNumOfStandardBytes()))
+;
+
+/* Returns the number of standard bytes in the PDU */
+Integer CanNm_getNumOfStandardBytes(CanNmChannelConfig this):
+let GetNidPosition = CanNm_getNidPositionAsInt(canNmPduNidPosition.toString()) :
+let GetCbvPosition = CanNm_getCbvPositionAsInt(canNmPduCbvPosition.toString()) :
+    ((GetNidPosition != 255) &&
+     (GetCbvPosition != 255)) ? 2 :
+     (((GetNidPosition == 255) &&
+     (GetCbvPosition == 255)) ? 0 : 1)
+;
+
+private Integer CanNm_getNidPositionAsInt(String PosInStr):
+    switch(PosInStr)
+    {
+        case CanNm_getPduByte0(): CanNm_getPduByte0_Val()
+        case CanNm_getPduByte1(): CanNm_getPduByte1_Val()
+        case CanNm_getPduOff(): CanNm_getPduOff_Val()
+        default: 255
+    }
+;
+
+/* Returns Control Bit Vector position in the PDU */
+private Integer CanNm_getCbvPositionAsInt(String PosInStr):
+    switch(PosInStr)
+    {
+        case CanNm_getPduByte0(): CanNm_getPduByte0_Val()
+        case CanNm_getPduByte1(): CanNm_getPduByte1_Val()
+        case CanNm_getPduOff(): CanNm_getPduOff_Val()
+        default: 255
+    }
+;
+
+/* Check whether CanNm User Data is enabled */
+Boolean CanNm_IsCanNmUserDataEnabled(CanNmGlobalConfig this):
+    CanNm_getNm().nmGlobalConfig.nmGlobalFeatures.nmUserDataEnabled ?
+        canNmUserDataEnabled :
+             false
+;
+
+/* Check for positions of Node ID and COntrol Bit Vector in the PDU */
+Boolean CanNm_validateStandardBytes(CanNmChannelConfig this, String ValidationStr):
+    switch(ValidationStr)
+    {
+        case "SAME_POSITION": CanNm_getSamePositionError()
+
+        case "WRONG_NID_POSITION": CanNm_getWrongNidPositionError()
+
+        case "WRONG_CBV_POSITION": CanNm_getWrongCbvPositionError()
+
+        default: true
+    }
+;
+
+/* Check whether Node ID and COntrol Bit Vector has the same position */
+private Boolean CanNm_getSamePositionError(CanNmChannelConfig this):
+    !((CanNm_getNumOfStandardBytes() != 0) && (canNmPduNidPosition.toString() == canNmPduCbvPosition.toString()))
+;
+
+/* Check whether Node ID is positioned properly */
+private Boolean CanNm_getWrongNidPositionError(CanNmChannelConfig this):
+    !((CanNm_getNumOfStandardBytes() == 1) && (canNmPduNidPosition.toString() == CanNm_getPduByte1()))
+;
+
+/* Check whether Control Bit Vector is positioned properly */
+private Boolean CanNm_getWrongCbvPositionError(CanNmChannelConfig this):
+    !((CanNm_getNumOfStandardBytes() == 1) && (canNmPduCbvPosition.toString() == CanNm_getPduByte1()))
+;
+
+/* Check whether the given PDU is not associated to any of the CanIfTxPduConfig */
+Boolean CanNm_isTxPduRefOrphan(Pdu this):
+    ((Autosar)this.eRootContainer).ecu.canIf.canIfInitCfg.canIfTxPduCfg.canIfTxPduRef.contains(this)
+;
+
+/* Check whether the given PDU is not associated to any of the CanIfRxPduConfig */
+Boolean CanNm_isRxPduRefOrphan(Pdu this):
+    ((Autosar)this.eRootContainer).ecu.canIf.canIfInitCfg.canIfRxPduCfg.canIfRxPduRef.contains(this)
+;
+
+/* Set CanNmPassiveModeEnabled */
+Boolean CanNm_getPassiveMode(EObject this):
+    CanNm_getCanNm().canNmGlobalConfig.canNmPassiveModeEnabled
+;
+
+/* Returns Nm Global Configuration */
+NmGlobalConfig CanNm_getNmGlobalConfig(EObject this) :
+   CanNm_getNm().nmGlobalConfig
+;
+
+/* Returns Nm Global Configuration */
+NmGlobalConfig CanNm_getNmGlobalConfig(CanNmGlobalConfig this) :
+    CanNm_getNm().nmGlobalConfig
+;
+
+/* Returns Nm Global Features */
+NmGlobalFeatures CanNm_getNmGlobalFeatures(CanNmGlobalConfig this) :
+    CanNm_getNm().nmGlobalConfig.nmGlobalFeatures
+;
+
+/* Check whether CanNm Com User Data Support is enabled */
+Boolean CanNm_isCanNmComUserDataSupported(EObject this) :
+    CanNm_getCanNm().canNmGlobalConfig.canNmComUserDataSupport
+;
+
+Boolean CanNm_getNmComMNetworkHandleRef(CanNmChannelConfig this) :
+    CanNm_getNm().nmChannelConfig.exists(e|e.nmComMChannelRef == canNmComMNetworkHandleRef)
+;
+
+/* returns the maximum CanNm Channel ID */
+Integer CanNm_getMaxCanNmChanId(CanNm this):
+    //CanNm_getCanNmChannels() returns the sorted list of channels.Hence it is sufficient to
+    CanNm_getCanNmChannels().last().canNmComMNetworkHandleRef.comMChannelId
+;
+
+List[ComMChannel] CanNm_getComMChannels(CanNm this):
+    let ComM = ((Autosar)this.eRootContainer).ecu.comM:
+    let SortedComMChnlList =  (ComM != null) ? ComM.comMChannel.sortBy(e|e.comMChannelId):{}:
+    (SortedComMChnlList.exists(e|e != null))? SortedComMChnlList.reject(e|e == null):null
+;
+
+/* Returns CanNm Handle ID /
+Integer CanNm_getCanNmHandleId(CanNm this, Integer ComMChannelId) :
+    let comMChannel = CanNm_getComMChannels().selectFirst(e|e.comMChannelId == ComMChannelId):
+    comMChannel != null ?   comMChannel.CanNm_getCanNmChannelId() : 255
+;*/
+
+/* Returns CanNm Channel ID */
+Integer CanNm_getCanNmChannelId(ComMChannel this):
+    let canNmChannel = CanNm_getCanNm().CanNm_getCanNmChannels().selectFirst(e|e.canNmComMNetworkHandleRef == this):
+    canNmChannel != null ? CanNm_getCanNm().CanNm_getCanNmChannels().indexOf(canNmChannel) : 255
+;
+
+ Boolean CanNm_isCanNmComMLinear(CanNm this):
+    CanNm_getCanNmChannels().size == (CanNm_getMaxCanNmChanId()+1)
+;
+
+cached List[CanNmChannelConfig] CanNm_getCanNmChannels(CanNm this):
+    canNmGlobalConfig.canNmChannelConfig.sortBy(e|e.canNmComMNetworkHandleRef.comMChannelId)
+;
+
+/* Returns ComM handle */
+Integer CanNm_getComMHandle(CanNmChannelConfig this):
+    canNmComMNetworkHandleRef != null ? canNmComMNetworkHandleRef.comMChannelId : 255
+;
+
+Integer CanNm_getPduLength(CanNmChannelConfig this):
+    let CanNmTxPduRef = canNmTxPdu.canNmTxPduRef:
+    (CanNmTxPduRef != null)? CanNmTxPduRef.pduLength: 0
+;
+
+CanNm CanNm_getCanNm(EObject obj) :
+    ((Autosar)obj.eRootContainer).ecu.canNm
+;
+
+Nm CanNm_getNm(EObject obj) :
+    ((Autosar)obj.eRootContainer).ecu.nm
+;
+
+CANNM_E_NETWORK_TIMEOUT CanNm_getNwTimeoutRef(CanNm this) :
+    ((canNmGlobalConfig.CanNm_CheckDemEventParameterRefs()) && (canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_NETWORK_TIMEOUT !=  null))?
+     canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_NETWORK_TIMEOUT : null
+;
+
+/* Returns the reference if CanNm Dem Initialization is failed due to missing reference */
+CANNM_E_INIT_FAILED CanNm_getInitFailedRef(CanNm this) :
+    ((canNmGlobalConfig.CanNm_CheckDemEventParameterRefs()) && (canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_INIT_FAILED != null)) ?
+    canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_INIT_FAILED : null
+;
+
+/* Returns CanNm DEM Transmit Error on missing reference */
+CANNM_E_CANIF_TRANSMIT_ERROR CanNm_getTxTimeoutRef(CanNm this) :
+    ((canNmGlobalConfig.CanNm_CheckDemEventParameterRefs()) && (canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_CANIF_TRANSMIT_ERROR != null)) ?
+    canNmGlobalConfig.canNmDemEventParameterRefs.cANNM_E_CANIF_TRANSMIT_ERROR : null
+;
+
+/* Utilities for Partial networking extensions */
+/* Check if PN is enabled for any of CanNm channel */
+Boolean CanNm_getPnEnabledStatus(CanNmGlobalConfig this):
+    parent.CanNm_getCanNmChannels().exists(e|e.canNmPnEnabled != null && e.canNmPnEnabled)
+;
+
+Boolean CanNm_getEiraCalculationEnabledStatus(CanNmGlobalConfig this):
+    canNmPnEiraCalcEnabled != null ? canNmPnEiraCalcEnabled : false
+;
+
+Boolean CanNm_getEraCalculationEnabledStatus(CanNmGlobalConfig this):
+    (parent.CanNm_getCanNmChannels().exists(e|e.canNmPnEraCalcEnabled !=null && e.canNmPnEraCalcEnabled))
+;
+
+Boolean CanNm_getPnEnabledStatus(CanNmChannelConfig this):
+    canNmPnEnabled != null && canNmPnEnabled
+;
+
+Boolean CanNm_getEraEnabledStatus(CanNmChannelConfig this):
+    canNmPnEraCalcEnabled != null && CanNm_getPnEnabledStatus()
+;
+
+Boolean CanNm_CheckPnEraRxNSduRef(CanNmChannelConfig this):
+    canNmPnEraRxNSduRef != null
+;
+
+Boolean CanNm_CheckPnEiraRxNSduRef(CanNmGlobalConfig this):
+    canNmPnEiraRxNSduRef != null
+;
+
+Integer CanNm_getChannelIndex_ERA(CanNmChannelConfig this):
+let globalconfig = parent:
+CanNm_getEraEnabledStatus() ? globalconfig.CanNm_getChannelsWithERA().indexOf(this):0
+;
+cached List[CanNmChannelConfig] CanNm_getChannelsWithERA(CanNmGlobalConfig this):
+    parent.CanNm_getCanNmChannels().select(e|e.CanNm_getEraEnabledStatus())
+;
+
+Boolean CanNm_getAllNmMessagesKeepAwake(CanNmChannelConfig this):
+    canNmAllNmMessagesKeepAwake != null && canNmAllNmMessagesKeepAwake
+;
+
+Boolean CanNm_getPnHandleMultipleNetworkRequests(CanNmChannelConfig this):
+    canNmPnHandleMultipleNetworkRequests != null && canNmPnHandleMultipleNetworkRequests
+;
+
+Boolean CanNm_CheckImmediateNmCycleTime(CanNmChannelConfig this):
+    canNmImmediateNmCycleTime != null
+;
+
+Boolean CanNm_CheckUserDataTxPdu(CanNmChannelConfig this):
+    canNmUserDataTxPdu != null
+;
+
+Boolean CanNm_CheckDemEventParameterRefs(CanNmGlobalConfig this):
+    canNmDemEventParameterRefs != null
+;
+
+Boolean CanNm_CheckPnInfoStatus(CanNmGlobalConfig this):
+    canNmPnInfo != null
+;
+
+Boolean CanNm_CheckPnFilterMaskByte(CanNmPnInfo this):
+    canNmPnFilterMaskByte.size != 0
+;
+
+Integer CanNm_getNumberOfPn(CanNmGlobalConfig this,Integer Size):
+    Size > 0 && canNmPnInfo.CanNm_CheckPnFilterMaskByte() ?
+        canNmPnInfo.canNmPnFilterMaskByte.canNmPnFilterMaskByteValue.get(Size-1).CanNm_getSetBits()
+             + CanNm_getNumberOfPn(Size-1)
+                :0
+;
+
+List[Integer] CanNm_getAbsValueofPnList(EObject this):
+let MaskBytes = CanNm_getCanNm().canNmGlobalConfig.canNmPnInfo.canNmPnFilterMaskByte
+.sortBy(e|e.canNmPnFilterMaskByteIndex).canNmPnFilterMaskByteValue:
+let Size = MaskBytes.size:
+let DummyList  = 0.upTo(Size-1):
+let ReturnList = {}:
+    DummyList.forAll(e| ReturnList.addAll(CanNm_GetAbsValOfPnInByte(MaskBytes.get(e),e))->true)->
+        ReturnList
+;
+
+private List[Integer] CanNm_GetAbsValOfPnInByte(Integer ByteVal,Integer Size):
+let DummyList  = 1.upTo(8):
+let AbsPn      =  {}:
+    DummyList.forAll(e|(CanNm_GetBitStatus(ByteVal,e-1) >0 ? (AbsPn.add((Size * 8)+e-1)):0)->true)->
+        AbsPn
+;
+/* Returns number of Set bits in a byte */
+cached Integer CanNm_getSetBits(Integer ByteVal):
+    ByteVal != 0 ?
+        CanNm_modulus(ByteVal,2)+ CanNm_getSetBits(ByteVal/2)
+            :0
+;
+
+cached Integer CanNm_modulus(Integer value, Integer base):
+value - ((Integer)(value/base))*base
+;
+
+/* Returns the value of bit, in the byte is passed
+*  First the Byte is right shifted by the required amount,(Say ShiftVal), here the Bitposition is zero based
+*  CanNm_modulus is done on the Result with a base 2.
+*/
+private cached Integer CanNm_GetBitStatus(Integer ByteVal,Integer BitPosition):
+    let RigthShiftVal = ByteVal /powerOf(2,BitPosition):
+        CanNm_modulus(RigthShiftVal,2)
+;
+
+Integer CanNm_getPnInfoLength(EObject this):
+    let cannmGlobalConfig = CanNm_getCanNm().canNmGlobalConfig :
+    cannmGlobalConfig.CanNm_getPnEnabledStatus() && cannmGlobalConfig.CanNm_CheckPnInfoStatus() ? cannmGlobalConfig.canNmPnInfo.canNmPnInfoLength : 0
+;
+
+Integer CanNm_getPnInfoOffset(EObject this):
+    let cannmGlobalConfig = CanNm_getCanNm().canNmGlobalConfig :
+    cannmGlobalConfig.CanNm_getPnEnabledStatus() && cannmGlobalConfig.CanNm_CheckPnInfoStatus() ? (cannmGlobalConfig.canNmPnInfo.canNmPnInfoOffset) : 0
+;
+
+/* Returns the position of the last Pn info byte, in the CanNm message */
+Integer CanNm_getPnInfoLastByte(EObject this):
+    let cannmGlobalConfig = CanNm_getCanNm().canNmGlobalConfig :
+    cannmGlobalConfig.CanNm_getPnEnabledStatus() && cannmGlobalConfig.CanNm_CheckPnInfoStatus() ? (cannmGlobalConfig.canNmPnInfo.canNmPnInfoOffset +
+            cannmGlobalConfig.canNmPnInfo.canNmPnInfoLength - 1) : 0
+;
+
+/* Validation for Partial Networking */
+/* PnInfoMaskBytes should contain mask configuration for all the bytes */
+Boolean CanNm_validatePnInfo(CanNmPnInfo this):
+    /* Sort the PnInfoMaskBytes, based on the position in the Pdu */
+    let pnInfoMaskBytes = canNmPnFilterMaskByte.canNmPnFilterMaskByteIndex.sortBy(e|e):
+            (pnInfoMaskBytes.last() < CanNm_getPnInfoLength()) &&
+            pnInfoMaskBytes.toSet().size == CanNm_getPnInfoLength()
+;
+
+Integer CanNm_getMaximumCycleTime(CanNmGlobalConfig this):
+    parent.CanNm_getCanNmChannels().canNmMsgCycleTime.sortBy(e|e).last()
+;
+
+Integer  CanNm_getMinimumTimeoutTime(CanNmGlobalConfig this):
+    parent.CanNm_getCanNmChannels().canNmTimeoutTime.sortBy(e|e).first()
+;
+
+/* The minimum value assumed to be configured is 1ms */
+Integer CanNm_getPnResetTime(EObject this):
+let cannmGlobalConfig = CanNm_getCanNm().canNmGlobalConfig :
+let PnResetTime = cannmGlobalConfig.canNmPnResetTime:
+    CanNm_CheckPnResetTime() ?
+        (PnResetTime.performFloatDivision(cannmGlobalConfig.canNmMainFunctionPeriod).toInt())
+            :0
+;
+
+private Real CanNm_CheckCanNmMainFunctionPeriod (CanNmGlobalConfig this):
+canNmMainFunctionPeriod != 0
+;
+
+Boolean CanNm_IsDivisibleByMainfunctionPeriod(CanNmGlobalConfig this,Real realVal):
+let mainfuncPeriod  = (canNmMainFunctionPeriod *1000).toInt():
+let IntValue    =  (realVal *1000).toInt():
+(CanNm_modulus(IntValue,mainfuncPeriod) == 0)
+;
+
+Boolean CanNm_CheckPnResetTime(EObject this):
+let cannmGlobalConfig =CanNm_getCanNm().canNmGlobalConfig :
+let PnResetTime = cannmGlobalConfig.canNmPnResetTime:
+(PnResetTime != null && PnResetTime != 0)
+;
+
+Boolean CanNm_checkRxPduShortName(CanNmChannelConfig this):
+    let CanNmOriginalList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmRxPdu.shortName :
+    let CanNmChnlList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmRxPdu.shortName.toSet() :
+    CanNmChnlList.size == CanNmOriginalList.size
+;
+
+Boolean CanNm_checkTxPduShortName(CanNmChannelConfig this):
+    let CanNmOriginalList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmTxPdu.shortName :
+    let CanNmChnlList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmTxPdu.shortName.toSet() :
+    CanNmChnlList.size == CanNmOriginalList.size
+;
+
+Boolean CanNm_checkUserDataShortName(CanNmChannelConfig this):
+    let CanNmOriginalList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmUserDataTxPdu.shortName :
+    let CanNmChnlList = CanNm_getCanNm().canNmGlobalConfig.canNmChannelConfig.canNmUserDataTxPdu.shortName.toSet() :
+    CanNmChnlList.size == CanNmOriginalList.size
+;
+
+Boolean CanNm_getActiveWakeupBitStatus(CanNmChannelConfig this):
+    canNmActiveWakeupBitEnabled != null && canNmActiveWakeupBitEnabled
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782244;CSCRM00881944;CSCRM00881975;CSCRM00882019;CSCRM00893937;CSCRM0
+*   0902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00855633;CSCRM00878621;CSCRM00874726;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00855712;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

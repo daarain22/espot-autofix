@@ -1,0 +1,314 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_LoTp_UserModuleName_Cfg_h$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«IMPORT bsw»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::PduR::common::PduR_GenerateCdd_CodeFile_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+
+«DEFINE xPandLoTpPduRUserModuleApiGen FOR Autosar»
+«FOREACH this.pduR.PduR_getLoTpBswModulesName().reject(e|e.shortName.PduR_checkCddLoTpConfig(this.ecu)) AS LoTpMod»
+«LET LoTpMod.shortName AS ModuleName-»
+«LET ModuleName.toUpperCase() AS ModNameUpCase»
+«FILE "PduR_"+ModuleName+".h"»
+#ifndef PDUR_«ModNameUpCase»_H
+#define PDUR_«ModNameUpCase»_H
+
+#include "PduR_«ModuleName»_Lo.h"     /*  Include this file which actually contains all the information required in PduR_«ModuleName».h file*/
+
+#endif /* PDUR_«ModNameUpCase»_H  */
+«ENDFILE»
+
+«FILE "PduR_"+ModuleName+"_Lo.h"»
+#ifndef PDUR_«ModNameUpCase»_LO_H
+#define PDUR_«ModNameUpCase»_LO_H
+#include "PduR_Cfg.h"
+#include "PduR.h"
+
+«IF ModuleName == "LinTp" -»
+#include "LinIf.h"
+#if (!defined(LINIF_AR_RELEASE_MAJOR_VERSION) || (LINIF_AR_RELEASE_MAJOR_VERSION != PDUR_AR_RELEASE_MAJOR_VERSION))
+#error "AUTOSAR major version undefined or mismatched"
+#endif
+#if (!defined(LINIF_AR_RELEASE_MINOR_VERSION) || (LINIF_AR_RELEASE_MINOR_VERSION != PDUR_AR_RELEASE_MINOR_VERSION))
+#error "AUTOSAR minor version undefined or mismatched"
+#endif
+«ELSEIF ModNameUpCase != "SOADTP" && ModNameUpCase != "DOIP"-»
+#include "«ModuleName».h"
+#if (!defined(«ModNameUpCase»_AR_RELEASE_MAJOR_VERSION) || («ModNameUpCase»_AR_RELEASE_MAJOR_VERSION != PDUR_AR_RELEASE_MAJOR_VERSION))
+#error "AUTOSAR major version undefined or mismatched"
+#endif
+#if (!defined(«ModNameUpCase»_AR_RELEASE_MINOR_VERSION) || («ModNameUpCase»_AR_RELEASE_MINOR_VERSION != PDUR_AR_RELEASE_MINOR_VERSION))
+#error "AUTOSAR minor version undefined or mismatched"
+#endif
+«ELSEIF ModNameUpCase == "DOIP"-»
+#include "«ModuleName».h"
+#if (!defined(«ModNameUpCase»_AR_RELEASE_MAJOR_VERSION) || («ModNameUpCase»_AR_RELEASE_MAJOR_VERSION != PDUR_ETHSTD_AR_RELEASE_MAJOR_VERSION))
+#error "AUTOSAR major version undefined or mismatched"
+#endif
+#if (!defined(«ModNameUpCase»_AR_RELEASE_MINOR_VERSION) || («ModNameUpCase»_AR_RELEASE_MINOR_VERSION != PDUR_ETHSTD_AR_RELEASE_MINOR_VERSION))
+#error "AUTOSAR minor version undefined or mismatched"
+#endif
+«ELSE »
+#include "PduR_«ModuleName».h"
+#include "SoAd.h"
+#if (!defined(SOAD_AR_RELEASE_MAJOR_VERSION) || (SOAD_AR_RELEASE_MAJOR_VERSION != PDUR_ETHSTD_AR_RELEASE_MAJOR_VERSION))
+#error "AUTOSAR major version undefined or mismatched"
+#endif
+#if (!defined(SOAD_AR_RELEASE_MINOR_VERSION) || (SOAD_AR_RELEASE_MINOR_VERSION != PDUR_ETHSTD_AR_RELEASE_MINOR_VERSION))
+#error "AUTOSAR minor version undefined or mismatched"
+#endif
+«ENDIF -»
+
+
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_«ModuleName»ProvideTxBuffer( VAR(PduIdType, AUTOMATIC) id,
+                                                                     PduR_TpTxPduInfoPtrPtr ptr,
+                                                                     VAR(uint16, AUTOMATIC) len );
+
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_«ModuleName»ProvideRxBuffer( VAR(PduIdType, AUTOMATIC) id,
+                                                                     VAR(PduLengthType, AUTOMATIC) len,
+                                                                     PduR_TpRxPduInfoPtrPtr ptr );
+
+/* Ensure that the function declarations in this header are located in the code section. */
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»CopyRxData  */
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_«ModuleName»CopyRxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                    PduR_TpTxPduInfoPtr ptr,
+                                                                    P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr);
+
+#if defined(PDUR_CONFIG_SINGLE_TPRX)
+#define PduR_i«ModuleName»CopyRxDataID(id)        (id)
+#define PduR_i«ModuleName»CopyRxDataFunc(id)        (PDUR_CONFIG_SINGLE_TPRX(CopyRxData))
+#else
+#define PduR_i«ModuleName»CopyRxDataID(id)        (PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upId)
+#define PduR_i«ModuleName»CopyRxDataFunc(id)      (PduR_upTpCopyRxDataTable[(PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upProvideRxBufID)].PduR_upTpCopyRxDataFunc)
+
+#endif /* PDUR_CONFIG_SINGLE_TPRX */
+
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»CopyRxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                        PduR_TpTxPduInfoPtr ptr,
+                                                                        P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr);
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+#define PduR_a«ModuleName»CopyRxData(id,ptr,bufSizePtr)   PduR_d«ModuleName»CopyRxData((id),(ptr),(bufSizePtr))
+#else
+#define PduR_a«ModuleName»CopyRxData(id,ptr,bufSizePtr)   PduR_i«ModuleName»CopyRxDataFunc(id)(PduR_i«ModuleName»CopyRxDataID(id),(ptr),(bufSizePtr))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase») && (PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» != 0)
+#define PduR_r«ModuleName»CopyRxData(id,ptr,bufSizePtr)   PDUR_ROUTINGFN_2ARG( «ModNameUpCase», LO, UP, RX, PROVIDE_RX_BUFFER, \
+                                                                    PduR_a«ModuleName»CopyRxData, (id),(ptr),(bufSizePtr) )
+#else
+#define PduR_r«ModuleName»CopyRxData(id,ptr,bufSizePtr)   PduR_a«ModuleName»CopyRxData((id),(ptr),(bufSizePtr))
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» */
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»CopyRxData */
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_«ModuleName»StartOfReception( VAR(PduIdType, AUTOMATIC) id,
+                                                                        P2VAR(PduInfoType,TYPEDEF,PDUR_APPL_DATA) info,
+                                                                        VAR(PduLengthType, AUTOMATIC) TpSduLength,
+                                                                        P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr);
+
+
+#if defined(PDUR_CONFIG_SINGLE_TPRX)
+#define PduR_i«ModuleName»StartOfReceptionID(id)        (id)
+#define PduR_i«ModuleName»StartOfReceptionFunc(id)        (PDUR_CONFIG_SINGLE_TPRX(StartOfReception))
+#else
+#define PduR_i«ModuleName»StartOfReceptionID(id)        (PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upId)
+#define PduR_i«ModuleName»StartOfReceptionFunc(id)      (PduR_upTpStartOfReceptionTable[(PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upStartOfReceptionID)].PduR_upTpStartOfReceptionFunc)
+
+#endif /* PDUR_CONFIG_SINGLE_TPRX */
+
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»StartOfReception( VAR(PduIdType, AUTOMATIC) id,
+                                                                        P2VAR(PduInfoType,TYPEDEF,PDUR_APPL_DATA) info,
+                                                                        VAR(PduLengthType, AUTOMATIC) TpSduLength,
+                                                                        P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) bufferSizePtr);
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+#define PduR_a«ModuleName»StartOfReception(id,info,TpSduLength,bufSizePtr)   PduR_d«ModuleName»StartOfReception((id),(info),(TpSduLength),(bufSizePtr))
+#else
+#define PduR_a«ModuleName»StartOfReception(id,info,TpSduLength,bufSizePtr)   PduR_i«ModuleName»StartOfReceptionFunc(id)(PduR_i«ModuleName»StartOfReceptionID(id),(info),(TpSduLength),(bufSizePtr))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase») && (PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» != 0)
+#define PduR_r«ModuleName»StartOfReception(id,info,TpSduLength,bufSizePtr)   PDUR_ROUTINGFN_2ARG( «ModNameUpCase», LO, UP, RX, PROVIDE_RX_BUFFER, \
+                                                                    PduR_a«ModuleName»StartOfReception, (id),(info),(TpSduLength),(bufSizePtr) )
+#else
+#define PduR_r«ModuleName»StartOfReception(id,info,TpSduLength,bufSizePtr)   PduR_a«ModuleName»StartOfReception((id),(info),(TpSduLength),(bufSizePtr))
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» */
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»RxIndication  */
+extern FUNC( void, PDUR_CODE ) PduR_«ModuleName»RxIndication( VAR(PduIdType, AUTOMATIC) id,
+                                                      VAR(NotifResultType, AUTOMATIC) nrt );
+
+#if defined(PDUR_CONFIG_SINGLE_TPRX)
+#define PduR_i«ModuleName»RxIndicationID(id)           (id)
+#define PduR_i«ModuleName»RxIndicationFunc(id)           (PDUR_CONFIG_SINGLE_TPRX(TpRxIndication))
+#else
+#define PduR_i«ModuleName»RxIndicationID(id)           (PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upId)
+#define PduR_i«ModuleName»RxIndicationFunc(id)         (PduR_upTpRxIndicationTable[(PDUR_«ModNameUpCase»_RXIND_BASE[(id)].upRxIndicationID)].PduR_upTpRxIndicationFunc)
+
+#endif /* PDUR_CONFIG_SINGLE_TPRX */
+
+extern FUNC( void, PDUR_CODE ) PduR_d«ModuleName»RxIndication( VAR(PduIdType, AUTOMATIC) id,
+                                                       VAR(NotifResultType, AUTOMATIC) nrt );
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+#define PduR_a«ModuleName»RxIndication(id,result)      PduR_d«ModuleName»RxIndication((id), (result))
+#else
+#define PduR_a«ModuleName»RxIndication(id,result)      PduR_i«ModuleName»RxIndicationFunc(id)(PduR_i«ModuleName»RxIndicationID(id), (result))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase») && (PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» != 0)
+#define PduR_r«ModuleName»RxIndication(id,result)       PDUR_ROUTINGFN_1ARG( «ModNameUpCase», LO, UP, RX, TP_RX_INDICATION,\
+PduR_a«ModuleName»RxIndication, (id), (result) )
+#else
+#define PduR_r«ModuleName»RxIndication(id,result)       PduR_a«ModuleName»RxIndication((id),(result))
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» */
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»CopyTxData  */
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_«ModuleName»CopyTxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                    PduR_TpTxPduInfoPtr ptr,
+                                                                    P2VAR(RetryInfoType, TYPEDEF, PDUR_APPL_DATA) retry,
+                                                                      P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) availableDataPtr );
+
+#if defined(PDUR_CONFIG_SINGLE_TPTX_UP)
+#define PduR_i«ModuleName»CopyTxDataID(id)        (id)
+#define PduR_i«ModuleName»CopyTxDataFunc(id)        (PDUR_CONFIG_SINGLE_TPTX_UP(CopyTxData))
+#else
+#define PduR_i«ModuleName»CopyTxDataID(id)        (PDUR_«ModNameUpCase»_TXCONF_BASE[(id)].upId)
+#define PduR_i«ModuleName»CopyTxDataFunc(id)      (PduR_upTpCopyTxDataTable[(PDUR_«ModNameUpCase»_TXCONF_BASE[(id)].upProvideTxBufID)].PduR_upTpCopyTxDataFunc)
+
+#endif /* PDUR_CONFIG_SINGLE_TPTX_UP */
+
+extern FUNC( BufReq_ReturnType, PDUR_CODE ) PduR_d«ModuleName»CopyTxData( VAR(PduIdType, AUTOMATIC) id,
+                                                                    PduR_TpTxPduInfoPtr ptr,
+                                                                    P2VAR(RetryInfoType, TYPEDEF, PDUR_APPL_DATA) retry,
+                                                                    P2VAR(PduLengthType, TYPEDEF, PDUR_APPL_DATA) availableDataPtr );
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+#define PduR_a«ModuleName»CopyTxData(id,ptr,retry,avdataptr)    PduR_d«ModuleName»CopyTxData((id),(ptr),(retry),(avdataptr))
+#else
+#define PduR_a«ModuleName»CopyTxData(id,ptr,retry,avdataptr)    PduR_i«ModuleName»CopyTxDataFunc(id)(PduR_i«ModuleName»CopyTxDataID(id), (ptr),(retry),(avdataptr))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase») && (PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» != 0)
+#define PduR_r«ModuleName»CopyTxData(id,ptr,retry,avdataptr)     PDUR_ROUTINGFN_2ARG( «ModNameUpCase», LO, UP, TX, PROVIDE_TX_BUFFER, \
+                                                                      PduR_a«ModuleName»CopyTxData, (id),(ptr),(retry),(avdataptr) )
+#else
+#define PduR_r«ModuleName»CopyTxData(id,ptr,retry,avdataptr)     PduR_a«ModuleName»CopyTxData((id),(ptr),(retry),(avdataptr))
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» */
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»TxConfirmation  */
+extern FUNC( void, PDUR_CODE ) PduR_«ModuleName»TxConfirmation( VAR(PduIdType, AUTOMATIC) id,
+                                                        VAR(NotifResultType, AUTOMATIC) nrt );
+
+#if defined(PDUR_CONFIG_SINGLE_TPTX_UP)
+#define PduR_i«ModuleName»TxConfirmationID(id)         (id)
+#define PduR_i«ModuleName»TxConfirmationFunc(id)         (PDUR_CONFIG_SINGLE_TPTX_UP(TpTxConfirmation))
+#else
+#define PduR_i«ModuleName»TxConfirmationID(id)         (PDUR_«ModNameUpCase»_TXCONF_BASE[(id)].upId)
+#define PduR_i«ModuleName»TxConfirmationFunc(id)       (PduR_upTpTxConfirmationTable[(PDUR_«ModNameUpCase»_TXCONF_BASE[(id)].upTxConfirmationID)].PduR_upTpTxConfirmationFunc)
+
+#endif /* PDUR_CONFIG_SINGLE_TPTX_UP */
+
+extern FUNC( void, PDUR_CODE ) PduR_d«ModuleName»TxConfirmation( VAR(PduIdType, AUTOMATIC) id,
+                                                         VAR(NotifResultType, AUTOMATIC) nrt );
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+#define PduR_a«ModuleName»TxConfirmation(id,result)    PduR_d«ModuleName»TxConfirmation((id), (result))
+#else
+#define PduR_a«ModuleName»TxConfirmation(id,result)    PduR_i«ModuleName»TxConfirmationFunc(id)(PduR_i«ModuleName»TxConfirmationID(id), (result))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase») && (PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» != 0)
+#define PduR_r«ModuleName»TxConfirmation(id, result)    PDUR_ROUTINGFN_1ARG( «ModNameUpCase», LO, UP, TX, TP_TX_CONFIRMATION, \
+                                                                      PduR_a«ModuleName»TxConfirmation, (id), (result) )
+#else
+#define PduR_r«ModuleName»TxConfirmation(id, result)    PduR_a«ModuleName»TxConfirmation((id),(result))
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModNameUpCase» */
+
+/* Invalid PDU id handlers ------------------------------------------ */
+#define PDUR_IH_«ModuleName»Rx_StartOfReception_Func   PDUR_DET_API(PduR_invId_TpStartOfReception)
+#define PDUR_IH_«ModuleName»Rx_CopyRxData_Func            PDUR_DET_API(PduR_invId_TpCopyRxData)
+#define PDUR_IH_«ModuleName»Rx_RxIndication_Func       PDUR_DET_API(PduR_invId_TpRxIndication)
+#define PDUR_IH_«ModuleName»Tx_CopyTxData_Func            PDUR_DET_API(PduR_invId_TpCopyTxData)
+#define PDUR_IH_«ModuleName»Tx_TxConfirmation_Func     PDUR_DET_API(PduR_invId_TpTxConfirmation)
+
+/* Interface translation layers ------------------------------------- */
+«IF ModuleName.toString().toUpperCase() != "SOADTP" -»
+#define PduR_RF_«ModuleName»_Transmit_Func             «ModuleName»_Transmit«
+IF LoTpMod.PduR_checkCancelRxForLoTpMod()»
+#define PduR_RF_«ModuleName»_CancelReceive_Func             «ModuleName»_CancelReceive
+«ENDIF»«
+IF LoTpMod.PduR_checkCancelTxForLoMod()»
+#define PduR_RF_«ModuleName»_CancelTransmit_Func       «ModuleName»_CancelTransmit«
+ENDIF»
+«ELSE»
+#define PduR_RF_«ModuleName»_Transmit_Func             SoAd_TpTransmit«
+IF LoTpMod.PduR_checkCancelRxForLoTpMod()»
+#define PduR_RF_«ModuleName»_CancelReceive_Func             SoAd_TpCancelReceive
+«ENDIF»«
+IF LoTpMod.PduR_checkCancelTxForLoMod()»
+#define PduR_RF_«ModuleName»_CancelTransmit_Func       SoAd_TpCancelTransmit«
+ENDIF»«ENDIF»
+
+/* function declaration for monitoring hooks */
+#ifdef PDUR_MONITORING_HOOK_«ModNameUpCase»
+FUNC( void, PDUR_CODE ) Pdur_monitoringHook«ModuleName»( VAR(PduR_EventType, AUTOMATIC) event, VAR(PduIdType, AUTOMATIC) id);
+#endif
+
+/* Anything after this point will not be placed in the code section. */
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+
+#endif /* PDUR_«ModNameUpCase»_LO_H */
+
+«ENDFILE -»«ENDLET»«ENDLET»«ENDFOREACH -»
+«ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

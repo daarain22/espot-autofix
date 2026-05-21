@@ -1,0 +1,433 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:EXT$
+ * $Name______:EcuM_PbDetermineForward$
+ * $Variant___:AR40.6.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::EcuMModule;
+extension ESM::EcuM::scripts::util::EcuM_Misc;
+extension templates::mathlib;
+/*Below inclusion 'io' is for debugging. Uncomment, If needed for debugging.*/
+/*
+extension org::eclipse::xtend::util::stdlib::io;
+*/
+/***********************************************************************************************
+Function Name: EcuM_PbDetermineFwd
+
+Parameter	 : this ->  Autosar model
+
+Return Value : None.
+
+Description  : This the main method for forwarding called from EcuM_Forward.oaw. This method will check whether the
+	           modules that need forwarding data is present in the Project or not.If available forwarding will happen,
+	           if not forwarding will not happen to avoid null evaluation problem.
+***********************************************************************************************/
+Void EcuM_PbDetermineFwd(Autosar this):
+
+	/*check to avoid null evaluation error due to incomplete configuration EcuM and rba_BootCtrl Modules*/
+	((this.isModuleExistent("rba_BootCtrl")) && (ecu.rba_BootCtrl != null) && (ecu.ecuM.ecuMGeneral.
+		ecuMRbDeterminePb !=null) && (ecu.rba_BootCtrl.rba_BootCtrlVariantECUContainer != null)  &&
+			(EcuM_isBootctrlFwdPossible (this) !=false) && (ecu.ecuM.ecuMGeneral.ecuMRbDeterminePb.
+				ecuMRbBootCtrlRelevant == true)) ? EcuM_BootCntrlFwd(this) : null->
+ 	/*check to avoid null evaluation error due to incomplete configuration EcuM and rba_IoMcuDio Modules*/
+	((false != this.isModuleExistent("rba_IoMcuDio")) && (ecu.rba_IoMcuDio != null && ecu.ecuM.ecuMGeneral.
+		ecuMRbDeterminePb !=null) ? EcuM_rbaIoMcuDioFwd(this):null)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_isBootctrlFwdPossible
+
+Parameter	 : auto ->  Autosar model
+
+Return Value : If the below two conditions mentioned in description is satisfied it will return TRUE else FALSE.
+
+Description  : This method will check the forwarding possibilities to rba_bootcontrol based on the follwing conditions.
+			   The short names of EcuMRbPbVariant container in EcuM and ConfigurationOfEcuVariant container in
+			   rba_BootCtrl should be same.The number of configurations in these containers should be same.This is used
+			   to avoid faulty data forwarding to rba_bootcontrol module during Partial forwarding.
+***********************************************************************************************/
+Boolean EcuM_isBootctrlFwdPossible(Autosar auto):
+	/*List of shortnames configured in EcuMRbPbVariant container of EcuM*/
+	let EcuMVariantName=auto.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPbVariant.shortName:
+	/*List of shortnames configured in rba_BootCtrlVariantECUVariant container of rba_BootCtrl Module*/
+	let BootctrlVariantName=auto.rba_BootCtrl.rba_BootCtrlVariantECUContainer.rba_BootCtrlVariantECUVariant.shortName:
+	/*Unified list of shortnames configured in both EcuMRbPbVariant and rba_BootCtrlVariantECUVariant */
+	let unifiedlist = {EcuMVariantName, BootctrlVariantName}:
+	/*Check for Forward possibility*/
+	((EcuMVariantName.size == BootctrlVariantName.size) && (unifiedlist.flatten().toSet().size == BootctrlVariantName.
+		size))
+;
+
+/***********************************************************************************************
+Function Name: EcuM_BootCntrlFwd
+
+Parameter	 : auto ->  Autosar model
+
+Return Value : None.
+
+Description  : This is the main method for BootControl Forward. From here the boot control container creation starts.
+***********************************************************************************************/
+private Void EcuM_BootCntrlFwd(Autosar this):
+	/*List of Pattern Calculated out of BitMask.EcuM_Prv_PortMaskAndPatternGen method will return a List with a single
+		value, so .first() is used to take the value from the list */
+	let Pattern=EcuM_Prv_PortMaskAndPatternGen(this ,"pattern").first():
+	/*List of Indices configured*/
+	let Index=this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPbVariant.ecuMRbPbVariantIndex:
+	/*List of  configured ecuMRbPbVariant shortnames*/
+	let EcuMVariantName=this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPbVariant.shortName:
+	/*creation BootCtrlVariant container*/
+	this.rba_BootCtrl.fwdRba_BootCtrlVariantECUContainer(EcuM_createBootCtrlVariant(this.rba_BootCtrl , Pattern,Index,this))->
+	/*creation of BootCtrlVariantECUVariant container and Forwarding the values to it*/
+	Pattern.select(e|this.rba_BootCtrl.rba_BootCtrlVariantECUContainer.rba_BootCtrlVariantECUVariant.
+		fwd(EcuM_createRbaBootCtrlVariantECUVariant(EcuMVariantName,e,Pattern.indexOf(e))))
+;
+
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_PortMaskAndPatternGen
+Parameter	 : Autosar ->  Autosar model , PatternOrMask ->  A string that decides the return value.
+				If PatternOrMask = pattern, it will return the List of 16 bit pattern values.
+				If PatternOrMask = portmask it will return the Port mask based on port pins
+
+Return Value : A List which contains 16 bit pattern/PortMask depends on PatternOrMask parameter
+
+Description  : This method will form a bit pattern or  Port mask with referance to the configured EcuMRbpbPattern  and
+			   Port Pins. For Example If Port Pins -> 2,4,8 Then PortMask -> 276 (2^2 + 2^4 + 2^8).
+			    If Port Pins -> 2,4,8 and Pattern -> 5(binary - 101 (in LSB. Here 1-> 2rd pin, 0-> 4th pin ,1->8th pin ))
+			    then Bitpattern should be 260 (1*2^2 + 0*2^4 +1*2^8).
+***********************************************************************************************/
+private List EcuM_Prv_PortMaskAndPatternGen(Autosar this , String PatternOrMask):
+    /* Sorted List of configured EcuMRbPins */
+    let ListOfPins = this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.ecuMRbPin.sortBy(e|e):
+    /* Value of EcuMRbPins. i.e ListOfPins [2,4,8] leads to ListOfPinValues [4,16,256] */
+    let ListOfPinValues = ListOfPins.collect(e|2.powerOf(e)):
+    /*The List of Patterns which shall be forwarded to BootCtrl*/
+    let Pattern = {}:
+    /* The Mask which shall be forwarded to BootCtrl is the sum of all ListOfPinValues */
+    let PortMask ={}:
+
+    /*If requested element is pattern */
+    if PatternOrMask == "pattern" then
+   	 {
+    	/*Pattern generation */
+    	this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPbVariant.ecuMRbPattern.collect(e|Pattern.add
+    		(EcuM_Prv_Int2PatternConv(e,ListOfPinValues)))->
+    	/*If requested element is Pattern then return Pattern List*/
+   		Pattern
+     }
+
+     /*If requested element is Portmask */
+    else if PatternOrMask == "portmask" then
+    	/*Port Mask Genaration*/
+    	PortMask.add(EcuM_Prv_Int2PatternConv((2.powerOf(this.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.
+    		ecuMRbPin.size)-1),ListOfPinValues))->
+    	/*retrn PortMask List*/
+   		 PortMask
+;
+
+/**********************************************************************************************
+Function Name: EcuM_Prv_Int2PatternConv
+
+Parameter	 : shortPattern ->  Pattern which configured as EcuMRbPattern (Maximum value = 7 I.e 3 bits) ,
+			   listOfPinValues -> Values of EcuMRbPins
+
+Return Value : Pattern which is max 16 bits and will be forwarded to rba_BootCtrlVariantECUPattern
+
+Description  : This function takes Pattern and listOfPinValues as input and converts a short
+			   EcuMRbPattern to a long rba_BootCtrlVariantECUPattern with help of listOfPinValues
+
+**********************************************************************************************/
+private Integer EcuM_Prv_Int2PatternConv (Integer shortPattern, List listOfPinValues):
+
+   switch (shortPattern)
+    {
+        /* 0 => 0*/
+        case 0 : 0
+        /* 1 => 001 => element 0 */
+        case 1 : listOfPinValues.get(0)
+        /* 2 => 010 => element 1 */
+        case 2 : listOfPinValues.get(1)
+        /* 3 => 011 => element 0 + element 1*/
+        case 3 : listOfPinValues.get(0) + listOfPinValues.get(1)
+        /* 4 => 100 => element 2 */
+        case 4 : listOfPinValues.get(2)
+        /* 5 => 101 => element 0 element 2 */
+        case 5 : listOfPinValues.get(0) + listOfPinValues.get(2)
+        /* 6 => 110 => element 1 + element 2 */
+        case 6 : listOfPinValues.get(1) + listOfPinValues.get(2)
+        /* 7 => 111 => element 0 + element 1 + element 2 */
+        case 7 : listOfPinValues.get(0)+ listOfPinValues.get(1) + listOfPinValues.get(2)
+        /*this case is never reached*/
+        default : 0
+    }
+
+;
+
+/**********************************************************************************************
+Function Name: EcuM_createBootCtrlVariant
+
+Parameter	 : rba_bCtrl -> rba_BootCtrl Module , Pattern -> A list of calculated Pattern values,
+			   Index -> A list of configured EcuMRbPbVariantIndex values ,auto ->  Autosar model
+
+Return Value : None
+
+Description  : To forward a value to the targeteted module, it is necessary to create the container which holds the
+			   Parameter to be forwarded in the model.This method is doing the same.
+               Example:Forwarding Module ->EcuM, Parameter to be forwarded -> PortName
+               TargetedModule(which receives the forwarded data) ->rba_BootCtrl,
+               Container in "rba_BootCtrl"(to which the value should be forwarded) -> Configuration of Ecu Variants,
+               Parameter in  "Configuration of Ecu Variants" container->rba_BootCtrlVariantECUDetPortName.
+               To forward PortName in EcuM module  to P1 of module rba_BootCtrlVariantECUDetPortName we need get into
+               rba_BootCtrl module and then create "Configuration of Ecu Variants" container in the model and forward
+               the parameter rba_BootCtrlVariantECUDetPortName with Value PortName from EcuM.
+               Note:To create a container in model use "create " key word.
+***********************************************************************************************/
+private create bsw::rba_BootCtrlModule::rba_BootCtrlVariantECUContainer this EcuM_createBootCtrlVariant
+	(bsw::rba_BootCtrlModule::rba_BootCtrl rba_bCtrl, List Pattern, List Index, Autosar auto):
+	/*List of Ports Configured in ecuMRbPort*/
+	let PortName=auto.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.ecuMRbPort:
+	/*Forward shortname to rba_BootCtrlVariantECUContainer*/
+	this.fwdShortName("rba_BootCtrlVariantECUContainer")->
+	/*Forward Calculated PortMask to rba_BootCtrlVariantECUContainer.EcuM_Prv_PortMaskAndPatternGen method will return a
+	List with a single value, so .first() is used to take the value from the list*/
+	this.fwdRba_BootCtrlVariantECUDetPortMask(EcuM_Prv_PortMaskAndPatternGen (auto, "portmask").first())->
+	/*Forward Calculated PortName to rba_BootCtrlVariantECUContainer*/
+	this.fwdRba_BootCtrlVariantECUDetPortName(EcuM_Prv_GetControllerType_s(PortName)+EcuM_Prv_PortClassification_s(PortName))
+;
+
+/***********************************************************************************************
+Function Name: EcuM_createRbaBootCtrlVariantECUVariant
+
+Parameter	 : BootctrlVariantName -> List of  configured ecuMRbPbVariant shortnames , Pattern -> Iterated  Pattern value
+			   corresponding to the variant, Index -> Iterated  EcuMRbPbVariantIndex vaue corresponding to the variant,
+			   auto ->  Autosar model
+
+Return Value : None
+
+Description	 : This method is similar to createBootCtrlVariant method. This method is used to create subcontainer for
+			   rba_bootconrol.
+***********************************************************************************************/
+private create bsw::rba_BootCtrlModule::rba_BootCtrlVariantECUVariant this EcuM_createRbaBootCtrlVariantECUVariant
+	(List BootctrlVariantName,Integer Pattern ,Integer index):
+	/*Forward ShortName to rba_BootCtrlVariantECUVariant container*/
+	this.fwdShortName(BootctrlVariantName.get(index))->
+	/*Forward Calculated Pattern to rba_BootCtrlVariantECUVariant container*/
+	this.fwdRba_BootCtrlVariantECUPattern(Pattern)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_GetControllerType_s
+
+Parameter	 : PortName -> Numeric value or an Alphabet
+
+Return Value : "P" if the input Port Name is Numeral (1,2,3 etc) in case of IFX. "PORT" if the input Port Name is an
+				Alphabet (A,B,C etc) incase of JDP.
+
+Description  : This method is used to differentiate between IFX and JDP controller. it will take Port name as input and
+               it will return the string "P" for  Ifx controller and "PORT" for JDP controller.
+***********************************************************************************************/
+private String EcuM_Prv_GetControllerType_s (String PortName):
+	/*List to hold Characters*/
+	let Charlist ={}:
+	/*Iterate and identify Numerals From Characters and store it to Charlist*/
+	PortName.toCharList().select(e|EcuM_Prv_identifyChar_s( {e}, Charlist ))->
+	/*If the PortName starts with a Numeral(Ex;1,4 etc) then return "P" else (ex -> A,B ) return "PORT" */
+	(Charlist.size==0)?"P":"PORT"
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_identifyChar_s
+
+Parameter	 : PortChar ->Port Pin value, Charlist -> output list
+
+Return Value : No values will be added to charlist if PortChar contains Numeric Value. A string "char" will be added
+			   to  charlist if PortChar contains an Alphabet.
+
+Description  : this method will check whether the input list contains character or not. this is used to identify the
+			   type of controller.
+***********************************************************************************************/
+private List EcuM_Prv_identifyChar_s (List PortChar, List Charlist):
+	/* List of numbers */
+	let NumberList={"0","1","2","3","4","5","6","7","8","9"}:
+	/*Check whether the PortChar list contains a numeral or not. If it is not a numeral then add "Char" to Charlist else
+	 dont add anything to the Charlist */
+	(NumberList.select(e|e.contains(PortChar.first())).size ==1)?PortChar:Charlist.add("Char")
+;
+
+/**********************************************************************************************************************
+Function Name: EcuM_rbaIoMcuDioFwd
+
+Parameter    : this ->  Autosar model
+
+Return Value : None
+
+Description  : This is the main method for rba_IoMcuDio Forward. From here the rba_IoMcuDio container creation starts.
+               Forwarding the PB configuration selection port pin(s) information to rba_IoMcuDio module.Port pin signal
+               informations will be forwarded to each configsets of rba_IoMcuDio.
+
+**********************************************************************************************************************/
+private EcuM_rbaIoMcuDioFwd(Autosar this):
+	/*Collection of configured EcuM configsets*/
+	let EcuM_configset = this.ecuM.eContents.typeSelect(EcuMConfiguration):
+    /*  Instead of reading rba_IoMcuDio configsets, Form rba_IoMcuDio configset shortname with reference to
+         EcuM configset shortname naming convention */
+	let rba_IoMcuDio_Configs =  EcuM_configset.shortName.replaceFirst("EcuMConfiguration","rba_IoMcuDio_ConfigSet"):
+	/*create equivalent rba_IoMcuDio configset for each EcuM config dataset*/
+    rba_IoMcuDio_Configs.select(e|createrba_ioMcuDioConfigset (e,this))
+;
+/*creation of rba_IoMcuDio configset and Forwarding of rba_IoMcuDio configset shortname*/
+/***********************************************************************************************
+Function Name:createrba_ioMcuDioConfigset
+
+
+
+Parameter    : name ->Shortname of rba_IoMcuDio configset(which was created with reference to EcuM configset), Autosar model
+
+Return Value : None
+
+Description  : This method is used to forward the created rba_IoMcudio shortname, and the virtual
+***********************************************************************************************/
+private create bsw::rba_IoMcuDioModule::rba_IoMcuDio_ConfigSet this createrba_ioMcuDioConfigset (String shortname, Autosar auto) :
+    /* Portnames for the configured PB selectable port pins will be formed here*/
+    let portConn = EcuM_Prv_CreatePortName_a (auto,"DIO_") :
+    /*rba_IoMcuDio shortname forwarding to the model*/
+    this.fwdShortName(shortname)->
+    /*forwarding of complete virtual rba_IoMcuDio configset to model.Which will be merged to the existing configset */
+    auto.rba_IoMcuDio.fwdRba_IoMcuDio_ConfigSet(this)->
+    /*Here the created signals will be forwarded to all the configsets*/
+    portConn.select(e|EcuM_createRbaIoMcuDioSignalDio(e,portConn.indexOf(e),auto,this))
+;
+
+/***********************************************************************************************
+Function Name: EcuM_createRbaIoMcuDioSignalDio
+
+Parameter	 : config ->Iterated rba_IoMcuDio_ConfigSet, PortConnector ->Iterated PortConnector,
+			   iterator -> index of the Iteration , auto ->Autosar Model.
+
+Return Value : None.
+
+Description  : This method is similar to EcuM_createPortSignal method. This is used to create RbaIoMcuDioSignalDio container
+			   for rba_IoMcuDio forwarding.
+***********************************************************************************************/
+private create bsw::rba_IoMcuDioModule::rba_IoMcuDio_SignalDio this EcuM_createRbaIoMcuDioSignalDio
+ ( String PortConnector, Integer iterator , Autosar auto, bsw::rba_IoMcuDioModule::rba_IoMcuDio_ConfigSet config):
+
+	/*List of calculated Port Names*/
+	let PortName = EcuM_Prv_CreatePortName_a (auto ,auto.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.
+		shortName+"_"):
+	/*Forward Port Short Name data to rba_IoMcuDio_SignalDio container*/
+	this.fwdShortName(PortName.get(iterator))->
+	/*Forward Port Connector data to rba_IoMcuDio_SignalDio container */
+	this.rba_IoMcuDio_Connector.fwd(PortConnector)->
+	/*Forward direction data to rba_IoMcuDio_SignalDio container */
+	this.fwdRba_IoMcuDio_Direction("Input")->
+	/*Forward direction changeable data to rba_IoMcuDio_SignalDio container */
+	this.fwdRba_IoMcuDio_DirectionChangeable(false)->
+	/*Forward Maximum Latency Value to rba_IoMcuDio_SignalDio container */
+	this.fwdRba_IoMcuDio_MaxLatency(1000)->
+	/*Parse all the above values to rba_IoMcuDio_SignalDio model */
+	config.rba_IoMcuDio_SignalDio.fwd(this)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_CreatePortName_a
+
+Parameter	 : auto ->Autosar Model, Prefix -> The input string to be Concatenated
+
+Return Value : List of Port informations in "Prefix_PortName_PortPin" format.
+
+Description  : This method will concatenate the given port name with the passed PrefixString.
+***********************************************************************************************/
+List EcuM_Prv_CreatePortName_a (Autosar auto ,String Prefix):
+	/* Configured Port short name*/
+	let port = auto.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.ecuMRbPort:
+	/*Port name concatenated with the input Prefix parameter*/
+	let port_concatenated = Prefix+EcuM_Prv_PortClassification_s (port):
+	/*The final List to store the calculated port Names*/
+	let PortNames = {}:
+	/*Loop through configured Port Pins and concatenate the PortInformation with the input Prefix in
+	"Prefix_PortName_PortPin" format*/
+	auto.ecuM.ecuMGeneral.ecuMRbDeterminePb.ecuMRbPortConfiguration.ecuMRbPin.collect
+	(e|PortNames.add(port_concatenated+"_"+ EcuM_Prv_PortClassification_s (e.toString())))!= null?PortNames:PortNames
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_PortClassification_s
+
+Parameter	 : port ->PortShortName
+
+Return Value : if the input string is numerical value then "0"+port else port
+
+Description  : This method will add appropriate suffix with the Port  name .For Example -> Ifx device "P00" ,JDP Device
+			    "PORTA"
+***********************************************************************************************/
+private String EcuM_Prv_PortClassification_s (String port):
+	/* List of numbers */
+	let Num = {"0","1","2","3","4","5","6","7","8","9"}:
+	/*Check the length of input string. if it  equal one then trigger a check for Alphabet or Numeral otherwise return
+	the input string without any change since Alphabet length cannot be more than one/ No need to add a prefix for two
+	digit numbers */
+	(port.toCharList().size == 1)?EcuM_Prv_CheckforNum_s(port , Num):port
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Prv_CheckforNum_s
+
+Parameter	 : port ->PortShortName , Num -> List of numbers from 0 to 9.
+
+Return Value : if the input string is numerical value then "0"+port else port
+
+Description: This method will work in tandem with EcuM_Prv_PortClassification_s to classify the port name according to
+			 controller type.
+***********************************************************************************************/
+private String EcuM_Prv_CheckforNum_s (String port, List Num):
+	/*Check whether the input string is a number or not. if it is a numeral then concatenate a prefix "0" with the string
+	else return the input string without any change */
+	(Num.select(e|e.contains(port)).size == 1)?"0"+port:port
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.6.0.0; 0     25.11.2014 RMU9COB
+*   CSCRM00629567_OAW_Script_Optimization
+* 
+* AR40.5.1.0; 0     15.10.2014 RRJ2COB
+*    CSCRM00636797:EcuM Auto Id Generation
+* 
+* AR40.5.0.1; 0     14.08.2014 JNA5COB
+*   CSCRM00703392:bug fix for Errata 4205
+* 
+* AR40.5.0.0; 0     30.06.2014 KEL1COB
+*   CSCRM00656100: Rba_IoMcuDio Forward.
+* 
+* AR40.4.1.0; 1     13.03.2014 RRJ2COB
+*   CSCRM00572006 : EcuM  Forward Script Migration
+* 
+* AR40.4.1.0; 0     25.02.2014 RRJ2COB
+*   CSCRM00601079 : EcuM to Bootctrl forwarding Bugfix
+* 
+* AR40.4.0.0; 1     07.01.2014 RMU9COB
+*   CSCRM00571430_EcuM Common Developement For Review.
+* 
+* AR40.4.0.0; 0     15.11.2013 RRJ2COB
+*   CSCRM00562300_ Forwarding of ECUM_CFG_NVM_BLOCK_Review Points Updated
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

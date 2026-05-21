@@ -1,0 +1,62 @@
+import bsw;
+import bsw::CanTrcvModule;
+import emf;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+//extension org::eclipse::xtend::util::stdlib::counter;
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::mathlib;
+
+Autosar generate(Autosar model):
+    info("Starting CanTrcv GenerateId") ->
+    if model.canTrcv != null then (
+        forwardIdCanTrcv(model) ->  // Replacement of GenerateID
+        info("Finished CanTrcv GenerateId")
+    )else(
+        info("No CanTrcv configured")
+    )->
+    model
+;
+
+private Void forwardIdCanTrcv(Autosar mod):
+    let ch = mod.canTrcv.canTrcvChannel:
+    if(ch!=null) then
+    (
+    // fill idList with all available Ids
+    let usedidList=ch.canTrcvChannelId.toSet().sortBy(e|e):
+    let max=ch.size -1 :
+    let freeidList=0.upTo(max):
+    if(usedidList.size > 0) then
+    (
+        // 0-Id is always changed and can not be reserved  (it is currently not possible to distinguish between empty and 0 according BCT-compatibility settings)
+        usedidList.remove(0)->
+        if(usedidList.size > 0) then
+        (
+        if(max < usedidList.last())then
+        (
+        ("CanTrcv: forwardIdCanTrcv: Manual Channel Id is greater than amount of channels. " +
+                max.toString() + " < " + usedidList.last().toString()).throwError()
+        )
+        )
+      )->
+    freeidList.removeAll(usedidList)->
+    ch.generateCanTrcvIndex(ch, freeidList)->
+    if(freeidList.size>0) then
+    (
+      ("CanTrcv: forwardIdCanTrcv: Manual Channel Id is not unique. " + freeidList.toString()).throwError()
+    )
+    )
+    else
+    (
+    null
+    )
+;
+
+private Void generateCanTrcvIndex( CanTrcvChannel trcv,List[CanTrcvChannel] CanTrcvCfg, List[Integer] idList) :
+    // overwrite 0 because of Cubec compatibility checks (it can not be distinguished if empty of 0)
+    if ((trcv.canTrcvChannelId==null) || (trcv.canTrcvChannelId==0)) then
+    (
+      trcv.fwdCanTrcvChannelId(idList.first())->
+      idList.remove(idList.first())
+    )
+;

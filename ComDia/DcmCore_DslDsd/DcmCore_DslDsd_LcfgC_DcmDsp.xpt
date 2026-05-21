@@ -1,0 +1,126 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmCore_DslDsd_LcfgC_DcmDsp$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_GenUtils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::mathlib»
+«REM»Import and extension statements end«ENDREM»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+/**
+ * This definition calls the definition which expands the DcmDsp Subcontainers
+ * under the DCM module and generates the session table for the c file.
+ */
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+«DEFINE genSessionTable FOR DcmDsp»
+#define DCM_START_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* This is the array contains the supported sessions in this ECU                             */
+/* sessions id are configured here (eg: default session=0x01, programming session=0x02)      */
+/* number of sessions in DSC service is same as here                                         */
+/* this lookup table is used to calculate the bit mask from session ID                       */
+/* these ids are always in ascending order                                                    */
+
+«IF (   (((DcmConfigSet)this.parent).dcmDsp.dcmDspSession.dcmDspSessionRow.size !=0)
+     && (((DcmConfigSet)this.parent).dcmDsp.dcmDspSesSecUsedInProtocol.matches("UDS"))
+     	)-»
+/* The DscmDsp session and security configuration is used for the UDS protocol */
+static CONST(uint8, DCM_CONST) Dcm_DsldSupportedSessions_cau8[]= {«
+FOREACH dcmDspSession.dcmDspSessionRow.sortBy(e | e.dcmDspSessionLevel) AS sessionRow SEPARATOR "," -»
+«Hex(sessionRow.dcmDspSessionLevel)-»
+«ENDFOREACH-»};
+
+#if (DCM_CFG_KWP_ENABLED != DCM_CFG_OFF)
+CONST(uint8, DCM_CONST) Dcm_Dsld_KWPsupported_sessions_acu8[]= {0x86};
+#endif
+
+«ENDIF-»
+«IF (   (((DcmConfigSet)this.parent).dcmDsp.dcmDspSession.dcmDspSessionRow.size !=0)
+     && (((DcmConfigSet)this.parent).dcmDsp.dcmDspSesSecUsedInProtocol.matches("KWP")))-»
+/* The DscmDsp session and security configuration is used for the KWP protocol */
+static CONST(uint8, DCM_CONST) Dcm_DsldSupportedSessions_cau8[]= {0x01};
+
+#if (DCM_CFG_KWP_ENABLED != DCM_CFG_OFF)
+CONST(uint8, DCM_CONST) Dcm_Dsld_KWPsupported_sessions_acu8[]= {«
+LET ((DcmConfigSet)this.parent).dcmDsp.dcmDspSession.dcmDspKWPDefaultSesRef.dcmDspSessionLevel AS KWPSesValue -»
+«Hex(KWPSesValue)-»,«
+FOREACH dcmDspSession.dcmDspSessionRow.sortBy(e |e.dcmDspSessionLevel).select(e|e.dcmDspSessionLevel != KWPSesValue) AS sessionRow SEPARATOR ","-»
+«Hex(sessionRow.dcmDspSessionLevel)-»«ENDFOREACH-»};
+«ENDLET-»
+#endif
+«ENDIF-»
+#define DCM_STOP_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.8.0.0; 1     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 0     13.03.2014 CRA4KOR
+*   CSCRM00626780
+* 
+* AR40.7.0.0; 4     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 3     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* AR40.7.0.0; 2     10.10.2013 GET1COB
+*   CSCRM00568763: [Dcm]: Bugfix for Errata 3632 - Symbolic names for RxPdus are
+*    defined with incorrect RxPduId values leading to inconsistent Protocol 
+*   handling
+* 
+* AR40.7.0.0; 1     23.08.2013 MER3KOR
+*   CSCRM00560870:[Dcm] Provide a MemMap header for each diagnosis component, 
+*   introduction of memmap acc. to coding guidelines
+* 
+* AR40.7.0.0; 0     31.07.2013 CRA4KOR
+*   Request CSCRM00519252 
+*   Commasso changes
+* 
+* AR40.6.0.0; 0     05.03.2013 CRA4KOR
+*   CSCRM00468188
+* 
+* AR40.5.0.0; 4     10.12.2012 GET1COB
+*   CSCRM00480426,CSCRM00480429
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»

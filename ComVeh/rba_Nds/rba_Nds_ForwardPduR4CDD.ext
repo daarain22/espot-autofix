@@ -1,0 +1,211 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ForwardEcuC4CanIf;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_ForwardEcuC4CDD;
+extension rba_Nds_ForwardEcuC4FrIf;
+
+/*******************************************************************************************
+ *             FAN_OUT: Create second Destination Pdu for the PduRRoutingPath              *
+ *******************************************************************************************/
+create PduRDestPdu PduR_RxFanOutDestPdu(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    this.fwdShortName("PduRDestPdu_RX_" + rbaNdsRxPdu.EcuC_getCDDRxFanOutPduName()) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsRxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsRxPdu.EcuC_getCDDRxFanOutPduName()).first())
+;
+
+create PduRDestPdu PduR_TxFanOutDestPdu(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    this.fwdShortName("PduRDestPdu_TX_" + rbaNdsTxPdu.EcuC_getCDDTxFanOutPduName()) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsTxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsTxPdu.EcuC_getCDDTxFanOutPduName()).first())
+;
+
+/*******************************************************************************************
+ *      REDIRECTION: Create Pdu to CDD and Pdu From CDD for PduR - Receive direction       *
+ *******************************************************************************************/
+List[PduRRoutingPath] PduR_createRxRedirectionRoutingPaths4CanIf(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.createRxRedirectionRoutingPaths(PROTOCOL_CAN())
+;
+
+List[PduRRoutingPath] PduR_createRxRedirectionRoutingPaths4FrIf(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.createRxRedirectionRoutingPaths(PROTOCOL_FR())
+;
+
+/*******************************************************************************************
+ * Create PduRRoutingPaths, receive direction (Interface -> CDD and CDD -> Com)            *
+ *******************************************************************************************/
+private List[PduRRoutingPath] createRxRedirectionRoutingPaths(rba_Nds_ReceivePdu rbaNdsRxPdu, String protocol):
+    let pduRRoutingPaths = {}:
+    // CanIf / FrIf -> CDD
+    pduRRoutingPaths.add(rbaNdsRxPdu.createRxPduRRoutingPath2CDD(protocol)) ->
+    // CDD -> Com
+    pduRRoutingPaths.add(rbaNdsRxPdu.createRxPduRRoutingPath2Com(protocol)) ->
+    pduRRoutingPaths
+;
+
+/*****************************************************************/
+/** Create PduRRoutingPath, receive direction: Interface -> CDD **/
+/*****************************************************************/
+private create PduRRoutingPath createRxPduRRoutingPath2CDD(rba_Nds_ReceivePdu rbaNdsRxPdu, String protocol):
+    this.fwdShortName(rbaNdsRxPdu.getPduRRoutingPathRxName2CDD(protocol)) ->
+    this.fwdPduRSrcPdu(rbaNdsRxPdu.rba_Nds_PduRef.createRxPduRSrcPdu2CDD(protocol)) ->
+    this.pduRDestPdu.fwd(rbaNdsRxPdu.createRxPduRDestPdu2CDD(protocol))
+;
+
+/** Return the name for the PduRRoutingPath depending on the name of the rba_Nds_ReceivePdu and the protocol **/
+String getPduRRoutingPathRxName2CDD(rba_Nds_ReceivePdu rbaNdsRxPdu, String protocol):
+    rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name + "_" + protocol.getInterfaceName() + "2" + rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name
+;
+
+/** Create the SrcPdu for the PduRRoutingPath (Interface to PduR) **/
+private create PduRSrcPdu createRxPduRSrcPdu2CDD(rba_Nds_Pdu rbaNdsPdu, String protocol):
+    // if protocol is FlexRay, pduName is FrIfRxPduName else CanIfRxPduName
+    let pduName = ((protocol == PROTOCOL_FR()) ? rbaNdsPdu.EcuC_getFrIfRxPduName() : rbaNdsPdu.EcuC_getCanIfRxPduName()):
+    this.fwdShortName(pduName) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(pduName).first())
+;
+
+/** Create the DestPdu for the PduRRoutingPath (PduR to CDD) **/
+private create PduRDestPdu createRxPduRDestPdu2CDD(rba_Nds_ReceivePdu rbaNdsRxPdu, String protocol):
+    this.fwdShortName("PduRDestPdu_RX_" + rbaNdsRxPdu.EcuC_getCDDRxPduName()) ->
+    this.fwdPduRDestPduDataProvision(protocol == PROTOCOL_FR() ? "PDUR_TRIGGERTRANSMIT" : "PDUR_DIRECT") ->
+    this.fwdPduRTransmissionConfirmation(true) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsRxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsRxPdu.EcuC_getCDDRxPduName()).first())
+;
+
+/***********************************************************/
+/** Create PduRRoutingPath, receive direction: CDD -> Com **/
+/***********************************************************/
+private create PduRRoutingPath createRxPduRRoutingPath2Com(rba_Nds_ReceivePdu rbaNdsRxPdu, String protocol):
+    this.fwdShortName(rbaNdsRxPdu.getPduRRoutingPathRxName2Com()) ->
+    this.fwdPduRSrcPdu(rbaNdsRxPdu.createRxPduRSrcPdu2Com()) ->
+    this.pduRDestPdu.fwd(rbaNdsRxPdu.rba_Nds_PduRef.createRxPduRDestPdu2Com(protocol))
+;
+
+/** Return the name for the PduRRoutingPath depending on the name of the rba_Nds_ReceivePdu **/
+String getPduRRoutingPathRxName2Com(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name + "_" + rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name + "2Com"
+;
+
+/** Create the SrcPdu for the PduRRoutingPath (Interface to PduR) **/
+private create PduRSrcPdu createRxPduRSrcPdu2Com(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    this.fwdShortName(rbaNdsRxPdu.EcuC_getCDDRedirectionRxPduName()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsRxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsRxPdu.EcuC_getCDDRedirectionRxPduName()).first())
+;
+
+/** Create the DestPdu for the PduRRoutingPath (PduR to CDD) **/
+private create PduRDestPdu createRxPduRDestPdu2Com(rba_Nds_Pdu rbaNdsPdu, String protocol):
+    this.fwdShortName("PduRDestPdu_RX_" + rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduRDestPduDataProvision(protocol == PROTOCOL_FR() ? "PDUR_TRIGGERTRANSMIT" : "PDUR_DIRECT") ->
+    this.fwdPduRTransmissionConfirmation(true) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComRxPduName()).first())
+;
+
+/*******************************************************************************************
+ * Create PduRRoutingPaths, transmit direction (Com -> CDD and CDD -> Interface)           *
+ *******************************************************************************************/
+List[PduRRoutingPath] PduR_createTxRedirectionRoutingPaths4CanIf(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.createTxRedirectionRoutingPaths(PROTOCOL_CAN())
+;
+
+List[PduRRoutingPath] PduR_createTxRedirectionRoutingPaths4FrIf(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.createTxRedirectionRoutingPaths(PROTOCOL_FR())
+;
+
+/*******************************************************************************************
+ *      REDIRECTION: Create Pdu to CDD and Pdu From CDD for PduR - Receive direction       *
+ *******************************************************************************************/
+private List[PduRRoutingPath] createTxRedirectionRoutingPaths(rba_Nds_TransmitPdu rbaNdsTxPdu, String protocol):
+    let pduRRoutingPaths = {}:
+    pduRRoutingPaths.add(rbaNdsTxPdu.createTxPduRRoutingPath2CDD(protocol)) ->
+    pduRRoutingPaths.add(rbaNdsTxPdu.createTxPduRRoutingPath2Protocol(protocol)) ->
+    pduRRoutingPaths
+;
+
+/************************************************************/
+/** Create PduRRoutingPath, transmit direction: Com -> CDD **/
+/************************************************************/
+private create PduRRoutingPath createTxPduRRoutingPath2CDD(rba_Nds_TransmitPdu rbaNdsTxPdu, String protocol):
+    this.fwdShortName(rbaNdsTxPdu.getPduRRoutingPathTxNamCDD()) ->
+    this.fwdPduRSrcPdu(rbaNdsTxPdu.rba_Nds_PduRef.createTxPduRSrcPdu2CDD()) ->
+    this.pduRDestPdu.fwd(rbaNdsTxPdu.createTxPduRDestPdu2CDD(protocol))
+;
+
+/** Return the name for the PduRRoutingPath depending on the name of the rba_Nds_ReceivePdu **/
+String getPduRRoutingPathTxNamCDD(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    rbaNdsTxPdu.rba_Nds_PduRef.rba_Nds_Name + "_Com2" + rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name
+;
+
+/** Create the SrcPdu for the PduRRoutingPath (Com to PduR) **/
+private create PduRSrcPdu createTxPduRSrcPdu2CDD(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getComTxPduName()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComTxPduName()).first())
+;
+
+/** Create the DestPdu for the PduRRoutingPath (PduR to CDD) **/
+private create PduRDestPdu createTxPduRDestPdu2CDD(rba_Nds_TransmitPdu rbaNdsTxPdu, String protocol):
+    this.fwdShortName("PduRDestPdu_TX_" + rbaNdsTxPdu.EcuC_getCDDRedirectionTxPduName()) ->
+    this.fwdPduRDestPduDataProvision(protocol == PROTOCOL_FR() ? "PDUR_TRIGGERTRANSMIT" : "PDUR_DIRECT") ->
+    this.fwdPduRTransmissionConfirmation(true) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsTxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsTxPdu.EcuC_getCDDRedirectionTxPduName()).first())
+;
+
+/******************************************************************/
+/** Create PduRRoutingPath, transmit direction: CDD -> Interface **/
+/******************************************************************/
+private create PduRRoutingPath createTxPduRRoutingPath2Protocol(rba_Nds_TransmitPdu rbaNdsTxPdu, String protocol):
+    this.fwdShortName(rbaNdsTxPdu.getPduRRoutingPathTxName2Protocol(protocol)) ->
+    this.fwdPduRSrcPdu(rbaNdsTxPdu.createTxPduRSrcPdu2Protocol()) ->
+    this.pduRDestPdu.fwd(rbaNdsTxPdu.rba_Nds_PduRef.createTxPduRDestPdu2Protocol(protocol))
+;
+
+/** Return the name for the PduRRoutingPath depending on the name of the rba_Nds_ReceivePdu and the protocol **/
+String getPduRRoutingPathTxName2Protocol(rba_Nds_TransmitPdu rbaNdsTxPdu, String protocol):
+    rbaNdsTxPdu.rba_Nds_PduRef.rba_Nds_Name + "_"+ rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_Name + "2" + protocol.getInterfaceName()
+;
+
+/** Create the SrcPdu for the PduRRoutingPath (Com to PduR) **/
+private create PduRSrcPdu createTxPduRSrcPdu2Protocol(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    this.fwdShortName(rbaNdsTxPdu.EcuC_getCDDTxPduName()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsTxPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsTxPdu.EcuC_getCDDTxPduName()).first())
+;
+
+/** Create the DestPdu for the PduRRoutingPath (PduR to Interface) **/
+private create PduRDestPdu createTxPduRDestPdu2Protocol(rba_Nds_Pdu rbaNdsPdu, String protocol):
+    // Protocol is FlexRay
+    if(protocol == PROTOCOL_FR()) then (
+        this.fwdShortName("PduRDestPdu_TX_" + rbaNdsPdu.EcuC_getFrIfTxPduName()) ->
+        this.fwdPduRDestPduDataProvision("PDUR_DIRECT") ->
+        this.fwdPduRTransmissionConfirmation(true) ->
+        this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getFrIfTxPduName()).first())
+    )
+    // Protocol is CAN
+    else (
+        this.fwdShortName("PduRDestPdu_TX_" + rbaNdsPdu.EcuC_getCanIfTxPduName()) ->
+        this.fwdPduRDestPduDataProvision("PDUR_DIRECT") ->
+        this.fwdPduRTransmissionConfirmation(true) ->
+        this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getCanIfTxPduName()).first())
+    )
+;
+
+/*******************************************************************************************
+ * Constants for the dynamic generation of the PduRs, depending on the Protocol            *
+ *******************************************************************************************/
+private String PROTOCOL_CAN():
+    "CAN"
+;
+
+private String PROTOCOL_FR():
+    "FlexRay"
+;
+
+/** Returns the name of the interface, depending on the protocol **/
+private String getInterfaceName(String protocol):
+    switch(protocol) {
+        case PROTOCOL_CAN() : "CanIf"
+        case PROTOCOL_FR() : "FrIf"
+        default: "notDef"
+    }
+;

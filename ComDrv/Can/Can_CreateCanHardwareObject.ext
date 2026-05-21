@@ -1,0 +1,155 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::cantopology;
+import system::cancommunication;
+
+import AUTOSAR_Can::EcucModuleDefs;
+import AUTOSAR_Can::EcucModuleDefs::Can;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet::CanController;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet::CanHardwareObject;
+import AUTOSAR_CanIf::EcucModuleDefs;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf;
+import AUTOSAR_PduR::EcucModuleDefs;
+import AUTOSAR_PduR::EcucModuleDefs::PduR;
+import AUTOSAR_Com::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs::Com;
+
+extension Ecuc_CreateEcuc;
+extension Can_CreateCanTTHardwareObjectTrigger;
+extension CanIf_CreateCanIfInitCfg;
+extension templates::EcuExtractor;
+extension Can_Util;
+
+/*
+creates the CanHardwareObject container
+*/
+create CanHardwareObject this canHardwareObjectCreation(CanFrameTriggering frameTriggering,CanController canController,String frameName,CanIf canif,PduR pduR,CanConfigSet canConfigSet,Com com, CanCommunicationController canCommunicationController, String canObjectType):
+
+   (
+    if(canObjectType != null) then(
+        if(canObjectType == "RECEIVE") then
+        (
+            setShortName(frameName+"_IN_"+canCommunicationController.shortName)
+        )
+        else(
+            setShortName(frameName+"_OUT_"+canCommunicationController.shortName)
+        )
+    )
+   )->
+
+   setAttributeValue(this, "CanBufferId", canConfigSet.CanHardwareObjects.size)->
+   setAttributeValue(this, "CanHandleType", "FULL")->
+   //setAttributeValue(this, "CanHohCalloutEnable", false)->
+   setAttributeValue(this, "CanInterrupt", false)->
+   setContainerReference(this, "CanControllerRef", canController)->
+   (
+	   if(canConfigSet!=null)
+		   then
+		   (
+		   	setAttributeValue(this,"CanObjectId",canConfigSet.CanHardwareObjects.size)
+		   )
+   )->
+   (
+	   if(canObjectType!=null)
+	   then
+	   (
+		   	setAttributeValue(this, "CanObjectType", canObjectType)
+	    )
+	    else
+	    (
+	    returnErrorMessage("CommunicationDirection",CanFrameTriggering.name,frameTriggering.shortName,"canObjectType",CanHardwareObject.name,this)
+	    )
+   )->
+   /*(
+    if((canController != null)  && (canController.CanFilterMasks.first() != null))
+	then
+		(
+		setContainerReference(this, "CanFilterMaskRef", canController.CanFilterMasks.first())
+		)
+   )->*/
+   (
+	if(frameTriggering.isSetCanAddressingMode())
+	then
+		(
+	    setAttributeValue(this,"CanIdType",frameTriggering.canAddressingMode.toString())
+		)
+	else
+		(
+		returnErrorMessage("CanAddressingModeType",CanFrameTriggering.name,frameTriggering.shortName,"CanIdType",CanHardwareObject.name,this.shortName)
+		)
+	)->
+	(
+	if(frameTriggering.isSetIdentifier())
+	then
+		(
+		setAttributeValue(this,"CanIdValue",frameTriggering.identifier)
+		)
+	else
+	   (
+	      returnErrorMessage("Identifier",CanFrameTriggering.name,frameTriggering.shortName,"CanIdValue",CanHardwareObject.name,this.shortName)
+        )
+	)->
+	 (
+    if((canController != null)  && (canController.CanFilterMasks.first() != null))
+    then
+        (
+
+        let type = frameTriggering.canAddressingMode.toString():
+        if(type == "STANDARD") then(
+
+            setContainerReference(this, "CanFilterMaskRef", getMap(Object,"STANDARD"))
+        )else if(type == "EXTENDED" || type == "MIXED") then(
+
+            setContainerReference(this, "CanFilterMaskRef", getMap(Object,"EXTENDED"))
+        )
+        )
+	)->
+    canConfigSet.CanHardwareObjects.add(this)->
+	/*CanTTHardwareObjectTriggerCreation(this)->*/
+
+	/*
+	*  BCT-3544
+	*  Creating CanIfInitHrhCfg and CanIfInitHthCfg in CanIfInitHohCfg Container in CanIfModule
+	*/
+	(
+	if((canif!=null && (canif.CanIfInitCfgs.first()!=null) && !(canif.CanIfInitCfgs.first().CanIfInitHohCfgs.isEmpty) && (canif.CanIfInitCfgs.first().CanIfInitHohCfgs.first()!=null)))
+	then
+		(
+			let canIfInitHohCfg=canif.CanIfInitCfgs.first().CanIfInitHohCfgs.first():
+			(
+				if(this.CanObjectType.isRECEIVE())
+				then
+					(
+					canIfInitHohCfg.CanIfHrhCfgs.add(createCanIfInitHrhCfg(this,frameTriggering,canController,canif,pduR,com))
+					)
+				else if(this.CanObjectType.isTRANSMIT())
+				then
+					(
+					canIfInitHohCfg.CanIfHthCfgs.add(getCanIfInitHthCfg(this,frameTriggering,canController,canif,pduR,com))
+					)
+			)
+		)
+	)
+	 //setCanPriority()
+;
+
+
+
+/*private String returnErrorMessage(String ARsysparamclassName, String ARsysparamInstName, String ARSysparentclassName, String ARSysparentInstName,
+                                    String bswParameterClassname, String bswParentClassName, String bswParentInstName,):
+
+    "The " + ARsysparamclassName + " in " + ARSysparentclassName + ARSysparentInstName +
+        "in AUTOSAR system is not configured so that the " + bswParameterClassname + " in " + bswParentClassName +  bswParentInstName +
+        "is empty"
+
+;*/
+
+
+
+
+
+

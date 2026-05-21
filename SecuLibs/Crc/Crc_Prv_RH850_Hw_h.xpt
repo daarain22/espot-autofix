@@ -1,0 +1,274 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Crc$
+* $Class_____:XPT$
+* $Name______:Crc_Prv_RH850_Hw_h$
+* $Variant___:AR40.6.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::CrcModule»
+
+«EXTENSION SecuLibs::Crc::scripts::Crc_Utilities»
+
+«DEFINE expandDefines FOR Autosar»
+«IF Crc_Prv_getHW().contains("RH850_R1x")»
+/* configuration of the CRC generation process */
+#define CRC_HW_8B_ETHERNET32   0x04    // 8 bit input width, 32-bit Ethernet CRC polynomial
+#define CRC_HW_8B_CCITT16      0x05    // 8 bit input width, 16-bit CCITT CRC polynomial
+«ENDIF-»
+«IF Crc_Prv_getHW().contains("RH850_P1x")»
+/* configuration of the CRC generation process:
+ * CRC input width: DCRBnISZ = DCRBnCTL[5:4] => 0x2 (8 bit)
+ * CRC variant    : DCRBnPOL = DCRBnCTL[1:0]
+ */
+#define CRC_HW_8B_ETHERNET32   0x20    // 8 bit input width, 32-bit Ethernet CRC polynomial
+#define CRC_HW_8B_CCITT16      0x21    // 8 bit input width, 16-bit CCITT CRC polynomial
+#define CRC_HW_8B_SAE8         0x22    // 8 bit input width, 8-bit SAE J1850 CRC polynomial
+#define CRC_HW_8B_2F8          0x23    // 8 bit input width, 8-bit 0x2F CRC polynomial
+
+#include "Os.h"
+#if (OS_NUM_CORES == 1)
+#  define Crc_GetCoreId()        (0)
+#else
+#  define Crc_GetCoreId()       GetCoreID()
+#endif
+«ENDIF-»
+«ENDDEFINE-»
+
+«DEFINE expandTypeDefs FOR Crc»
+/* Registers of the "Data CRC Function" for Renesas RH850 microcontroller family: */
+typedef struct {
+    volatile uint32  crcin;    /* input register: DCRx_base */
+    volatile uint32  crcout;   /* data register : DCRx_base + 0x04 */
+             uint32  res[6];   /* nothing here */
+    volatile uint8   crcctl;   /* control register: DCRx_base + 0x20 */
+
+} Crc_DcrRegister_tst;
+«ENDDEFINE-»
+
+«DEFINE expandVariables FOR Crc»
+extern Crc_DcrRegister_tst* const CrcRegs[];
+
+#define CRC_CFG(channel)  (CrcRegs[(channel)]->crcctl)
+#define CRC_INP(channel)  (CrcRegs[(channel)]->crcin)
+#define CRC_OUT(channel)  (CrcRegs[(channel)]->crcout)
+«ENDDEFINE-»
+
+«DEFINE expandPrototypes FOR Crc»
+LOCAL_INLINE uint32 Crc_Prv_CalcCRC_RH850_Hw(uint8 crcConfig, uint8 crcChannel,
+                                             const uint8* crcDataPtr,
+                                             uint32 crcLength, uint32 crcStartValue);
+«IF Crc_Prv_IsCrcModeExistent(crcGeneral, "HARDWARE", "32")»
+LOCAL_INLINE uint32 Crc_Prv_CalcCRC32REVH04C11DB7_Hw(const uint8* Crc_DataPtr,
+                                                     uint32 Crc_Length_u32,
+                                                     uint32 Crc_StartValue_u32);
+«ENDIF-»                                                        
+«IF Crc_Prv_IsCrcModeExistent(crcGeneral, "HARDWARE", "16")»                                                         
+LOCAL_INLINE uint16 Crc_Prv_CalcCRC16H1021_Hw(const uint8* Crc_DataPtr,
+                                              uint32 Crc_Length_u32,
+                                              uint16 Crc_StartValue_u16);
+«ENDIF-»                                                     
+«IF Crc_Prv_IsCrcModeExistent(crcGeneral, "HARDWARE", "8")»
+LOCAL_INLINE uint8 Crc_Prv_CalcCRC8_H1D_Hw(const uint8* Crc_DataPtr,
+                                           uint32 Crc_Length_u32,
+                                           uint8 Crc_StartValue);
+«ENDIF-»                                                
+«IF Crc_Prv_IsCrcModeExistent(crcGeneral, "HARDWARE", "8H2F")»
+LOCAL_INLINE uint8 Crc_Prv_CalcCRC8H2F_Hw(const uint8* Crc_DataPtr,
+                                          uint32 Crc_Length_u32,
+                                          uint8 Crc_StartValue);
+«ENDIF-»    
+«ENDDEFINE-»
+
+«DEFINE expandCrcRH850Calc FOR Autosar»
+/**
+ **********************************************************************************************************************
+ * \brief Calculates a CRC given by the crcConfig using the Data CRC Function of the Renesas microcontroller
+ *
+ * \param    crcConfig       configuration of the crc channel
+ * \param    crcChannel      channel of the crc calculation
+ * \param    crcDataPtr      holds a pointer to the start address of the data block to be calculated
+ * \param    crcLength       length of data block to be calculated in bytes
+ * \param    crcStartValue   start value when the algorithm starts
+ *
+ * \return   8 bit result of CRC calculation
+ **********************************************************************************************************************
+*/
+LOCAL_INLINE uint32 Crc_Prv_CalcCRC_RH850_Hw(uint8 crcConfig, uint8 crcChannel,
+                                             const uint8* crcDataPtr, uint32 crcLength, uint32 crcStartValue)
+{
+    uint32_least i;
+    uint32 save_cout;
+    uint32 result;
+    uint8  save_ctl;
+
+    /* save register context */
+    save_ctl = CRC_CFG(crcChannel);
+    save_cout = CRC_OUT(crcChannel);
+    if (CRC_HW_8B_CCITT16 != save_ctl)
+    {
+       // XOR operation done by hardware needs to be reversed
+       save_cout ^= CRC_XOR_VALUE32;
+    }
+
+    /* configure CRC generation process and execute it */
+    CRC_CFG(crcChannel) = crcConfig;
+    CRC_OUT(crcChannel) = crcStartValue;
+
+    for (i = 0; i < crcLength; i++)
+    {
+        CRC_INP(crcChannel) = crcDataPtr[i];
+    }
+    result = CRC_OUT(crcChannel);
+
+    /* restore register context */
+    CRC_CFG(crcChannel) = save_ctl;
+    CRC_OUT(crcChannel) = save_cout;
+
+    return result;
+}
+«ENDDEFINE-»
+
+«DEFINE expandCrc8h2fCalc FOR Autosar»
+/**
+ **********************************************************************************************************************
+ * \brief Calculates a 8 bit SAE J1850 CRC using the Data CRC Function of the Renesas microcontroller
+ *
+ * \param    Crc_DataPtr         holds a pointer to the start address of the data block to be calculated
+ * \param    Crc_Length_u32      length of data block to be calculated in bytes
+ * \param    Crc_StartValue      start value when the algorithm starts
+ *
+ * \return   8 bit result of CRC calculation
+ **********************************************************************************************************************
+*/
+LOCAL_INLINE uint8 Crc_Prv_CalcCRC8H2F_Hw(const uint8* Crc_DataPtr,
+                                          uint32 Crc_Length_u32, uint8 Crc_StartValue)
+{
+     return (uint8)Crc_Prv_CalcCRC_RH850_Hw(CRC_HW_8B_2F8,
+                                           «IF Crc_Prv_getHW().contains("RH850_R1x")-»
+                                            Crc_Core_2_CrcHWTable[0].Crc8H2F_HW,
+                                           «ENDIF-»
+                                           «IF Crc_Prv_getHW().contains("RH850_P1x")-»
+                                            Crc_Core_2_CrcHWTable[Crc_GetCoreId()].Crc8H2F_HW,
+                                           «ENDIF-»
+                                            Crc_DataPtr, Crc_Length_u32, Crc_StartValue);
+                                        
+}
+«ENDDEFINE-»
+
+«DEFINE expandCrc8Calc FOR Autosar»
+/**
+ **********************************************************************************************************************
+ * \brief Calculates a 8 bit SAE J1850 CRC using the Data CRC Function of the Renesas microcontroller
+ *
+ * \param    Crc_DataPtr         holds a pointer to the start address of the data block to be calculated
+ * \param    Crc_Length_u32      length of data block to be calculated in bytes
+ * \param    Crc_StartValue      start value when the algorithm starts
+ *
+ * \return   8 bit result of CRC calculation
+ **********************************************************************************************************************
+*/
+LOCAL_INLINE uint8 Crc_Prv_CalcCRC8_H1D_Hw(const uint8* Crc_DataPtr,
+                                           uint32 Crc_Length_u32, uint8 Crc_StartValue)
+{
+    return (uint8)Crc_Prv_CalcCRC_RH850_Hw(CRC_HW_8B_SAE8,
+                                          «IF Crc_Prv_getHW().contains("RH850_R1x")-»
+                                           Crc_Core_2_CrcHWTable[0].Crc8_HW,
+                                          «ENDIF-»
+                                          «IF Crc_Prv_getHW().contains("RH850_P1x")-»
+                                           Crc_Core_2_CrcHWTable[Crc_GetCoreId()].Crc8_HW,
+                                          «ENDIF-»
+                                           Crc_DataPtr, Crc_Length_u32, Crc_StartValue);
+}
+«ENDDEFINE-»
+
+«DEFINE expandCrc16Calc FOR Autosar»
+/**
+ **********************************************************************************************************************
+ * \brief Calculates a 16 bit CCITT CRC using the Data CRC Function of the Renesas microcontroller
+ *
+ * \param    Crc_DataPtr         holds a pointer to the start address of the data block to be calculated
+ * \param    Crc_Length_u32      length of data block to be calculated in bytes
+ * \param    Crc_StartValue_u32  start value when the algorithm starts
+ *
+ * \return   16 bit result of CRC calculation
+ **********************************************************************************************************************
+*/
+LOCAL_INLINE uint16 Crc_Prv_CalcCRC16H1021_Hw(const uint8* Crc_DataPtr,
+                                              uint32 Crc_Length_u32, uint16 Crc_StartValue_u16)
+{
+    return (uint16)Crc_Prv_CalcCRC_RH850_Hw(CRC_HW_8B_CCITT16,
+                                           «IF Crc_Prv_getHW().contains("RH850_R1x")-»
+                                            Crc_Core_2_CrcHWTable[0].Crc16_HW,
+                                           «ENDIF-» 
+                                           «IF Crc_Prv_getHW().contains("RH850_P1x")-»
+                                            Crc_Core_2_CrcHWTable[Crc_GetCoreId()].Crc16_HW,
+                                           «ENDIF-»  
+	                                        Crc_DataPtr, Crc_Length_u32, Crc_StartValue_u16);
+}
+«ENDDEFINE-»
+
+«DEFINE expandCrc32Calc FOR Autosar»
+/**
+ **********************************************************************************************************************
+ * \brief Calculates a 32 bit Ethernet CRC using the Data CRC Function of the Renesas microcontroller
+ *
+ * \param    Crc_DataPtr         holds a pointer to the start address of the data block to be calculated
+ * \param    Crc_Length_u32      length of data block to be calculated in bytes
+ * \param    Crc_StartValue_u32  start value when the algorithm starts
+ *
+ * \return   32 bit result of CRC calculation
+ **********************************************************************************************************************
+*/
+LOCAL_INLINE uint32 Crc_Prv_CalcCRC32REVH04C11DB7_Hw(const uint8* Crc_DataPtr,
+                                                     uint32 Crc_Length_u32, uint32 Crc_StartValue_u32)
+{
+    return Crc_Prv_CalcCRC_RH850_Hw(CRC_HW_8B_ETHERNET32,
+                                   «IF Crc_Prv_getHW().contains("RH850_R1x")-» 
+                                    Crc_Core_2_CrcHWTable[0].Crc32_HW,
+                                   «ENDIF-»  
+                                   «IF Crc_Prv_getHW().contains("RH850_P1x")-»
+                                    Crc_Core_2_CrcHWTable[Crc_GetCoreId()].Crc32_HW,
+                                   «ENDIF-»
+	                                Crc_DataPtr, Crc_Length_u32, Crc_StartValue_u32);
+}
+«ENDDEFINE-»
+
+«REM»
+/*<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.6.0.0; 0     01.12.2014 ASS2FR
+ *   CSCRM00757548: rename hardware functions to ..._Hw, some editorial changes
+ * 
+ * AR40.5.1.0; 1     02.09.2014 ASS2FR
+ *   update after review of expected results
+ * 
+ * AR40.5.1.0; 0     31.07.2014 ASS2FR
+ *   CSCRM00615566: prototype
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>*/
+
+/*<BASDKey>
+ **********************************************************************************************************************
+ * End of header file: $Name______:Crc_Prv_RH850_Hw_h$
+ **********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

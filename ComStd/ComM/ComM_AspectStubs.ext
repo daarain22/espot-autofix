@@ -1,0 +1,229 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:EXT$
+* $Name______:ComM_AspectStubs$
+* $Variant___:AR40.17.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/* Include ComM module bsw files */
+import emf;
+import bsw;
+import bsw::ComMModule;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import bsw::UdpNmModule;
+import bsw::CanNmModule;
+import bsw::FrNmModule;
+import bsw::PduRModule;
+
+extension templates::ComM::common::ComM_GenerateCodeFile_Constants;
+extension org::eclipse::xtend::util::stdlib::io; /* to print debug info */
+
+
+/* Generate ComM channel Id */
+Integer CanSM_Aspect_getCanSMChannel(ComMChannel this):
+	0
+;
+
+Integer FrSM_Aspect_getFrSMChannel(ComMChannel this):
+	0
+;
+
+Integer LinSM_Aspect_getLinSMChannel(ComMChannel this):
+	0
+;
+Integer EthSM_Aspect_getEthSMChannel(ComMChannel this):
+	0
+;
+
+/* Generate Required functions for ComM from NM_SUPPORT */
+Boolean Nm_Aspect_getNmConfiguration(ComM this):
+	false
+;
+
+Integer Nm_Aspect_getnmChannelId(ComMChannel this) :
+	0
+;
+
+Boolean Dcm_Aspect_getDcmConfiguration(ComM this):
+	false
+;
+
+
+/* Validations for ChannelId  */
+Boolean CanSM_Aspect_isCanSMNetworkPresent(ComMChannel this):
+	false
+;
+
+Boolean FrSM_Aspect_isFrSmNetworkPresent(ComMChannel this):
+	false
+;
+
+Boolean LinSM_Aspect_isLinSMNetworkPresent(ComMChannel this):
+	false
+;
+
+Boolean EthSM_Aspect_isEthSMNetworkPresent(ComMChannel this):
+	false
+;
+
+boolean Nm_Aspect_checkNmComMMapping(ComM this) :
+	false
+;
+
+boolean Nm_Aspect_checkComMNmMapping(ComM this) :
+	false
+;
+
+boolean Nm_Aspect_isNmChannelConfigured(ComMChannel this) :
+	false
+;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Returns the signal ID as string, for printing the signal IDs in the generated code
+String Com_Aspect_getTxSignalId(ComMPncComSignal pncSignal):
+    pncSignal != null ? pncSignal.comMPncComSignalRef.shortName : ComM_DefaultValue16()
+;
+
+// Return the bus type for the given Rx EIRA signal
+cached String Com_Aspect_getBusType(ComMPncComSignal this):
+    let pdu = this.ComM_getAutosar().com.comConfig.comIPdu.selectFirst(e | e.comIPduSignalRef.contains(this.comMPncComSignalRef)).comPduIdRef:
+    switch(pdu)
+    {
+        case ComM_getCanEIRAPdu(this.ComM_getAutosar()) : ComM_BUS_TYPE_CAN()
+        case ComM_getFrEIRAPdu(this.ComM_getAutosar()) : ComM_BUS_TYPE_FR()
+        case ComM_getUdpEIRAPdu(this.ComM_getAutosar()) : ComM_BUS_TYPE_ETH()
+        default : throwError(this.shortName + " : this EIRA signal is not found anywhere")
+    }
+;
+
+
+// Get the CanNm EIRA Pdu referred by COM IPdu
+private Pdu ComM_getCanEIRAPdu(Autosar obj):
+    // proceed only of CanNm is configured else return null
+    // Ask CanNm to return the EIRA Pdu referred by COM IPdu
+    obj.ComM_moduleConfigured("canNm") ? ComM_getComEIRAPdu(obj.canNm) : null
+;
+
+// Get the FrNm EIRA Pdu referred by COM IPdu
+private Pdu ComM_getFrEIRAPdu(Autosar obj):
+    // proceed only of FrNm is configured else return null
+    // Ask FrNm to return the EIRA Pdu referred by COM IPdu
+    obj.ComM_moduleConfigured("frNm") ? ComM_getComEIRAPdu(obj.frNm) : null
+;
+
+// Get the UdpNm EIRA Pdu referred by COM IPdu
+private Pdu ComM_getUdpEIRAPdu(Autosar obj):
+    // proceed only of UdpNm is configured else return null
+    // Ask UdpNm to return the EIRA Pdu referred by COM IPdu
+    obj.ComM_moduleConfigured("udpNm") ? ComM_getComEIRAPdu(obj.udpNm) : null
+;
+
+private Pdu ComM_getComEIRAPdu(CanNm canNm):
+    let canNmPdu = canNm.canNmGlobalConfig.canNmPnEiraRxNSduRef:
+    // If EIRA Pdu is configured in CanNm , pass it further to get the referred Pdu in Com.
+    canNmPdu != null ? ComM_getComEIRAPdu(canNmPdu) : null
+;
+
+private Pdu ComM_getComEIRAPdu(FrNm frNm):
+    let frNmPdu = frNm.frNmGlobalConfig.frNmGlobalFeatures.frNmPnEiraRxNSduRef:
+    // If EIRA Pdu is configured in FrNm , pass it further to get the referred Pdu in Com.
+    frNmPdu != null ? ComM_getComEIRAPdu(frNmPdu) : null
+;
+
+private Pdu ComM_getComEIRAPdu(UdpNm udpNm):
+    let udpNmPdu = udpNm.udpNmGlobalConfig.udpNmPnEiraRxNSduRef:
+    // If EIRA Pdu is configured in FrNm , pass it further to get the referred Pdu in Com.
+    udpNmPdu != null ? ComM_getComEIRAPdu(udpNmPdu) : null
+;
+
+// This function gets the EIRA Pdu referred by <Bus>Nm module and returns the corresponding Pdu referred by COM Pdu
+private Pdu ComM_getComEIRAPdu(Pdu nmPdu):
+    let routingPath = nmPdu.ComM_getAutosar().pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select(e | e.pduRSrcPdu.pduRSrcPduRef == nmPdu):
+    routingPath.pduRDestPdu.get(0).pduRDestPduRef
+;
+
+private Autosar ComM_getAutosar(EObject this):
+    ((Autosar)eRootContainer)
+;
+
+private boolean ComM_moduleConfigured(Autosar this, String moduleName):
+    Autosar.getProperty(moduleName) != null && this.getChildByName(moduleName) != null
+;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00707991	[ComM 4.0] Pnc issue
+*   CSCRM00754309	[ComM 4.0] PN Statemachine redesign
+*   CSCRM00788987	[ComStd] [ComM] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00782942	[COM - COMM 40] serialization after preperae action
+* 
+* AR40.6.0.0; 0     29.12.2012 GUA4KOR
+*   
+*   CSCRM00459669 : [ComM4.1] ComM Partial Networking support as per AR40 Rev 3 
+*   - Step2 - 
+*   
+*   		1. PNC state machine with ERA support.
+*   		2. PNC active gateway
+*   		3. PNC passive gateway
+*   
+*   CSCRM00465157 : [AR40ComM]Addition of Fr,  Eth and LIN test cases for ComM  
+*   Improve the RTMG and coverage report 
+*   		of ComM - Currently ComM have only test cases for CAN Channel.
+*   		The Test cases have to extended for other Protocols like LIN, FR and CAN.
+*   
+*   CSCRM00476593: Integration of freeCUBAS changes(Hex Neutral) into CUBAS 
+*   development line.
+* 
+* AR40.4.0.0; 1     25.06.2012 KNA1COB
+*   CSCRM00404502	[COMM4.0] P1 Changes in Header file inclusions
+*   CSCRM00404528	[COMM4.0] P4 Enhancements in DET/DEM
+*   CSCRM00410454	[ComM4.0] ComM shall support Ethernet
+*   
+*   CSCRM00417080	[ComStd]EcuC-ParamDef change of path
+*   CSCRM00404517	[BSW4.0] Comstack-Monitorings must report "Good-Condition" 
+*   towards DEM
+* 
+* AR40.4.0.0; 0     31.05.2012 KNA1COB
+*   CSCRM00414307 : [CUBAS] History info in C- and H- header.
+*   CSCRM00417080 : [ComStd]EcuC-ParamDef change of path.
+* 
+* AR40.3.0.0; 2     22.03.2012 KNA1COB
+*   CSCRM00394376
+*   Camel Casing Renaming
+* 
+* AR40.3.0.0; 1     06.03.2012 KNA1COB
+*   CSCRM00394376
+*   Camel Casing Renaming
+* 
+* AR40.3.0.0; 0     05.03.2012 KNA1COB
+*   AR40.3.0.0 release preparation.
+*   synchoronizing Git repos and eASEE
+* 
+* AR40.01.00.00; 0     22.12.2011 SMN4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

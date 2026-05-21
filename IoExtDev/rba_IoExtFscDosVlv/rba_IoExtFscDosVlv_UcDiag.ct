@@ -1,0 +1,39 @@
+*******************************************************************************************************
+*                                                                                                     *
+* FscDosVlv_ISR_ADiag                                                                                 *
+* ===================                                                                                 *
+*                                                                                                     *
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.                                   *
+* The reproduction, distribution and utilization of this document as well as the communication        *
+* of its contents to others without explicit authorization is prohibited. Offenders will be held      *
+* liable for the payment of damages. All rights reserved in the event of the grant of a patent,       *
+* utility model or design.                                                                            *
+*                                                                                                     *
+*******************************************************************************************************
+
+                        * Switch off all FETs and automatic diagnosis
+FscDosVlv_ISR_ADiag:    stos    off off keep;
+                        endiags off off off off;
+                        *
+                        * Report fault
+                        stsrb   high srb_</SIGIDX/>_stADFault;
+                        *
+                        * Increment number of diag interrupts
+                        stdrm   word;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctDiagInt reg_GPR5 _ofs;
+                        addi    reg_GPR5 1 reg_GPR5;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctDiagInt _ofs;
+                        *
+                        * Re-enable the possibility to generate automatic diagnosis interrupts
+                        rstreg  halt;
+                        *
+                        * Patch IRQ return address (6 MSBs are write protected)
+                        ldjr1   FscDosVlv_TestMode;
+                        cp      jr1 reg_IrqStatus;
+                        *
+                        * Wait for end of start signal
+                        cwer    FscDosVlv_ISR_ADExit cc_StartLo row1;
+                        wait    row1;
+                        *
+FscDosVlv_ISR_ADExit:   iret    continue        rst;
+                        *

@@ -1,0 +1,174 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import system::fibexcore::coretopology;
+import system::fibex4multiplatform;
+import system::fibexcore::corecommunication;
+
+import AUTOSAR_PduR::EcucModuleDefs;
+import AUTOSAR_LinIf::EcucModuleDefs;
+
+extension templates::EcuExtractor;
+extension PduR_CreatePduR;
+extension Ecuc_CreateEcuc;
+extension PduR_CreateGateway;
+extension CanIf_CreateCanIfInitCfg;
+extension LinIf_CreateLinIfPduDirection;
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+/* Used to handle Lin Receive Pdu */
+handleGatewaLinReceivePdu(IPduMapping iPduMapping, Pdu pdu, PduR pduR):
+     createPduDestPathLinSrcToTargetPduInMapping( iPduMapping, pdu, pduR)
+
+;
+
+/* Used to handle Lin Source to target */
+private createPduDestPathLinSrcToTargetPduInMapping(IPduMapping iPduMapping, Pdu pdu,PduR pduR):
+
+     let protocolName = getProtocol(iPduMapping.targetIPdu.targetIPdu):
+    if (canProtocol() == protocolName) then
+    (
+
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                      createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToCanSrcPduName(iPduMapping.sourceIPdu.iPdu), linToCanDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+
+    )
+
+    else if (flexrayProtocol() == protocolName) then
+    (
+
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                      createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToFrSrcPduName(iPduMapping.sourceIPdu.iPdu), linToFrDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+    )
+
+    else if (linProtocol() == protocolName) then
+    (
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                     createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToLinSrcPduName(iPduMapping.sourceIPdu.iPdu), linToLinDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+    )
+
+;
+
+/* Used to handle gateway Can Receive Pdus*/
+handleGatewayLinReceivePduUsecase2(List[IPduMapping] iPduMappings, Pdu pdu, PduR pduR):
+       createPduRRoutingPathLinUsecase2(iPduMappings, pdu, pduR)
+      // setContainerReference(frIfRxPdu,"FrIfRxPduRef", getEcuCPdu(frToPduRPduName(pdu)))
+;
+
+
+
+/* Used to update target reference in Can */
+private createPduRRoutingPathLinUsecase2(List[IPduMapping] ipduMappings, Pdu pdu, PduR pduR):
+
+   if (isPduRRountingPathNotCreated(pdu.shortName+"_Many_GW")) then (
+           let pduRRoutingPath = createPduRRoutingPath(pduR, pdu.shortName+"_Many_GW"):
+           addPduRSourceLinUsecase2(ipduMappings.first(), pduR, pduRRoutingPath, "SOURCE")->
+           //createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, frToPduRPduName(pdu), pduRRoutingPath)->
+           ipduMappings.addPduRDestinationLinUsecase2(pduR, pduRRoutingPath, "TARGET")
+    )
+
+;
+
+private addPduRSourceLinUsecase2(IPduMapping iPduMapping, PduR pduR, PduRRoutingPath pduRRoutingPath, String srcOrTarget):
+        let pdu = iPduMapping.sourceIPdu.iPdu:
+        let protocolName = srcOrTarget==("SOURCE") ? getProtocol(iPduMapping.sourceIPdu) :getProtocol(iPduMapping.targetIPdu.targetIPdu):
+            if (canProtocol() == protocolName.toUpperCase()) then
+            (
+                 createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, canToPduRPduName(pdu), pduRRoutingPath)
+            )
+            else if (flexrayProtocol() == protocolName.toUpperCase()) then
+            (
+                    createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, frToPduRPduName(pdu), pduRRoutingPath)
+            )
+            else if (linProtocol() == protocolName.toUpperCase()) then
+            (
+                    createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, linToPduRPduName(pdu), pduRRoutingPath)
+            )
+
+;
+
+private addPduRDestinationLinUsecase2(IPduMapping iPduMapping, PduR pduR, PduRRoutingPath pduRRoutingPath, String srcOrTarget):
+        let pdu = iPduMapping.targetIPdu.targetIPdu.iPdu:
+        let protocolName = srcOrTarget==("SOURCE") ? getProtocol(iPduMapping.sourceIPdu) :getProtocol(iPduMapping.targetIPdu.targetIPdu):
+        // By default create this pdur.
+
+            if (canProtocol() == protocolName.toUpperCase()) then
+            (
+                /*if (iPduMapping.checksum.toUpperCase() == "FALSE") then
+                (
+
+                      createPduRDestPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, frToCanDestPduName(pdu), pduRRoutingPath)
+                ) else (
+                      createPduRDestPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, PduRToComDestPduName(pdu), pduRRoutingPath)
+                )*/
+                createPduRDestPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, linToCanDestPduName(pdu), pduRRoutingPath)
+            )
+
+            else if (flexrayProtocol() == protocolName.toUpperCase()) then
+            (
+
+                    //if (iPduMapping.checksum.toUpperCase() == "FALSE") then
+                    //(
+                        createPduRDestPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, linToFrDestPduName(pdu), pduRRoutingPath)
+                    //) else (
+                      //  createPduRDestPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, PduRToComDestPduName(pdu), pduRRoutingPath)
+                    //)
+
+            )
+
+            else if (linProtocol() == protocolName.toUpperCase()) then
+            (
+                    //if (iPduMapping.checksum.toUpperCase() == "FALSE") then
+                    //(
+                          createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, linToLinDestPduName(pdu), pduRRoutingPath)
+                    //) else (
+                      //    createPduRSrcPdu(pduR.PduRRoutingTables.PduRRoutingTables.first(), pdu, PduRToComDestPduName(pdu), pduRRoutingPath)
+                    //)
+            )
+;
+
+
+/* Used to handle Lin Transmit Pdu */
+handleGatewaLinTransmitPdu(IPduMapping iPduMapping, Pdu pdu, PduR pduR):
+       updateTargetPduReferenceInLin(iPduMapping, pdu, pduR)
+;
+
+
+/* Used to handle Flexray transmit pdu */
+handleGatewayLinTransmitPdu2(List[IPduMapping] iPduMappings, Pdu pdu, PduR pduR):
+   createPduRRoutingPathLinUsecase2(iPduMappings, pdu, pduR)
+   //updateTargetPduReferenceInFrUsecase2(iPduMappings, pdu, frIfTxPdu, pduR, pduRRoutingPath)
+;
+
+/* Used to update target reference in Lin */
+private updateTargetPduReferenceInLin(IPduMapping iPduMapping, Pdu pdu, PduR pduR):
+
+    let protocolName = getProtocol(iPduMapping.sourceIPdu):
+    if (canProtocol() == protocolName) then
+    (
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                   createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToCanSrcPduName(iPduMapping.sourceIPdu.iPdu), linToCanDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+
+
+    )
+
+    else if (flexrayProtocol() == protocolName) then
+    (
+
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                      createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToFrSrcPduName(iPduMapping.sourceIPdu.iPdu), linToFrDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+    )
+
+    else if (linProtocol() == protocolName) then
+    (
+               if (isPduRRountingPathNotCreated(pduRGwName(iPduMapping))) then (
+                     createPduRRoutingPath( pduR, pdu, pduRGwName(iPduMapping), linToLinSrcPduName(iPduMapping.sourceIPdu.iPdu), linToLinDestPduName(iPduMapping.targetIPdu.targetIPdu.iPdu))
+               )
+    )
+;

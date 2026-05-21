@@ -1,0 +1,310 @@
+import system::cantopology;
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::flexraycommunication;
+import system::flexraytopology;
+import system::fibexcore::coretopology;
+import fibexcore::corecommunication;
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_UniqueDataPdu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_UniqueDataPdu::rba_Nds_SignalInstance;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_UniqueDataPdu::rba_Nds_SignalGroupInstance;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_MultiplexedDataPdu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_MultiplexedDataPdu::rba_Nds_DynamicPart;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_MultiplexedDataPdu::rba_Nds_StaticPart;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Pdu::rba_Nds_DataTransport::rba_Nds_MultiplexedDataPdu::rba_Nds_Switch;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::io;
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension org::eclipse::xtend::util::stdlib::counter;
+
+extension transformation::Network::CreateSignal;
+extension transformation::Network::CreateSignalGroup;
+
+
+/***************************************************************************************************/
+/*                                     Handling of Ipdu큦                                          */
+/***************************************************************************************************/
+
+create rba_Nds_Pdu createrba_Nds_IPdu(ISignalIPdu ISignalIPdu_AR):
+
+    this.setShortName(getShortNamePreFix("Pdu") + ISignalIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Description", ISignalIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Length", ISignalIPdu_AR.length)->
+    this.setAttributeReference("rba_Nds_Name", ISignalIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduType", "APPLICATION")->
+    this.setRba_Nds_DataTransport(createrba_NDS_DataTransport(ISignalIPdu_AR))
+;
+
+create rba_Nds_DataTransport createrba_NDS_DataTransport(ISignalIPdu ISignalIPdu_AR):
+
+    /* fixed ShortName for rba_Nds_DataTransport */
+    this.setShortName("rba_Nds_DataTransport")->
+    this.setRba_Nds_UniqueDataPdu(createrba_NDS_UniqueDataPdu(ISignalIPdu_AR))->
+    null
+;
+
+ create rba_Nds_UniqueDataPdu createrba_NDS_UniqueDataPdu (ISignalIPdu ISignalIpdu_AR):
+
+    /* reject in system template currently available default iSigGroup */
+    let ISignalToPduMappings4iSignal_AR = ISignalIpdu_AR.iSignalToPduMappings.reject(e|e.iSignal == null):
+    let ISignalToPduMappings4iSignalGroup_AR = ISignalIpdu_AR.iSignalToPduMappings.reject(e|e.iSignalGroup == null):
+
+//    this.setShortName(IpduSignalsList.toString())->
+    this.setShortName("rba_Nds_UniqueDataPdu")->
+    this.rba_Nds_SignalInstances.addAll(ISignalToPduMappings4iSignal_AR.reject(e|e.iSignalGroup != null).createRba_Nds_SignalInstance())->
+    this.rba_Nds_SignalGroupInstances.addAll(ISignalToPduMappings4iSignalGroup_AR.createRba_Nds_SignalGroupInstance())->
+    null
+;
+/***************************************************************************************************/
+/*                                     Handling of MultiplexedIPdu큦                               */
+/***************************************************************************************************/
+
+/*-- main entry -----------  Static quota of Multiplexed_IPDU -> _STATIC  -------------------------*/
+
+create rba_Nds_Pdu createrba_NdsStaticIpdu(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName(getShortNamePreFix("Pdu") + MultiplexedIPdu_AR.shortName.replaceFirst ("Multiplexed_IPDU", "STATIC"))->
+    this.setAttributeReference("rba_Nds_Description", MultiplexedIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Length", MultiplexedIPdu_AR.length)->
+    this.setAttributeReference("rba_Nds_Name", MultiplexedIPdu_AR.shortName.replaceFirst ("Multiplexed_IPDU", "STATIC"))->
+    this.setAttributeReference("rba_Nds_PduType", "APPLICATION")->
+    this.setRba_Nds_DataTransport(createrba_Nds_StatDataTransport(MultiplexedIPdu_AR))
+;
+
+create rba_Nds_DataTransport createrba_Nds_StatDataTransport(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName("rba_Nds_DataTransport")->
+
+    this.setRba_Nds_UniqueDataPdu(createrba_Nds_UniqueDataPdu_AR(MultiplexedIPdu_AR))->
+    null
+;
+
+create rba_Nds_UniqueDataPdu createrba_Nds_UniqueDataPdu_AR (MultiplexedIPdu MultiplexedIPdu_AR):
+
+    /* reject in system template currently available default iSigGroup */
+    let iPdu = MultiplexedIPdu_AR.staticParts.iPdu:
+    this.setShortName("rba_Nds_UniqueDataPdu")->
+    this.rba_Nds_SignalInstances.addAll(iPdu.iSignalToPduMappings.createRba_Nds_SignalInstance())->
+    null
+;
+/*-- main entry ---------------- Multiplexed_IPDU elements "_Multiplexed_IPDU" ----------------------*/
+
+create rba_Nds_Pdu createrba_Nds_IPdu(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName(getShortNamePreFix("Pdu") + MultiplexedIPdu_AR.shortName)->
+/* Testzweck mrz2si */
+//    this.setShortName(getShortNamePreFix("Pdu") + MultiplexedIPdu_AR.shortName.replaceFirst("_Multiplexed_IPDU", ""))->
+    this.setAttributeReference("rba_Nds_Description", MultiplexedIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Length", MultiplexedIPdu_AR.length)->
+    this.setAttributeReference("rba_Nds_Name", MultiplexedIPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduType", "APPLICATION")->
+    this.setRba_Nds_DataTransport(createrba_Nds_MuxDataTransport(MultiplexedIPdu_AR))
+ ;
+
+create rba_Nds_DataTransport createrba_Nds_MuxDataTransport(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName("rba_Nds_DataTransport")->
+    this.setRba_Nds_MultiplexedDataPdu(createrba_Nds_MultiplexedDataPdus_AR(MultiplexedIPdu_AR))->
+    null
+;
+
+create rba_Nds_MultiplexedDataPdu createrba_Nds_MultiplexedDataPdus_AR (MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName("rba_Nds_MultiplexedDataPdus")->
+    this.setRba_Nds_DynamicPart(createrba_Nds_DynamicPart_AR(MultiplexedIPdu_AR))->
+    this.setRba_Nds_StaticPart(createrba_Nds_StaticPart_AR(MultiplexedIPdu_AR))->
+    this.setRba_Nds_Switch(createrba_Nds_Switch_AR(MultiplexedIPdu_AR))
+;
+
+/*--------------------- Dynamic part at raw multiplex IPDU -> "_Multiplexed_IPDU" ---------------*/
+
+create rba_Nds_DynamicPart createrba_Nds_DynamicPart_AR(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    let MySegmentPositions = MultiplexedIPdu_AR.dynamicParts.segmentPositions:
+    let MyDynamicPartAlternative_AR = MultiplexedIPdu_AR.dynamicParts.dynamicPartAlternatives:
+
+    // MySegmentPositions.info()->
+    this.setShortName("rba_Nds_DynamicPart")->
+    this.setAttributeReference("rba_Nds_Name", "dynamic elements of multiplexed message")->
+    this.rba_Nds_SwitchedPduInstances.addAll(MyDynamicPartAlternative_AR.createrba_Nds_SwitchedPduInstance_AR())->
+    this.rba_Nds_SegmentPositions.addAll(MySegmentPositions.createrba_Nds_SegmentPosition_AR())->
+    null
+;
+
+create rba_Nds_SwitchedPduInstance createrba_Nds_SwitchedPduInstance_AR (DynamicPartAlternative DynamicPartAlternative_AR):
+
+    this.setShortName(getShortNamePreFix("SwitchedPduInstance") + DynamicPartAlternative_AR.selectorFieldCode.toString())->
+    this.setAttributeReference("rba_Nds_SwitchCode", DynamicPartAlternative_AR.selectorFieldCode)->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(DynamicPartAlternative_AR.iPdu.shortName)))->
+    null
+;
+
+/*-------------------- Static part at raw multiplex IPDU -> "_Multiplexed_IPDU" ---------------*/
+
+create rba_Nds_StaticPart createrba_Nds_StaticPart_AR(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    let MySegmentPositions = MultiplexedIPdu_AR.staticParts.segmentPositions:
+    let MyStaticName = (String)MultiplexedIPdu_AR.shortName.replaceFirst ("Multiplexed_IPDU", "STATIC"):
+
+    this.setShortName("rba_Nds_StaticPart")->
+    this.rba_Nds_SegmentPositions.addAll(MySegmentPositions.createrba_Nds_SegmentPosition_AR())->
+    this.setAttributeReference("rba_Nds_Name", "static elements of multiplexed message")->
+    this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", MyStaticName))->
+    null
+;
+
+create rba_Nds_SegmentPosition createrba_Nds_SegmentPosition_AR (SegmentPosition SegmentPosition_AR):
+
+    this.setShortName(getShortNamePreFix("SegmentPosition") + SegmentPosition_AR.segmentPosition.toString())->
+    this.setAttributeReference("rba_Nds_BitLength", SegmentPosition_AR.segmentLength)->
+    this.setAttributeReference("rba_Nds_BitPosition", SegmentPosition_AR.segmentPosition)->
+    SegmentPosition_AR.segmentByteOrder.toString().matches("MOST-SIGNIFICANT-BYTE-FIRST") ? (this.setAttributeReference("rba_Nds_ByteOrder", "MOTOROLA")) : (this.setAttributeReference("rba_Nds_ByteOrder", "INTEL"))->
+    null
+;
+
+/*------------------------ Switch at multiplex IPDU -> "_Multiplexed_IPDU" ------------------*/
+
+create rba_Nds_Switch createrba_Nds_Switch_AR(MultiplexedIPdu MultiplexedIPdu_AR):
+
+    this.setShortName("rba_Nds_Switch")->
+    this.setAttributeReference("rba_Nds_Name", "switch definition of multiplexed message")->
+    this.setAttributeReference("rba_Nds_BitLength", MultiplexedIPdu_AR.selectorFieldLength)->
+    this.setAttributeReference("rba_Nds_BitPosition", MultiplexedIPdu_AR.selectorFieldStartPosition)->
+    MultiplexedIPdu_AR.selectorFieldByteOrder.toString().matches("MOST-SIGNIFICANT-BYTE-FIRST") ? (this.setAttributeReference("rba_Nds_ByteOrder", "MOTOROLA")) : (this.setAttributeReference("rba_Nds_ByteOrder", "INTEL"))->
+    null
+;
+
+/***************************************************************************************************/
+/*                                     Handling of NmPdu큦                                         */
+/***************************************************************************************************/
+
+create rba_Nds_Pdu createrba_Nds_NmPdu(NmPdu NmPdu_AR):
+
+    this.setShortName(getShortNamePreFix("Pdu") + NmPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Description", NmPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Length", NmPdu_AR.length)->
+    this.setAttributeReference("rba_Nds_Name", NmPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduType", "NM")->
+    this.setRba_Nds_DataTransport(createrba_Nds_DataTransport(NmPdu_AR))
+;
+
+create rba_Nds_DataTransport createrba_Nds_DataTransport(NmPdu NmPdu_AR):
+
+    /* fixed ShortName for rba_Nds_DataTransport */
+    this.setShortName("rba_Nds_DataTransport")->
+    this.setRba_Nds_UniqueDataPdu(createrba_Nds_UniqueDataPdu(NmPdu_AR))->
+    null
+;
+
+create rba_Nds_UniqueDataPdu createrba_Nds_UniqueDataPdu (NmPdu NmPdu_AR):
+
+    let IpduSignalToPduMappings = NmPdu_AR.iSignalToIPduMappings.toList():
+
+    /* fixed ShortName for rba_Nds_DataTransport */
+    this.setShortName("rba_Nds_UniqueDataPdu")->
+    this.rba_Nds_SignalInstances.addAll(IpduSignalToPduMappings.createRba_Nds_SignalInstance())->
+    null
+;
+
+/***************************************************************************************************/
+/*                                    Handling of NPdu큦 -> TP                                     */
+/***************************************************************************************************/
+
+create rba_Nds_Pdu createrba_Nds_TpPdu(NPdu NPdu_AR):
+
+    this.setShortName(getShortNamePreFix("Pdu") + NPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Description", NPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", NPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduType", "TP")->
+    null
+;
+
+
+/***************************************************************************************************/
+/*                                     Handling of XcpPdu큦                                        */
+/***************************************************************************************************/
+
+create rba_Nds_Pdu createrba_Nds_XcpPdu(XcpPdu XcpPdu_AR):
+
+	this.setShortName(getShortNamePreFix("Pdu") + XcpPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Description", XcpPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Length", XcpPdu_AR.length)->
+    this.setAttributeReference("rba_Nds_Name", XcpPdu_AR.shortName)->
+    this.setAttributeReference("rba_Nds_PduType", "XCP")
+;
+
+/***************************************************************************************************/
+/*                               Alignment of signal instances                                     */
+/***************************************************************************************************/
+create rba_Nds_SignalInstance createRba_Nds_SignalInstance(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("SignalInstance") + ISignalToIPduMapping_AR.iSignal.shortName)->
+
+    /* memorize to get speed access when setting container references */
+    ISignalToIPduMapping_AR.setProperty("rbaNdsSignalInstance", this)->
+
+    this.setAttributeReference("rba_Nds_BitPosition", ISignalToIPduMapping_AR.startPosition)->
+
+    ISignalToIPduMapping_AR.packingByteOrder.toString().matches("MOST-SIGNIFICANT-BYTE-FIRST") ? (this.setAttributeReference("rba_Nds_ByteOrder", "MOTOROLA")) : (this.setAttributeReference("rba_Nds_ByteOrder", "INTEL"))->
+    /* check for positve update bit position - currently set to -1; 0 in case of unset value */
+    if (ISignalToIPduMapping_AR.updateIndicationBitPosition > 0) then
+    (
+       this.setAttributeReference("rba_Nds_UpdateBitPosition", ISignalToIPduMapping_AR.updateIndicationBitPosition)
+    )->
+
+    /* usage of cached iSignal info to optimize speed */
+    this.setContainerReference("rba_Nds_SignalRef", ISignalToIPduMapping_AR.iSignal.getProperty("rbaNdsSignal"))->
+
+
+    /* mrz2si Testzweck: progress info */
+    counterInc("GlobalSignalReferenceCounterCurrent")->
+    if((counterGet("GlobalSignalReferenceCounterCurrent") / 50 - counterGet("IndicationCounter")) == 0.0) then
+    (
+      counterInc("IndicationCounter")->
+      if(counterGet("GlobalSignalReferenceCounterCurrent") > 1 &&  counterGet("GlobalSignalReferenceCounterCurrent") < getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Signals.size) then
+      (
+        info("....." + counterGet("GlobalSignalReferenceCounterCurrent").toString() + " of " + getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Signals.size + " signals assigned")
+      )
+    )->
+    null
+;
+
+/***************************************************************************************************/
+/*                               Alignment of signal group instances                                     */
+/***************************************************************************************************/
+create rba_Nds_SignalGroupInstance createRba_Nds_SignalGroupInstance(ISignalToIPduMapping ISignalToIPduMapping_AR):
+
+    this.setShortName(getShortNamePreFix("SignalGroupInstance") + ISignalToIPduMapping_AR.iSignalGroup.shortName)->
+
+    /* memorize to get speed access when setting container references */
+    ISignalToIPduMapping_AR.setProperty("rbaNdsSignalGroupInstance", this)->
+
+    /* check for positve update bit position - currently set to -1; 0 in case of unset value */
+    if (ISignalToIPduMapping_AR.updateIndicationBitPosition > 0) then
+    (
+       this.setAttributeReference("rba_Nds_UpdateBitPosition", ISignalToIPduMapping_AR.updateIndicationBitPosition)
+    )->
+
+    /* usage of cached iSignal info to optimize speed */
+    this.setContainerReference("rba_Nds_SignalGroupRef", ISignalToIPduMapping_AR.iSignalGroup.getProperty("rbaNdsSignalGroup"))->
+
+    /* progress info */
+    counterInc("GlobalSignalReferenceCounterCurrent")->
+    if((counterGet("GlobalSignalReferenceCounterCurrent") / 50 - counterGet("IndicationCounter")) == 0.0) then
+    (
+      counterInc("IndicationCounter")->
+      if(counterGet("GlobalSignalReferenceCounterCurrent") > 1 &&  counterGet("GlobalSignalReferenceCounterCurrent") < getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Signals.size) then
+      (
+        info("....." + counterGet("GlobalSignalReferenceCounterCurrent").toString() + " of " + getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Signals.size + " signals assigned")
+      )
+    )->
+    null
+;

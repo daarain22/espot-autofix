@@ -1,0 +1,377 @@
+import bsw;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import bsw::rba_NdsModule;
+import emf;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ComIpdu4Can;
+extension rba_Nds_ComIpdu4Fr;
+extension rba_Nds_ComIpdu4Lin;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_PduEcuUtil;
+extension rba_Nds_PduCommUtil;
+extension rba_Nds_SignalCommUtil;
+extension rba_Nds_SignalConvUtil;
+extension rba_Nds_Util;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardCom(Autosar model):
+    if(model.rba_Nds != null) then (
+        isComModelAvailable(model) ? (
+            info("") ->
+            info("Creating Com iPduGroups:") ->
+            info("-------------------------") ->
+            model.rba_Nds.rba_Nds_Ecu.createComIPduGroups(model.com.comConfig) ->
+            info("") ->
+            info("Creating Com signals:") ->
+            info("-------------------------") ->
+            model.com.comConfig.comSignal.fwdAll(model.rba_Nds.createComSignals()) ->
+            info("") ->
+            info("Creating Com SignalGroups:") ->
+            info("-------------------------") ->
+            model.com.comConfig.comIPduGroup.fwdAll(model.createComSignalGroups()) ->
+            info("") ->
+            info("Creating Com pdus:") ->
+            info("-------------------------") ->
+            model.com.comConfig.comIPdu.fwdAll(model.createComPdus()) ->
+            info("-------------------------")
+        ) : (
+            info("") ->
+            info(">>> Com model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isComModelAvailable(Autosar this):
+    Autosar.getProperty("com") != null
+;
+
+/****************/
+/* ComIPduGroup */
+/****************/
+private List[ComIPduGroup] createComIPduGroups(rba_Nds_Ecu rbaNdsEcu, ComConfig comConfig):
+    //CAN
+    let comIPduGroups = comConfig.comIPduGroup:
+    let rbaNdsConnectors = rbaNdsEcu.rba_Nds_Connectors:
+    // Do not forward default pdu groups, if at least one pdu group is configured in the rba_Nds
+    if(!rbaNdsEcu.rba_Nds_isAtLeastOnePduGroupConfigured()) then (
+        info(" -> For CAN.") ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_CanConnector.select(e|e.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_CanNetworkRef.toSet().createComRxIPduGroup()) ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_CanConnector.select(e|e.rba_Nds_CanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_CanNetworkRef.toSet().createComTxIPduGroup()) ->
+        // FlexRay
+        info(" -> For FlexRay.") ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_FlexRayConnector.select(e|e.rba_Nds_FlexRayReceiveFrame.rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_FlexRayNetworkRef.toSet().createComRxIPduGroup()) ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_FlexRayConnector.select(e|e.rba_Nds_FlexRayTransmitFrame.rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_FlexRayNetworkRef.toSet().createComTxIPduGroup()) ->
+        // Lin
+        info(" -> For LIN.") ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_LinConnector.select(e|e.rba_Nds_LinReceiveFrame.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_LinNetworkRef.toSet().createComRxIPduGroup()) ->
+        comIPduGroups.fwdAll(rbaNdsConnectors.rba_Nds_LinConnector.select(e|e.rba_Nds_LinTransmitFrame.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.exists(e|e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")).rba_Nds_LinNetworkRef.toSet().createComTxIPduGroup())
+    ) ->
+    comIPduGroups.fwdAll(rbaNdsEcu.rba_Nds_PduGroup.createComIPduGroup()) ->
+    rbaNdsEcu.rba_Nds_PduGroup.fwdComIpduGroupGroup() ->
+    info("   ----------------") ->
+    comIPduGroups
+;
+
+private create ComIPduGroup createComRxIPduGroup(rba_Nds_CanNetwork rbaNdsCanNetwork):
+    this.fwdShortName(rbaNdsCanNetwork.rba_Nds_Name + "_RX")
+;
+
+private create ComIPduGroup createComTxIPduGroup(rba_Nds_CanNetwork rbaNdsCanNetwork):
+    this.fwdShortName(rbaNdsCanNetwork.rba_Nds_Name + "_TX")
+;
+
+private create ComIPduGroup createComRxIPduGroup(rba_Nds_FlexRayNetwork rbaNdsFlexRayNetwork):
+    this.fwdShortName(rbaNdsFlexRayNetwork.rba_Nds_Name + "_RX")
+;
+
+private create ComIPduGroup createComTxIPduGroup(rba_Nds_FlexRayNetwork rbaNdsFlexRayNetwork):
+    this.fwdShortName(rbaNdsFlexRayNetwork.rba_Nds_Name + "_TX")
+;
+
+private create ComIPduGroup createComRxIPduGroup(rba_Nds_LinNetwork rbaNdsLinNetwork):
+    this.fwdShortName(rbaNdsLinNetwork.rba_Nds_Name + "_RX")
+;
+private create ComIPduGroup createComTxIPduGroup(rba_Nds_LinNetwork rbaNdsLinNetwork):
+    this.fwdShortName(rbaNdsLinNetwork.rba_Nds_Name + "_TX")
+;
+
+private create ComIPduGroup createComIPduGroup(rba_Nds_PduGroup rbaNdsPduGroup):
+    this.fwdShortName(rbaNdsPduGroup.rba_Nds_Name)
+;
+
+private ComIPduGroup fwdComIpduGroupGroup(rba_Nds_PduGroup rbaNdsPduGroup):
+    let comIPduGroup = rbaNdsPduGroup.rba_Nds_getComIpduGroup():
+    info("    - " + comIPduGroup.shortName) ->
+    comIPduGroup.comIPduGroupGroupRef.fwdAll(rbaNdsPduGroup.rba_Nds_PduGroupGroupRef.rba_Nds_getComIpduGroup())
+;
+
+ComIPduGroup rba_Nds_getComIpduGroup(rba_Nds_PduGroup rbaNdsPduGroup):
+    let comConfig = ((Autosar)rbaNdsPduGroup.eRootContainer).com.comConfig:
+    comConfig.comIPduGroup.selectFirst(e|e.shortName == rbaNdsPduGroup.rba_Nds_Name)
+;
+
+private List[ComSignal] createComSignals(rba_Nds rbaNds):
+    // CAN
+    let comSignals = {}:
+    info(" -> For CAN") ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuReceivePdusCanApp().getReceiveSignals().createComRxSignal()) ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuTransmitPdusCanApp().getTransmitSignals().createComTxSignal()) ->
+    // FlexRay
+    info(" -> For FlexRay") ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuReceivePdusFlexRayApp().getReceiveSignals().createComRxSignal()) ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuTransmitPdusFlexRayApp().getTransmitSignals().createComTxSignal()) ->
+    // Lin
+    info(" -> For LIN") ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuReceivePdusLinApp().getReceiveSignals().createComRxSignal()) ->
+    comSignals.addAll(rbaNds.rba_Nds_getEcuTransmitPdusLinApp().getTransmitSignals().createComTxSignal()) ->
+    info("   ---------------") ->
+    info("    = " + comSignals.size + " Signals.") ->
+    comSignals
+;
+
+
+private create ComSignal createComRxSignal(rba_Nds_ReceiveSignalNetworkPort rbaNdsRxSigNwPort):
+    let rbaNdsSignalInstance = rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef:
+    this.fwdShortName(rbaNdsSignalInstance.rba_Nds_SignalRef.getComRxSignalName()) ->
+    this.fwdComBitPosition(rbaNdsSignalInstance.rba_Nds_BitPosition) ->
+    this.fwdComBitSize(rbaNdsSignalInstance.rba_Nds_SignalRef.rba_Nds_BitSize) ->
+    this.fwdComSignalEndianness(rbaNdsSignalInstance.rba_Nds_ByteOrder.getEndianess()) ->
+    this.fwdComSignalType(rbaNdsSignalInstance.rba_Nds_SignalRef.getSignalType())
+;
+
+private create ComSignal createComTxSignal(rba_Nds_TransmitSignalNetworkPort rbaNdsTxSigNwPort):
+    let rbaNdsSignalInstance = rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef:
+    this.fwdShortName(rbaNdsSignalInstance.rba_Nds_SignalRef.getComTxSignalName()) ->
+    this.fwdComBitPosition(rbaNdsSignalInstance.rba_Nds_BitPosition) ->
+    this.fwdComBitSize(rbaNdsSignalInstance.rba_Nds_SignalRef.rba_Nds_BitSize) ->
+    this.fwdComSignalEndianness(rbaNdsSignalInstance.rba_Nds_ByteOrder.getEndianess()) ->
+    this.fwdComSignalType(rbaNdsSignalInstance.rba_Nds_SignalRef.getSignalType()) ->
+    this.fwdComTransferProperty(rbaNdsTxSigNwPort.rba_Nds_EventTransferSignal.getComTransferProperty())
+;
+
+private String getComTransferProperty(String rbaNdsEventTransferSignal):
+    switch(rbaNdsEventTransferSignal) {
+        case "TRANSFER_ALWAYS": "TRIGGERED"
+        case "TRANSFER_ON_CHANGE" : "TRIGGERED_ON_CHANGE"
+        default : "PENDING"
+    }
+;
+
+private cached String getComRxSignalName(rba_Nds_Signal rbaNdsSignal):
+    let txSignals = ((Autosar)rbaNdsSignal.eRootContainer).rba_Nds.rba_Nds_getTransmitPdus().rba_Nds_getSignals():
+    // if txSignals contains the same signal, return 'signalName'_RX else return signalName
+    txSignals.contains(rbaNdsSignal) ? rbaNdsSignal.rba_Nds_Name + "_RX" : rbaNdsSignal.rba_Nds_Name
+;
+
+private cached String getComTxSignalName(rba_Nds_Signal rbaNdsSignal):
+    let rxSignals = ((Autosar)rbaNdsSignal.eRootContainer).rba_Nds.rba_Nds_getReceivePdus().rba_Nds_getSignals():
+    // if rxSignals contains the same signal, return 'signalName'_RX else return signalName
+    rxSignals.contains(rbaNdsSignal) ? rbaNdsSignal.rba_Nds_Name + "_TX" : rbaNdsSignal.rba_Nds_Name
+;
+
+private String getEndianess(String rbaNdsByteOrder):
+    switch (rbaNdsByteOrder)
+    {
+        case "INTEL" : "LITTLE_ENDIAN"
+        case "MOTOROLA" : "BIG_ENDIAN"
+        default : "UNKNOWN"
+    }
+;
+
+private String getSignalType(rba_Nds_Signal rbaNdsSignal):
+    rbaNdsSignal.rba_Nds_getType().toUpperCase()
+    //rbaNdsSignal.rba_Nds_BitSize == 1 ? "BOOLEAN" : rbaNdsSignal.getSignalTypeSign() + rbaNdsSignal.getSignalTypeDataType()
+;
+
+private String getSignalTypeSign(rba_Nds_Signal rbaNdsSignal):
+    switch (rbaNdsSignal.rba_Nds_Encoding)
+    {
+        case "UNSIGNED": "U"
+        case "SIGNED": "S"
+        default: "_UNKNOWN_SIGN_"
+    }
+;
+
+private String getSignalTypeDataType(rba_Nds_Signal rbaNdsSignal):
+    let bitSize = rbaNdsSignal.rba_Nds_BitSize:
+    bitSize<=8 ? "INT8" : (bitSize<=16 ? "INT16" : (bitSize<=32 ? "INT32" : "_UNKNOWN_DATA_TYPE_"))
+;
+
+ComSignal Com_getComRxSignal(rba_Nds_Signal rbaNdsSignal):
+    ((Autosar)(rbaNdsSignal.eRootContainer)).com.comConfig.comSignal.selectByKey(rbaNdsSignal.getComRxSignalName()).first()
+;
+
+ComSignal Com_getComTxSignal(rba_Nds_Signal rbaNdsSignal):
+    ((Autosar)(rbaNdsSignal.eRootContainer)).com.comConfig.comSignal.selectByKey(rbaNdsSignal.getComTxSignalName()).first()
+;
+
+/***********/
+/* ComIPdu */
+/***********/
+private List[ComIPdu] createComPdus(Autosar model):
+    let pdus = {}:
+    // CAN
+    info(" -> For CAN:") ->
+    pdus.addAll(rba_Nds_getComIpdus4Can(model)) ->
+    //FlexRay
+    info(" -> For FlexRay") ->
+    pdus.addAll(rba_Nds_getComIpdus4Fr(model)) ->
+    // LIN
+    info(" -> For LIN") ->
+    pdus.addAll(rba_Nds_getComIpdus4Lin(model)) ->
+    info("   -----------") ->
+    info("    = " + pdus.size + " IPdus.") ->
+    pdus
+;
+
+/* Checks if the pdu of the linkage is a APPLICATION pdu */
+Boolean rba_Nds_isApplication(rba_Nds_FlexRayReceivePduLinkage rbaNdsRxPduLinkage):
+    let rbaNdsPdu = rbaNdsRxPduLinkage.rba_Nds_getEcuPdu():
+    rbaNdsPdu != null && (rbaNdsPdu.rba_Nds_PduType == "APPLICATION" || rbaNdsPdu.rba_Nds_PduType == "")
+;
+
+/* Checks if the pdu of the linkage is a APPLICATION pdu */
+Boolean rba_Nds_isApplication(rba_Nds_FlexRayTransmitPduLinkage rbaNdsTxPduLinkage):
+    let rbaNdsPdu = rbaNdsTxPduLinkage.rba_Nds_getEcuPdu():
+    rbaNdsPdu != null && (rbaNdsPdu.rba_Nds_PduType == "APPLICATION" || rbaNdsPdu.rba_Nds_PduType == "")
+;
+
+/* Checks if at least one PduGroup is configured */
+Boolean rba_Nds_isAtLeastOnePduGroupConfigured(EObject eObject):
+    if(eObject == null) then (
+        false
+    ) else if(Autosar.isInstance(eObject)) then (
+        ((Autosar)eObject).rba_Nds.rba_Nds_Ecu.rba_Nds_PduGroup.size >= 1
+    ) else (
+        ((Autosar)eObject.eRootContainer).rba_Nds.rba_Nds_Ecu.rba_Nds_PduGroup.size >= 1
+    )
+;
+
+/** Get all cyclic timings for a Can pdu **/
+List[Real] rba_Nds_getCyclicTimings(rba_Nds_CanPduTriggering rbaNdsCanPduTriggering):
+    let rbaNdsCyclicTimings = {}:
+    rbaNdsCanPduTriggering.rba_Nds_TransmissionModeTrueTiming != null ? rbaNdsCyclicTimings.add(rbaNdsCanPduTriggering.rba_Nds_TransmissionModeTrueTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsCanPduTriggering.rba_Nds_TransmissionModeFalseTiming != null ? rbaNdsCyclicTimings.add(rbaNdsCanPduTriggering.rba_Nds_TransmissionModeFalseTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsCyclicTimings.select(e|e!=null)
+;
+
+/** Get all cyclic timings for a FlexRay ChannelA pdu **/
+List[Real] rba_Nds_getCyclicTimings(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayPduTriggering rbaNdsFlexRayPduTriggering):
+    let rbaNdsCyclicTimings = {}:
+    rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeTrueTiming != null ? rbaNdsCyclicTimings.add(rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeTrueTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeFalseTiming != null ? rbaNdsCyclicTimings.add(rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeFalseTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsCyclicTimings.select(e|e!=null)
+;
+
+/** Get all cyclic timings for a FlexRay ChannelA pdu **/
+List[Real] rba_Nds_getCyclicTimings(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelB::rba_Nds_FlexRayPduTriggering rbaNdsFlexRayPduTriggering):
+    let rbaNdsCyclicTimings = {}:
+    rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeTrueTiming != null ? rbaNdsCyclicTimings.add(rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeTrueTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeFalseTiming != null ? rbaNdsCyclicTimings.add(rbaNdsFlexRayPduTriggering.rba_Nds_TransmissionModeFalseTiming.rba_Nds_CycleTime) : null ->
+    rbaNdsCyclicTimings.select(e|e!=null)
+;
+
+/*****************/
+/* ComSignalGoup */
+/*****************/
+private List[ComIPdu] createComSignalGroups(Autosar model):
+    let pdus = {}:
+    // CAN
+    info(" -> For CAN:") ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuReceivePdusCanApp().rba_Nds_ReceiveSignalGroupNetworkPort.createComSignalGroup()) ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuTransmitPdusCanApp().rba_Nds_TransmitSignalGroupNetworkPort.createComSignalGroup()) ->
+    //FlexRay
+    info(" -> For FlexRay") ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuReceivePdusFlexRayApp().rba_Nds_ReceiveSignalGroupNetworkPort.createComSignalGroup()) ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuTransmitPdusFlexRayApp().rba_Nds_TransmitSignalGroupNetworkPort.createComSignalGroup()) ->
+    // LIN
+    info(" -> For LIN") ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuReceivePdusLinApp().rba_Nds_ReceiveSignalGroupNetworkPort.createComSignalGroup()) ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getEcuTransmitPdusLinApp().rba_Nds_TransmitSignalGroupNetworkPort.createComSignalGroup()) ->
+    info("   -----------") ->
+    info("    = " + pdus.size + " IPdus.") ->
+    pdus
+;
+//RX
+private create ComSignalGroup createComSignalGroup(rba_Nds_ReceiveSignalGroupNetworkPort rbaNdsRxSigGrpNwPort):
+    this.fwdShortName(rbaNdsRxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_Name) ->
+    this.fwdComUpdateBitPosition(rbaNdsRxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_UpdateBitPosition) ->
+    this.comGroupSignal.fwdAll(rbaNdsRxSigGrpNwPort.getRbaNdsReceiveGroupSignalNetworkPorts().createComGroupSignal())
+;
+
+private create ComGroupSignal createComGroupSignal(rba_Nds_ReceiveSignalNetworkPort rbaNdsRxSigNwPort):
+    this.fwdShortName(rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_Name) ->
+    this.fwdComBitPosition(rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_BitPosition) ->
+    this.fwdComBitSize(rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_BitSize) ->
+    this.fwdComSignalEndianness(rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_ByteOrder.getEndianess()) ->
+    this.fwdComSignalType(rbaNdsRxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.getSignalType())
+;
+
+private List[rba_Nds_ReceiveSignalNetworkPort] getRbaNdsReceiveGroupSignalNetworkPorts(rba_Nds_ReceiveSignalGroupNetworkPort rbaNdsRxSigGrpNwPort):
+    let rbaNdsReceivePdu = rbaNdsRxSigGrpNwPort.parent:
+    let rbaNdsSignals = rbaNdsRxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef:
+    rbaNdsSignals.getRbaNdsGroupSignal(rbaNdsRxSigGrpNwPort.parent)
+;
+
+private rba_Nds_ReceiveSignalNetworkPort getRbaNdsGroupSignal(rba_Nds_Signal rbaNdsSignal, rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    rbaNdsReceivePdu.rba_Nds_ReceiveSignalNetworkPort.selectFirst(e|e.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef == rbaNdsSignal)
+;
+
+//TX
+private create ComSignalGroup createComSignalGroup(rba_Nds_TransmitSignalGroupNetworkPort rbaNdsTxSigGrpNwPort):
+    this.fwdShortName(rbaNdsTxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_Name) ->
+    this.fwdComUpdateBitPosition(rbaNdsTxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_UpdateBitPosition) ->
+    this.comGroupSignal.fwdAll(rbaNdsTxSigGrpNwPort.getRbaNdsTransmitGroupSignalNetworkPorts().createComGroupSignal()) ->
+    this.fwdComTransferProperty(rbaNdsTxSigGrpNwPort.rba_Nds_EventTransferSignalGroup.getComTransferProperty())
+;
+
+private create ComGroupSignal createComGroupSignal(rba_Nds_TransmitSignalNetworkPort rbaNdsTxSigNwPort):
+    this.fwdShortName(rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_Name) ->
+    this.fwdComBitPosition(rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_BitPosition) ->
+    this.fwdComBitSize(rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_BitSize) ->
+    this.fwdComSignalEndianness(rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_ByteOrder.getEndianess()) ->
+    this.fwdComTransferProperty(rbaNdsTxSigNwPort.rba_Nds_EventTransferSignal.getComTransferProperty()) ->
+    this.fwdComSignalType(rbaNdsTxSigNwPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.getSignalType())
+;
+
+private List[rba_Nds_TransmitSignalNetworkPort] getRbaNdsTransmitGroupSignalNetworkPorts(rba_Nds_TransmitSignalGroupNetworkPort rbaNdsTxSigGrpNwPort):
+    let rbaNdsReceivePdu = rbaNdsTxSigGrpNwPort.parent:
+    let rbaNdsSignals = rbaNdsTxSigGrpNwPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef:
+    rbaNdsSignals.getRbaNdsGroupSignal(rbaNdsTxSigGrpNwPort.parent)
+;
+
+private rba_Nds_TransmitSignalNetworkPort getRbaNdsGroupSignal(rba_Nds_Signal rbaNdsSignal, rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    rbaNdsTransmitPdu.rba_Nds_TransmitSignalNetworkPort.selectFirst(e|e.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef == rbaNdsSignal)
+;
+
+/** Get all ReceiveSignalNetworkPorts which are not referred in any SignalGroup **/
+private List[rba_Nds_ReceiveSignalNetworkPort] getReceiveSignals(rba_Nds_ReceivePdu rbaNdsReceivePdu):
+    let rbaNdsGroupSignals = rbaNdsReceivePdu.rba_Nds_ReceiveSignalGroupNetworkPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef:
+    rbaNdsReceivePdu.rba_Nds_ReceiveSignalNetworkPort.select(e|!rbaNdsGroupSignals.contains(e.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef))
+;
+
+/** Get all TransmitSignalNetworkPorts which are not referred in any SignalGroup **/
+private List[rba_Nds_TransmitSignalNetworkPort] getTransmitSignals(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    let rbaNdsGroupSignals = rbaNdsTransmitPdu.rba_Nds_TransmitSignalGroupNetworkPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef:
+    rbaNdsTransmitPdu.rba_Nds_TransmitSignalNetworkPort.select(e|!rbaNdsGroupSignals.contains(e.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef))
+;
+
+ComSignalGroup rba_Nds_getComSignalGroupRx(rba_Nds_SignalGroup rbaNdsSignalGroup):
+    debug(((Autosar)(rbaNdsSignalGroup.rba_Nds_getModelRoot())).com.comConfig.comSignalGroup.shortName) ->
+    debug(rbaNdsSignalGroup.rba_Nds_Name) ->
+    ((Autosar)(rbaNdsSignalGroup.rba_Nds_getModelRoot())).com.comConfig.comSignalGroup.selectFirst(e|e.shortName == rbaNdsSignalGroup.rba_Nds_Name)
+;
+
+ComSignalGroup rba_Nds_getComSignalGroupTx(rba_Nds_SignalGroup rbaNdsSignalGroup):
+    ((Autosar)(rbaNdsSignalGroup.rba_Nds_getModelRoot())).com.comConfig.comSignalGroup.selectFirst(e|e.shortName == rbaNdsSignalGroup.rba_Nds_Name)
+;

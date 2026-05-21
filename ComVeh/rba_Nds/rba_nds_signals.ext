@@ -1,0 +1,401 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/*********************************************************************************************************************/
+/* This file contains functions for the signal checks                                                                */
+/*********************************************************************************************************************/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+import bsw::rba_Nds_DgsModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::maputil;
+extension rba_Nds_SignalConvUtil;
+extension rba_Nds_MathUtil;
+
+
+/**************************************************************************************/
+/*    function to get the output Strings for the RangeRoutine                         */
+/*    from a property (Signal & errorPropertyName)                                    */
+String getMessage(rba_Nds_Signal signal, String errorPropertyName):
+    signal.getProperty(errorPropertyName)
+;
+/*    from a property (ReceiveSignalProcessing & errorPropertyName)                   */
+String getMessage(rba_Nds_ReceiveSignalProcessing recSigProc, String errorPropertyName):
+    recSigProc.getProperty(errorPropertyName)
+;/*************************************************************************************/
+
+/*********************************************************************/
+/*    functions to read global variables from the properties file    */
+/*    to decide wether show warnings or errors in the console        */
+Boolean rba_Nds_ExceedanceRangeRoutineOutputType():
+    GLOBALVAR rba_Nds_ExceedanceRangeRoutine == "false" ? false : true
+;
+Boolean rba_Nds_OverlapRangeRoutineOutputType():
+    GLOBALVAR rba_Nds_OverlapRangeRoutine == "false" ? false : true
+;
+Boolean rba_Nds_UnusedRangeRoutineOutputType():
+    GLOBALVAR rba_Nds_UnusedRangeRoutine == "false" ? false : true
+;/********************************************************************/
+
+
+/*********************************************************************************************************************/
+/*******************************rba_nds_Scl_strict_rules functions***************************************/
+/*********************************************************************************************************************/
+Boolean rba_Nds_InputValueDeceed( rba_Nds_ReceiveSignalConversion recSigConv ):
+
+    //get the signal minimum value
+    let sigMinimum = recSigConv.parent.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+    rba_Nds_getMinimumReal().rba_Nds_roundToNearest():
+
+    //inputValues list
+    let inputValues = recSigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValue:
+
+    //inputValues indices
+    let indices = 0.upTo(inputValues.size-1):
+
+    //return value, call InputValueDeceed_pt2 for every InputValue
+    let return = indices.InputValueDeceed_pt2(inputValues, sigMinimum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueDeceed_pt2( Integer index, List[String] inputValues, Integer sigMinimum):
+
+    //get indexed InputValue and convert to Integer
+    let inputValue_int = inputValues.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( inputValue_int != null && inputValue_int < sigMinimum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_InputValueExceed( rba_Nds_ReceiveSignalConversion recSigConv ):
+
+    //get the signal maximum value
+    let sigMaximum = recSigConv.parent.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+    rba_Nds_getMaximumReal().rba_Nds_roundToNearest():
+
+    //inputValues list
+    let inputValues = recSigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValue:
+
+    //inputValues indices
+    let indices = 0.upTo(inputValues.size-1):
+
+    //return value, call InputValueDeceed_pt2 for every InputValue
+    let return = indices.InputValueExceed_pt2(inputValues, sigMaximum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueExceed_pt2( Integer index, List[String] inputValues, Integer sigMaximum ):
+
+    //get indexed InputValue and convert to Integer
+    let inputValue_int = inputValues.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( inputValue_int != null && inputValue_int > sigMaximum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_InputValueRangeDeceed( rba_Nds_ReceiveSignalConversion recSigConv ):
+
+    //get the signal minimum value
+    let sigMinimum = recSigConv.parent.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+    rba_Nds_getMinimumReal().rba_Nds_roundToNearest():
+
+    //inputValueRange list
+    let inputValueRanges = recSigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueRange:
+
+    //inputValueRange indices
+    let indices = 0.upTo(inputValueRanges.size-1):
+
+    //return value, call InputValueRangeDeceed_v2 for every InputValueRange
+    let return = indices.InputValueRangeDeceed_v2(inputValueRanges, sigMinimum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueRangeDeceed_v2( Integer index, List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput::
+rba_Nds_InputValueRange] inputValueRanges, Integer sigMinimum):
+
+    //get the minimum InputValueRange value
+    let minVal = inputValueRanges.get(index).rba_Nds_MinimumInputValue.rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( minVal != null && minVal < sigMinimum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_InputValueRangeExceed( rba_Nds_ReceiveSignalConversion recSigConv ):
+
+    //get the signal maximum value
+    let sigMaximum = recSigConv.parent.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+    rba_Nds_getMaximumReal().rba_Nds_roundToNearest():
+
+    //inputValueRange list
+    let inputValueRanges = recSigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueRange:
+
+    //inputValueRange indices
+    let indices = 0.upTo(inputValueRanges.size-1):
+
+    //return value, call InputValueRangeExceed_v2 for every InputValueRange
+    let return = indices.InputValueRangeExceed_v2(inputValueRanges, sigMaximum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueRangeExceed_v2( Integer index, List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput::
+rba_Nds_InputValueRange] inputValueRanges, Integer sigMaximum):
+
+    //get the maximum InputValueRange value
+    let maxVal = inputValueRanges.get(index).rba_Nds_MaximumInputValue.rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( maxVal != null && maxVal > sigMaximum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_InputValueRange( rba_Nds_ReceiveSignalConversion recSigConv ):
+
+    //inputValueRange list
+    let inputValueRanges = recSigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueRange:
+
+    //inputValueRange indices
+    let indices = 0.upTo(inputValueRanges.size-1):
+
+    //return value, call InputValueRange_v2 for every InputValueRange
+    let return = indices.InputValueRange_v2(inputValueRanges):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueRange_v2(Integer index, List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput::
+rba_Nds_InputValueRange] inputValueRanges ):
+
+    //get inputValueRange min value
+    let minVal = inputValueRanges.get(index).rba_Nds_MinimumInputValue.rba_Nds_asReal(null).rba_Nds_roundToNearest():
+    //get inputValueRange max value
+    let maxVal = inputValueRanges.get(index).rba_Nds_MaximumInputValue.rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( minVal != null && maxVal != null && minVal > maxVal )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_Dgs_InputValueDeceed( rba_Nds_Signal signal, List[String] inputValues ):
+
+    //get the signal minimum value
+    let sigMinimum = signal.rba_Nds_getMinimumReal().rba_Nds_roundToNearest():
+
+    //inputValues indices
+    let indices = 0.upTo(inputValues.size-1):
+
+    //return value, call InputValueDeceed_pt2 for every InputValue
+    let return = indices.InputValueDeceed_pt2(inputValues, sigMinimum):
+
+    //return value
+    !return.contains(false)
+;
+
+Boolean rba_Nds_Dgs_InputValueExceed( rba_Nds_Signal signal, List[String] inputValues ):
+
+    //get the signal maximum value
+    let sigMaximum = signal.rba_Nds_getMaximumReal().rba_Nds_roundToNearest():
+
+    //inputValues indices
+    let indices = 0.upTo(inputValues.size-1):
+
+    //return value, call InputValueDeceed_pt2 for every InputValue
+    let return = indices.InputValueExceed_pt2(inputValues, sigMaximum):
+
+    //return value
+    !return.contains(false)
+;
+
+Boolean rba_Nds_Dgs_InputValueRangeDeceed( rba_Nds_Signal signal, List[String] inputValueRangesMin ):
+
+    //get the signal minimum value
+    let sigMinimum = signal.rba_Nds_getMinimumReal().rba_Nds_roundToNearest():
+
+    //inputValueRange indices
+    let indices = 0.upTo(inputValueRangesMin.size-1):
+
+    //return value, call InputValueRangeDeceed_v3 for every InputValueRange
+    let return = indices.InputValueRangeDeceed_v3(inputValueRangesMin, sigMinimum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueRangeDeceed_v3( Integer index, List[String] inputValueRangesMin, Integer sigMinimum):
+
+    //get the minimum InputValueRange value
+    let minVal = inputValueRangesMin.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( minVal != null && minVal < sigMinimum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_Dgs_InputValueRangeExceed( rba_Nds_Signal signal, List[String] inputValueRangesMax ):
+
+    //get the signal maximum value
+    let sigMaximum = signal.rba_Nds_getMaximumReal().rba_Nds_roundToNearest():
+
+    //inputValueRange indices
+    let indices = 0.upTo(inputValueRangesMax.size-1):
+
+    //return value, call InputValueRangeExceed_v3 for every InputValueRange
+    let return = indices.InputValueRangeExceed_v3(inputValueRangesMax, sigMaximum):
+
+    //return value
+    !return.contains(false)
+;
+
+private Boolean InputValueRangeExceed_v3( Integer index, List[String] inputValueRangesMax, Integer sigMaximum):
+
+    //get the maximum InputValueRange value
+    let maxVal = inputValueRangesMax.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( maxVal != null && maxVal > sigMaximum )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_Dgs_InputValueRangeChk( List[String] inputValueRangesMin, List[String] inputValueRangesMax ):
+    //proceed only if the sizes are equal
+    if( inputValueRangesMin.size == inputValueRangesMax.size )then
+    (
+        //inputValueRange indices
+        let indices = 0.upTo(inputValueRangesMin.size-1):
+
+        //return value, call InputValueRange_v3 for every InputValueRange
+        let return = indices.InputValueRange_v3(inputValueRangesMin, inputValueRangesMax):
+
+        //return value
+        !return.contains(false)
+    )else(
+        true //return true --> does NOT trigger check
+    )
+;
+
+private Boolean InputValueRange_v3(Integer index, List[String] inputValueRangesMin, List[String] inputValueRangesMax ):
+
+    //get inputValueRange min value
+    let minVal = inputValueRangesMin.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+    //get inputValueRange max value
+    let maxVal = inputValueRangesMax.get(index).rba_Nds_asReal(null).rba_Nds_roundToNearest():
+
+    if( minVal != null && maxVal != null && minVal > maxVal )then
+    (
+        false   //triggers check
+    )else(
+        true    //does not trigger check
+    )
+;
+
+Boolean rba_Nds_CheckRXProcessingParentSignal(rba_Nds_ReceiveSignalProcessing this):
+
+    //list of conversions
+    let conversionList = this.rba_Nds_ReceiveSignalConversion:
+
+    //indices of conversionList
+    let indices = 0.upTo(conversionList.size-1):
+
+    //list of signal names
+    let signalNames = {}:
+
+    //extracts the name of the networkRepresentation, if the conversion has a NetworkRepresentation as Input
+    indices.extractSignalName(conversionList, signalNames)->
+
+    //check if
+    if( signalNames.toSet().size > 1 )then
+    (
+        false
+    )else(
+        if( signalNames.toSet().contains(this.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.
+            rba_Nds_SignalRef.shortName ))then(
+            true
+        )else(
+            false
+        )
+    )
+
+    /* originally code, does not work, throws null evaluations, reason unknown
+    this.rba_Nds_ReceiveSignalConversion.rba_Nds_InputType != null &&
+    this.rba_Nds_ReceiveSignalConversion.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput != null &&
+    this.rba_Nds_ReceiveSignalConversion.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+        rba_Nds_NetworkRepresentationRef != null &&
+    this.rba_Nds_ReceiveSignalConversion.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+        rba_Nds_NetworkRepresentationRef.parent != null &&
+    this.rba_Nds_ReceiveSignalConversion.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+        rba_Nds_NetworkRepresentationRef.parent.shortName.toSet().size > 1 ? false:true */
+;
+
+private Void extractSignalName(Integer index, List[rba_Nds_ReceiveSignalConversion] conversionList,
+List[String] signalNames):
+
+    //
+    if( conversionList.get(index).rba_Nds_InputType != null &&
+        conversionList.get(index).rba_Nds_InputType.rba_Nds_NetworkRepresentationInput != null &&
+        conversionList.get(index).rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+            rba_Nds_NetworkRepresentationRef != null &&
+        conversionList.get(index).rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+            rba_Nds_NetworkRepresentationRef.parent != null &&
+        conversionList.get(index).rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+            rba_Nds_NetworkRepresentationRef.parent.shortName != null )then
+    (
+        signalNames.add(conversionList.get(index).rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.
+            rba_Nds_NetworkRepresentationRef.parent.shortName)
+    )
+;

@@ -1,0 +1,141 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_ComScl_PduUtil»
+«EXTENSION rba_ComScl_PduProtectionUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_CcUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»
+    FUNCTION     : PrintRxSigGrpTimeoutCbk
+    DESCRIPTION  : Prints the RxSigTimeoutCbk source file(s).
+                   If nodebased, print a file for every transmitter, else one file.
+«ENDREM»
+«DEFINE PrintRxSigGrpTimeoutCbk FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased()»
+        «REM» if node based, print a file for each transmitter«ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuReceivePdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintRxSigGrpTimeoutCbkfile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM»Else print only one RxSigTimeoutCbk source file.«ENDREM»
+        «EXPAND PrintRxSigGrpTimeoutCbkfile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintRxSigGrpTimeoutCbkfile
+    DESCRIPTION  : prints the RxTimeoutCbkFile.c. The file name and the content depends on the transmitter's name.
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintRxSigGrpTimeoutCbkfile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "Com.h"
+    «IF this.rba_Nds_ExistsRbaNdsCc()»
+        #include "Dem.h"
+        #include "Dem_EventId_Cfg.h"
+    «ENDIF»
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+
+    /**************************************/
+    /* Timeout Callbacks for SignalGroups */
+    /**************************************/
+    «FOREACH this.rba_ComScl_getReceivePdusAppTransmitter(transmitter) AS rxPdu-»
+        «FOREACH rxPdu.rba_Nds_getSignalGroups() AS sigGrp»
+            «LET sigGrp.rba_Nds_Name AS sigGrpName»
+                /******************************************************************************/
+                /* Deadline callback: «sigGrpName» */
+                /******************************************************************************/
+                void Com_RxTimeoutCbk_«sigGrpName»(void)
+                {
+                    «IF this.rba_ComScl_isReceivePduOnCan(rxPdu)»
+                    /* if there is DLC error, then timeout should not be set */
+                    if(!ComScl_IsRxSigGrpDlcErrorNoTimeOut_«sigGrpName»)
+                    «ENDIF-»
+                    {
+                        «IF rxPdu.rba_ComScl_ExistsTimeoutProtection()»
+                        /* Report 'timeout error' */
+                            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("TIMEOUT") FOR rxPdu-»
+                        «ENDIF»
+                        /* Set timeout flag */
+                        ComScl_SetRxSigGrpTimeoutError_«sigGrpName»;
+                    }
+                    «IF this.rba_ComScl_isReceivePduOnCan(rxPdu)»
+                    ComScl_ResRxSigGrpDlcErrorNoTimeout_«sigGrpName»;
+                    «ENDIF-»
+                }
+            «ENDLET»
+        «ENDFOREACH»
+    «ENDFOREACH»
+«ENDDEFINE»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*   CSCRM00711123	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 0     30.04.2014 BSH4KOR
+*   CSCRM00661364	Transfer the components rba_NDS and rba_ComScl from the GIT
+*   intoo BASD cm.
+*   CSCRM00662149	[ComStd]Integration tasks for April baseline
+*
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

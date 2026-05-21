@@ -1,0 +1,236 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:EXT$
+* $Name______:PduR_CanIf_Aspects$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import emf;
+import bsw;
+
+import bsw::CanIfModule;
+import bsw::PduRModule;
+import bsw::ComModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io; //to print debug info
+/*******************************************************************************************************/
+/*Check for Zerocost Operation enabled or not */
+around *PduR_Aspect_IsZeroCostOperationEnabled(Autosar this):
+this.pduR.pduRGeneral.pduRZeroCostOperation
+;
+/*Generate Id in ZeroCost Support */
+around *PduR_Aspect_generateCanIfTargetPduIdInZeroCostSupport(CanIfTxPduCfg this):
+let pdur = ((Autosar)this.eRootContainer).pduR:
+pdur.pduRGeneral.pduRZeroCostOperation ? pdur.getAllCanIfOwnedDestPdus(this).generateCanIfTxTargetPduForAll() : null
+;
+
+
+//Get List of all Tx RPaths for having DestPdus from CanIf.
+List[PduRRoutingPath] getAllCanIfOwnedDestPdus(PduR this, CanIfTxPduCfg txPdu):
+	this.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable()) && this.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.nullCheckforPduRRoutingPath())
+	? this.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select( path |ecu().canIf!=null &&
+	ecu().canIf.canIfInitCfg != null && path.doesCanIfOwnDestPdu(txPdu)).get(0) : {}
+;
+
+private Boolean nullCheckforPduRRoutingTable(PduRRoutingTable this):
+this != null ? true : false
+;
+
+private Boolean nullCheckforPduRRoutingPath(PduRRoutingPath this):
+this != null ? true : false
+;
+
+/*Returns the model Ecu object for the PduR */
+Ecu ecu(PduR this) :
+    (Ecu) eContainer
+;
+
+// Returns true if the Pdu in pduRDestPdu is referred in CanIfTxPduCfg
+boolean doesCanIfOwnDestPdu (PduRRoutingPath this,CanIfTxPduCfg txPdu ) :
+getCanIfTxPduId(txPdu) !=null
+;
+
+// Returns CanIfTxPduId for the Pdu in pduRDestPdu if referred in CanIfTxPduCfg
+cached Integer getCanIfTxPduId (PduRRoutingPath this,CanIfTxPduCfg txPdu ) :
+	(txPdu.canIfTxPduRef != null && this.pduRDestPdu.pduRDestPduRef != null &&
+this.pduRDestPdu.exists(e|e.pduRDestPduRef == txPdu.canIfTxPduRef))? txPdu.canIfTxPduId : null
+;
+
+Integer generateCanIfTxTargetPduForAll(PduRRoutingPath this):
+let ComTxIpduList = this.getComFromRPath().comConfig.comIPdu.select(e|e.comIPduDirection.toString() == ("SEND")):
+let ComTxIpduHandleId = ComTxIpduList.selectFirst(e|e.comPduIdRef == pduRSrcPdu.pduRSrcPduRef).comIPduHandleId:
+let canIfTargetTxPdu  = this.getCanIfFromRPath().canIfInitCfg.canIfTxPduCfg.select(txConfig|txConfig.canIfTxPduRef != null      &&
+                                                         pduRDestPdu.pduRDestPduRef != null &&
+                                                         pduRDestPdu.exists(e1|e1.pduRDestPduRef == txConfig.canIfTxPduRef)):
+(canIfTargetTxPdu != null &&  ComTxIpduHandleId != null )?
+ComTxIpduHandleId : null
+;
+
+/*Returns the model Com object for the RoutingPath */
+Com getComFromRPath(PduRRoutingPath this) :
+    ((Autosar)eRootContainer).ecu.com
+;
+
+/*Returns the model CanIf object for the RoutingPath */
+CanIf getCanIfFromRPath(PduRRoutingPath this) :
+    ((Autosar)eRootContainer).ecu.canIf
+;
+/*Get Tx Target Id from PduR  */
+around *PduR_Aspect_generateCanIfTxTrgtPduIdForPdur(CanIfTxPduCfg this):
+((Ecu)(this.eRootContainer)).pduR.getAllCanIfOwnedDestPdus(this).returnTxPduPduRDestPduHandleId(this)
+;
+/*Return Tx Dest HandleId */
+Integer returnTxPduPduRDestPduHandleId(PduRRoutingPath this, CanIfTxPduCfg txPdu):
+this.pduRDestPdu.selectFirst(e|e.pduRDestPduRef == txPdu.canIfTxPduRef).pduRDestPduHandleId
+;
+/*Generate Rx PduId for PduR */
+around *PduR_Aspect_generateCanIfRxTrgtPduIdForPdur(CanIfRxPduCfg this,PduR pdur):
+let rxPduId = (pdur != null ? pdur.getRxTrgtIdFromPdur(this) : null) :
+(rxPduId!=null ? rxPduId : 0)
+;
+/*Get Rx Target Id from PduR */
+Integer getRxTrgtIdFromPdur(PduR this,CanIfRxPduCfg rxPdu):
+	this.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable()) &&
+	pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.nullCheckforPduRRoutingPath()) ?
+	pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.selectFirst(e|e.pduRSrcPdu.pduRSrcPduRef == rxPdu.canIfRxPduRef).
+	pduRSrcPdu.pduRSourcePduHandleId
+	: rxPdu.canIfRxPduId
+;
+
+around *PduR_Aspect_getRoutingPathName(CanIfRxPduCfg this,PduR pdur):
+	pdur != null && pdur.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable()) && pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.nullCheckforPduRRoutingPath()) ?
+	"PduRConf_PduRSrcPdu_"+(pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.selectFirst(e|e.pduRSrcPduRef.shortName == this.canIfRxPduRef.shortName).shortName)
+	: this.canIfRxPduId
+;
+
+/*This function checks if the given Tx-Pdu is referred in the Pdu-Table*/
+around *PduR_Aspect_isTXPduPresentinPdur(Pdu pdu):
+let pdur = ((Ecu)(pdu.eRootContainer)).pduR:
+ (pdur != null) && (pdur.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable())) && (pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.nullCheckforPduRRoutingPath())) &&
+ ((pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.pduRSrcPdu.pduRSrcPduRef.shortName == pdu.shortName)||
+ (pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.pduRDestPdu.exists(e1|e1.pduRDestPduRef.shortName == pdu.shortName)))))
+;
+
+/* Check if the RxPdu is present in pdur */
+around *PduR_Aspect_isRXPduPresentinPdur(Pdu pdu):
+let pdur = ((Ecu)(pdu.eRootContainer)).pduR:
+ (pdur != null) && (pdur.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable())) && (pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.nullCheckforPduRRoutingPath())) && 
+((pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.pduRSrcPdu.pduRSrcPduRef.shortName == pdu.shortName)
+||(pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.exists(e|e.pduRDestPdu.exists(e1|e1.pduRDestPduRef.shortName == pdu.shortName)))))
+;
+
+/* Check if the COM is the Upper module of PduR for the selected Tx Pdu */
+around *PduR_Aspect_isComUpperLayerforTxPdu(Pdu txPdu):
+let pdur = ((Ecu)(txPdu.eRootContainer)).pduR:
+let PduRRTList = (List[PduRRoutingTable])(pdur != null ? (pdur.pduRRoutingTables.pduRRoutingTable.exists(e|e.nullCheckforPduRRoutingTable())? pdur.pduRRoutingTables.pduRRoutingTable.select(e|e.nullCheckforPduRRoutingTable()):{})   : {}):
+let PduRRPList = (List[PduRRoutingPath])((PduRRTList.size > 0)? PduRRTList.pduRRoutingPath.select(RP|RP.nullCheckforPduRRoutingPath() &&
+RP.pduRDestPdu.exists(DestPdu|DestPdu.pduRDestPduRef.shortName == txPdu.shortName)) : {}) :
+
+(PduRRPList.size > 0) && (PduRRPList.exists(e|e.PduR_doesComOwnSrPdu()))
+;
+
+
+private cached Boolean PduR_doesComOwnSrPdu(PduRRoutingPath this):
+let Com = (((Ecu)(this.eRootContainer)).com) :
+(Com != null && Com.comConfig.comIPdu != null && Com.comConfig.comIPdu.exists(e|e.comIPduDirection.toString() == "SEND" && e.comPduIdRef.shortName == this.pduRSrcPdu.pduRSrcPduRef.shortName))
+;
+
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.14.0.0; 0     02.07.2014 KHS4KOR
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+*   CSCRM00671005	[PduR Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+*   CSCRM00677277	[ComStd PDUR40] PduR component shall be updated due to the 
+*   change of the SoAd API name according to AUTOSAR 4.1.1
+*   CSCRM00679947	[ComStd][PduR] Code generation should not generate unnecessary
+*    defines
+* 
+* AR40.8.0.0; 0     03.07.2013 KHS4KOR
+*   CSCRM00517892	[PduR] Usage of Symbolic names for Diagnosis path in PduR
+*   CSCRM00535551	[PduR] Removal of KLineTp and UpL related code from PduR 
+*   templates
+*   CSCRM00538244	[ComStd]Add importer scripts to CUBAS moduls
+*   CSCRM00534519	[PduR 4.0] Fix for Wrong file inclusion in PduR_Com.h
+*   CSCRM00545208	[Pdur 4.0] : Fix for difference in function name & function 
+*   definition when Tx Muticast Routing path is configured from IpduM to 
+*   Multiple LoIf.
+*   CSCRM00529240	[PduR] Handling of Tx Confirmation incase of communication 
+*   interface multicast transmission
+*   CSCRM00531088	[PduR] Different usecases with communication interface 
+*   multicast transmission
+*   CSCRM00545576	[PduR] Change Cdd user module header file name
+*   CSCRM00442392	[PDUR4.0] IPDU Gateways for TP
+*   CSCRM00541778	[CUBAS] CLF-Update for every CUBAS COMP, AR4.0
+*   CSCRM00526913	[ComStd-AR40] Remove EcucDefinitionCollection from 
+*   *_EcucParamDef.arxml
+* 
+* AR40.7.0.0; 2     25.03.2013 KHS4KOR
+*   CSCRM00489806 All SchM_xxx files should have a possibility to distinguish 
+*   between different resources
+*   CSCRM00512749 [ComStd] : provide comstd bug fix for freecubas team in 
+*   AR40.7.0.0 package.
+*   CSCRM00503652 [PduR] I-PDU Gateway for CDD layers
+*   CSCRM00437581 [PDUR4.0] P11 Mischellaneous_Code_Changes_02
+* 
+* AR40.7.0.0; 1     28.02.2013 KHS4KOR
+*   CSCRM00497757 [BSW4.0] Availability of BSW Module Description Template
+*   CSCRM00499164 [PduR] Update of the PduR_Aspcets file for Dcm RDPI feature
+*   CSCRM00499207 [PDUR40] Support Partial networking extension in PduR for FrNm
+*   CSCRM00437580 [PDUR4.0] P10 Routing Path Group
+*   CSCRM00437576 [PDUR4.0] P7 Mischellaneous Template changes
+* 
+* AR40.7.0.0; 0     31.01.2013 KHS4KOR
+*   CSCRM00485441 [PduR 4.0] Null evaluation for all the parameters with lower 
+*   multiplicity zero
+*   CSCRM00486521 [PduR4.0] Doxygen based API documentation.
+*   CSCRM00452329 [ComStd][PduR]Add Psi5 to PduR  for ASR4
+* 
+* AR40.6.0.0; 0     26.12.2012 KNA1COB
+*   for AWB 1.6.0 templates are updated.
+*   CSCRM00476593 : Integration of freeCUBAS changes(Hex Neutral) into CUBAS 
+*   development line.
+* 
+* AR40.5.0.0; 1     28.09.2012 KNA1COB
+*   Integration issues
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

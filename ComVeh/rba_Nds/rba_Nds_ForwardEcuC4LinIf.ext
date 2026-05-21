@@ -1,0 +1,114 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardEcuC4LinIf(Autosar model):
+if(model.rba_Nds != null) then (
+    isEcuCModelAvailable(model) ? (
+        let pdus = model.ecuC.ecucPduCollection.pdu:
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_LinRxPdus().createLinRxPdus()) ->
+        pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getRba_Nds_LinTxPdus().createLinTxPdus())
+    ) : (
+        info("") ->
+        info(">>> EcuC model not available. Forwarding not executed. <<<") ->
+        info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isEcuCModelAvailable(Autosar this):
+    Autosar.getProperty("ecuC") != null
+;
+
+/*******************************************/
+/* get the lin receive pdus of rba_Nds_Pdu */
+/*******************************************/
+private cached List[rba_Nds_Pdu] getRba_Nds_LinRxPdus(rba_Nds_Ecu rbaNdsEcu):
+    let rbaNdsPdus = {}:
+    rbaNdsPdus.addAll(rbaNdsEcu.rba_Nds_Connectors.rba_Nds_LinConnector.rba_Nds_LinReceiveFrame.
+                                              rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef) ->
+    rbaNdsPdus
+;
+
+/********************************************/
+/* get the lin transmit pdus of rba_Nds_Pdu */
+/********************************************/
+private cached List[rba_Nds_Pdu] getRba_Nds_LinTxPdus(rba_Nds_Ecu rbaNdsEcu):
+    let rbaNdsPdus = {}:
+    rbaNdsPdus.addAll(rbaNdsEcu.rba_Nds_Connectors.rba_Nds_LinConnector.rba_Nds_LinTransmitFrame.
+                                             rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef) ->
+    rbaNdsPdus
+;
+
+
+/******************************************/
+/* create lin receive pdus of rba_Nds_Pdu */
+/******************************************/
+private List[Pdu] createLinRxPdus(List[rba_Nds_Pdu] rbaNdsPdus):
+    let pdus = {}:
+    pdus.addAll(rbaNdsPdus.createLinRxPdu()) ->
+    pdus
+;
+
+private create Pdu createLinRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getLinIfRxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+/*******************************************/
+/* create lin transmit pdus of rba_Nds_Pdu */
+/*******************************************/
+private List[Pdu] createLinTxPdus(List[rba_Nds_Pdu] rbaNdsPdus):
+    let pdus = {}:
+    pdus.addAll(rbaNdsPdus.createLinTxPdu()) ->
+    pdus
+;
+
+private create Pdu createLinTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getLinIfTxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+/****************************/
+/* get lin receive pdu name */
+/****************************/
+String EcuC_getLinIfRxPduName(rba_Nds_Pdu rbaNdsPdu):
+    "Pdu_" + rbaNdsPdu.rba_Nds_Name + "_LinIf2" + rbaNdsPdu.getLinIfUpperLayer()
+;
+
+cached Pdu EcuC_getLinIfRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer) ).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getLinIfRxPduName()).first()
+;
+
+/*****************************/
+/* get lin transmit pdu name */
+/*****************************/
+String EcuC_getLinIfTxPduName(rba_Nds_Pdu rbaNdsPdu):
+    "Pdu_" + rbaNdsPdu.rba_Nds_Name + "_" + rbaNdsPdu.getLinIfUpperLayer() + "2LinIf"
+;
+
+cached Pdu EcuC_getLinIfTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer) ).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getLinIfTxPduName()).first()
+;
+
+private String getLinIfUpperLayer(rba_Nds_Pdu rbaNdsPdu):
+    switch (rbaNdsPdu.rba_Nds_PduType)
+    {
+        case "APPLICATION" : "PduR"
+        case "NM" : "LinNm"
+        case "TP" : "LinTp"
+        case "XCP" : "LinXcp"
+        default : "LinCdd"
+    }
+;

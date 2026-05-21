@@ -1,0 +1,283 @@
+import bsw;
+import bsw::LinModule;
+import bsw::LinIfModule;
+import bsw::rba_NdsModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+
+extension rba_Nds_ForwardEcuC4LinIf;
+extension rba_Nds_ForwardLin;
+extension rba_Nds_ShortNamesUtils;
+
+
+/********************************************************************/
+/* Root function                                                    */
+/********************************************************************/
+Autosar rba_Nds_ForwardLinIf(Autosar this):
+    if(this.rba_Nds != null) then (
+        info(">>>>>   Forwarding LIN Interface   <<<<<") ->
+        info("----------------------------------------") ->
+        this.isLinIfModelAvailable() ? (
+            let linIfGeneral = linIf.getLinIfGeneral():
+            let linIfGlobalConfig = linIf.getLinIfGlobalConfig():
+            let linConnectors = this.rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector:
+            this.linIf.linIfGlobalConfig.first().linIfChannel.fwdAll(linConnectors.createLinIfChannels()) ->
+            linConnectors.rba_Nds_LinNetworkRef.fwdLinIfScheduleTables(this.linIf.linIfGlobalConfig.first().linIfChannel.first())->
+            info("----------------------------------------")
+        ) : (
+            info("") ->
+            info(">>> LIN Interface model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    this
+;
+
+private boolean isLinIfModelAvailable(Autosar this):
+    // check if module is available
+    Autosar.getProperty("linIf") == null ?
+        false :
+        // if available, check if it exists
+        (this.linIf == null ?
+            false :
+            true)
+;
+
+/*******************/
+/* LinIfGlobalConfig */
+/*******************/
+private LinIfGlobalConfig getLinIfGlobalConfig(LinIf linIf):
+    linIf.linIfGlobalConfig.isEmpty ? (
+        linIf.linIfGlobalConfig.fwd(createLinIfGlobalConfig())
+    ) : (
+        info("Found LinIfGlobalConfig '" + linIf.linIfGlobalConfig.first().shortName + "'") ->
+        linIf.linIfGlobalConfig.first()
+    )
+;
+private create LinIfGlobalConfig createLinIfGlobalConfig():
+    info("") ->
+    info("Creating LinIfGlobalConfig 'LinIfGlobalConfig_0'") ->
+    this.fwdShortName("LinIfGlobalConfig_0") ->
+    this.fwdLinIfTimeBase(10)
+;
+
+/****************/
+/* LinIfGeneral */
+/****************/
+private LinIfGeneral getLinIfGeneral(LinIf linIf):
+    linIf.linIfGeneral == null ?
+        linIf.fwdLinIfGeneral(createLinIfGeneral()) :
+        null ->
+    linIf.linIfGeneral
+;
+
+private create LinIfGeneral createLinIfGeneral():
+    info("Creating LinIfGeneral") ->
+    this.fwdShortName("LinIfGeneral")
+;
+
+/****************/
+/* LinIfChannel */
+/****************/
+private List[LinIfChannel] createLinIfChannels(List[rba_Nds_LinConnector] rbaNdsLinConnectors):
+    let linIfChannelConfigs = {}:
+    info(" >> Creating LIN Interface channels:") ->
+    linIfChannelConfigs.addAll(rbaNdsLinConnectors.createLinIfChannel(rbaNdsLinConnectors)) ->
+    linIfChannelConfigs
+;
+
+private create LinIfChannel createLinIfChannel(rba_Nds_LinConnector rbaNdsLinConnector, List[rba_Nds_LinConnector] rbaNdsLinConnectors):
+    this.fwdLinIfChannelId(rbaNdsLinConnectors.indexOf(rbaNdsLinConnector)) ->
+    this.fwdShortName(rbaNdsLinConnector.rba_Nds_LinNetworkRef.rba_Nds_getLinIfChannelName()) ->
+    this.linIfFrame.fwdAll(rbaNdsLinConnector.rba_Nds_LinReceiveFrame.createLinIfRxFrame()) ->
+    this.linIfFrame.fwdAll(rbaNdsLinConnector.rba_Nds_LinTransmitFrame.createLinIfTxFrame()) ->
+    this.fwdLinIfChannelRef(getLinChannel(rbaNdsLinConnector.rba_Nds_LinNetworkRef)) -> // by getLinChannel(rba_Nds_LinConnector) of rba_Nds_ForwardLin
+    this.fwdLinIfDriverRef(((Autosar)(rbaNdsLinConnector.eRootContainer)).lin.get(0)) ->
+    this.fwdLinTpScheduleChangeDiag(false)->
+    info("    >> " + this.shortName)
+;
+
+private String getLinIfChannelName(rba_Nds_LinConnector rbaNdsLinConnector):
+    "LinIfChannel_" + rbaNdsLinConnector.parent.rba_Nds_LinConnector.indexOf(rbaNdsLinConnector)
+;
+
+LinIfChannel rba_Nds_getLinIfChannel(rba_Nds_LinConnector rbaNdsLinConnector):
+    ((Autosar)rbaNdsLinConnector.eRootContainer).linIf.linIfGlobalConfig.linIfChannel.selectFirst(e|e.shortName == rbaNdsLinConnector.getLinIfChannelName())
+;
+
+/******************************************************************/
+/* LinIfFrame (Rx) for LinIfChannel                               */
+/******************************************************************/
+private List[LinIfFrame] createLinIfRxFrames(List[rba_Nds_LinReceiveFrame] rbaNdsLinReceiveFrames):
+    let linIfFrames = {}:
+    linIfFrames.addAll(rbaNdsLinReceiveFrames.createLinIfRxFrame()) ->
+    linIfFrames
+;
+
+private create LinIfFrame createLinIfRxFrame(rba_Nds_LinReceiveFrame rbaNdsLinReceiveFrame):
+    let pdu = rbaNdsLinReceiveFrame.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef:
+    this.fwdShortName(rbaNdsLinReceiveFrame.getLinIfRxFrameName()) ->
+    this.fwdLinIfLength(pdu.rba_Nds_Length) ->
+    this.fwdLinIfPduDirection(pdu.createLinIfPduDirectionRx()) ->
+    this.fwdLinIfPid(getPid(rbaNdsLinReceiveFrame.rba_Nds_LinFrameTriggeringRef.rba_Nds_IdentifierValue)) ->
+    this.fwdLinIfChecksumType(rbaNdsLinReceiveFrame.rba_Nds_LinFrameTriggeringRef.rba_Nds_LinChecksum) ->
+    this.fwdLinIfFrameType("UNCONDITIONAL")
+;
+
+private String getLinIfFrameName(rba_Nds_LinFrameTriggering rbaNdsLinFrTrig):
+    let rxFrame = rbaNdsLinFrTrig.getReferrers().parent.typeSelect(rba_Nds_LinReceiveFrame).first():
+    let txFrame = rbaNdsLinFrTrig.getReferrers().parent.typeSelect(rba_Nds_LinTransmitFrame).first():
+    if(rxFrame!= null) then(
+        rxFrame.getLinIfRxFrameName()
+    )
+    else if(txFrame != null) then(
+        txFrame.getLinIfTxFrameName()
+    )
+    else (
+        null
+    )
+;
+
+private String getLinIfRxFrameName(rba_Nds_LinReceiveFrame rbaNdsLinReceiveFrame):
+    rbaNdsLinReceiveFrame.rba_Nds_getLinIfFrameName()
+;
+
+/******************************************************************/
+/* LinIfFrame (Tx) for LinIfChannel                               */
+/******************************************************************/
+private create LinIfFrame createLinIfTxFrame(rba_Nds_LinTransmitFrame rbaNdsLinTransmitFrame):
+    let pdu = rbaNdsLinTransmitFrame.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef:
+    this.fwdShortName(rbaNdsLinTransmitFrame.getLinIfTxFrameName()) ->
+    this.fwdLinIfLength(pdu.rba_Nds_Length) ->
+    this.fwdLinIfFramePriority(rbaNdsLinTransmitFrame.rba_Nds_FramePriority) ->
+    this.fwdLinIfPduDirection(pdu.createLinIfPduDirectionTx()) ->
+    this.fwdLinIfPid(getPid(rbaNdsLinTransmitFrame.rba_Nds_LinFrameTriggeringRef.rba_Nds_IdentifierValue)) ->
+    this.fwdLinIfChecksumType(rbaNdsLinTransmitFrame.rba_Nds_LinFrameTriggeringRef.rba_Nds_LinChecksum) ->
+    this.fwdLinIfFrameType("UNCONDITIONAL")
+;
+
+private cached String getLinIfTxFrameName(rba_Nds_LinTransmitFrame rbaNdsLinTransmitFrame):
+    rbaNdsLinTransmitFrame.rba_Nds_getLinIfFrameName()
+;
+
+/******************************************************************/
+/* LinIfPduDirection for LinIfFrame                               */
+/******************************************************************/
+private create LinIfPduDirection createLinIfPduDirectionRx(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("LinIfPduDirection_" + rbaNdsPdu.rba_Nds_Name) ->
+    this.fwdLinIfRxPdu(rbaNdsPdu.createLinIfRxPdu())
+;
+
+private create LinIfRxPdu createLinIfRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("LinIfRxPdu_" + rbaNdsPdu.rba_Nds_Name) ->
+    this.fwdLinIfUserRxIndicationUL("PDUR") ->
+    this.fwdLinIfRxPduRef(rbaNdsPdu.EcuC_getLinIfRxPdu())
+;
+
+private create LinIfPduDirection createLinIfPduDirectionTx(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("LinIfPduDirection_" + rbaNdsPdu.rba_Nds_Name) ->
+    this.fwdLinIfTxPdu(rbaNdsPdu.createLinIfTxPdu())
+;
+
+private create LinIfTxPdu createLinIfTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("LinIfRxPdu_" + rbaNdsPdu.rba_Nds_Name) ->
+    this.fwdLinIfUserTxUL("PDUR") ->
+    this.fwdLinIfTxPduRef(rbaNdsPdu.EcuC_getLinIfTxPdu())
+;
+
+/********************************************************************/
+/* Forward LinIfScheduleTable for LinIfChannel                      */
+/********************************************************************/
+private fwdLinIfScheduleTables(rba_Nds_LinNetwork rbaNdsLinNetwork, LinIfChannel linIfChannel):
+    linIfChannel.fwdLinIfScheduleTabes(rbaNdsLinNetwork)
+;
+
+private fwdLinIfScheduleTabes(LinIfChannel linIfChannel, rba_Nds_LinNetwork rbaNdsLinNetwork):
+    linIfChannel.linIfScheduleTable.fwdAll(rbaNdsLinNetwork.createLinIfScheduleTables(linIfChannel.linIfChannelId))
+;
+
+private List[LinIfScheduleTable] createLinIfScheduleTables(rba_Nds_LinNetwork rbaNdsLinNetwork, int channelId):
+    let linIfScheduleTables = {}:
+    linIfScheduleTables.addAll(rbaNdsLinNetwork.rba_Nds_LinScheduleTable.createLinIfScheduleTable(rbaNdsLinNetwork.rba_Nds_LinScheduleTable, channelId)) ->
+    linIfScheduleTables
+;
+
+private create LinIfScheduleTable createLinIfScheduleTable(rba_Nds_LinScheduleTable rbaNdsLinScheduleTable, List[rba_Nds_LinScheduleTable] rbaNdsLinSchedTables, int channelId):
+    //smm3si this.fwdShortName("LinIfScheduleTable_" + this.linIfScheduleTableIndex +"_ch" + channelId) ->
+    this.fwdShortName(rbaNdsLinScheduleTable.getLinIfScheduleTableName())->
+    this.fwdLinIfResumePosition(rbaNdsLinScheduleTable.generateLinIfResumePosition()) ->
+    this.fwdLinIfRunMode(rbaNdsLinScheduleTable.rba_Nds_RunMode) ->
+    this.fwdLinIfSchedulePriority(rbaNdsLinScheduleTable.generateDefaultSchedulePriority()) -> //Upper Multiplicity = 0 - Origin = BOSCH
+    this.linIfEntry.fwdAll(rbaNdsLinScheduleTable.rba_Nds_LinScheduleTableEntry.createLinIfEntry())
+;
+
+private String getLinIfScheduleTableName(rba_Nds_LinScheduleTable rbaNdsLinScheduleTable):
+    rbaNdsLinScheduleTable.shortName
+;
+
+rba_Nds_getLinIfScheduleTable(rba_Nds_LinScheduleTable rbaNdsLinScheduleTable):
+    ((Autosar)rbaNdsLinScheduleTable.eRootContainer).linIf.linIfGlobalConfig.linIfChannel.linIfScheduleTable.selectFirst(e|e.shortName == rbaNdsLinScheduleTable.getLinIfScheduleTableName())
+;
+
+/********************************************************************/
+/* Forward LinIfEntry for LinIfScheduleTable                        */
+/********************************************************************/
+private List[LinIfEntry] createLinIfEntries(List[rba_Nds_LinScheduleTableEntry] entries):
+    let linIfEntries = {}:
+    linIfEntries.addAll(entries.createLinIfEntry()) ->
+    linIfEntries
+;
+
+private create LinIfEntry createLinIfEntry(rba_Nds_LinScheduleTableEntry rbaNdsEntry):
+    let linIfFrames = ((Autosar)(rbaNdsEntry.eRootContainer)).linIf.linIfGlobalConfig.first().linIfChannel.linIfFrame:
+    this.fwdShortName("LinIfEntry_" + rbaNdsEntry.rba_Nds_PositionInTable) ->
+    this.fwdLinIfDelay(rbaNdsEntry.rba_Nds_Delay) ->
+    this.fwdLinIfEntryIndex(rbaNdsEntry.rba_Nds_PositionInTable) ->
+    this.linIfFrameRef.fwd(linIfFrames.selectFirst(e|e.shortName == (rbaNdsEntry.rba_Nds_LinFrameTriggeringRef.getLinIfFrameName())))
+;
+
+private String generateLinIfResumePosition(rba_Nds_LinScheduleTable linScheduleTable):
+    let linIfResumePosition = linScheduleTable.rba_Nds_ResumePosition:
+    switch (linIfResumePosition)
+    {
+        case "RESTART": "START_FROM_BEGINNING"
+        case "CONTINUE": "CONTINUE_AT_IT_POINT"
+        default: (
+                    info("ResumePosition of LinScheduleTable " + linScheduleTable.shortName + " is configured with NULL") ->
+                    null
+                 )
+    }
+;
+
+private Integer generateDefaultSchedulePriority(rba_Nds_LinScheduleTable linScheduleTable):
+    let linifRunMode = linScheduleTable.rba_Nds_RunMode:
+    switch(linifRunMode)
+    {
+        case "RUN_CONTINUOUS" : 255
+        case "NULL__SCHEDULE" : 0
+        default: (
+                    info("LinIfSchedulePriority of LinScheduleTable " + linScheduleTable.shortName + " is configured with default value") ->
+                    incAndGetPriority()
+                 )
+    }
+;
+
+private Integer incAndGetPriority():
+    counterInc("cnt") ->
+    counterGet("cnt").toInteger()
+;
+
+private Integer getPid(Integer rawId):
+    // mapping of rawId to calculated protectedId
+    // rawId = index, pId = value
+    let linPidLookUp={128,193,66,3,196,133,6,71,8,73,202,139,76,13,142,207,80,17,
+                        146,211,20,85,214,151,216,153,26,91,156,221,94,31,32,97,
+                        226,163,100,37,166,231,168,233,106,43,236,173,46,111,240,
+                        177,50,115,180,245,118,55,120,57,186,251,60,125,254,191}:
+    linPidLookUp.get(rawId)
+;

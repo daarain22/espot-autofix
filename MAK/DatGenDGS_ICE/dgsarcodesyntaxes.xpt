@@ -1,0 +1,79 @@
+«IMPORT lvm»
+«EXTENSION codegeneration»
+
+«REM» ***************************************************************************
+***            Definition for Default Codesyntax for Variables                ***
+***************************************************************************«ENDREM»
+
+«DEFINE Default$C_VarAlloc(String type) FOR Variable-»
+    «invokeDefinition("VarICE$C_VarAlloc", this, {type})-»
+«ENDDEFINE»
+
+«DEFINE Default$C_VarAccess(String type) FOR Variable-»
+    «invokeDefinition("Var$C_VarAccess", this, {type})-»
+«ENDDEFINE»
+
+«REM» ***************************************************************************
+***     Definition for Default Codesyntax for Calibration Parameters          ***
+***************************************************************************«ENDREM»
+
+«DEFINE Default$C_CalPrmAlloc(String type) FOR Calprm-»
+«IF type=="DefDcl"-»
+    «IF this.isRoot() && !this.isPTAElement()-»«this.getARConstCType()» «ELSE»«this.getCType()» «ENDIF»«
+    IF this.isRoot() && isPTAElement()»_«ENDIF»«this.getShortName()»«this.getCArrayWithVarCod()»«getRecordLayoutCArray(this)-»
+«ELSEIF type=="Ini"-»
+    «IF this.isCurve() || this.isMap() || this.isAxis() || this.isCArray()-»
+    «getIniValues(this)-»«IF !isRoot() || isPTAElement()»,«ENDIF-»
+    «ELSE-»
+    «getIniValuesWithCSuffix(this)-»«IF !isRoot() || isPTAElement()»,«ENDIF-»
+    «ENDIF-»    
+«ELSEIF type=="Map"-»
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>«getMappingCName()»</LABEL-NAME>
+        <MAP-LABEL-NAME>«getMappingName()»</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+    «IF this.isVarCoded()-»
+        «FOREACH getIndices(this.getVarCodArraySize().toString()) AS index-»
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>«getMappingCName()»[«index»]</LABEL-NAME>
+        <MAP-LABEL-NAME>«getMappingName()»[«index»]</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+        «ENDFOREACH-»
+    «ENDIF-»    
+«ENDIF-»
+«ENDDEFINE»
+«DEFINE Default$C_CalPrmAccess(String type) FOR Calprm-»
+    «IF this.isAxis()-»
+			«""-»#define «this.getShortName()»_Search(searchres, inputX) «getAxisIpoServiceNameWithParams(this, this.getAccessName(), " searchres", "inputX")»
+    «ELSEIF this.isCurve()-»
+    	    «IF this.hasStaticRecordLayout() || this.hasStaticAddrOffsetRecordLayout()»
+	        	«REM»--- Only supported by ICE ---«ENDREM»
+	        	«""-»#define «this.getShortName()»_Get(inputX) «getCurveIpoServiceNameWithParams(this, this.getAccessName(), "inputX", false)»
+	    	«ELSE-»
+    			«REM»--- Damos Codesyntaxes 2.9.0 / 3.3.0 implementation ---«ENDREM»
+				«""-»#ifdef _ADAPTER_ADS_CALC_
+	        	«""-»#define «this.getShortName()»_Get(inputX) «getCurveIpoServiceNameWithParams(this, this.getAccessName(), "inputX", true)»
+	        	«""-»#else
+	        	«""-»#define «this.getShortName()»_Get(inputX) «getCurveIpoServiceNameWithParams(this, this.getAccessName(), "inputX", false)»
+	        	«""-»#endif /* _ADAPTER_ADS_CALC_ */
+	        «ENDIF-»
+    «ELSEIF this.isMap()-»
+    	    «IF this.hasStaticRecordLayout() || this.hasStaticAddrOffsetRecordLayout()»
+	        	«REM»--- Only supported by ICE ---«ENDREM»
+	        	«""-»#define «this.getShortName()»_Get(inputX, inputY) «getMapIpoServiceNameWithParams(this, this.getAccessName(), "inputX", "inputY", false)»
+	    	«ELSE-»
+    			«REM»--- Damos Codesyntaxes 2.9.0 / 3.3.0 implementation ---«ENDREM»
+	        	«""-»#ifdef _ADAPTER_ADS_CALC_
+            	«""-»#define «this.getShortName()»_Get(inputX, inputY) «getMapIpoServiceNameWithParams(this, this.getAccessName(), "inputX", "inputY", true)»
+            	«""-»#else
+           	 	«""-»#define «this.getShortName()»_Get(inputX, inputY) «getMapIpoServiceNameWithParams(this, this.getAccessName(), "inputX", "inputY", false)»
+            	«""-»#endif /* _ADAPTER_ADS_CALC_ */		
+	        «ENDIF-»
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM» ***************************************************************************
+***         Definition for Default Codesyntax for System Constants            ***
+***************************************************************************«ENDREM»
+
+«DEFINE Default$C_SysDef(String type) FOR SystemConst-»«invokeDefinition("ICE_SysConst$C_SysDef", this, {type})-»«ENDDEFINE»

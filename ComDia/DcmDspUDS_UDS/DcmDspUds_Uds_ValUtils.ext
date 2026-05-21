@@ -1,0 +1,182 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmDspUds_Uds_ValUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw::DcmModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw;
+
+extension templates::emfUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_ValGen_Utils;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+/* FC_VariationPoint_START */
+/********************************************************/
+/* Added for RCMS00815521: Cancel Transmit enhancements */
+/********************************************************/
+/* FC_VariationPoint_END */
+
+/* Get the list of all the TxPdu ref in Dcm */
+List[DcmDslConnection] GetConnList(DcmDslProtocol this):
+	this.dcmDslProtocolRow.dcmDslConnection
+;
+/* Get Root DCM */
+Dcm getDcm(EObject this):
+	((Autosar)eRootContainer).ecu.dcm
+;
+/* Get the Connection list matching the priority of the protocol (connection) from context */
+List[DcmDslConnection] getMatchingConnList(DcmDslConnection this):
+	(this.dcmDslMainConnection != null) ?
+	GetConnList((DcmDslProtocol)this.parent.parent).reject(e|e.dcmDslMainConnection == null).select(e|e.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef == dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef) : null
+;
+/* Check if there are any elements in priority Matching list which have different priority level */
+Boolean checkTxPdu(DcmDslConnection this):
+	((List[DcmDslProtocolRow])getMatchingConnList().parent).dcmDslProtocolPriority.select(e|e != ((DcmDslProtocolRow)this.parent).dcmDslProtocolPriority).size > 0
+;
+
+Boolean compareP2Max(DcmDspSessionRow this, DcmDslProtocolRow row):
+	(extractMantissaFrmFloatValue(this.dcmDspSessionP2ServerMax * 1000000) <=
+	(row.dcmTimStrP2ServerAdjust*1000000 + 2*(getDcm().dcmConfigSet.dcmGeneral.dcmTaskTime*1000000)))
+	? true : false
+;
+
+Boolean getDcmDspSessionRow(DcmDslConnection this):
+	getDcm().dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|compareP2Max(e,this.parent)).size > 0
+;
+/* FC_VariationPoint_START */
+/********************************************************/
+/* End of RCMS00815521: Cancel Transmit enhancements    */
+/********************************************************/
+/* FC_VariationPoint_END */
+
+/********************************************************/
+/* RDBI/WDBI/DDDI/IOCBI related                         */
+/********************************************************/
+
+Boolean ChkServiceInNonDefSession(DcmDsdService this):
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel == 1).size >0 || (this.dcmDsdSidTabSessionLevelRef.size==0) ? false : true
+;
+
+
+Boolean chkForFixedLength(DcmDspData this):
+this.dcmDspDataInfoRef.dcmDspDataFixedLength ? this.dcmDspDataReadDataLengthFnc==null : true
+;
+
+isEmpty(String str):
+	str ==null || str.compareTo("")==0
+;
+
+isNullPtr(String str):
+"NULL_PTR".compareTo(str)== 0 || "null_ptr".compareTo(str) ==0
+;
+
+
+Boolean isEmptyOrNull(String str):
+	str.isEmpty() || str.isNullPtr()
+;
+
+Boolean isreadDataConfi(DcmDspData this):
+	if (!dcmDspDataInfoRef.dcmDspDataFixedLength && !(dcmDspDataUsePort.contains("SYNCH_FNC")||dcmDspDataUsePort ==("USE_DATA_RDBI_PAGED_FNC"))) then
+	    (if (!dcmDspDataReadDataLengthFnc.isEmptyOrNull()) then true else false)
+	else
+	false
+;
+
+
+
+Boolean checkRbdiIniConfigured(DcmDsdService this):
+this.getInitFunctionPtr().contains("Dcm_Dsp_RdbiIni")
+;
+
+Boolean checkRDBIenabled(List[DcmDsdServiceTable] Table):
+ Table.select(e|e.dcmDsdService.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0
+;
+
+Boolean chkWDBIConfig(DcmDsdService this):
+((DcmDsdServiceTable)this.parent).dcmDsdService.select(e|GetServiceHandler(e).toString().contains("Dcm_DcmReadDataByIdentifier")).size>0 ? true : false
+;
+
+/*Validations for DcmDspDid container configured if RDBI,WDBI is configured */
+Boolean IsDidConfigForService(DcmDsdService this):
+((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.size >0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDidRange.size>0)) ? true : false
+;
+
+/*Validations for DcmDspDid container configured if IOCBI service is configured */
+Boolean IsIocbiConfigForService(DcmDsdService this):
+(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspDid.size >0) ? true : false
+;
+
+Boolean ChkBufferSizeForRDBIprotocolCommonBuffer(DcmDsp this):
+(((this.dcmDspMaxDidToRead.toInteger() * 2) > (((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable!=null && e.dcmDslProtocolIsParallelExecutab == false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolRxBufferID.dcmDslBufferSize.addAll(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable != null && e.dcmDslProtocolIsParallelExecutab==false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.dcmDslBufferSize).sortBy(e|e).last().toInteger()-1)))?false:true
+;
+
+Boolean ChkBufferSizeForRDBIprotocolSepBuffer(DcmDsp this):
+(((this.dcmDspMaxDidToRead.toInteger() * 2) > (((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable!=null && e.dcmDslProtocolIsParallelExecutab == false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolRxBufferID.dcmDslBufferSize-1)))?false:true
+;
+
+Integer GetMaxBufferSize(DcmDspDid this):
+(((DcmConfigSet)((DcmDsp)this.parent).parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable!=null && e.dcmDslProtocolIsParallelExecutab == false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolRxBufferID.dcmDslBufferSize.addAll(((DcmConfigSet)((DcmDsp)this.parent).parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable != null && e.dcmDslProtocolIsParallelExecutab==false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.dcmDslBufferSize).sortBy(e|e).last().toInteger())
+;
+
+Integer GetMaxRxBufferSize(DcmDspDid this):
+(((DcmConfigSet)((DcmDsp)this.parent).parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable!=null && e.dcmDslProtocolIsParallelExecutab == false && e.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmReadDataByIdentifier")).size>0).dcmDslProtocolTxBufferID.dcmDslBufferSize.sortBy(e|e).last().toInteger())
+;
+String getDataReadDidDataFunc(DcmDspDidRange this):
+   "&Rte_Call_DataServices_DIDRange_"+this.shortName+"_ReadDidData"
+;
+String getDataWriteidDataFunc(DcmDspDidRange this):
+   	"(void *)&Rte_Call_DataServices_DIDRange_"+this.shortName+"_WriteDidData"
+;
+String getDataIsDIDAvailableFunc(DcmDspDidRange this):
+   	"&Rte_Call_DataServices_DIDRange_"+this.shortName+"_IsDidAvailable"
+;
+/*Boolean checkhasGaps(DcmDspDidSignal this):
+if this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false).sortBy(e1|e1.dcmDspDidDataPos)
+then
+(
+if this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).first().dcmDspDidDataPos==this.dcmDspDidDataPos then true
+else
+(this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).select(e1| e1.dcmDspDidDataPos < this.dcmDspDidDataPos && e1.dcmDspDidDataPos+e1.dcmDspDidDataRef.dcmDspDataSize == this.dcmDspDidDataPos).size==1?true:false))
+;*/
+Boolean GapBetweenFixednandVariableLength(DcmDspDidSignal this):
+let a=(this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false).sortBy(e|e.dcmDspDidDataPos).first()):
+let b=(this.parent.dcmDspDidSignal.select(e|e.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == true).sortBy(e|e.dcmDspDidDataPos).last()):
+if (a.dcmDspDidDataPos ==(b.dcmDspDidDataPos + b.dcmDspDidDataRef.dcmDspDataSize)) then true
+ else if (b.dcmDspDidDataPos<a.dcmDspDidDataPos && (b.dcmDspDidDataRef.dcmDspDataType!=null &&  b.dcmDspDidDataRef.dcmDspDataType.compareTo("BOOLEAN")==0 ) && ((((b.dcmDspDidDataPos/8)*8)+8)==a.dcmDspDidDataPos)) then true
+ else false
+;
+Boolean checkhasGaps(DcmDspDidSignal this):
+if this.dcmDspDidDataRef.dcmDspDataInfoRef.dcmDspDataFixedLength == false then
+(
+if this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).first().dcmDspDidDataPos==this.dcmDspDidDataPos then true
+else
+(this.parent.dcmDspDidSignal.sortBy(e|e.dcmDspDidDataPos).select(e1| ((e1.dcmDspDidDataPos < this.dcmDspDidDataPos) && (e1.dcmDspDidDataPos+e1.dcmDspDidDataRef.dcmDspDataSize == this.dcmDspDidDataPos))||((e1.dcmDspDidDataPos<this.dcmDspDidDataPos) && (e1.dcmDspDidDataRef.dcmDspDataType !=null && e1.dcmDspDidDataRef.dcmDspDataType.compareTo("BOOLEAN")==0) && ((((e1.dcmDspDidDataPos/8)*8)+8)==this.dcmDspDidDataPos))).size>0?true:false))
+else true
+;
+/********************************************************/
+/* End of RDBI/WDBI/DDDI/IOCBI related extensions       */
+/********************************************************/
+

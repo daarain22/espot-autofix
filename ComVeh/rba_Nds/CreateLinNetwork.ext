@@ -1,0 +1,102 @@
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::lintopology;
+import system::lincommunication;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_LinNetwork;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_LinNetwork::rba_Nds_LinScheduleTable;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_LinNetwork::rba_Nds_LinScheduleTable::rba_Nds_LinScheduleTableEntry;
+
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension transformation::NDSUtils::NDSHelpers;
+
+/* -------------------------------------------------------------------------------------- */
+/*                               LIN Network schedule                                     */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_LinNetwork createRbaNdsLinNetwork(LinPhysicalChannel PhysicalChannel_AR):
+
+    /* get frame triggering list from ARTOP model */
+    let MyLinFrameTriggerings = PhysicalChannel_AR.frameTriggerings.typeSelect(LinFrameTriggering):
+
+    this.setShortName(getShortNamePreFix("LinNetwork") + PhysicalChannel_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", PhysicalChannel_AR.shortName)->
+
+    /* add all the LIN Frame triggerings to existing model */
+    this.rba_Nds_LinFrameTriggerings.addAll(MyLinFrameTriggerings.createRbaNdsFrameTriggering4Lin())->
+    this.rba_Nds_LinScheduleTables.addAll(PhysicalChannel_AR.scheduleTables.createRbaNdsLinScheduleTable(this.rba_Nds_LinFrameTriggerings))->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                                  Frame triggering                                      */
+/* -------------------------------------------------------------------------------------- */
+// createRbaNdsFrameTriggering4Lin
+create rba_Nds_LinFrameTriggering createRbaNdsFrameTriggering4Lin(LinFrameTriggering LinFrameTriggering_AR):
+
+    let MyRbaNdsRoot = getRbaNdsRootPath():
+    /* get assigned frame from frame triggering */
+    let MyReferencedFrame = LinFrameTriggering_AR.frame:
+    /* and build the reference inside rba_Nds model */
+    let MyFrameReference = getRbaNdsKeyRef(MyRbaNdsRoot.rba_Nds_Communication.rba_Nds_Frames, "Frame", (String)(MyReferencedFrame.shortName)):
+
+    this.setShortName(getShortNamePreFix("LinFrameTriggering") + LinFrameTriggering_AR.shortName)->
+    this.setAttributeReference("rba_Nds_IdentifierValue", LinFrameTriggering_AR.identifier)->
+    this.setAttributeReference("rba_Nds_LinChecksum", LinFrameTriggering_AR.linChecksum.toString())->
+    this.setContainerReference("rba_Nds_FrameRef", MyFrameReference)->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                                LinScheduleTable                                        */
+/*    Param rbaNdsLinFrameTriggerings is used to set the rba_Nds_LinFrameTriggeringRef    */
+/*    of the rba_Nds_LinScheduleTableEntries.                                             */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_LinScheduleTable createRbaNdsLinScheduleTable(LinScheduleTable LinScheduleTable_AR, List[rba_Nds_LinFrameTriggering] rbaNdsLinFrameTriggerings):
+
+    let LinApplTableEntries = LinScheduleTable_AR.tableEntries.typeSelect(ApplicationEntry):
+
+    this.setShortName((getShortNamePreFix("LinScheduleTable") + LinScheduleTable_AR.shortName))->
+    counterReset("LinScheduleTableEntry_AR")->
+    this.setAttributeReference("rba_Nds_ResumePosition", LinScheduleTable_AR.resumePosition.toString().getResumePosition()) ->
+    this.setAttributeReference("rba_Nds_RunMode", LinScheduleTable_AR.runMode.toString().replaceAll("-", "_")) ->
+    this.rba_Nds_LinScheduleTableEntries.addAll(LinApplTableEntries.createRbaNdsLinScheduleTableEntry(rbaNdsLinFrameTriggerings))->
+    null
+;
+
+/*
+  returns the resumePosition-String how it is needed in the NDS
+*/
+private String getResumePosition(String resPos):
+    switch(resPos) {
+        case "START-FROM-BEGINNING" : "RESTART"
+        case "CONTINUE-AT-IT-POSITION" : "CONTINUE"
+        default: ""
+    }
+;
+/* -------------------------------------------------------------------------------------- */
+/*                                LinScheduleTableEntry                                   */
+/*    Param rbaNdsLinFrameTriggerings is used to set the rba_Nds_LinFrameTriggeringRef    */
+/*    of the rba_Nds_LinScheduleTableEntries.                                             */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_LinScheduleTableEntry createRbaNdsLinScheduleTableEntry(ApplicationEntry LinApplTableEntry_AR, List[rba_Nds_LinFrameTriggering] rbaNdsLinFrameTriggerings):
+
+    this.setShortName((getShortNamePreFix("LinScheduleTableEntry") + counterGet("LinScheduleTableEntry_AR")))->
+    counterInc("LinScheduleTableEntry_AR")->
+    this.setAttributeReference("rba_Nds_Delay", LinApplTableEntry_AR.delay)->
+    this.setAttributeReference("rba_Nds_PositionInTable", LinApplTableEntry_AR.positionInTable)->
+    this.setContainerReference("rba_Nds_LinFrameTriggeringRef", getRbaNdsKeyRef(rbaNdsLinFrameTriggerings, "LinFrameTriggering", (String)(LinApplTableEntry_AR.frameTriggering.shortName)))->
+
+    null
+;

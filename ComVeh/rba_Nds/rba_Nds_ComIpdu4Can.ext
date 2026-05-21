@@ -1,0 +1,188 @@
+import bsw;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import bsw::rba_NdsModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ForwardCom;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_FrameEcuUtil;
+extension rba_Nds_SignalCommUtil;
+extension rba_Nds_SignalGroupCommUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+List[ComIPdu] rba_Nds_getComIpdus4Can(Autosar model):
+    let pdus = {}:
+    pdus.addAll(model.rba_Nds.rba_Nds_getCanReceiveFrames().createComRxPdu()) ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getCanTransmitFrames().createComTxPdu()) ->
+    info("   -> " + pdus.size + " IPdus.") ->
+    pdus
+;
+
+/*********************/
+/* ComIPdu (CAN, RX) */
+/*********************/
+private ComIPdu createComRxPdu(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    if(rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION" ||
+       rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef.rba_Nds_PduType == "") then (
+        rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.createComRxPdu()
+    )
+    /* This is needed is the upper multiplicity of rba_Nds_CanReceivePduLinkage is > 1 */
+    /*rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.select(e|e.rba_Nds_isApplication()).createComTxPdu()*/
+;
+
+private create ComIPdu createComRxPdu(rba_Nds_CanReceivePduLinkage rbaNdsCanReceivePduLinkage):
+    let rbaNdsCanPduTriggering = rbaNdsCanReceivePduLinkage.rba_Nds_CanPduTriggeringRef:
+    let rbaNdsPdu = rbaNdsCanPduTriggering.rba_Nds_PduRef:
+    let cyclicTimingMax = getCyclicTimingMax(rbaNdsCanPduTriggering):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_RX") ->
+    this.fwdComIPduDirection("RECEIVE") ->
+    this.fwdComIPduSignalProcessing("IMMEDIATE") -> // DEFAULT_SETTING
+    this.fwdComIPduType("NORMAL") -> // DEFAULT_SETTING
+    cyclicTimingMax != null ? this.fwdComFirstTimeout(cyclicTimingMax / 1000.0) : null ->
+    cyclicTimingMax != null ? this.fwdComTimeout(cyclicTimingMax / 1000.0) : null ->
+    this.comIPduSignalRef.fwdAll(rbaNdsCanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_getSignals().Com_getComRxSignal().select(e|e!= null)) ->
+    this.comIPduSignalGroupRef.fwdAll(rbaNdsCanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_getSignalGroups().rba_Nds_getComSignalGroupRx()) ->
+    this.fwdComPduIdRef(((Autosar)(rbaNdsCanPduTriggering.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComRxPduName()).first()) ->
+    if(!rbaNdsCanReceivePduLinkage.rba_Nds_isAtLeastOnePduGroupConfigured()) then (
+        // If no pdu group is configured forward default IpduGroup
+        this.comIPduGroupRef.fwd(rbaNdsCanReceivePduLinkage.parent.getComRxIPduGroup())
+    ) else (
+        // else forward configured IpduGroups
+        this.comIPduGroupRef.fwdAll(rbaNdsCanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduGroupRef.rba_Nds_getComIpduGroup())
+    )
+;
+
+private cached Real getCyclicTimingMax(rba_Nds_CanPduTriggering rbaNdsCanPduTriggering):
+    let rbaNdsCyclicTimings = rba_Nds_getCyclicTimings(rbaNdsCanPduTriggering):
+    rbaNdsCyclicTimings.size > 0 ? rbaNdsCyclicTimings.sortBy(e|e).last() : null
+;
+
+/** Selects the comIpduGroup based on the FlexRay network name **/
+private ComIPduGroup getComRxIPduGroup(rba_Nds_CanReceiveFrame rbaNdsCanRxFrame):
+    let comIpduGroupName = rbaNdsCanRxFrame.parent.rba_Nds_CanNetworkRef.rba_Nds_Name + "_RX":
+    ((Autosar)(rbaNdsCanRxFrame.eRootContainer)).com.comConfig.comIPduGroup.selectFirst(e|e.shortName == comIpduGroupName)
+;
+
+/*********************/
+/* ComIPdu (CAN, TX) */
+/*********************/
+private ComIPdu createComTxPdu(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    if(rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION" ||
+       rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_PduType == "") then (
+        rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.createComTxPdu()
+    )
+    /* This is needed if the upper multiplicity of rba_Nds_CanReceivePduLinkage is > 1 */
+    /*rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.select(e|e.rba_Nds_isApplication()).createComTxPdu()*/
+;
+
+private create ComIPdu createComTxPdu(rba_Nds_CanTransmitPduLinkage rbaNdsCanTransmitPduLinkage):
+    let rbaNdsCanPduTriggering = rbaNdsCanTransmitPduLinkage.rba_Nds_CanPduTriggeringRef:
+    let rbaNdsPdu = rbaNdsCanPduTriggering.rba_Nds_PduRef:
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_TX") ->
+    this.fwdComIPduDirection("SEND") ->
+    this.fwdComIPduSignalProcessing("IMMEDIATE") -> // DEFAULT_SETTING
+    this.fwdComIPduType("NORMAL") -> // DEFAULT_SETTING
+    this.comIPduSignalRef.fwdAll(rbaNdsCanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_getSignals().Com_getComTxSignal().select(e|e != null)) ->
+    this.comIPduSignalGroupRef.fwdAll(rbaNdsCanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_getSignalGroups().rba_Nds_getComSignalGroupTx()) ->
+    this.fwdComPduIdRef(((Autosar)(rbaNdsCanPduTriggering.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComTxPduName()).first()) ->
+    this.fwdComTxIPdu(rbaNdsCanTransmitPduLinkage.createComTxIPdu()) ->
+    if(!rbaNdsCanTransmitPduLinkage.rba_Nds_isAtLeastOnePduGroupConfigured()) then (
+        // If no pdu group is configured forward default IpduGroup
+        this.comIPduGroupRef.fwd(rbaNdsCanTransmitPduLinkage.parent.getComTxIPduGroup())
+    ) else (
+        // else forward configured IpduGroups
+        this.comIPduGroupRef.fwdAll(rbaNdsCanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduGroupRef.rba_Nds_getComIpduGroup())
+    )
+;
+
+/** Selects the comIpduGroup based on the FlexRay network name **/
+private ComIPduGroup getComTxIPduGroup(rba_Nds_CanTransmitFrame rbaNdsCanTxFrame):
+    let comIpduGroupName = rbaNdsCanTxFrame.parent.rba_Nds_CanNetworkRef.rba_Nds_Name + "_TX":
+    ((Autosar)(rbaNdsCanTxFrame.eRootContainer)).com.comConfig.comIPduGroup.selectFirst(e|e.shortName == comIpduGroupName)
+;
+
+private ComIPduGroup getComTxIPduGroup(rba_Nds_CanNetwork rbaNdsCanNetwork):
+    ((Autosar)(rbaNdsCanNetwork.eRootContainer)).com.comConfig.comIPduGroup.selectByKey(rbaNdsCanNetwork.rba_Nds_Name + "_TX").first()
+;
+
+private create ComTxIPdu createComTxIPdu(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    let rbaNdsCanPduTriggering = rbaNdsCanTxPduLink.rba_Nds_CanPduTriggeringRef:
+    let minimumDelayTime = rbaNdsCanPduTriggering.rba_Nds_MinimumDelayTime:
+    let tmtt = rbaNdsCanPduTriggering.rba_Nds_TransmissionModeTrueTiming:
+    let tmft = rbaNdsCanPduTriggering.rba_Nds_TransmissionModeFalseTiming:
+    this.fwdShortName(rbaNdsCanPduTriggering.rba_Nds_PduRef.rba_Nds_Name) ->
+    minimumDelayTime != null ? this.fwdComMinimumDelayTime(rbaNdsCanPduTriggering.rba_Nds_MinimumDelayTime / 1000.0) : null ->
+    this.fwdComTxIPduUnusedAreasDefault(rbaNdsCanPduTriggering.rba_Nds_PduRef.rba_Nds_UnusedAreasDefault) ->
+    tmtt != null ? this.fwdComTxModeTrue(rbaNdsCanTxPduLink.createComTxModeTrue()) : null ->
+    tmft != null ? this.fwdComTxModeFalse(rbaNdsCanTxPduLink.createComTxModeFalse()) : null
+;
+
+/** ComTxModeTrue CAN **/
+private create ComTxModeTrue createComTxModeTrue(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    this.fwdShortName("ComTxModeTrue") ->
+    this.fwdComTxMode(rbaNdsCanTxPduLink.createComTxModeT())
+;
+
+private create bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode createComTxModeT(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    let rbaNdsTransmissionModeTrueTiming = rbaNdsCanTxPduLink.rba_Nds_CanPduTriggeringRef.rba_Nds_TransmissionModeTrueTiming:
+    this.fwdShortName("ComTxMode") ->
+    this.fwdComTxModeMode(rbaNdsCanTxPduLink.getComTxModeModeTrue()) ->
+    rbaNdsTransmissionModeTrueTiming.rba_Nds_NumberOfEventTransmissions != null ? this.fwdComTxModeNumberOfRepetitions(rbaNdsTransmissionModeTrueTiming.rba_Nds_NumberOfEventTransmissions) : null ->
+    rbaNdsTransmissionModeTrueTiming.rba_Nds_EventTransmissionCycleTime != null ? this.fwdComTxModeRepetitionPeriod(rbaNdsTransmissionModeTrueTiming.rba_Nds_EventTransmissionCycleTime / 1000.0) : null ->
+    // if comTxModeNumberOfRepetitions is not configured and comTxModeMode is MIXED or MIXED_PHASE_SHIFT, configure with 0 -> Validator throws error if 1!!!
+    this.comTxModeNumberOfRepetitions == null && comTxModeMode.contains("MIXED") ?  this.fwdComTxModeNumberOfRepetitions(0) : null ->
+    rbaNdsTransmissionModeTrueTiming.rba_Nds_StartDelay != null ? this.fwdComTxModeTimeOffset(rbaNdsTransmissionModeTrueTiming.rba_Nds_StartDelay / 1000.0) : null ->
+    rbaNdsTransmissionModeTrueTiming.rba_Nds_CycleTime != null ? this.fwdComTxModeTimePeriod(rbaNdsTransmissionModeTrueTiming.rba_Nds_CycleTime / 1000.0) : null
+;
+
+private String getComTxModeModeTrue(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    let rbaNdsTransmissionModeTrueTiming = rbaNdsCanTxPduLink.rba_Nds_CanPduTriggeringRef.rba_Nds_TransmissionModeTrueTiming:
+    let isCyclic = rbaNdsTransmissionModeTrueTiming.rba_Nds_CycleTime != null:
+    let isEvent = rbaNdsTransmissionModeTrueTiming.rba_Nds_NumberOfEventTransmissions != null:
+    let isPhaseShift = rbaNdsTransmissionModeTrueTiming.rba_Nds_CyclicTimingPhaseShift != null ? rbaNdsTransmissionModeTrueTiming.rba_Nds_CyclicTimingPhaseShift : false:
+    let containsEvent = containsSignalWithEvent(rbaNdsCanTxPduLink.rba_Nds_TransmitPduRef):
+    isCyclic ? ((isEvent ||containsEvent) ? (isPhaseShift ? "MIXED_PHASE_SHIFT" : "MIXED") : "PERIODIC") : (isEvent ? "DIRECT" : "NONE")
+;
+
+/** ComTxModeFalse CAN **/
+private create ComTxModeFalse createComTxModeFalse(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    this.fwdShortName("ComTxModeFalse") ->
+    this.fwdComTxMode(rbaNdsCanTxPduLink.createComTxModeF())
+;
+
+private create bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode createComTxModeF(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    let rbaNdsTransmissionModeFalseTiming = rbaNdsCanTxPduLink.rba_Nds_CanPduTriggeringRef.rba_Nds_TransmissionModeFalseTiming:
+    this.fwdShortName("ComTxMode") ->
+    this.fwdComTxModeMode(rbaNdsCanTxPduLink.getComTxModeModeFalse()) ->
+    rbaNdsTransmissionModeFalseTiming.rba_Nds_NumberOfEventTransmissions != null ? this.fwdComTxModeNumberOfRepetitions(rbaNdsTransmissionModeFalseTiming.rba_Nds_NumberOfEventTransmissions) : null ->
+    // if comTxModeNumberOfRepetitions is not configured and comTxModeMode is MIXED or MIXED_PHASE_SHIFT, configure with 1
+    this.comTxModeNumberOfRepetitions == null && comTxModeMode.contains("MIXED") ?  this.fwdComTxModeNumberOfRepetitions(1) : null ->
+    rbaNdsTransmissionModeFalseTiming.rba_Nds_EventTransmissionCycleTime != null ? this.fwdComTxModeRepetitionPeriod(rbaNdsTransmissionModeFalseTiming.rba_Nds_EventTransmissionCycleTime / 1000.0) : null ->
+    rbaNdsTransmissionModeFalseTiming.rba_Nds_StartDelay != null ? this.fwdComTxModeTimeOffset(rbaNdsTransmissionModeFalseTiming.rba_Nds_StartDelay / 1000.0) : null ->
+    rbaNdsTransmissionModeFalseTiming.rba_Nds_CycleTime != null ? this.fwdComTxModeTimePeriod(rbaNdsTransmissionModeFalseTiming.rba_Nds_CycleTime / 1000.0) : null
+;
+
+
+private String getComTxModeModeFalse(rba_Nds_CanTransmitPduLinkage rbaNdsCanTxPduLink):
+    let rbaNdsTransmissionModeFalseTiming = rbaNdsCanTxPduLink.rba_Nds_CanPduTriggeringRef.rba_Nds_TransmissionModeFalseTiming:
+    let isCyclic = rbaNdsTransmissionModeFalseTiming.rba_Nds_CycleTime != null:
+    let isEvent = rbaNdsTransmissionModeFalseTiming.rba_Nds_NumberOfEventTransmissions != null:
+    let isPhaseShift = rbaNdsTransmissionModeFalseTiming.rba_Nds_CyclicTimingPhaseShift != null ? rbaNdsTransmissionModeFalseTiming.rba_Nds_CyclicTimingPhaseShift : false:
+    let containsEvent = containsSignalWithEvent(rbaNdsCanTxPduLink.rba_Nds_TransmitPduRef):
+    isCyclic ? ((isEvent || containsEvent) ? (isPhaseShift ? "MIXED_PHASE_SHIFT" : "MIXED") : "PERIODIC") : (isEvent ? "DIRECT" : "NONE")
+;
+
+// Check if a signal with a event is existing
+private Boolean containsSignalWithEvent(rba_Nds_TransmitPdu rbaNdsTransmitPdu):
+    if(rbaNdsTransmitPdu != null) then(
+        rbaNdsTransmitPdu.rba_Nds_TransmitSignalNetworkPort.exists(e|e != null &&
+                                                                     e.rba_Nds_EventTransferSignal != null &&
+                                                                     e.rba_Nds_EventTransferSignal != "" &&
+                                                                     e.rba_Nds_EventTransferSignal != "PENDING")
+    ) else (
+        false
+    )
+;

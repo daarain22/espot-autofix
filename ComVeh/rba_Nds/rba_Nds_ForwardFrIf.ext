@@ -1,0 +1,446 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+import bsw::FrIfModule;
+import bsw::FrModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ForwardEcuC4FrIf;
+extension rba_Nds_ForwardFr;
+extension rba_Nds_ShortNamesUtils;
+extension rba_Nds_ReferencedUtil;
+extension rba_Nds_PduCommUtil;
+extension rba_Nds_PduEcuUtil;
+extension rba_Nds_FrameEcuUtil;
+extension rba_Nds_MathUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardFrIf(Autosar model):
+    if(model.rba_Nds != null) then (
+        isFrIfModelAvailable(model) ? (
+            let flexRayConnectors = model.rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_FlexRayConnector:
+            info("") ->
+            info("Creating pdus:") ->
+            info("-------------------------") ->
+            model.frIf.frIfConfig.first().frIfPdu.fwdAll(flexRayConnectors.createFrIfPdus()) ->
+            info("") ->
+            info("Creating frame structures:") ->
+            info("-------------------------") ->
+            model.frIf.frIfConfig.first().frIfFrameStructure.fwdAll(flexRayConnectors.createFrIfFrameStructures()) ->
+            info("") ->
+            info("Creating clusters:") ->
+            info("-------------------------") ->
+            model.frIf.frIfConfig.first().frIfCluster.fwdAll(flexRayConnectors.createFrIfClusters())
+        ) : (
+            info("") ->
+            info(">>> FlexRay Interface model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isFrIfModelAvailable(Autosar this):
+    // check if module is available
+    Autosar.getProperty("frIf") == null ?
+        false :
+        // if available, check if it exists
+        (this.frIf == null ?
+            false :
+            true)
+;
+
+/***************/
+/* FrIfCluster */
+/***************/
+private List[FrIfCluster] createFrIfClusters(List[rba_Nds_FlexRayConnector] rbaNdsFlexRayConnectors):
+    let frIfClusters = {}:
+    frIfClusters.addAll(rbaNdsFlexRayConnectors.rba_Nds_FlexRayNetworkRef.toSet().createFrIfCluster(rbaNdsFlexRayConnectors)) ->
+    frIfClusters
+;
+
+
+private create FrIfCluster createFrIfCluster(rba_Nds_FlexRayNetwork rbaNdsFlexRayNetwork, List[rba_Nds_FlexRayConnector] rbaNdsFlexRayConnectors):
+    let rbaNdsFlexRayControllers = rbaNdsFlexRayConnectors.select(e|e.rba_Nds_FlexRayNetworkRef == rbaNdsFlexRayNetwork).rba_Nds_FlexRayControllerRef:
+    let rbaNdsClusterParameters = rbaNdsFlexRayNetwork.rba_Nds_ClusterParameters:
+    this.fwdShortName(rbaNdsFlexRayNetwork.rba_Nds_getFrIfClusterName()) ->
+    //this.fwdFrIfClstIdx(counterGet("FrIfClstIdx").toInteger()) ->
+    this.fwdFrIfDetectNITError(false) -> // DEFAULT_SETTING
+    this.fwdFrIfMainFunctionPeriod(rba_Nds_asReal(rbaNdsClusterParameters.rba_Nds_Cycle.toString(), 8192) /1000000.0) ->
+    //this.fwdFrIfMaxIsrDelay(1500) -> // DEFAULT_SETTING
+    //this.fwdFrIfSafetyMargin(rbaNdsClusterParameters.rba_Nds_MacroPerCycle) ->
+    this.setFrIfClusterParameters(rbaNdsClusterParameters) ->
+    this.frIfController.fwdAll(rbaNdsFlexRayControllers.createFrIfControllers()) //->
+    //counterInc("FrIfClstIdx")
+;
+
+private FrIfCluster setFrIfClusterParameters(FrIfCluster frIfCluster, rba_Nds_ClusterParameters rbaNdsClusterParameters):
+    let wakeup = rbaNdsClusterParameters.rba_Nds_Wakeup:
+    frIfCluster.fwdFrIfGChannels("FR_CHANNEL_" + rbaNdsClusterParameters.rba_Nds_ClusterChannels.debug()) ->
+    frIfCluster.fwdGOffsetCorrectionStart(rbaNdsClusterParameters.rba_Nds_OffsetCorrectionStart) ->
+    frIfCluster.fwdGClusterDriftDamping(rbaNdsClusterParameters.rba_Nds_ClusterDriftDamping) ->
+    frIfCluster.fwdFrIfGColdStartAttempts(rbaNdsClusterParameters.rba_Nds_ColdStartAttempts) ->
+    frIfCluster.fwdFrIfGCycleCountMax(63) -> // DEFAULT_SETTING
+    frIfCluster.fwdFrIfGListenNoise(rbaNdsClusterParameters.rba_Nds_ListenNoise) ->
+    frIfCluster.fwdFrIfGMacroPerCycle(rbaNdsClusterParameters.rba_Nds_MacroPerCycle) ->
+    frIfCluster.fwdFrIfGMaxWithoutClockCorrectFatal(rbaNdsClusterParameters.rba_Nds_MaxWithoutClockCorrectionFatal) ->
+    frIfCluster.fwdFrIfGMaxWithoutClockCorrectPassive(rbaNdsClusterParameters.rba_Nds_MaxWithoutClockCorrectionPassive) ->
+    frIfCluster.fwdFrIfGNetworkManagementVectorLength(rbaNdsClusterParameters.rba_Nds_NetworkManagementVectorLength) ->
+    frIfCluster.fwdFrIfGNumberOfMinislots(rbaNdsClusterParameters.rba_Nds_NumberOfMinislots) ->
+    frIfCluster.fwdFrIfGNumberOfStaticSlots(rbaNdsClusterParameters.rba_Nds_NumberOfStaticSlots) ->
+    frIfCluster.fwdFrIfGPayloadLengthStatic(rbaNdsClusterParameters.rba_Nds_PayloadLengthStatic) ->
+    frIfCluster.fwdFrIfGSyncFrameIDCountMax(rbaNdsClusterParameters.rba_Nds_SyncNodeMax) ->
+    frIfCluster.fwdFrIfGdActionPointOffset(rbaNdsClusterParameters.rba_Nds_ActionPointOffset) ->
+    frIfCluster.fwdFrIfGdBit(rbaNdsClusterParameters.rba_Nds_Bit) ->
+    frIfCluster.fwdFrIfGdCasRxLowMax(rbaNdsClusterParameters.rba_Nds_CASRxLowMax) ->
+    frIfCluster.fwdFrIfGdCycle(rba_Nds_asReal(rbaNdsClusterParameters.rba_Nds_Cycle.toString(), 8192)) ->
+    frIfCluster.fwdFrIfGdDynamicSlotIdlePhase(rbaNdsClusterParameters.rba_Nds_DynamicSlotIdlePhase) ->
+    frIfCluster.fwdFrIfGdIgnoreAfterTx(7) -> // DEFAULT_SETTING
+    frIfCluster.fwdFrIfGdMacrotick(rbaNdsClusterParameters.rba_Nds_Macrotick) ->
+    frIfCluster.fwdFrIfGdMiniSlotActionPointOffset(rbaNdsClusterParameters.rba_Nds_MinislotActionPointOffset) ->
+    frIfCluster.fwdFrIfGdMinislot(rbaNdsClusterParameters.rba_Nds_Minislot) ->
+    frIfCluster.fwdFrIfGdNit(rbaNdsClusterParameters.rba_Nds_NIT) ->
+    frIfCluster.fwdFrIfGdSampleClockPeriod(rbaNdsClusterParameters.rba_Nds_SampleClockPeriod.getFrIfGdSampleClockPeriod()) ->
+    frIfCluster.fwdFrIfGdStaticSlot(rbaNdsClusterParameters.rba_Nds_StaticSlot) ->
+    frIfCluster.fwdFrIfGdSymbolWindow(rbaNdsClusterParameters.rba_Nds_SymbolWindow) ->
+    frIfCluster.fwdFrIfGdSymbolWindowActionPointOffset(1) -> // DEFAULT_SETTING
+    frIfCluster.fwdFrIfGdTssTransmitter(rbaNdsClusterParameters.rba_Nds_TSSTransmitter) ->
+    wakeup != null ? frIfCluster.fwdFrIfGdWakeupRxIdle(rbaNdsClusterParameters.rba_Nds_Wakeup.rba_Nds_WakeupSymbolRxIdle) : null ->
+    wakeup != null ? frIfCluster.fwdFrIfGdWakeupRxLow(rbaNdsClusterParameters.rba_Nds_Wakeup.rba_Nds_WakeupSymbolRxLow) : null ->
+    wakeup != null ? frIfCluster.fwdFrIfGdWakeupRxWindow(rbaNdsClusterParameters.rba_Nds_Wakeup.rba_Nds_WakeupSymbolRxWindow) : null ->
+    wakeup != null ? (wakeup.rba_Nds_WakeupSymbolTxLow != null ? frIfCluster.fwdFrIfGdWakeupTxActive(rbaNdsClusterParameters.rba_Nds_Wakeup.rba_Nds_WakeupSymbolTxLow) : null) : null ->
+    wakeup != null ? (wakeup.rba_Nds_WakeupSymbolTxIdle != null ? frIfCluster.fwdFrIfGdWakeupTxIdle(rbaNdsClusterParameters.rba_Nds_Wakeup.rba_Nds_WakeupSymbolTxIdle) : null) : null
+;
+
+private String getFrIfGdSampleClockPeriod(Real rbaNdsSampleClockPeriod):
+    switch (rbaNdsSampleClockPeriod)
+    {
+        case 0.0125 : "T12_5NS"
+        case 0.025 : "T25NS"
+        case 0.05 : "T50NS"
+        default : "UNSUPPORTED_VALUE"
+    }
+;
+
+/******************/
+/* FrIfController */
+/******************/
+private List[FrIfController] createFrIfControllers(List[rba_Nds_FlexRayController] rbaNdsFlexRayControllers):
+    let frIfControllers = {}:
+    frIfControllers.addAll(rbaNdsFlexRayControllers.createFrIfController()) ->
+    frIfControllers
+;
+
+private create FrIfController createFrIfController(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    this.fwdShortName(rbaNdsFlexRayController.rba_Nds_getFrIfControllerName()) ->
+    //this.fwdFrIfCtrlIdx(counterGet("FrIfCtrlIdx").toInteger()) ->
+    if (frIfFrCtrlRef == null) then
+    this.fwdFrIfFrCtrlRef(rbaNdsFlexRayController.getFrController()) ->
+    this.frIfFrameTriggering.fwdAll(rbaNdsFlexRayController.createFrIfFrameTriggerings()) ->
+    if (frIfTransceiver == null) then
+    this.fwdFrIfTransceiver(rbaNdsFlexRayController.createFrIfTransceiver()) ->
+    this.frIfAbsTimer.fwdAll(rbaNdsFlexRayController.createFrIfAbsTimers()) //->
+    //counterInc("FrIfCtrlIdx")
+;
+
+//private List[FrIfTransceiver] createFrIfTransceivers(rba_Nds_FlexRayController rbaNdsFlexRayController):
+//    let frIfTransceivers = {}:
+//    frIfTransceivers.add(rbaNdsFlexRayController.createFrIfTransceiver()) ->
+//    frIfTransceivers
+//;
+
+private create FrIfTransceiver createFrIfTransceiver(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    this.fwdShortName("FrIfTransceiver") ->
+    this.fwdFrIfClusterChannel("FRIF_CHANNEL_A") -> // DEFAULT_SETTING
+    this.fwdFrIfFrTrcvChannelRef(((Autosar)(rbaNdsFlexRayController.eRootContainer)).frTrcv.first().frTrcvChannel.first()) // -> // DEFAULT_SETTING
+    //counterInc("FrIfTransceiver")
+;
+
+/***********************/
+/* FrIfFrameTriggering */
+/***********************/
+private List[FrIfFrameTriggering] createFrIfFrameTriggerings(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    // Channels A and B
+    let frIfFrameTriggerings = rbaNdsFlexRayController.getrba_Nds_FlexRayConnector().rba_Nds_FlexRayReceiveFrame.
+        rba_Nds_filterAppPdu().rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_AbsolutelyScheduledTiming.
+        createFrIfFrameTriggeringRx():
+
+    frIfFrameTriggerings.addAll(rbaNdsFlexRayController.getrba_Nds_FlexRayConnector().rba_Nds_FlexRayTransmitFrame.
+        rba_Nds_filterAppPdu().rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_AbsolutelyScheduledTiming.
+        createFrIfFrameTriggeringTx()) ->
+
+    frIfFrameTriggerings
+;
+
+private rba_Nds_FlexRayConnector getrba_Nds_FlexRayConnector(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    ((Autosar)(rbaNdsFlexRayController.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_FlexRayConnector.selectFirst(e|e.rba_Nds_FlexRayControllerRef == rbaNdsFlexRayController)
+;
+
+private create FrIfFrameTriggering createFrIfFrameTriggeringRx(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    this.fwdShortName(rbaNdsAbsolutelyScheduledTiming.parent.shortName + "_RX_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    this.setFrIfFrameTriggeringParameters(rbaNdsAbsolutelyScheduledTiming) ->
+    this.fwdFrIfFrameStructureRef(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.getFrIfFrameStructureRx())
+;
+
+private create FrIfFrameTriggering createFrIfFrameTriggeringRx(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelB::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    this.fwdShortName(rbaNdsAbsolutelyScheduledTiming.parent.shortName + "_RX_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    this.setFrIfFrameTriggeringParameters(rbaNdsAbsolutelyScheduledTiming) ->
+    this.fwdFrIfFrameStructureRef(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.getFrIfFrameStructureRx())
+;
+
+private create FrIfFrameTriggering createFrIfFrameTriggeringTx(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    this.fwdShortName(rbaNdsAbsolutelyScheduledTiming.parent.shortName + "_TX_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    this.setFrIfFrameTriggeringParameters(rbaNdsAbsolutelyScheduledTiming) ->
+    this.fwdFrIfFrameStructureRef(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.getFrIfFrameStructureTx())
+;
+
+private create FrIfFrameTriggering createFrIfFrameTriggeringTx(bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelB::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    this.fwdShortName(rbaNdsAbsolutelyScheduledTiming.parent.shortName + "_TX_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle + "_" + rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    this.setFrIfFrameTriggeringParameters(rbaNdsAbsolutelyScheduledTiming) ->
+    this.fwdFrIfFrameStructureRef(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.getFrIfFrameStructureTx())
+;
+
+private FrIfFrameTriggering setFrIfFrameTriggeringParameters(FrIfFrameTriggering frIfFrameTriggering, bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    frIfFrameTriggering.fwdFrIfNoneMode(false) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfAllowDynamicLSduLength(true) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfAlwaysTransmit(false) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfBaseCycle(rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle) ->
+    frIfFrameTriggering.fwdFrIfChannel("FRIF_CHANNEL_A") -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfCycleRepetition(rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    frIfFrameTriggering.fwdFrIfLSduLength(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.rba_Nds_Length) ->
+    // CUBEC_COMPATIBILTY_BLOCK
+        //rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue != null ? frIfFrameTriggering.fwdFrIfMessageId(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue) : null ->
+        rbaNdsAbsolutelyScheduledTiming.parent.eContents.selectFirst(e|e.name.matches("rba_Nds_IdentifierValue")) != null ? frIfFrameTriggering.fwdFrIfMessageId(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue) : null ->
+        //this.frIfMessageId.info() -> //TEST CODE ONLY
+    frIfFrameTriggering.fwdFrIfPayloadPreamble(false) ->
+    frIfFrameTriggering.fwdFrIfSlotId(rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId)
+;
+
+private FrIfFrameTriggering setFrIfFrameTriggeringParameters(FrIfFrameTriggering frIfFrameTriggering, bsw::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelB::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming rbaNdsAbsolutelyScheduledTiming):
+    frIfFrameTriggering.fwdFrIfNoneMode(false) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfAllowDynamicLSduLength(true) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfAlwaysTransmit(false) -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfBaseCycle(rbaNdsAbsolutelyScheduledTiming.rba_Nds_BaseCycle) ->
+    frIfFrameTriggering.fwdFrIfChannel("FRIF_CHANNEL_A") -> // DEFAULT_SETTING
+    frIfFrameTriggering.fwdFrIfCycleRepetition(rbaNdsAbsolutelyScheduledTiming.rba_Nds_CycleRepetition) ->
+    frIfFrameTriggering.fwdFrIfLSduLength(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_FrameRef.rba_Nds_Length) ->
+    // CUBEC_COMPATIBILTY_BLOCK
+        //rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue != null ? frIfFrameTriggering.fwdFrIfMessageId(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue) : null ->
+        rbaNdsAbsolutelyScheduledTiming.parent.eContents.selectFirst(e|e.name.matches("rba_Nds_IdentifierValue")) != null ? frIfFrameTriggering.fwdFrIfMessageId(rbaNdsAbsolutelyScheduledTiming.parent.rba_Nds_IdentifierValue) : null ->
+        //this.frIfMessageId.info() -> //TEST CODE ONLY
+    frIfFrameTriggering.fwdFrIfPayloadPreamble(false) ->
+    frIfFrameTriggering.fwdFrIfSlotId(rbaNdsAbsolutelyScheduledTiming.rba_Nds_SlotId)
+;
+
+/****************/
+/* FrIfAbsTimer */
+/****************/
+private List[FrIfAbsTimer] createFrIfAbsTimers(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    let frIfAbsTimers = {}:
+    frIfAbsTimers.add(rbaNdsFlexRayController.createFrIfAbsTimer()) ->
+    frIfAbsTimers
+;
+
+private create FrIfAbsTimer createFrIfAbsTimer(rba_Nds_FlexRayController rbaNdsFlexRayController):
+    let frController = rbaNdsFlexRayController.getFrController():
+    this.fwdShortName("FrIfAbsTimer_0") ->
+    this.fwdFrIfAbsTimerIdx(0) ->
+    if(frController != null) then (this.fwdFrIfFrAbsTimerRef(frController.frAbsoluteTimer.first()))
+;
+
+/***********/
+/* FrIfPdu */
+/***********/
+private List[FrIfPdu] createFrIfPdus(List[rba_Nds_FlexRayConnector] rbaNdsFlexRayConnectors):
+    let frIfPdus = {}:
+    frIfPdus.addAll(rbaNdsFlexRayConnectors.rba_Nds_getPdusRxFlexRayApp().createFrIfPduRx()) ->
+    frIfPdus.addAll(rbaNdsFlexRayConnectors.rba_Nds_getPdusTxFlexRayApp().createFrIfPduTx()) ->
+    frIfPdus
+;
+
+private create FrIfPdu createFrIfPduRx(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_RX") ->
+    this.fwdFrIfPduDirection(rbaNdsPdu.createFrIfPduRxDirection())
+;
+
+private FrIfPdu getFrIfPduRx(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer)).frIf.frIfConfig.frIfPdu.selectByKey(rbaNdsPdu.rba_Nds_Name + "_RX").first()
+;
+
+private create FrIfPdu createFrIfPduTx(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_TX") ->
+    this.fwdFrIfPduDirection(rbaNdsPdu.createFrIfPduTxDirection())
+;
+
+private FrIfPdu getFrIfPduTx(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer)).frIf.frIfConfig.frIfPdu.selectByKey(rbaNdsPdu.rba_Nds_Name + "_TX").first()
+;
+
+private List[FrIfPduDirection] createFrIfPduTxDirections(rba_Nds_Pdu rbaNdsPdu):
+    let frIfTxPduDirections = {}:
+    frIfTxPduDirections.add(rbaNdsPdu.createFrIfPduTxDirection()) ->
+    frIfTxPduDirections
+;
+
+private create FrIfPduDirection createFrIfPduRxDirection(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("FrIfPduDirection") ->
+    this.fwdFrIfRxPdu(rbaNdsPdu.createFrIfRxPdu())
+;
+
+private create FrIfPduDirection createFrIfPduTxDirection(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("FrIfPduDirection") ->
+    this.fwdFrIfTxPdu(rbaNdsPdu.createFrIfTxPdu())
+;
+
+/*************/
+/* FrIfRxPdu */
+/*************/
+private create FrIfRxPdu createFrIfRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_RX") ->
+    this.fwdFrIfUserRxIndicationUL("PDUR") ->
+    //this.fwdFrIfUserTargetRxPduId(counterGet("FrIfUserTargetRxPduId").toInteger()) -> // DUMMY_SETTING
+    this.fwdFrIfRxPduRef(rbaNdsPdu.getRxPdu())// ->
+    //counterInc("FrIfUserTargetRxPduId")
+;
+
+private Pdu getRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getFrIfRxPduName()).first()
+;
+
+/*************/
+/* FrIfTxPdu */
+/*************/
+private create FrIfTxPdu createFrIfTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_TX") ->
+    this.fwdFrIfConfirm(true) -> // DEFAULT_SETTING
+    this.fwdFrIfCounterLimit(1) -> // DEFAULT_SETTING
+    //this.fwdFrIfUserTargetTxPduId(counterGet("FrIfUserTargetTxPduId").toInteger()) ->
+    this.fwdFrIfImmediate(false) -> // DEFAULT_SETTING
+    //this.fwdFrIfTxPduId(counterGet("FrIfTxPduId").toInteger()) ->
+    this.fwdFrIfUserTxUL("PDUR") ->
+    this.fwdFrIfTxPduRef(rbaNdsPdu.getTxPdu()) //->
+    //counterInc("FrIfUserTargetTxPduId") ->
+    //counterInc("FrIfTxPduId")
+;
+
+private Pdu getTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    ((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getFrIfTxPduName()).first()
+;
+
+/**********************/
+/* FrIfFrameStructure */
+/**********************/
+private List[FrIfFrameStructure] createFrIfFrameStructures(rba_Nds_FlexRayConnector rbaNdsFlexRayConnector):
+    let frIfFrameStructures = {}:
+    frIfFrameStructures.addAll(rbaNdsFlexRayConnector.rba_Nds_FlexRayReceiveFrame.select(e|
+        e.rba_Nds_getPdus().exists(e|e.rba_Nds_PduType == "APPLICATION")).createFrIfFrameStructureRx()) ->
+    frIfFrameStructures.addAll(rbaNdsFlexRayConnector.rba_Nds_FlexRayTransmitFrame.select(e|
+        e.rba_Nds_getPdus().exists(e|e.rba_Nds_PduType == "APPLICATION")).createFrIfFrameStructureTx()) ->
+    frIfFrameStructures
+;
+
+//paj1abt
+private create FrIfFrameStructure createFrIfFrameStructureRx(rba_Nds_FlexRayReceiveFrame rbaNdsFrRxFrame):
+    let rbaNdsFrame = rbaNdsFrRxFrame.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_FrameRef:
+    this.fwdShortName(rbaNdsFrame.rba_Nds_Name + "_RX") ->
+    this.fwdFrIfByteOrder(rbaNdsFrame.rba_Nds_PduInstance.first().rba_Nds_ByteOrder.getFrIfByteOrder()) ->
+    this.frIfPdusInFrame.fwdAll(rbaNdsFrRxFrame.createFrIfPdusInFrameListRx())
+;
+//paj1abt
+private List[FrIfPdusInFrame] createFrIfPdusInFrameListRx(rba_Nds_FlexRayReceiveFrame rbaNdsRxFrame):
+    let frIfPdusInFrame = {}:
+    frIfPdusInFrame.addAll(rbaNdsRxFrame.getConfiguredPduInstances().createFrIfPdusInFrameRx()) ->
+    frIfPdusInFrame
+;
+//paj1abt
+private create FrIfFrameStructure createFrIfFrameStructureTx(rba_Nds_FlexRayTransmitFrame rbaNdsFrTxFrame):
+    let rbaNdsFrame = rbaNdsFrTxFrame.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_FrameRef:
+    this.fwdShortName(rbaNdsFrame.rba_Nds_Name + "_TX") ->
+    this.fwdFrIfByteOrder(rbaNdsFrame.rba_Nds_PduInstance.first().rba_Nds_ByteOrder.getFrIfByteOrder()) ->
+    this.frIfPdusInFrame.fwdAll(rbaNdsFrTxFrame.createFrIfPdusInFrameListTx())
+;
+//paj1abt
+private List[FrIfPdusInFrame] createFrIfPdusInFrameListTx(rba_Nds_FlexRayTransmitFrame rbaNdsTxFrame):
+    let frIfPdusInFrame = {}:
+    frIfPdusInFrame.addAll(rbaNdsTxFrame.getConfiguredPduInstances().createFrIfPdusInFrameTx()) ->
+    frIfPdusInFrame
+;
+
+private create FrIfFrameStructure createFrIfFrameStructureRx(rba_Nds_Frame rbaNdsFrame):
+    this.fwdShortName(rbaNdsFrame.rba_Nds_Name + "_RX") ->
+    this.fwdFrIfByteOrder(rbaNdsFrame.rba_Nds_PduInstance.first().rba_Nds_ByteOrder.getFrIfByteOrder()) ->
+    this.frIfPdusInFrame.fwdAll(rbaNdsFrame.createFrIfPdusInFrameListRx())
+;
+
+private FrIfFrameStructure getFrIfFrameStructureRx(rba_Nds_Frame rbaNdsFrame):
+    ((Autosar)(rbaNdsFrame.eRootContainer)).frIf.frIfConfig.frIfFrameStructure.selectByKey(rbaNdsFrame.rba_Nds_Name + "_RX").first()
+;
+
+private create FrIfFrameStructure createFrIfFrameStructureTx(rba_Nds_Frame rbaNdsFrame):
+    this.fwdShortName(rbaNdsFrame.rba_Nds_Name + "_TX") ->
+    this.fwdFrIfByteOrder(rbaNdsFrame.rba_Nds_PduInstance.first().rba_Nds_ByteOrder.getFrIfByteOrder()) ->
+    this.frIfPdusInFrame.fwdAll(rbaNdsFrame.createFrIfPdusInFrameListTx())
+;
+
+private FrIfFrameStructure getFrIfFrameStructureTx(rba_Nds_Frame rbaNdsFrame):
+    ((Autosar)(rbaNdsFrame.eRootContainer)).frIf.frIfConfig.frIfFrameStructure.selectByKey(rbaNdsFrame.rba_Nds_Name + "_TX").first()
+;
+
+private String getFrIfByteOrder(String rba_Nds_ByteOrder):
+    rba_Nds_ByteOrder.matches("MOTOROLA") ? "BIG_ENDIAN" : "LITTLE_ENDIAN"
+;
+
+private List[FrIfPdusInFrame] createFrIfPdusInFrameListRx(rba_Nds_Frame rbaNdsFrame):
+    let frIfPdusInFrame = {}:
+    frIfPdusInFrame.addAll(rbaNdsFrame.rba_Nds_PduInstance.createFrIfPdusInFrameRx()) ->
+    frIfPdusInFrame
+;
+
+private List[FrIfPdusInFrame] createFrIfPdusInFrameListTx(rba_Nds_Frame rbaNdsFrame):
+    let frIfPdusInFrame = {}:
+    frIfPdusInFrame.addAll(rbaNdsFrame.rba_Nds_PduInstance.createFrIfPdusInFrameTx()) ->
+    frIfPdusInFrame
+;
+
+private create FrIfPdusInFrame createFrIfPdusInFrameRx(rba_Nds_PduInstance rbaNdsPduInstance):
+    rbaNdsPduInstance.rba_Nds_PduRef == null ? debug("Error in " + rbaNdsPduInstance.shortName) : null ->
+    this.fwdShortName(rbaNdsPduInstance.rba_Nds_PduRef.rba_Nds_Name) ->
+    this.fwdFrIfPduOffset(rbaNdsPduInstance.rba_Nds_BitPosition) ->
+    // CUBEC_COMPATIBILTY_BLOCK
+        //rbaNdsPduInstance.rba_Nds_UpdateBitPosition != null ? this.fwdFrIfPduUpdateBitOffset(rbaNdsPduInstance.rba_Nds_UpdateBitPosition) : null ->
+        rbaNdsPduInstance.eContents.selectFirst(e|e.name.matches("rba_Nds_UpdateBitPosition")) != null ? this.fwdFrIfPduUpdateBitOffset(rbaNdsPduInstance.rba_Nds_UpdateBitPosition) : null ->
+        //TEST CODE ONLY this.frIfPduUpdateBitOffset.info() ->
+    this.fwdFrIfPduRef(rbaNdsPduInstance.rba_Nds_PduRef.getFrIfPduRx())
+;
+
+private create FrIfPdusInFrame createFrIfPdusInFrameTx(rba_Nds_PduInstance rbaNdsPduInstance):
+    this.fwdShortName(rbaNdsPduInstance.rba_Nds_PduRef.rba_Nds_Name) ->
+    this.fwdFrIfPduOffset(rbaNdsPduInstance.rba_Nds_BitPosition) ->
+    // CUBEC_COMPATIBILTY_BLOCK
+        //rbaNdsPduInstance.rba_Nds_UpdateBitPosition != null ? this.fwdFrIfPduUpdateBitOffset(rbaNdsPduInstance.rba_Nds_UpdateBitPosition) : null ->
+        rbaNdsPduInstance.eContents.selectFirst(e|e.name.matches("rba_Nds_UpdateBitPosition")) != null ? this.fwdFrIfPduUpdateBitOffset(rbaNdsPduInstance.rba_Nds_UpdateBitPosition) : null ->
+        //TEST CODE ONLY this.frIfPduUpdateBitOffset.info() ->
+    this.fwdFrIfPduRef(rbaNdsPduInstance.rba_Nds_PduRef.getFrIfPduTx())
+;
+
+/** Returns all the pdu instances of the FlexRay receive frame which are configured in the Ecu.
+**/
+private List[rba_Nds_PduInstance] getConfiguredPduInstances(rba_Nds_FlexRayReceiveFrame rbaNdsFrRxFrame):
+    let rbaNdsConfiguredReceivePdus = rbaNdsFrRxFrame.rba_Nds_getReceivePdus():
+    let allRbaNdsPduInstances = rbaNdsFrRxFrame.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_FrameRef.rba_Nds_PduInstance:
+    allRbaNdsPduInstances.select(e|rbaNdsConfiguredReceivePdus.rba_Nds_PduRef.contains(e.rba_Nds_PduRef))
+;
+
+/** Returns all the pdu instances of the FlexRay transmit frame which are configured in the Ecu.
+**/
+private List[rba_Nds_PduInstance] getConfiguredPduInstances(rba_Nds_FlexRayTransmitFrame rbaNdsFrTxFrame):
+    let rbaNdsConfiguredTransmitPdus = rbaNdsFrTxFrame.rba_Nds_getTransmitPdus():
+    let allRbaNdsPduInstances = rbaNdsFrTxFrame.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_FrameRef.rba_Nds_PduInstance:
+    allRbaNdsPduInstances.select(e|rbaNdsConfiguredTransmitPdus.rba_Nds_PduRef.contains(e.rba_Nds_PduRef))
+;

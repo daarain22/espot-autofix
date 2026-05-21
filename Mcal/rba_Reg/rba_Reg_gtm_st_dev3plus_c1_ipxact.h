@@ -1,0 +1,6240 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+#ifndef RBA_GTM_ST_DEV3PLUS_C1_H
+#define RBA_GTM_ST_DEV3PLUS_C1_H
+
+#include "rba_Reg_attrb.h"
+
+/*************************************************************************
+ * module GTM.TBU
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CHEN;
+    volatile uint32 CH0_CTRL;
+    volatile uint32 CH0_BASE;
+    volatile uint32 CH1_CTRL;
+    volatile uint32 CH1_BASE;
+    volatile uint32 CH2_CTRL;
+    volatile uint32 CH2_BASE;
+    volatile uint32 CH3_CTRL;
+    volatile uint32 CH3_BASE;
+    volatile uint32 CH3_BASE_MARK;
+    volatile uint32 CH3_BASE_CAPTURE;
+    volatile uint32 reserved_0[21];
+} GTM_TBU_type;
+
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH0_POS                                 0
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH0_LEN                                 2
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH1_POS                                 2
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH1_LEN                                 2
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH2_POS                                 4
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH2_LEN                                 2
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH3_POS                                 6
+#define RBA_REG_GTM_TBU_CHEN_ENDIS_CH3_LEN                                 2
+#define RBA_REG_GTM_TBU_CH0_CTRL_LOW_RES_POS                               0
+#define RBA_REG_GTM_TBU_CH0_CTRL_LOW_RES_LEN                               1
+#define RBA_REG_GTM_TBU_CH0_CTRL_CH_CLK_SRC_POS                            1
+#define RBA_REG_GTM_TBU_CH0_CTRL_CH_CLK_SRC_LEN                            3
+#define RBA_REG_GTM_TBU_CH0_BASE_BASE_POS                                  0
+#define RBA_REG_GTM_TBU_CH0_BASE_BASE_LEN                                  27
+#define RBA_REG_GTM_TBU_CH1_CTRL_CH_MODE_POS                               0
+#define RBA_REG_GTM_TBU_CH1_CTRL_CH_MODE_LEN                               1
+#define RBA_REG_GTM_TBU_CH1_CTRL_CH_CLK_SRC_POS                            1
+#define RBA_REG_GTM_TBU_CH1_CTRL_CH_CLK_SRC_LEN                            3
+#define RBA_REG_GTM_TBU_CH1_BASE_BASE_POS                                  0
+#define RBA_REG_GTM_TBU_CH1_BASE_BASE_LEN                                  24
+#define RBA_REG_GTM_TBU_CH2_CTRL_CH_MODE_POS                               0
+#define RBA_REG_GTM_TBU_CH2_CTRL_CH_MODE_LEN                               1
+#define RBA_REG_GTM_TBU_CH2_CTRL_CH_CLK_SRC_POS                            1
+#define RBA_REG_GTM_TBU_CH2_CTRL_CH_CLK_SRC_LEN                            3
+#define RBA_REG_GTM_TBU_CH2_BASE_BASE_POS                                  0
+#define RBA_REG_GTM_TBU_CH2_BASE_BASE_LEN                                  24
+#define RBA_REG_GTM_TBU_CH3_CTRL_CH_MODE_POS                               0
+#define RBA_REG_GTM_TBU_CH3_CTRL_CH_MODE_LEN                               1
+#define RBA_REG_GTM_TBU_CH3_CTRL_USE_CH2_POS                               4
+#define RBA_REG_GTM_TBU_CH3_CTRL_USE_CH2_LEN                               1
+#define RBA_REG_GTM_TBU_CH3_BASE_BASE_POS                                  0
+#define RBA_REG_GTM_TBU_CH3_BASE_BASE_LEN                                  24
+#define RBA_REG_GTM_TBU_CH3_BASE_MARK_BASE_MARK_POS                        0
+#define RBA_REG_GTM_TBU_CH3_BASE_MARK_BASE_MARK_LEN                        24
+#define RBA_REG_GTM_TBU_CH3_BASE_CAPTURE_BASE_CAPTURE_POS                  0
+#define RBA_REG_GTM_TBU_CH3_BASE_CAPTURE_BASE_CAPTURE_LEN                  24
+
+/*************************************************************************
+ * module GTM.MON
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 STATUS;
+    volatile uint32 ACTIVITY_0;
+    volatile uint32 ACTIVITY_1;
+    volatile uint32 ACTIVITY_MCS[10];
+    volatile uint32 reserved_0[3];
+} GTM_MON_type;
+
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU0_POS                                0
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU0_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU1_POS                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU1_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU2_POS                                2
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU2_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU3_POS                                3
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU3_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU4_POS                                4
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU4_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU5_POS                                5
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU5_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU6_POS                                6
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU6_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU7_POS                                7
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU7_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX0_POS                              8
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX0_LEN                              1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX1_POS                              9
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX1_LEN                              1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX2_POS                              10
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX2_LEN                              1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX3_POS                              11
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX3_LEN                              1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX4_POS                              12
+#define RBA_REG_GTM_MON_STATUS_ACT_CMUFX4_LEN                              1
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU8_POS                                14
+#define RBA_REG_GTM_MON_STATUS_ACT_CMU8_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_CMP_ERR_POS                                 16
+#define RBA_REG_GTM_MON_STATUS_CMP_ERR_LEN                                 1
+#define RBA_REG_GTM_MON_STATUS_MCS0_ERR_POS                                20
+#define RBA_REG_GTM_MON_STATUS_MCS0_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS1_ERR_POS                                21
+#define RBA_REG_GTM_MON_STATUS_MCS1_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS2_ERR_POS                                22
+#define RBA_REG_GTM_MON_STATUS_MCS2_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS3_ERR_POS                                23
+#define RBA_REG_GTM_MON_STATUS_MCS3_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS4_ERR_POS                                24
+#define RBA_REG_GTM_MON_STATUS_MCS4_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS5_ERR_POS                                25
+#define RBA_REG_GTM_MON_STATUS_MCS5_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS6_ERR_POS                                26
+#define RBA_REG_GTM_MON_STATUS_MCS6_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS7_ERR_POS                                27
+#define RBA_REG_GTM_MON_STATUS_MCS7_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS8_ERR_POS                                28
+#define RBA_REG_GTM_MON_STATUS_MCS8_ERR_LEN                                1
+#define RBA_REG_GTM_MON_STATUS_MCS9_ERR_POS                                29
+#define RBA_REG_GTM_MON_STATUS_MCS9_ERR_LEN                                1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_0_POS                             0
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_1_POS                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_2_POS                             2
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_3_POS                             3
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_4_POS                             4
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_5_POS                             5
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_6_POS                             6
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_7_POS                             7
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_0_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_0_POS                             8
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_1_POS                             9
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_2_POS                             10
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_3_POS                             11
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_4_POS                             12
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_5_POS                             13
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_6_POS                             14
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_7_POS                             15
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_1_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_0_POS                             16
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_1_POS                             17
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_2_POS                             18
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_3_POS                             19
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_4_POS                             20
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_5_POS                             21
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_6_POS                             22
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_7_POS                             23
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_2_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_0_POS                             24
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_1_POS                             25
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_2_POS                             26
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_3_POS                             27
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_4_POS                             28
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_5_POS                             29
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_6_POS                             30
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_7_POS                             31
+#define RBA_REG_GTM_MON_ACTIVITY_0_MCA_3_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_0_POS                             0
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_1_POS                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_2_POS                             2
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_3_POS                             3
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_4_POS                             4
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_5_POS                             5
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_6_POS                             6
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_7_POS                             7
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_4_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_0_POS                             8
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_1_POS                             9
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_2_POS                             10
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_3_POS                             11
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_4_POS                             12
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_5_POS                             13
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_6_POS                             14
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_7_POS                             15
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_5_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_0_POS                             16
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_1_POS                             17
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_2_POS                             18
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_3_POS                             19
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_4_POS                             20
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_5_POS                             21
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_6_POS                             22
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_7_POS                             23
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_6_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_0_POS                             24
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_1_POS                             25
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_2_POS                             26
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_3_POS                             27
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_4_POS                             28
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_5_POS                             29
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_6_POS                             30
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_7_POS                             31
+#define RBA_REG_GTM_MON_ACTIVITY_1_MCA_7_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_0_POS                             0
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_0_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_1_POS                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_1_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_2_POS                             2
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_2_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_3_POS                             3
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_3_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_4_POS                             4
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_4_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_5_POS                             5
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_5_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_6_POS                             6
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_6_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_7_POS                             7
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_7_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_8_POS                             8
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_8_LEN                             1
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_9_POS                             9
+#define RBA_REG_GTM_MON_ACTIVITY_MCS_MCA_9_LEN                             1
+
+/*************************************************************************
+ * module GTM.CMP
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 EN;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_0[10];
+} GTM_CMP_type;
+
+#define RBA_REG_GTM_CMP_EN_ABWC0_EN_POS                                    0
+#define RBA_REG_GTM_CMP_EN_ABWC0_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC1_EN_POS                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC1_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC2_EN_POS                                    2
+#define RBA_REG_GTM_CMP_EN_ABWC2_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC3_EN_POS                                    3
+#define RBA_REG_GTM_CMP_EN_ABWC3_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC4_EN_POS                                    4
+#define RBA_REG_GTM_CMP_EN_ABWC4_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC5_EN_POS                                    5
+#define RBA_REG_GTM_CMP_EN_ABWC5_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC6_EN_POS                                    6
+#define RBA_REG_GTM_CMP_EN_ABWC6_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC7_EN_POS                                    7
+#define RBA_REG_GTM_CMP_EN_ABWC7_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC8_EN_POS                                    8
+#define RBA_REG_GTM_CMP_EN_ABWC8_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC9_EN_POS                                    9
+#define RBA_REG_GTM_CMP_EN_ABWC9_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_ABWC10_EN_POS                                   10
+#define RBA_REG_GTM_CMP_EN_ABWC10_EN_LEN                                   1
+#define RBA_REG_GTM_CMP_EN_ABWC11_EN_POS                                   11
+#define RBA_REG_GTM_CMP_EN_ABWC11_EN_LEN                                   1
+#define RBA_REG_GTM_CMP_EN_TBWC0_EN_POS                                    12
+#define RBA_REG_GTM_CMP_EN_TBWC0_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC1_EN_POS                                    13
+#define RBA_REG_GTM_CMP_EN_TBWC1_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC2_EN_POS                                    14
+#define RBA_REG_GTM_CMP_EN_TBWC2_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC3_EN_POS                                    15
+#define RBA_REG_GTM_CMP_EN_TBWC3_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC4_EN_POS                                    16
+#define RBA_REG_GTM_CMP_EN_TBWC4_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC5_EN_POS                                    17
+#define RBA_REG_GTM_CMP_EN_TBWC5_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC6_EN_POS                                    18
+#define RBA_REG_GTM_CMP_EN_TBWC6_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC7_EN_POS                                    19
+#define RBA_REG_GTM_CMP_EN_TBWC7_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC8_EN_POS                                    20
+#define RBA_REG_GTM_CMP_EN_TBWC8_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC9_EN_POS                                    21
+#define RBA_REG_GTM_CMP_EN_TBWC9_EN_LEN                                    1
+#define RBA_REG_GTM_CMP_EN_TBWC10_EN_POS                                   22
+#define RBA_REG_GTM_CMP_EN_TBWC10_EN_LEN                                   1
+#define RBA_REG_GTM_CMP_EN_TBWC11_EN_POS                                   23
+#define RBA_REG_GTM_CMP_EN_TBWC11_EN_LEN                                   1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC0_POS                               0
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC0_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC1_POS                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC1_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC2_POS                               2
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC2_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC3_POS                               3
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC3_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC4_POS                               4
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC4_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC5_POS                               5
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC5_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC6_POS                               6
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC6_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC7_POS                               7
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC7_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC8_POS                               8
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC8_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC9_POS                               9
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC9_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC10_POS                              10
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC10_LEN                              1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC11_POS                              11
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_ABWC11_LEN                              1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC0_POS                               12
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC0_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC1_POS                               13
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC1_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC2_POS                               14
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC2_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC3_POS                               15
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC3_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC4_POS                               16
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC4_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC5_POS                               17
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC5_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC6_POS                               18
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC6_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC7_POS                               19
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC7_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC8_POS                               20
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC8_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC9_POS                               21
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC9_LEN                               1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC10_POS                              22
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC10_LEN                              1
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC11_POS                              23
+#define RBA_REG_GTM_CMP_IRQ_NOTIFY_TBWC11_LEN                              1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC0_EN_IRQ_POS                            0
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC0_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC1_EN_IRQ_POS                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC1_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC2_EN_IRQ_POS                            2
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC2_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC3_EN_IRQ_POS                            3
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC3_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC4_EN_IRQ_POS                            4
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC4_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC5_EN_IRQ_POS                            5
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC5_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC6_EN_IRQ_POS                            6
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC6_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC7_EN_IRQ_POS                            7
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC7_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC8_EN_IRQ_POS                            8
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC8_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC9_EN_IRQ_POS                            9
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC9_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC10_EN_IRQ_POS                           10
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC10_EN_IRQ_LEN                           1
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC11_EN_IRQ_POS                           11
+#define RBA_REG_GTM_CMP_IRQ_EN_ABWC11_EN_IRQ_LEN                           1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC0_EN_IRQ_POS                            12
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC0_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC1_EN_IRQ_POS                            13
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC1_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC2_EN_IRQ_POS                            14
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC2_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC3_EN_IRQ_POS                            15
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC3_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC4_EN_IRQ_POS                            16
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC4_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC5_EN_IRQ_POS                            17
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC5_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC6_EN_IRQ_POS                            18
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC6_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC7_EN_IRQ_POS                            19
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC7_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC8_EN_IRQ_POS                            20
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC8_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC9_EN_IRQ_POS                            21
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC9_EN_IRQ_LEN                            1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC10_EN_IRQ_POS                           22
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC10_EN_IRQ_LEN                           1
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC11_EN_IRQ_POS                           23
+#define RBA_REG_GTM_CMP_IRQ_EN_TBWC11_EN_IRQ_LEN                           1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC0_POS                          0
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC0_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC1_POS                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC1_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC2_POS                          2
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC2_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC3_POS                          3
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC3_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC4_POS                          4
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC4_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC5_POS                          5
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC5_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC6_POS                          6
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC6_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC7_POS                          7
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC7_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC8_POS                          8
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC8_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC9_POS                          9
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC9_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC10_POS                         10
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC10_LEN                         1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC11_POS                         11
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_ABWC11_LEN                         1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC0_POS                          12
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC0_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC1_POS                          13
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC1_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC2_POS                          14
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC2_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC3_POS                          15
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC3_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC4_POS                          16
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC4_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC5_POS                          17
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC5_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC6_POS                          18
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC6_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC7_POS                          19
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC7_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC8_POS                          20
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC8_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC9_POS                          21
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC9_LEN                          1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC10_POS                         22
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC10_LEN                         1
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC11_POS                         23
+#define RBA_REG_GTM_CMP_IRQ_FORCINT_TRG_TBWC11_LEN                         1
+#define RBA_REG_GTM_CMP_IRQ_MODE_IRQ_MODE_POS                              0
+#define RBA_REG_GTM_CMP_IRQ_MODE_IRQ_MODE_LEN                              2
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC0_EN_EIRQ_POS                          0
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC0_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC1_EN_EIRQ_POS                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC1_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC2_EN_EIRQ_POS                          2
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC2_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC3_EN_EIRQ_POS                          3
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC3_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC4_EN_EIRQ_POS                          4
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC4_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC5_EN_EIRQ_POS                          5
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC5_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC6_EN_EIRQ_POS                          6
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC6_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC7_EN_EIRQ_POS                          7
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC7_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC8_EN_EIRQ_POS                          8
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC8_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC9_EN_EIRQ_POS                          9
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC9_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC10_EN_EIRQ_POS                         10
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC10_EN_EIRQ_LEN                         1
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC11_EN_EIRQ_POS                         11
+#define RBA_REG_GTM_CMP_EIRQ_EN_ABWC11_EN_EIRQ_LEN                         1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC0_EN_EIRQ_POS                          12
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC0_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC1_EN_EIRQ_POS                          13
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC1_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC2_EN_EIRQ_POS                          14
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC2_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC3_EN_EIRQ_POS                          15
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC3_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC4_EN_EIRQ_POS                          16
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC4_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC5_EN_EIRQ_POS                          17
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC5_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC6_EN_EIRQ_POS                          18
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC6_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC7_EN_EIRQ_POS                          19
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC7_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC8_EN_EIRQ_POS                          20
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC8_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC9_EN_EIRQ_POS                          21
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC9_EN_EIRQ_LEN                          1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC10_EN_EIRQ_POS                         22
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC10_EN_EIRQ_LEN                         1
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC11_EN_EIRQ_POS                         23
+#define RBA_REG_GTM_CMP_EIRQ_EN_TBWC11_EN_EIRQ_LEN                         1
+
+/*************************************************************************
+ * module GTM.ARU
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 ACCESS;
+    volatile uint32 DATA_H;
+    volatile uint32 DATA_L;
+    volatile uint32 DBG_ACCESS0;
+    volatile uint32 DBG_DATA0_H;
+    volatile uint32 DBG_DATA0_L;
+    volatile uint32 DBG_ACCESS1;
+    volatile uint32 DBG_DATA1_H;
+    volatile uint32 DBG_DATA1_L;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 CADDR_END;
+    volatile uint32 reserved_0;
+    volatile uint32 CTRL;
+    volatile uint32 DYN_CTRL[2];
+    volatile uint32 DYN_ROUTE_LOW[2];
+    volatile uint32 DYN_ROUTE_HIGH[2];
+    volatile uint32 DYN_ROUTE_SR_LOW[2];
+    volatile uint32 DYN_ROUTE_SR_HIGH[2];
+    volatile uint32 DYN_RDADDR[2];
+    volatile uint32 reserved_1[3];
+    volatile uint32 CADDR;
+} GTM_ARU_type;
+
+#define RBA_REG_GTM_ARU_ACCESS_ADDR_POS                                    0
+#define RBA_REG_GTM_ARU_ACCESS_ADDR_LEN                                    9
+#define RBA_REG_GTM_ARU_ACCESS_RREQ_POS                                    12
+#define RBA_REG_GTM_ARU_ACCESS_RREQ_LEN                                    1
+#define RBA_REG_GTM_ARU_ACCESS_WREQ_POS                                    13
+#define RBA_REG_GTM_ARU_ACCESS_WREQ_LEN                                    1
+#define RBA_REG_GTM_ARU_DATA_H_DATA_POS                                    0
+#define RBA_REG_GTM_ARU_DATA_H_DATA_LEN                                    29
+#define RBA_REG_GTM_ARU_DATA_L_DATA_POS                                    0
+#define RBA_REG_GTM_ARU_DATA_L_DATA_LEN                                    29
+#define RBA_REG_GTM_ARU_DBG_ACCESS0_ADDR_POS                               0
+#define RBA_REG_GTM_ARU_DBG_ACCESS0_ADDR_LEN                               9
+#define RBA_REG_GTM_ARU_DBG_DATA0_H_DATA_POS                               0
+#define RBA_REG_GTM_ARU_DBG_DATA0_H_DATA_LEN                               29
+#define RBA_REG_GTM_ARU_DBG_DATA0_L_DATA_POS                               0
+#define RBA_REG_GTM_ARU_DBG_DATA0_L_DATA_LEN                               29
+#define RBA_REG_GTM_ARU_DBG_ACCESS1_ADDR_POS                               0
+#define RBA_REG_GTM_ARU_DBG_ACCESS1_ADDR_LEN                               9
+#define RBA_REG_GTM_ARU_DBG_DATA1_H_DATA_POS                               0
+#define RBA_REG_GTM_ARU_DBG_DATA1_H_DATA_LEN                               29
+#define RBA_REG_GTM_ARU_DBG_DATA1_L_DATA_POS                               0
+#define RBA_REG_GTM_ARU_DBG_DATA1_L_DATA_LEN                               29
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_NEW_DATA0_POS                           0
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_NEW_DATA0_LEN                           1
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_NEW_DATA1_POS                           1
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_NEW_DATA1_LEN                           1
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_ACC_ACK_POS                             2
+#define RBA_REG_GTM_ARU_IRQ_NOTIFY_ACC_ACK_LEN                             1
+#define RBA_REG_GTM_ARU_IRQ_EN_NEW_DATA0_IRQ_EN_POS                        0
+#define RBA_REG_GTM_ARU_IRQ_EN_NEW_DATA0_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_ARU_IRQ_EN_NEW_DATA1_IRQ_EN_POS                        1
+#define RBA_REG_GTM_ARU_IRQ_EN_NEW_DATA1_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_ARU_IRQ_EN_ACC_ACK_IRQ_EN_POS                          2
+#define RBA_REG_GTM_ARU_IRQ_EN_ACC_ACK_IRQ_EN_LEN                          1
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_NEW_DATA0_POS                      0
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_NEW_DATA0_LEN                      1
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_NEW_DATA1_POS                      1
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_NEW_DATA1_LEN                      1
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_ACC_ACK_POS                        2
+#define RBA_REG_GTM_ARU_IRQ_FORCINT_TRG_ACC_ACK_LEN                        1
+#define RBA_REG_GTM_ARU_IRQ_MODE_IRQ_MODE_POS                              0
+#define RBA_REG_GTM_ARU_IRQ_MODE_IRQ_MODE_LEN                              2
+#define RBA_REG_GTM_ARU_CADDR_END_CADDR_END_POS                            0
+#define RBA_REG_GTM_ARU_CADDR_END_CADDR_END_LEN                            7
+#define RBA_REG_GTM_ARU_CTRL_ARU_0_DYN_EN_POS                              0
+#define RBA_REG_GTM_ARU_CTRL_ARU_0_DYN_EN_LEN                              2
+#define RBA_REG_GTM_ARU_CTRL_ARU_1_DYN_EN_POS                              2
+#define RBA_REG_GTM_ARU_CTRL_ARU_1_DYN_EN_LEN                              2
+#define RBA_REG_GTM_ARU_CTRL_ARU_DYN_RING_MODE_POS                         4
+#define RBA_REG_GTM_ARU_CTRL_ARU_DYN_RING_MODE_LEN                         1
+#define RBA_REG_GTM_ARU_DYN_CTRL_DYN_ARU_UPDATE_EN_POS                     0
+#define RBA_REG_GTM_ARU_DYN_CTRL_DYN_ARU_UPDATE_EN_LEN                     1
+#define RBA_REG_GTM_ARU_DYN_CTRL_DYN_ROUTE_SWAP_POS                        1
+#define RBA_REG_GTM_ARU_DYN_CTRL_DYN_ROUTE_SWAP_LEN                        1
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID0_POS                     0
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID0_LEN                     8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID1_POS                     8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID1_LEN                     8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID2_POS                     16
+#define RBA_REG_GTM_ARU_DYN_ROUTE_LOW_DYN_READ_ID2_LEN                     8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID3_POS                    0
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID3_LEN                    8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID4_POS                    8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID4_LEN                    8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID5_POS                    16
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_READ_ID5_LEN                    8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_CLK_WAIT_POS                    24
+#define RBA_REG_GTM_ARU_DYN_ROUTE_HIGH_DYN_CLK_WAIT_LEN                    4
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID6_POS                  0
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID6_LEN                  8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID7_POS                  8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID7_LEN                  8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID8_POS                  16
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_LOW_DYN_READ_ID8_LEN                  8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID9_POS                 0
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID9_LEN                 8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID10_POS                8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID10_LEN                8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID11_POS                16
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_READ_ID11_LEN                8
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_CLK_WAIT_POS                 24
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_CLK_WAIT_LEN                 4
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_UPDATE_EN_POS                28
+#define RBA_REG_GTM_ARU_DYN_ROUTE_SR_HIGH_DYN_UPDATE_EN_LEN                1
+#define RBA_REG_GTM_ARU_DYN_RDADDR_DYN_ARU_RDADDR_POS                      0
+#define RBA_REG_GTM_ARU_DYN_RDADDR_DYN_ARU_RDADDR_LEN                      9
+#define RBA_REG_GTM_ARU_CADDR_CADDR_0_POS                                  0
+#define RBA_REG_GTM_ARU_CADDR_CADDR_0_LEN                                  7
+#define RBA_REG_GTM_ARU_CADDR_CADDR_1_POS                                  16
+#define RBA_REG_GTM_ARU_CADDR_CADDR_1_LEN                                  7
+
+/*************************************************************************
+ * module GTM.CMU
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CLK_EN;
+    volatile uint32 GCLK_NUM;
+    volatile uint32 GCLK_DEN;
+    volatile uint32 CLK_0_CTRL;
+    volatile uint32 CLK_1_CTRL;
+    volatile uint32 CLK_2_CTRL;
+    volatile uint32 CLK_3_CTRL;
+    volatile uint32 CLK_4_CTRL;
+    volatile uint32 CLK_5_CTRL;
+    volatile uint32 CLK_6_CTRL;
+    volatile uint32 CLK_7_CTRL;
+    volatile uint32 ECLK_0_NUM;
+    volatile uint32 ECLK_0_DEN;
+    volatile uint32 ECLK_1_NUM;
+    volatile uint32 ECLK_1_DEN;
+    volatile uint32 ECLK_2_NUM;
+    volatile uint32 ECLK_2_DEN;
+    volatile uint32 FXCLK_CTRL;
+    volatile uint32 GLB_CTRL;
+    volatile uint32 CLK_CTRL;
+    volatile uint32 reserved_0[12];
+} GTM_CMU_type;
+
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK0_POS                                 0
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK0_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK1_POS                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK1_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK2_POS                                 4
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK2_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK3_POS                                 6
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK3_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK4_POS                                 8
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK4_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK5_POS                                 10
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK5_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK6_POS                                 12
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK6_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK7_POS                                 14
+#define RBA_REG_GTM_CMU_CLK_EN_EN_CLK7_LEN                                 2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK0_POS                                16
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK0_LEN                                2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK1_POS                                18
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK1_LEN                                2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK2_POS                                20
+#define RBA_REG_GTM_CMU_CLK_EN_EN_ECLK2_LEN                                2
+#define RBA_REG_GTM_CMU_CLK_EN_EN_FXCLK_POS                                22
+#define RBA_REG_GTM_CMU_CLK_EN_EN_FXCLK_LEN                                2
+#define RBA_REG_GTM_CMU_GCLK_NUM_GCLK_NUM_POS                              0
+#define RBA_REG_GTM_CMU_GCLK_NUM_GCLK_NUM_LEN                              24
+#define RBA_REG_GTM_CMU_GCLK_DEN_GCLK_DEN_POS                              0
+#define RBA_REG_GTM_CMU_GCLK_DEN_GCLK_DEN_LEN                              24
+#define RBA_REG_GTM_CMU_CLK_0_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_0_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_1_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_1_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_2_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_2_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_3_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_3_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_4_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_4_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_5_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_5_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_6_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_6_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_6_CTRL_CLK6_SEL_POS                            24
+#define RBA_REG_GTM_CMU_CLK_6_CTRL_CLK6_SEL_LEN                            2
+#define RBA_REG_GTM_CMU_CLK_7_CTRL_CLK_CNT_POS                             0
+#define RBA_REG_GTM_CMU_CLK_7_CTRL_CLK_CNT_LEN                             24
+#define RBA_REG_GTM_CMU_CLK_7_CTRL_CLK7_SEL_POS                            24
+#define RBA_REG_GTM_CMU_CLK_7_CTRL_CLK7_SEL_LEN                            2
+#define RBA_REG_GTM_CMU_ECLK_0_NUM_ECLK_NUM_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_0_NUM_ECLK_NUM_LEN                            24
+#define RBA_REG_GTM_CMU_ECLK_0_DEN_ECLK_DEN_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_0_DEN_ECLK_DEN_LEN                            24
+#define RBA_REG_GTM_CMU_ECLK_1_NUM_ECLK_NUM_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_1_NUM_ECLK_NUM_LEN                            24
+#define RBA_REG_GTM_CMU_ECLK_1_DEN_ECLK_DEN_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_1_DEN_ECLK_DEN_LEN                            24
+#define RBA_REG_GTM_CMU_ECLK_2_NUM_ECLK_NUM_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_2_NUM_ECLK_NUM_LEN                            24
+#define RBA_REG_GTM_CMU_ECLK_2_DEN_ECLK_DEN_POS                            0
+#define RBA_REG_GTM_CMU_ECLK_2_DEN_ECLK_DEN_LEN                            24
+#define RBA_REG_GTM_CMU_FXCLK_CTRL_FXCLK_SEL_POS                           0
+#define RBA_REG_GTM_CMU_FXCLK_CTRL_FXCLK_SEL_LEN                           4
+#define RBA_REG_GTM_CMU_GLB_CTRL_ARU_ADDR_RSTGLB_POS                       0
+#define RBA_REG_GTM_CMU_GLB_CTRL_ARU_ADDR_RSTGLB_LEN                       1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK0_EXT_DIVIDER_POS                      0
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK0_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK1_EXT_DIVIDER_POS                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK1_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK2_EXT_DIVIDER_POS                      2
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK2_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK3_EXT_DIVIDER_POS                      3
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK3_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK4_EXT_DIVIDER_POS                      4
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK4_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK5_EXT_DIVIDER_POS                      5
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK5_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK6_EXT_DIVIDER_POS                      6
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK6_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK7_EXT_DIVIDER_POS                      7
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK7_EXT_DIVIDER_LEN                      1
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK8_EXT_DIVIDER_POS                      8
+#define RBA_REG_GTM_CMU_CLK_CTRL_CLK8_EXT_DIVIDER_LEN                      1
+
+/*************************************************************************
+ * module GTM.BRC.SRC
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 ADDR;
+    volatile uint32 DEST;
+} GTM_BRC_SRC_type;
+
+#define RBA_REG_GTM_BRC_SRC_ADDR_ADDR_POS                                  0
+#define RBA_REG_GTM_BRC_SRC_ADDR_ADDR_LEN                                  9
+#define RBA_REG_GTM_BRC_SRC_ADDR_BRC_MODE_POS                              12
+#define RBA_REG_GTM_BRC_SRC_ADDR_BRC_MODE_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST0_POS                              0
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST0_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST1_POS                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST1_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST2_POS                              2
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST2_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST3_POS                              3
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST3_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST4_POS                              4
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST4_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST5_POS                              5
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST5_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST6_POS                              6
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST6_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST7_POS                              7
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST7_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST8_POS                              8
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST8_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST9_POS                              9
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST9_LEN                              1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST10_POS                             10
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST10_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST11_POS                             11
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST11_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST12_POS                             12
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST12_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST13_POS                             13
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST13_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST14_POS                             14
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST14_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST15_POS                             15
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST15_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST16_POS                             16
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST16_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST17_POS                             17
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST17_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST18_POS                             18
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST18_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST19_POS                             19
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST19_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST20_POS                             20
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST20_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST21_POS                             21
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_DEST21_LEN                             1
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_TRASHBIN_POS                           22
+#define RBA_REG_GTM_BRC_SRC_DEST_EN_TRASHBIN_LEN                           1
+
+/*************************************************************************
+ * module GTM.BRC
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_BRC_SRC_type SRC[12];
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 RST;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_0[2];
+} GTM_BRC_type;
+
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DEST_ERR_POS                            0
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DEST_ERR_LEN                            1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID0_POS                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID0_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID1_POS                                2
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID1_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID2_POS                                3
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID2_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID3_POS                                4
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID3_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID4_POS                                5
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID4_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID5_POS                                6
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID5_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID6_POS                                7
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID6_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID7_POS                                8
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID7_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID8_POS                                9
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID8_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID9_POS                                10
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID9_LEN                                1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID10_POS                               11
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID10_LEN                               1
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID11_POS                               12
+#define RBA_REG_GTM_BRC_IRQ_NOTIFY_DID11_LEN                               1
+#define RBA_REG_GTM_BRC_IRQ_EN_DEST_ERR_IRQ_EN_POS                         0
+#define RBA_REG_GTM_BRC_IRQ_EN_DEST_ERR_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN0_POS                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN0_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN1_POS                             2
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN1_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN2_POS                             3
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN2_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN3_POS                             4
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN3_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN4_POS                             5
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN4_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN5_POS                             6
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN5_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN6_POS                             7
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN6_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN7_POS                             8
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN7_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN8_POS                             9
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN8_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN9_POS                             10
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN9_LEN                             1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN10_POS                            11
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN10_LEN                            1
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN11_POS                            12
+#define RBA_REG_GTM_BRC_IRQ_EN_DID_IRQ_EN11_LEN                            1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DEST_ERR_POS                       0
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DEST_ERR_LEN                       1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID0_POS                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID0_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID1_POS                           2
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID1_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID2_POS                           3
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID2_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID3_POS                           4
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID3_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID4_POS                           5
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID4_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID5_POS                           6
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID5_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID6_POS                           7
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID6_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID7_POS                           8
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID7_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID8_POS                           9
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID8_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID9_POS                           10
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID9_LEN                           1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID10_POS                          11
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID10_LEN                          1
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID11_POS                          12
+#define RBA_REG_GTM_BRC_IRQ_FORCINT_TRG_DID11_LEN                          1
+#define RBA_REG_GTM_BRC_IRQ_MODE_IRQ_MODE_POS                              0
+#define RBA_REG_GTM_BRC_IRQ_MODE_IRQ_MODE_LEN                              2
+#define RBA_REG_GTM_BRC_RST_RST_POS                                        0
+#define RBA_REG_GTM_BRC_RST_RST_LEN                                        1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DEST_ERR_EIRQ_EN_POS                       0
+#define RBA_REG_GTM_BRC_EIRQ_EN_DEST_ERR_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN0_POS                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN0_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN1_POS                           2
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN1_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN2_POS                           3
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN2_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN3_POS                           4
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN3_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN4_POS                           5
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN4_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN5_POS                           6
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN5_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN6_POS                           7
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN6_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN7_POS                           8
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN7_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN8_POS                           9
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN8_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN9_POS                           10
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN9_LEN                           1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN10_POS                          11
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN10_LEN                          1
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN11_POS                          12
+#define RBA_REG_GTM_BRC_EIRQ_EN_DID_EIRQ_EN11_LEN                          1
+
+/*************************************************************************
+ * module GTM.ICM
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 IRQG_0;
+    volatile uint32 IRQG_1;
+    volatile uint32 IRQG_2;
+    volatile uint32 IRQG_3;
+    volatile uint32 IRQG_4;
+    volatile uint32 IRQG_5;
+    volatile uint32 IRQG_6;
+    volatile uint32 IRQG_7;
+    volatile uint32 IRQG_8;
+    volatile uint32 IRQG_9;
+    volatile uint32 IRQG_10;
+    volatile uint32 IRQG_11;
+    volatile uint32 IRQG_MEI;
+    volatile uint32 IRQG_CEI0;
+    volatile uint32 IRQG_CEI1;
+    volatile uint32 IRQG_CEI2;
+    volatile uint32 IRQG_CEI3;
+    volatile uint32 IRQG_CEI4;
+    volatile uint32 reserved_0[7];
+    volatile uint32 IRQG_MCS_CEI[10];
+    volatile uint32 reserved_1[6];
+    volatile uint32 IRQG_PSM_0_CEI;
+    volatile uint32 reserved_2[3];
+    volatile uint32 IRQG_SPE_CEI;
+    volatile uint32 reserved_3[22];
+    volatile uint32 IRQG_CLS_0_MEI;
+    volatile uint32 IRQG_CLS_1_MEI;
+    volatile uint32 IRQG_CLS_2_MEI;
+    volatile uint32 reserved_4;
+    volatile uint32 IRQG_MCS_CI[10];
+    volatile uint32 reserved_5[6];
+    volatile uint32 IRQG_PSM_0_CI;
+    volatile uint32 reserved_6[3];
+    volatile uint32 IRQG_SPE_CI;
+    volatile uint32 reserved_7[7];
+    volatile uint32 IRQG_ATOM_0_CI;
+    volatile uint32 IRQG_ATOM_1_CI;
+    volatile uint32 IRQG_ATOM_2_CI;
+    volatile uint32 reserved_8;
+    volatile uint32 IRQG_TOM_0_CI;
+    volatile uint32 IRQG_TOM_1_CI;
+    volatile uint32 IRQG_TOM_2_CI;
+    volatile uint32 reserved_9[21];
+} GTM_ICM_type;
+
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_NEW_DATA0_IRQ_POS                       0
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_NEW_DATA0_IRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_NEW_DATA1_IRQ_POS                       1
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_NEW_DATA1_IRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_ACC_ACK_IRQ_POS                         2
+#define RBA_REG_GTM_ICM_IRQG_0_ARU_ACC_ACK_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_0_BRC_IRQ_POS                                 3
+#define RBA_REG_GTM_ICM_IRQG_0_BRC_IRQ_LEN                                 1
+#define RBA_REG_GTM_ICM_IRQG_0_AEI_IRQ_POS                                 4
+#define RBA_REG_GTM_ICM_IRQG_0_AEI_IRQ_LEN                                 1
+#define RBA_REG_GTM_ICM_IRQG_0_CMP_IRQ_POS                                 5
+#define RBA_REG_GTM_ICM_IRQG_0_CMP_IRQ_LEN                                 1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE0_IRQ_POS                                6
+#define RBA_REG_GTM_ICM_IRQG_0_SPE0_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE1_IRQ_POS                                7
+#define RBA_REG_GTM_ICM_IRQG_0_SPE1_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE2_IRQ_POS                                8
+#define RBA_REG_GTM_ICM_IRQG_0_SPE2_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE3_IRQ_POS                                9
+#define RBA_REG_GTM_ICM_IRQG_0_SPE3_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE4_IRQ_POS                                10
+#define RBA_REG_GTM_ICM_IRQG_0_SPE4_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_SPE5_IRQ_POS                                11
+#define RBA_REG_GTM_ICM_IRQG_0_SPE5_IRQ_LEN                                1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_0_PSM0_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH0_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH1_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH2_IRQ_POS                            26
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH3_IRQ_POS                            27
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH4_IRQ_POS                            28
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH5_IRQ_POS                            29
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH6_IRQ_POS                            30
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH7_IRQ_POS                            31
+#define RBA_REG_GTM_ICM_IRQG_0_PSM1_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_DCGI_IRQ_POS                           0
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_DCGI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_EDI_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_EDI_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TINI_IRQ_POS                           2
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TINI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TAXI_IRQ_POS                           3
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TAXI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SISI_IRQ_POS                           4
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SISI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TISI_IRQ_POS                           5
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TISI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_MSI_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_MSI_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_MTI_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_MTI_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SASI_IRQ_POS                           8
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SASI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TASI_IRQ_POS                           9
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TASI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_PWI_IRQ_POS                            10
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_PWI_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_W2I_IRQ_POS                            11
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_W2I_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_W1I_IRQ_POS                            12
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_W1I_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_GL1I_IRQ_POS                           13
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_GL1I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_LL1I_IRQ_POS                           14
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_LL1I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_EI_IRQ_POS                             15
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_EI_IRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_GL2I_IRQ_POS                           16
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_GL2I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_LL2I_IRQ_POS                           17
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_LL2I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE0I_IRQ_POS                           18
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE0I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE1I_IRQ_POS                           19
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE1I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE2I_IRQ_POS                           20
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE2I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE3I_IRQ_POS                           21
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE3I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE4I_IRQ_POS                           22
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TE4I_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_CDTI_IRQ_POS                           23
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_CDTI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_CDSI_IRQ_POS                           24
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_CDSI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TORI_IRQ_POS                           25
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_TORI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SORI_IRQ_POS                           26
+#define RBA_REG_GTM_ICM_IRQG_1_DPLL_SORI_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_2_TIM0_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH0_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH1_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH2_IRQ_POS                            10
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH3_IRQ_POS                            11
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH4_IRQ_POS                            12
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH5_IRQ_POS                            13
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH6_IRQ_POS                            14
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH7_IRQ_POS                            15
+#define RBA_REG_GTM_ICM_IRQG_2_TIM1_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_2_TIM2_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH0_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH1_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH2_IRQ_POS                            26
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH3_IRQ_POS                            27
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH4_IRQ_POS                            28
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH5_IRQ_POS                            29
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH6_IRQ_POS                            30
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH7_IRQ_POS                            31
+#define RBA_REG_GTM_ICM_IRQG_2_TIM3_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_3_TIM4_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH0_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH1_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH2_IRQ_POS                            10
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH3_IRQ_POS                            11
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH4_IRQ_POS                            12
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH5_IRQ_POS                            13
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH6_IRQ_POS                            14
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH7_IRQ_POS                            15
+#define RBA_REG_GTM_ICM_IRQG_3_TIM5_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_3_TIM6_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH0_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH1_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH2_IRQ_POS                            26
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH3_IRQ_POS                            27
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH4_IRQ_POS                            28
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH5_IRQ_POS                            29
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH6_IRQ_POS                            30
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH7_IRQ_POS                            31
+#define RBA_REG_GTM_ICM_IRQG_3_TIM7_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_4_MCS0_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH0_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH1_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH2_IRQ_POS                            10
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH3_IRQ_POS                            11
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH4_IRQ_POS                            12
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH5_IRQ_POS                            13
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH6_IRQ_POS                            14
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH7_IRQ_POS                            15
+#define RBA_REG_GTM_ICM_IRQG_4_MCS1_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_4_MCS2_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH0_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH1_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH2_IRQ_POS                            26
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH3_IRQ_POS                            27
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH4_IRQ_POS                            28
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH5_IRQ_POS                            29
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH6_IRQ_POS                            30
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH7_IRQ_POS                            31
+#define RBA_REG_GTM_ICM_IRQG_4_MCS3_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_5_MCS4_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH0_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH1_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH2_IRQ_POS                            10
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH3_IRQ_POS                            11
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH4_IRQ_POS                            12
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH5_IRQ_POS                            13
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH6_IRQ_POS                            14
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH7_IRQ_POS                            15
+#define RBA_REG_GTM_ICM_IRQG_5_MCS5_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_5_MCS6_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH0_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH1_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH2_IRQ_POS                            26
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH3_IRQ_POS                            27
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH4_IRQ_POS                            28
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH5_IRQ_POS                            29
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH6_IRQ_POS                            30
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH7_IRQ_POS                            31
+#define RBA_REG_GTM_ICM_IRQG_5_MCS7_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH8_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH9_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH10_IRQ_POS                           10
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH11_IRQ_POS                           11
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH12_IRQ_POS                           12
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH13_IRQ_POS                           13
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH14_IRQ_POS                           14
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH15_IRQ_POS                           15
+#define RBA_REG_GTM_ICM_IRQG_6_TOM0_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH8_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH9_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH10_IRQ_POS                           26
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH11_IRQ_POS                           27
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH12_IRQ_POS                           28
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH13_IRQ_POS                           29
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH14_IRQ_POS                           30
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH15_IRQ_POS                           31
+#define RBA_REG_GTM_ICM_IRQG_6_TOM1_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH8_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH9_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH10_IRQ_POS                           10
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH11_IRQ_POS                           11
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH12_IRQ_POS                           12
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH13_IRQ_POS                           13
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH14_IRQ_POS                           14
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH15_IRQ_POS                           15
+#define RBA_REG_GTM_ICM_IRQG_7_TOM2_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH8_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH9_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH10_IRQ_POS                           26
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH11_IRQ_POS                           27
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH12_IRQ_POS                           28
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH13_IRQ_POS                           29
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH14_IRQ_POS                           30
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH15_IRQ_POS                           31
+#define RBA_REG_GTM_ICM_IRQG_7_TOM3_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH0_IRQ_POS                            0
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH1_IRQ_POS                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH2_IRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH3_IRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH4_IRQ_POS                            4
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH5_IRQ_POS                            5
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH6_IRQ_POS                            6
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH7_IRQ_POS                            7
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH8_IRQ_POS                            8
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH9_IRQ_POS                            9
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH10_IRQ_POS                           10
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH11_IRQ_POS                           11
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH12_IRQ_POS                           12
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH13_IRQ_POS                           13
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH14_IRQ_POS                           14
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH15_IRQ_POS                           15
+#define RBA_REG_GTM_ICM_IRQG_8_TOM4_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH0_IRQ_POS                            16
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH0_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH1_IRQ_POS                            17
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH1_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH2_IRQ_POS                            18
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH2_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH3_IRQ_POS                            19
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH3_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH4_IRQ_POS                            20
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH4_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH5_IRQ_POS                            21
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH5_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH6_IRQ_POS                            22
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH6_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH7_IRQ_POS                            23
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH7_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH8_IRQ_POS                            24
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH8_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH9_IRQ_POS                            25
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH9_IRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH10_IRQ_POS                           26
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH10_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH11_IRQ_POS                           27
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH11_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH12_IRQ_POS                           28
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH12_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH13_IRQ_POS                           29
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH13_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH14_IRQ_POS                           30
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH14_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH15_IRQ_POS                           31
+#define RBA_REG_GTM_ICM_IRQG_8_TOM5_CH15_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH0_IRQ_POS                           0
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH0_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH1_IRQ_POS                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH1_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH2_IRQ_POS                           2
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH2_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH3_IRQ_POS                           3
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH3_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH4_IRQ_POS                           4
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH4_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH5_IRQ_POS                           5
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH5_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH6_IRQ_POS                           6
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH6_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH7_IRQ_POS                           7
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM0_CH7_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH0_IRQ_POS                           8
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH0_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH1_IRQ_POS                           9
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH1_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH2_IRQ_POS                           10
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH2_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH3_IRQ_POS                           11
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH3_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH4_IRQ_POS                           12
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH4_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH5_IRQ_POS                           13
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH5_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH6_IRQ_POS                           14
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH6_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH7_IRQ_POS                           15
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM1_CH7_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH0_IRQ_POS                           16
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH0_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH1_IRQ_POS                           17
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH1_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH2_IRQ_POS                           18
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH2_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH3_IRQ_POS                           19
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH3_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH4_IRQ_POS                           20
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH4_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH5_IRQ_POS                           21
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH5_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH6_IRQ_POS                           22
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH6_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH7_IRQ_POS                           23
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM2_CH7_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH0_IRQ_POS                           24
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH0_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH1_IRQ_POS                           25
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH1_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH2_IRQ_POS                           26
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH2_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH3_IRQ_POS                           27
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH3_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH4_IRQ_POS                           28
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH4_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH5_IRQ_POS                           29
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH5_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH6_IRQ_POS                           30
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH6_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH7_IRQ_POS                           31
+#define RBA_REG_GTM_ICM_IRQG_9_ATOM3_CH7_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH0_IRQ_POS                          0
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH1_IRQ_POS                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH2_IRQ_POS                          2
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH3_IRQ_POS                          3
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH4_IRQ_POS                          4
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH5_IRQ_POS                          5
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH6_IRQ_POS                          6
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH7_IRQ_POS                          7
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM4_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH0_IRQ_POS                          8
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH1_IRQ_POS                          9
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH2_IRQ_POS                          10
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH3_IRQ_POS                          11
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH4_IRQ_POS                          12
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH5_IRQ_POS                          13
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH6_IRQ_POS                          14
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH7_IRQ_POS                          15
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM5_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH0_IRQ_POS                          16
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH1_IRQ_POS                          17
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH2_IRQ_POS                          18
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH3_IRQ_POS                          19
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH4_IRQ_POS                          20
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH5_IRQ_POS                          21
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH6_IRQ_POS                          22
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH7_IRQ_POS                          23
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM6_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH0_IRQ_POS                          24
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH1_IRQ_POS                          25
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH2_IRQ_POS                          26
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH3_IRQ_POS                          27
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH4_IRQ_POS                          28
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH5_IRQ_POS                          29
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH6_IRQ_POS                          30
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH7_IRQ_POS                          31
+#define RBA_REG_GTM_ICM_IRQG_10_ATOM7_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH0_IRQ_POS                          0
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH1_IRQ_POS                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH2_IRQ_POS                          2
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH3_IRQ_POS                          3
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH4_IRQ_POS                          4
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH5_IRQ_POS                          5
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH6_IRQ_POS                          6
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH7_IRQ_POS                          7
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM8_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH0_IRQ_POS                          8
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH0_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH1_IRQ_POS                          9
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH1_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH2_IRQ_POS                          10
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH2_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH3_IRQ_POS                          11
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH3_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH4_IRQ_POS                          12
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH4_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH5_IRQ_POS                          13
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH5_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH6_IRQ_POS                          14
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH6_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH7_IRQ_POS                          15
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM9_CH7_IRQ_LEN                          1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH0_IRQ_POS                         16
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH0_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH1_IRQ_POS                         17
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH1_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH2_IRQ_POS                         18
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH2_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH3_IRQ_POS                         19
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH3_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH4_IRQ_POS                         20
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH4_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH5_IRQ_POS                         21
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH5_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH6_IRQ_POS                         22
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH6_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH7_IRQ_POS                         23
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM10_CH7_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH0_IRQ_POS                         24
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH0_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH1_IRQ_POS                         25
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH1_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH2_IRQ_POS                         26
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH2_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH3_IRQ_POS                         27
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH3_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH4_IRQ_POS                         28
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH4_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH5_IRQ_POS                         29
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH5_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH6_IRQ_POS                         30
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH6_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH7_IRQ_POS                         31
+#define RBA_REG_GTM_ICM_IRQG_11_ATOM11_CH7_IRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_MEI_GTM_EIRQ_POS                              0
+#define RBA_REG_GTM_ICM_IRQG_MEI_GTM_EIRQ_LEN                              1
+#define RBA_REG_GTM_ICM_IRQG_MEI_BRC_EIRQ_POS                              1
+#define RBA_REG_GTM_ICM_IRQG_MEI_BRC_EIRQ_LEN                              1
+#define RBA_REG_GTM_ICM_IRQG_MEI_FIFO0_EIRQ_POS                            2
+#define RBA_REG_GTM_ICM_IRQG_MEI_FIFO0_EIRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_MEI_FIFO1_EIRQ_POS                            3
+#define RBA_REG_GTM_ICM_IRQG_MEI_FIFO1_EIRQ_LEN                            1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM0_EIRQ_POS                             4
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM0_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM1_EIRQ_POS                             5
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM1_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM2_EIRQ_POS                             6
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM2_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM3_EIRQ_POS                             7
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM3_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM4_EIRQ_POS                             8
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM4_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM5_EIRQ_POS                             9
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM5_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM6_EIRQ_POS                             10
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM6_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM7_EIRQ_POS                             11
+#define RBA_REG_GTM_ICM_IRQG_MEI_TIM7_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS0_EIRQ_POS                             12
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS0_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS1_EIRQ_POS                             13
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS1_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS2_EIRQ_POS                             14
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS2_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS3_EIRQ_POS                             15
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS3_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS4_EIRQ_POS                             16
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS4_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS5_EIRQ_POS                             17
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS5_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS6_EIRQ_POS                             18
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS6_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS7_EIRQ_POS                             19
+#define RBA_REG_GTM_ICM_IRQG_MEI_MCS7_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE0_EIRQ_POS                             20
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE0_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE1_EIRQ_POS                             21
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE1_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE2_EIRQ_POS                             22
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE2_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE3_EIRQ_POS                             23
+#define RBA_REG_GTM_ICM_IRQG_MEI_SPE3_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_MEI_CMP_EIRQ_POS                              24
+#define RBA_REG_GTM_ICM_IRQG_MEI_CMP_EIRQ_LEN                              1
+#define RBA_REG_GTM_ICM_IRQG_MEI_DPLL_EIRQ_POS                             25
+#define RBA_REG_GTM_ICM_IRQG_MEI_DPLL_EIRQ_LEN                             1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH0_EIRQ_POS                       0
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH0_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH1_EIRQ_POS                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH1_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH2_EIRQ_POS                       2
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH2_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH3_EIRQ_POS                       3
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH3_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH4_EIRQ_POS                       4
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH4_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH5_EIRQ_POS                       5
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH5_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH6_EIRQ_POS                       6
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH6_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH7_EIRQ_POS                       7
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO0_CH7_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH0_EIRQ_POS                       8
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH0_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH1_EIRQ_POS                       9
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH1_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH2_EIRQ_POS                       10
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH2_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH3_EIRQ_POS                       11
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH3_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH4_EIRQ_POS                       12
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH4_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH5_EIRQ_POS                       13
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH5_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH6_EIRQ_POS                       14
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH6_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH7_EIRQ_POS                       15
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO1_CH7_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH0_EIRQ_POS                       16
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH0_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH1_EIRQ_POS                       17
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH1_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH2_EIRQ_POS                       18
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH2_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH3_EIRQ_POS                       19
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH3_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH4_EIRQ_POS                       20
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH4_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH5_EIRQ_POS                       21
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH5_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH6_EIRQ_POS                       22
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH6_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH7_EIRQ_POS                       23
+#define RBA_REG_GTM_ICM_IRQG_CEI0_FIFO2_CH7_EIRQ_LEN                       1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH0_EIRQ_POS                        0
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH1_EIRQ_POS                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH2_EIRQ_POS                        2
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH3_EIRQ_POS                        3
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH4_EIRQ_POS                        4
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH5_EIRQ_POS                        5
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH6_EIRQ_POS                        6
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH7_EIRQ_POS                        7
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM0_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH0_EIRQ_POS                        8
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH1_EIRQ_POS                        9
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH2_EIRQ_POS                        10
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH3_EIRQ_POS                        11
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH4_EIRQ_POS                        12
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH5_EIRQ_POS                        13
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH6_EIRQ_POS                        14
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH7_EIRQ_POS                        15
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM1_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH0_EIRQ_POS                        16
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH1_EIRQ_POS                        17
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH2_EIRQ_POS                        18
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH3_EIRQ_POS                        19
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH4_EIRQ_POS                        20
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH5_EIRQ_POS                        21
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH6_EIRQ_POS                        22
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH7_EIRQ_POS                        23
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM2_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH0_EIRQ_POS                        24
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH1_EIRQ_POS                        25
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH2_EIRQ_POS                        26
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH3_EIRQ_POS                        27
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH4_EIRQ_POS                        28
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH5_EIRQ_POS                        29
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH6_EIRQ_POS                        30
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH7_EIRQ_POS                        31
+#define RBA_REG_GTM_ICM_IRQG_CEI1_TIM3_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH0_EIRQ_POS                        0
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH1_EIRQ_POS                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH2_EIRQ_POS                        2
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH3_EIRQ_POS                        3
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH4_EIRQ_POS                        4
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH5_EIRQ_POS                        5
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH6_EIRQ_POS                        6
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH7_EIRQ_POS                        7
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM4_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH0_EIRQ_POS                        8
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH1_EIRQ_POS                        9
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH2_EIRQ_POS                        10
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH3_EIRQ_POS                        11
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH4_EIRQ_POS                        12
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH5_EIRQ_POS                        13
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH6_EIRQ_POS                        14
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH7_EIRQ_POS                        15
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM5_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH0_EIRQ_POS                        16
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH1_EIRQ_POS                        17
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH2_EIRQ_POS                        18
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH3_EIRQ_POS                        19
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH4_EIRQ_POS                        20
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH5_EIRQ_POS                        21
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH6_EIRQ_POS                        22
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH7_EIRQ_POS                        23
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM6_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH0_EIRQ_POS                        24
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH1_EIRQ_POS                        25
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH2_EIRQ_POS                        26
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH3_EIRQ_POS                        27
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH4_EIRQ_POS                        28
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH5_EIRQ_POS                        29
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH6_EIRQ_POS                        30
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH7_EIRQ_POS                        31
+#define RBA_REG_GTM_ICM_IRQG_CEI2_TIM7_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH0_EIRQ_POS                        0
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH1_EIRQ_POS                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH2_EIRQ_POS                        2
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH3_EIRQ_POS                        3
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH4_EIRQ_POS                        4
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH5_EIRQ_POS                        5
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH6_EIRQ_POS                        6
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH7_EIRQ_POS                        7
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS0_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH0_EIRQ_POS                        8
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH1_EIRQ_POS                        9
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH2_EIRQ_POS                        10
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH3_EIRQ_POS                        11
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH4_EIRQ_POS                        12
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH5_EIRQ_POS                        13
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH6_EIRQ_POS                        14
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH7_EIRQ_POS                        15
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS1_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH0_EIRQ_POS                        16
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH1_EIRQ_POS                        17
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH2_EIRQ_POS                        18
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH3_EIRQ_POS                        19
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH4_EIRQ_POS                        20
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH5_EIRQ_POS                        21
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH6_EIRQ_POS                        22
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH7_EIRQ_POS                        23
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS2_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH0_EIRQ_POS                        24
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH1_EIRQ_POS                        25
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH2_EIRQ_POS                        26
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH3_EIRQ_POS                        27
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH4_EIRQ_POS                        28
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH5_EIRQ_POS                        29
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH6_EIRQ_POS                        30
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH7_EIRQ_POS                        31
+#define RBA_REG_GTM_ICM_IRQG_CEI3_MCS3_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH0_EIRQ_POS                        0
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH1_EIRQ_POS                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH2_EIRQ_POS                        2
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH3_EIRQ_POS                        3
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH4_EIRQ_POS                        4
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH5_EIRQ_POS                        5
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH6_EIRQ_POS                        6
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH7_EIRQ_POS                        7
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS4_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH0_EIRQ_POS                        8
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH1_EIRQ_POS                        9
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH2_EIRQ_POS                        10
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH3_EIRQ_POS                        11
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH4_EIRQ_POS                        12
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH5_EIRQ_POS                        13
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH6_EIRQ_POS                        14
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH7_EIRQ_POS                        15
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS5_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH0_EIRQ_POS                        16
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH1_EIRQ_POS                        17
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH2_EIRQ_POS                        18
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH3_EIRQ_POS                        19
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH4_EIRQ_POS                        20
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH5_EIRQ_POS                        21
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH6_EIRQ_POS                        22
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH7_EIRQ_POS                        23
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS6_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH0_EIRQ_POS                        24
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH0_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH1_EIRQ_POS                        25
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH1_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH2_EIRQ_POS                        26
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH2_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH3_EIRQ_POS                        27
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH3_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH4_EIRQ_POS                        28
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH4_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH5_EIRQ_POS                        29
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH5_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH6_EIRQ_POS                        30
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH6_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH7_EIRQ_POS                        31
+#define RBA_REG_GTM_ICM_IRQG_CEI4_MCS7_CH7_EIRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH0_EIRQ_POS                      0
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH0_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH1_EIRQ_POS                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH1_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH2_EIRQ_POS                      2
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH2_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH3_EIRQ_POS                      3
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH3_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH4_EIRQ_POS                      4
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH4_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH5_EIRQ_POS                      5
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH5_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH6_EIRQ_POS                      6
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH6_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH7_EIRQ_POS                      7
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH7_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH8_EIRQ_POS                      8
+#define RBA_REG_GTM_ICM_IRQG_MCS_CEI_MCS_CH8_EIRQ_LEN                      1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH0_EIRQ_POS                 0
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH0_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH1_EIRQ_POS                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH1_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH2_EIRQ_POS                 2
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH2_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH3_EIRQ_POS                 3
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH3_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH4_EIRQ_POS                 4
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH4_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH5_EIRQ_POS                 5
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH5_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH6_EIRQ_POS                 6
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH6_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH7_EIRQ_POS                 7
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M0_CH7_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH0_EIRQ_POS                 8
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH0_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH1_EIRQ_POS                 9
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH1_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH2_EIRQ_POS                 10
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH2_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH3_EIRQ_POS                 11
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH3_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH4_EIRQ_POS                 12
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH4_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH5_EIRQ_POS                 13
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH5_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH6_EIRQ_POS                 14
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH6_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH7_EIRQ_POS                 15
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M1_CH7_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH0_EIRQ_POS                 16
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH0_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH1_EIRQ_POS                 17
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH1_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH2_EIRQ_POS                 18
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH2_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH3_EIRQ_POS                 19
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH3_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH4_EIRQ_POS                 20
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH4_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH5_EIRQ_POS                 21
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH5_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH6_EIRQ_POS                 22
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH6_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH7_EIRQ_POS                 23
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CEI_PSM_M2_CH7_EIRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE0_EIRQ_POS                         0
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE0_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE1_EIRQ_POS                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE1_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE2_EIRQ_POS                         2
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE2_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE3_EIRQ_POS                         3
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE3_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE4_EIRQ_POS                         4
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE4_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE5_EIRQ_POS                         5
+#define RBA_REG_GTM_ICM_IRQG_SPE_CEI_SPE5_EIRQ_LEN                         1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M0_EIRQ_POS                     0
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M0_EIRQ_POS                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M0_EIRQ_POS                     2
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M0_EIRQ_POS                    3
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M0_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M1_EIRQ_POS                     8
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M1_EIRQ_POS                     9
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M1_EIRQ_POS                     10
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M1_EIRQ_POS                    11
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M1_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M2_EIRQ_POS                     16
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M2_EIRQ_POS                     17
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M2_EIRQ_POS                     18
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M2_EIRQ_POS                    19
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M2_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M3_EIRQ_POS                     24
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_TIM_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M3_EIRQ_POS                     25
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_MCS_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M3_EIRQ_POS                     26
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_SPE_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M3_EIRQ_POS                    27
+#define RBA_REG_GTM_ICM_IRQG_CLS_0_MEI_FIFO_M3_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M0_EIRQ_POS                     0
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M0_EIRQ_POS                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M0_EIRQ_POS                     2
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M0_EIRQ_POS                    3
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M0_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M1_EIRQ_POS                     8
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M1_EIRQ_POS                     9
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M1_EIRQ_POS                     10
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M1_EIRQ_POS                    11
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M1_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M2_EIRQ_POS                     16
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M2_EIRQ_POS                     17
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M2_EIRQ_POS                     18
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M2_EIRQ_POS                    19
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M2_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M3_EIRQ_POS                     24
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_TIM_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M3_EIRQ_POS                     25
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_MCS_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M3_EIRQ_POS                     26
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_SPE_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M3_EIRQ_POS                    27
+#define RBA_REG_GTM_ICM_IRQG_CLS_1_MEI_FIFO_M3_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M0_EIRQ_POS                     0
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M0_EIRQ_POS                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M0_EIRQ_POS                     2
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M0_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M0_EIRQ_POS                    3
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M0_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M1_EIRQ_POS                     8
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M1_EIRQ_POS                     9
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M1_EIRQ_POS                     10
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M1_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M1_EIRQ_POS                    11
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M1_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M2_EIRQ_POS                     16
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M2_EIRQ_POS                     17
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M2_EIRQ_POS                     18
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M2_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M2_EIRQ_POS                    19
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M2_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M3_EIRQ_POS                     24
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_TIM_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M3_EIRQ_POS                     25
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_MCS_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M3_EIRQ_POS                     26
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_SPE_M3_EIRQ_LEN                     1
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M3_EIRQ_POS                    27
+#define RBA_REG_GTM_ICM_IRQG_CLS_2_MEI_FIFO_M3_EIRQ_LEN                    1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH0_IRQ_POS                        0
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH0_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH1_IRQ_POS                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH1_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH2_IRQ_POS                        2
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH2_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH3_IRQ_POS                        3
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH3_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH4_IRQ_POS                        4
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH4_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH5_IRQ_POS                        5
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH5_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH6_IRQ_POS                        6
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH6_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH7_IRQ_POS                        7
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH7_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH8_IRQ_POS                        8
+#define RBA_REG_GTM_ICM_IRQG_MCS_CI_MCS_CH8_IRQ_LEN                        1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH0_IRQ_POS                   0
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH1_IRQ_POS                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH2_IRQ_POS                   2
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH3_IRQ_POS                   3
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH4_IRQ_POS                   4
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH5_IRQ_POS                   5
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH6_IRQ_POS                   6
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH7_IRQ_POS                   7
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M0_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH0_IRQ_POS                   8
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH1_IRQ_POS                   9
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH2_IRQ_POS                   10
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH3_IRQ_POS                   11
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH4_IRQ_POS                   12
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH5_IRQ_POS                   13
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH6_IRQ_POS                   14
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH7_IRQ_POS                   15
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M1_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH0_IRQ_POS                   16
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH1_IRQ_POS                   17
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH2_IRQ_POS                   18
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH3_IRQ_POS                   19
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH4_IRQ_POS                   20
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH5_IRQ_POS                   21
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH6_IRQ_POS                   22
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH7_IRQ_POS                   23
+#define RBA_REG_GTM_ICM_IRQG_PSM_0_CI_PSM_M2_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE0_IRQ_POS                           0
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE0_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE1_IRQ_POS                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE1_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE2_IRQ_POS                           2
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE2_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE3_IRQ_POS                           3
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE3_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE4_IRQ_POS                           4
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE4_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE5_IRQ_POS                           5
+#define RBA_REG_GTM_ICM_IRQG_SPE_CI_SPE5_IRQ_LEN                           1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH0_IRQ_POS                 0
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH1_IRQ_POS                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH2_IRQ_POS                 2
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH3_IRQ_POS                 3
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH4_IRQ_POS                 4
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH5_IRQ_POS                 5
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH6_IRQ_POS                 6
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH7_IRQ_POS                 7
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M0_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH0_IRQ_POS                 8
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH1_IRQ_POS                 9
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH2_IRQ_POS                 10
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH3_IRQ_POS                 11
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH4_IRQ_POS                 12
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH5_IRQ_POS                 13
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH6_IRQ_POS                 14
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH7_IRQ_POS                 15
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M1_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH0_IRQ_POS                 16
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH1_IRQ_POS                 17
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH2_IRQ_POS                 18
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH3_IRQ_POS                 19
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH4_IRQ_POS                 20
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH5_IRQ_POS                 21
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH6_IRQ_POS                 22
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH7_IRQ_POS                 23
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M2_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH0_IRQ_POS                 24
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH1_IRQ_POS                 25
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH2_IRQ_POS                 26
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH3_IRQ_POS                 27
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH4_IRQ_POS                 28
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH5_IRQ_POS                 29
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH6_IRQ_POS                 30
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH7_IRQ_POS                 31
+#define RBA_REG_GTM_ICM_IRQG_ATOM_0_CI_ATOM_M3_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH0_IRQ_POS                 0
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH1_IRQ_POS                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH2_IRQ_POS                 2
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH3_IRQ_POS                 3
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH4_IRQ_POS                 4
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH5_IRQ_POS                 5
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH6_IRQ_POS                 6
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH7_IRQ_POS                 7
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M0_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH0_IRQ_POS                 8
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH1_IRQ_POS                 9
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH2_IRQ_POS                 10
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH3_IRQ_POS                 11
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH4_IRQ_POS                 12
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH5_IRQ_POS                 13
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH6_IRQ_POS                 14
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH7_IRQ_POS                 15
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M1_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH0_IRQ_POS                 16
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH1_IRQ_POS                 17
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH2_IRQ_POS                 18
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH3_IRQ_POS                 19
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH4_IRQ_POS                 20
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH5_IRQ_POS                 21
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH6_IRQ_POS                 22
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH7_IRQ_POS                 23
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M2_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH0_IRQ_POS                 24
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH1_IRQ_POS                 25
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH2_IRQ_POS                 26
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH3_IRQ_POS                 27
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH4_IRQ_POS                 28
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH5_IRQ_POS                 29
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH6_IRQ_POS                 30
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH7_IRQ_POS                 31
+#define RBA_REG_GTM_ICM_IRQG_ATOM_1_CI_ATOM_M3_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH0_IRQ_POS                 0
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH1_IRQ_POS                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH2_IRQ_POS                 2
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH3_IRQ_POS                 3
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH4_IRQ_POS                 4
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH5_IRQ_POS                 5
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH6_IRQ_POS                 6
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH7_IRQ_POS                 7
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M0_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH0_IRQ_POS                 8
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH1_IRQ_POS                 9
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH2_IRQ_POS                 10
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH3_IRQ_POS                 11
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH4_IRQ_POS                 12
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH5_IRQ_POS                 13
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH6_IRQ_POS                 14
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH7_IRQ_POS                 15
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M1_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH0_IRQ_POS                 16
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH1_IRQ_POS                 17
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH2_IRQ_POS                 18
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH3_IRQ_POS                 19
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH4_IRQ_POS                 20
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH5_IRQ_POS                 21
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH6_IRQ_POS                 22
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH7_IRQ_POS                 23
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M2_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH0_IRQ_POS                 24
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH0_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH1_IRQ_POS                 25
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH1_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH2_IRQ_POS                 26
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH2_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH3_IRQ_POS                 27
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH3_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH4_IRQ_POS                 28
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH4_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH5_IRQ_POS                 29
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH5_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH6_IRQ_POS                 30
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH6_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH7_IRQ_POS                 31
+#define RBA_REG_GTM_ICM_IRQG_ATOM_2_CI_ATOM_M3_CH7_IRQ_LEN                 1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH0_IRQ_POS                   0
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH1_IRQ_POS                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH2_IRQ_POS                   2
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH3_IRQ_POS                   3
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH4_IRQ_POS                   4
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH5_IRQ_POS                   5
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH6_IRQ_POS                   6
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH7_IRQ_POS                   7
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH8_IRQ_POS                   8
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH9_IRQ_POS                   9
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH10_IRQ_POS                  10
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH11_IRQ_POS                  11
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH12_IRQ_POS                  12
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH13_IRQ_POS                  13
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH14_IRQ_POS                  14
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH15_IRQ_POS                  15
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M0_CH15_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH0_IRQ_POS                   16
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH1_IRQ_POS                   17
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH2_IRQ_POS                   18
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH3_IRQ_POS                   19
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH4_IRQ_POS                   20
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH5_IRQ_POS                   21
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH6_IRQ_POS                   22
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH7_IRQ_POS                   23
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH8_IRQ_POS                   24
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH9_IRQ_POS                   25
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH10_IRQ_POS                  26
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH11_IRQ_POS                  27
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH12_IRQ_POS                  28
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH13_IRQ_POS                  29
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH14_IRQ_POS                  30
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH15_IRQ_POS                  31
+#define RBA_REG_GTM_ICM_IRQG_TOM_0_CI_TOM_M1_CH15_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH0_IRQ_POS                   0
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH1_IRQ_POS                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH2_IRQ_POS                   2
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH3_IRQ_POS                   3
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH4_IRQ_POS                   4
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH5_IRQ_POS                   5
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH6_IRQ_POS                   6
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH7_IRQ_POS                   7
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH8_IRQ_POS                   8
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH9_IRQ_POS                   9
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH10_IRQ_POS                  10
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH11_IRQ_POS                  11
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH12_IRQ_POS                  12
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH13_IRQ_POS                  13
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH14_IRQ_POS                  14
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH15_IRQ_POS                  15
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M0_CH15_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH0_IRQ_POS                   16
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH1_IRQ_POS                   17
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH2_IRQ_POS                   18
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH3_IRQ_POS                   19
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH4_IRQ_POS                   20
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH5_IRQ_POS                   21
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH6_IRQ_POS                   22
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH7_IRQ_POS                   23
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH8_IRQ_POS                   24
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH9_IRQ_POS                   25
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH10_IRQ_POS                  26
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH11_IRQ_POS                  27
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH12_IRQ_POS                  28
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH13_IRQ_POS                  29
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH14_IRQ_POS                  30
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH15_IRQ_POS                  31
+#define RBA_REG_GTM_ICM_IRQG_TOM_1_CI_TOM_M1_CH15_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH0_IRQ_POS                   0
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH1_IRQ_POS                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH2_IRQ_POS                   2
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH3_IRQ_POS                   3
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH4_IRQ_POS                   4
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH5_IRQ_POS                   5
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH6_IRQ_POS                   6
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH7_IRQ_POS                   7
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH8_IRQ_POS                   8
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH9_IRQ_POS                   9
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH10_IRQ_POS                  10
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH11_IRQ_POS                  11
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH12_IRQ_POS                  12
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH13_IRQ_POS                  13
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH14_IRQ_POS                  14
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH15_IRQ_POS                  15
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M0_CH15_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH0_IRQ_POS                   16
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH0_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH1_IRQ_POS                   17
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH1_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH2_IRQ_POS                   18
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH2_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH3_IRQ_POS                   19
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH3_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH4_IRQ_POS                   20
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH4_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH5_IRQ_POS                   21
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH5_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH6_IRQ_POS                   22
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH6_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH7_IRQ_POS                   23
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH7_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH8_IRQ_POS                   24
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH8_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH9_IRQ_POS                   25
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH9_IRQ_LEN                   1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH10_IRQ_POS                  26
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH10_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH11_IRQ_POS                  27
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH11_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH12_IRQ_POS                  28
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH12_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH13_IRQ_POS                  29
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH13_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH14_IRQ_POS                  30
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH14_IRQ_LEN                  1
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH15_IRQ_POS                  31
+#define RBA_REG_GTM_ICM_IRQG_TOM_2_CI_TOM_M1_CH15_IRQ_LEN                  1
+
+/*************************************************************************
+ * module GTM.SPE
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL_STAT;
+    volatile uint32 PAT;
+    volatile uint32 OUT_PAT0;
+    volatile uint32 OUT_PAT1;
+    volatile uint32 OUT_PAT2;
+    volatile uint32 OUT_PAT3;
+    volatile uint32 OUT_PAT4;
+    volatile uint32 OUT_PAT5;
+    volatile uint32 OUT_PAT6;
+    volatile uint32 OUT_PAT7;
+    volatile uint32 OUT_CTRL;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 REV_CNT;
+    volatile uint32 REV_CMP;
+    volatile uint32 CTRL_STAT2;
+    volatile uint32 CMD;
+    volatile uint32 reserved_0[12];
+} GTM_SPE_type;
+
+#define RBA_REG_GTM_SPE_CTRL_STAT_EN_POS                                   0
+#define RBA_REG_GTM_SPE_CTRL_STAT_EN_LEN                                   1
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE0_POS                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE0_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE1_POS                                 2
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE1_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE2_POS                                 3
+#define RBA_REG_GTM_SPE_CTRL_STAT_SIE2_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_TRIG_SEL_POS                             4
+#define RBA_REG_GTM_SPE_CTRL_STAT_TRIG_SEL_LEN                             2
+#define RBA_REG_GTM_SPE_CTRL_STAT_TIM_SEL_POS                              6
+#define RBA_REG_GTM_SPE_CTRL_STAT_TIM_SEL_LEN                              1
+#define RBA_REG_GTM_SPE_CTRL_STAT_FSOM_POS                                 7
+#define RBA_REG_GTM_SPE_CTRL_STAT_FSOM_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_SPE_PAT_PTR_POS                          8
+#define RBA_REG_GTM_SPE_CTRL_STAT_SPE_PAT_PTR_LEN                          3
+#define RBA_REG_GTM_SPE_CTRL_STAT_AIP_POS                                  12
+#define RBA_REG_GTM_SPE_CTRL_STAT_AIP_LEN                                  3
+#define RBA_REG_GTM_SPE_CTRL_STAT_ADIR_POS                                 15
+#define RBA_REG_GTM_SPE_CTRL_STAT_ADIR_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_PIP_POS                                  16
+#define RBA_REG_GTM_SPE_CTRL_STAT_PIP_LEN                                  3
+#define RBA_REG_GTM_SPE_CTRL_STAT_PDIR_POS                                 19
+#define RBA_REG_GTM_SPE_CTRL_STAT_PDIR_LEN                                 1
+#define RBA_REG_GTM_SPE_CTRL_STAT_NIP_POS                                  20
+#define RBA_REG_GTM_SPE_CTRL_STAT_NIP_LEN                                  3
+#define RBA_REG_GTM_SPE_CTRL_STAT_ETRIG_SEL_POS                            23
+#define RBA_REG_GTM_SPE_CTRL_STAT_ETRIG_SEL_LEN                            1
+#define RBA_REG_GTM_SPE_CTRL_STAT_FSOL_POS                                 24
+#define RBA_REG_GTM_SPE_CTRL_STAT_FSOL_LEN                                 8
+#define RBA_REG_GTM_SPE_PAT_IP0_VAL_POS                                    0
+#define RBA_REG_GTM_SPE_PAT_IP0_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP0_PAT_POS                                    1
+#define RBA_REG_GTM_SPE_PAT_IP0_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP1_VAL_POS                                    4
+#define RBA_REG_GTM_SPE_PAT_IP1_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP1_PAT_POS                                    5
+#define RBA_REG_GTM_SPE_PAT_IP1_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP2_VAL_POS                                    8
+#define RBA_REG_GTM_SPE_PAT_IP2_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP2_PAT_POS                                    9
+#define RBA_REG_GTM_SPE_PAT_IP2_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP3_VAL_POS                                    12
+#define RBA_REG_GTM_SPE_PAT_IP3_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP3_PAT_POS                                    13
+#define RBA_REG_GTM_SPE_PAT_IP3_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP4_VAL_POS                                    16
+#define RBA_REG_GTM_SPE_PAT_IP4_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP4_PAT_POS                                    17
+#define RBA_REG_GTM_SPE_PAT_IP4_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP5_VAL_POS                                    20
+#define RBA_REG_GTM_SPE_PAT_IP5_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP5_PAT_POS                                    21
+#define RBA_REG_GTM_SPE_PAT_IP5_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP6_VAL_POS                                    24
+#define RBA_REG_GTM_SPE_PAT_IP6_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP6_PAT_POS                                    25
+#define RBA_REG_GTM_SPE_PAT_IP6_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_PAT_IP7_VAL_POS                                    28
+#define RBA_REG_GTM_SPE_PAT_IP7_VAL_LEN                                    1
+#define RBA_REG_GTM_SPE_PAT_IP7_PAT_POS                                    29
+#define RBA_REG_GTM_SPE_PAT_IP7_PAT_LEN                                    3
+#define RBA_REG_GTM_SPE_OUT_PAT0_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT0_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT1_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT1_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT2_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT2_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT3_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT3_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT4_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT4_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT5_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT5_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT6_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT6_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_PAT7_SPE_OUT_PAT_POS                           0
+#define RBA_REG_GTM_SPE_OUT_PAT7_SPE_OUT_PAT_LEN                           16
+#define RBA_REG_GTM_SPE_OUT_CTRL_SPE_OUT_CTRL_POS                          0
+#define RBA_REG_GTM_SPE_OUT_CTRL_SPE_OUT_CTRL_LEN                          16
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_NIPD_POS                            0
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_NIPD_LEN                            1
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_DCHG_POS                            1
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_DCHG_LEN                            1
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_PERR_POS                            2
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_PERR_LEN                            1
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_BIS_POS                             3
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_BIS_LEN                             1
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_RCMP_POS                            4
+#define RBA_REG_GTM_SPE_IRQ_NOTIFY_SPE_RCMP_LEN                            1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_NIPD_IRQ_EN_POS                         0
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_NIPD_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_DCHG_IRQ_EN_POS                         1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_DCHG_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_PERR_IRQ_EN_POS                         2
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_PERR_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_BIS_IRQ_EN_POS                          3
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_BIS_IRQ_EN_LEN                          1
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_RCMP_IRQ_EN_POS                         4
+#define RBA_REG_GTM_SPE_IRQ_EN_SPE_RCMP_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_NIPD_POS                       0
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_NIPD_LEN                       1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_DCHG_POS                       1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_DCHG_LEN                       1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_PERR_POS                       2
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_PERR_LEN                       1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_BIS_POS                        3
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_BIS_LEN                        1
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_RCMP_POS                       4
+#define RBA_REG_GTM_SPE_IRQ_FORCINT_TRG_SPE_RCMP_LEN                       1
+#define RBA_REG_GTM_SPE_IRQ_MODE_IRQ_MODE_POS                              0
+#define RBA_REG_GTM_SPE_IRQ_MODE_IRQ_MODE_LEN                              2
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_NIPD_EIRQ_EN_POS                       0
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_NIPD_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_DCHG_EIRQ_EN_POS                       1
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_DCHG_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_PERR_EIRQ_EN_POS                       2
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_PERR_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_BIS_EIRQ_EN_POS                        3
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_BIS_EIRQ_EN_LEN                        1
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_RCMP_EIRQ_EN_POS                       4
+#define RBA_REG_GTM_SPE_EIRQ_EN_SPE_RCMP_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_SPE_REV_CNT_REV_CNT_POS                                0
+#define RBA_REG_GTM_SPE_REV_CNT_REV_CNT_LEN                                24
+#define RBA_REG_GTM_SPE_REV_CMP_REV_CMP_POS                                0
+#define RBA_REG_GTM_SPE_REV_CMP_REV_CMP_LEN                                24
+#define RBA_REG_GTM_SPE_CTRL_STAT2_SPE_PAT_PTR_BWD_POS                     8
+#define RBA_REG_GTM_SPE_CTRL_STAT2_SPE_PAT_PTR_BWD_LEN                     3
+#define RBA_REG_GTM_SPE_CMD_SPE_CTRL_CMD_POS                               0
+#define RBA_REG_GTM_SPE_CMD_SPE_CTRL_CMD_LEN                               2
+#define RBA_REG_GTM_SPE_CMD_SPE_UPD_TRIG_POS                               16
+#define RBA_REG_GTM_SPE_CMD_SPE_UPD_TRIG_LEN                               1
+
+/*************************************************************************
+ * module GTM.MAP
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 reserved_0[15];
+} GTM_MAP_type;
+
+#define RBA_REG_GTM_MAP_CTRL_TSEL_POS                                      0
+#define RBA_REG_GTM_MAP_CTRL_TSEL_LEN                                      1
+#define RBA_REG_GTM_MAP_CTRL_SSL_POS                                       1
+#define RBA_REG_GTM_MAP_CTRL_SSL_LEN                                       3
+#define RBA_REG_GTM_MAP_CTRL_LSEL_POS                                      4
+#define RBA_REG_GTM_MAP_CTRL_LSEL_LEN                                      1
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_EN_POS                                  16
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_EN_LEN                                  1
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_DLD_POS                                 17
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_DLD_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I0V_POS                                 20
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I0V_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I1V_POS                                 21
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I1V_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I2V_POS                                 22
+#define RBA_REG_GTM_MAP_CTRL_TSPP0_I2V_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_EN_POS                                  24
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_EN_LEN                                  1
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_DLD_POS                                 25
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_DLD_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I0V_POS                                 28
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I0V_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I1V_POS                                 29
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I1V_LEN                                 1
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I2V_POS                                 30
+#define RBA_REG_GTM_MAP_CTRL_TSPP1_I2V_LEN                                 1
+
+/*************************************************************************
+ * module GTM.MCFG
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 reserved_0[15];
+} GTM_MCFG_type;
+
+#define RBA_REG_GTM_MCFG_CTRL_MEM0_POS                                     0
+#define RBA_REG_GTM_MCFG_CTRL_MEM0_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM1_POS                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM1_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM2_POS                                     4
+#define RBA_REG_GTM_MCFG_CTRL_MEM2_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM3_POS                                     6
+#define RBA_REG_GTM_MCFG_CTRL_MEM3_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM4_POS                                     8
+#define RBA_REG_GTM_MCFG_CTRL_MEM4_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM5_POS                                     10
+#define RBA_REG_GTM_MCFG_CTRL_MEM5_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM6_POS                                     12
+#define RBA_REG_GTM_MCFG_CTRL_MEM6_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM7_POS                                     14
+#define RBA_REG_GTM_MCFG_CTRL_MEM7_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM8_POS                                     16
+#define RBA_REG_GTM_MCFG_CTRL_MEM8_LEN                                     2
+#define RBA_REG_GTM_MCFG_CTRL_MEM9_POS                                     18
+#define RBA_REG_GTM_MCFG_CTRL_MEM9_LEN                                     2
+
+/*************************************************************************
+ * module GTM.TIM.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 GPR0;
+    volatile uint32 GPR1;
+    volatile uint32 CNT;
+    volatile uint32 ECNT;
+    volatile uint32 CNTS;
+    volatile uint32 TDUC;
+    volatile uint32 TDUV;
+    volatile uint32 FLT_RE;
+    volatile uint32 FLT_FE;
+    volatile uint32 CTRL;
+    volatile uint32 ECTRL;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_0[16];
+} GTM_TIM_CH_type;
+
+#define RBA_REG_GTM_TIM_CH_GPR0_GPR0_POS                                   0
+#define RBA_REG_GTM_TIM_CH_GPR0_GPR0_LEN                                   24
+#define RBA_REG_GTM_TIM_CH_GPR0_ECNT_POS                                   24
+#define RBA_REG_GTM_TIM_CH_GPR0_ECNT_LEN                                   8
+#define RBA_REG_GTM_TIM_CH_GPR1_GPR1_POS                                   0
+#define RBA_REG_GTM_TIM_CH_GPR1_GPR1_LEN                                   24
+#define RBA_REG_GTM_TIM_CH_GPR1_ECNT_POS                                   24
+#define RBA_REG_GTM_TIM_CH_GPR1_ECNT_LEN                                   8
+#define RBA_REG_GTM_TIM_CH_CNT_CNT_POS                                     0
+#define RBA_REG_GTM_TIM_CH_CNT_CNT_LEN                                     24
+#define RBA_REG_GTM_TIM_CH_ECNT_ECNT_POS                                   0
+#define RBA_REG_GTM_TIM_CH_ECNT_ECNT_LEN                                   16
+#define RBA_REG_GTM_TIM_CH_CNTS_CNTS_POS                                   0
+#define RBA_REG_GTM_TIM_CH_CNTS_CNTS_LEN                                   24
+#define RBA_REG_GTM_TIM_CH_CNTS_ECNT_POS                                   24
+#define RBA_REG_GTM_TIM_CH_CNTS_ECNT_LEN                                   8
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT_POS                                 0
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT_LEN                                 8
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT1_POS                                8
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT1_LEN                                8
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT2_POS                                16
+#define RBA_REG_GTM_TIM_CH_TDUC_TO_CNT2_LEN                                8
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV_POS                                    0
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV_LEN                                    8
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV1_POS                                   8
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV1_LEN                                   8
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV2_POS                                   16
+#define RBA_REG_GTM_TIM_CH_TDUV_TOV2_LEN                                   8
+#define RBA_REG_GTM_TIM_CH_TDUV_SLICING_POS                                24
+#define RBA_REG_GTM_TIM_CH_TDUV_SLICING_LEN                                2
+#define RBA_REG_GTM_TIM_CH_TDUV_TCS_USE_SAMPLE_EVT_POS                     26
+#define RBA_REG_GTM_TIM_CH_TDUV_TCS_USE_SAMPLE_EVT_LEN                     1
+#define RBA_REG_GTM_TIM_CH_TDUV_TDU_SAME_CNT_CLK_POS                       27
+#define RBA_REG_GTM_TIM_CH_TDUV_TDU_SAME_CNT_CLK_LEN                       1
+#define RBA_REG_GTM_TIM_CH_TDUV_TCS_POS                                    28
+#define RBA_REG_GTM_TIM_CH_TDUV_TCS_LEN                                    3
+#define RBA_REG_GTM_TIM_CH_FLT_RE_FLT_RE_POS                               0
+#define RBA_REG_GTM_TIM_CH_FLT_RE_FLT_RE_LEN                               24
+#define RBA_REG_GTM_TIM_CH_FLT_FE_FLT_FE_POS                               0
+#define RBA_REG_GTM_TIM_CH_FLT_FE_FLT_FE_LEN                               24
+#define RBA_REG_GTM_TIM_CH_CTRL_TIM_EN_POS                                 0
+#define RBA_REG_GTM_TIM_CH_CTRL_TIM_EN_LEN                                 1
+#define RBA_REG_GTM_TIM_CH_CTRL_TIM_MODE_POS                               1
+#define RBA_REG_GTM_TIM_CH_CTRL_TIM_MODE_LEN                               3
+#define RBA_REG_GTM_TIM_CH_CTRL_OSM_POS                                    4
+#define RBA_REG_GTM_TIM_CH_CTRL_OSM_LEN                                    1
+#define RBA_REG_GTM_TIM_CH_CTRL_ARU_EN_POS                                 5
+#define RBA_REG_GTM_TIM_CH_CTRL_ARU_EN_LEN                                 1
+#define RBA_REG_GTM_TIM_CH_CTRL_CICTRL_POS                                 6
+#define RBA_REG_GTM_TIM_CH_CTRL_CICTRL_LEN                                 1
+#define RBA_REG_GTM_TIM_CH_CTRL_TBU0_SEL_POS                               7
+#define RBA_REG_GTM_TIM_CH_CTRL_TBU0_SEL_LEN                               1
+#define RBA_REG_GTM_TIM_CH_CTRL_GPR0_SEL_POS                               8
+#define RBA_REG_GTM_TIM_CH_CTRL_GPR0_SEL_LEN                               2
+#define RBA_REG_GTM_TIM_CH_CTRL_GPR1_SEL_POS                               10
+#define RBA_REG_GTM_TIM_CH_CTRL_GPR1_SEL_LEN                               2
+#define RBA_REG_GTM_TIM_CH_CTRL_CNTS_SEL_POS                               12
+#define RBA_REG_GTM_TIM_CH_CTRL_CNTS_SEL_LEN                               1
+#define RBA_REG_GTM_TIM_CH_CTRL_DSL_POS                                    13
+#define RBA_REG_GTM_TIM_CH_CTRL_DSL_LEN                                    1
+#define RBA_REG_GTM_TIM_CH_CTRL_ISL_POS                                    14
+#define RBA_REG_GTM_TIM_CH_CTRL_ISL_LEN                                    1
+#define RBA_REG_GTM_TIM_CH_CTRL_ECNT_RESET_POS                             15
+#define RBA_REG_GTM_TIM_CH_CTRL_ECNT_RESET_LEN                             1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_EN_POS                                 16
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_EN_LEN                                 1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CNT_FRQ_POS                            17
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CNT_FRQ_LEN                            2
+#define RBA_REG_GTM_TIM_CH_CTRL_EXT_CAP_EN_POS                             19
+#define RBA_REG_GTM_TIM_CH_CTRL_EXT_CAP_EN_LEN                             1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_MODE_RE_POS                            20
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_MODE_RE_LEN                            1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CTR_RE_POS                             21
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CTR_RE_LEN                             1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_MODE_FE_POS                            22
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_MODE_FE_LEN                            1
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CTR_FE_POS                             23
+#define RBA_REG_GTM_TIM_CH_CTRL_FLT_CTR_FE_LEN                             1
+#define RBA_REG_GTM_TIM_CH_CTRL_CLK_SEL_POS                                24
+#define RBA_REG_GTM_TIM_CH_CTRL_CLK_SEL_LEN                                3
+#define RBA_REG_GTM_TIM_CH_CTRL_FR_ECNT_OFL_POS                            27
+#define RBA_REG_GTM_TIM_CH_CTRL_FR_ECNT_OFL_LEN                            1
+#define RBA_REG_GTM_TIM_CH_CTRL_EGPR0_SEL_POS                              28
+#define RBA_REG_GTM_TIM_CH_CTRL_EGPR0_SEL_LEN                              1
+#define RBA_REG_GTM_TIM_CH_CTRL_EGPR1_SEL_POS                              29
+#define RBA_REG_GTM_TIM_CH_CTRL_EGPR1_SEL_LEN                              1
+#define RBA_REG_GTM_TIM_CH_CTRL_TOCTRL_POS                                 30
+#define RBA_REG_GTM_TIM_CH_CTRL_TOCTRL_LEN                                 2
+#define RBA_REG_GTM_TIM_CH_ECTRL_EXT_CAP_SRC_POS                           0
+#define RBA_REG_GTM_TIM_CH_ECTRL_EXT_CAP_SRC_LEN                           4
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_PREV_TDU_IN_POS                       5
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_PREV_TDU_IN_LEN                       1
+#define RBA_REG_GTM_TIM_CH_ECTRL_TODET_IRQ_SRC_POS                         6
+#define RBA_REG_GTM_TIM_CH_ECTRL_TODET_IRQ_SRC_LEN                         2
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_START_POS                             8
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_START_LEN                             3
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_STOP_POS                              12
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_STOP_LEN                              3
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_RESYNC_POS                            16
+#define RBA_REG_GTM_TIM_CH_ECTRL_TDU_RESYNC_LEN                            4
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_LUT_POS                               22
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_LUT_LEN                               2
+#define RBA_REG_GTM_TIM_CH_ECTRL_EFLT_CTR_RE_POS                           24
+#define RBA_REG_GTM_TIM_CH_ECTRL_EFLT_CTR_RE_LEN                           1
+#define RBA_REG_GTM_TIM_CH_ECTRL_EFLT_CTR_FE_POS                           25
+#define RBA_REG_GTM_TIM_CH_ECTRL_EFLT_CTR_FE_LEN                           1
+#define RBA_REG_GTM_TIM_CH_ECTRL_SWAP_CAPTURE_POS                          28
+#define RBA_REG_GTM_TIM_CH_ECTRL_SWAP_CAPTURE_LEN                          1
+#define RBA_REG_GTM_TIM_CH_ECTRL_IMM_START_POS                             29
+#define RBA_REG_GTM_TIM_CH_ECTRL_IMM_START_LEN                             1
+#define RBA_REG_GTM_TIM_CH_ECTRL_ECLK_SEL_POS                              30
+#define RBA_REG_GTM_TIM_CH_ECTRL_ECLK_SEL_LEN                              1
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_PREV_CH_IN_POS                        31
+#define RBA_REG_GTM_TIM_CH_ECTRL_USE_PREV_CH_IN_LEN                        1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_NEWVAL_POS                           0
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_NEWVAL_LEN                           1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_ECNTOFL_POS                          1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_ECNTOFL_LEN                          1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_CNTOFL_POS                           2
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_CNTOFL_LEN                           1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_GPROFL_POS                           3
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_GPROFL_LEN                           1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_TODET_POS                            4
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_TODET_LEN                            1
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_GLITCHDET_POS                        5
+#define RBA_REG_GTM_TIM_CH_IRQ_NOTIFY_GLITCHDET_LEN                        1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_NEWVAL_IRQ_EN_POS                        0
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_NEWVAL_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_ECNTOFL_IRQ_EN_POS                       1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_ECNTOFL_IRQ_EN_LEN                       1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_CNTOFL_IRQ_EN_POS                        2
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_CNTOFL_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_GPROFL_IRQ_EN_POS                        3
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_GPROFL_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_TODET_IRQ_EN_POS                         4
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_TODET_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_GLITCHDET_IRQ_EN_POS                     5
+#define RBA_REG_GTM_TIM_CH_IRQ_EN_GLITCHDET_IRQ_EN_LEN                     1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_NEWVAL_POS                      0
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_NEWVAL_LEN                      1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_ECNTOFL_POS                     1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_ECNTOFL_LEN                     1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_CNTOFL_POS                      2
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_CNTOFL_LEN                      1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_GPROFL_POS                      3
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_GPROFL_LEN                      1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_TODET_POS                       4
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_TODET_LEN                       1
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_GLITCHDET_POS                   5
+#define RBA_REG_GTM_TIM_CH_IRQ_FORCINT_TRG_GLITCHDET_LEN                   1
+#define RBA_REG_GTM_TIM_CH_IRQ_MODE_IRQ_MODE_POS                           0
+#define RBA_REG_GTM_TIM_CH_IRQ_MODE_IRQ_MODE_LEN                           2
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_NEWVAL_EIRQ_EN_POS                      0
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_NEWVAL_EIRQ_EN_LEN                      1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_ECNTOFL_EIRQ_EN_POS                     1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_ECNTOFL_EIRQ_EN_LEN                     1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_CNTOFL_EIRQ_EN_POS                      2
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_CNTOFL_EIRQ_EN_LEN                      1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_GPROFL_EIRQ_EN_POS                      3
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_GPROFL_EIRQ_EN_LEN                      1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_TODET_EIRQ_EN_POS                       4
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_TODET_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_GLITCHDET_EIRQ_EN_POS                   5
+#define RBA_REG_GTM_TIM_CH_EIRQ_EN_GLITCHDET_EIRQ_EN_LEN                   1
+
+/*************************************************************************
+ * module GTM.TIM.GC
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 reserved_0[29];
+    volatile uint32 INP_VAL;
+    volatile uint32 IN_SRC;
+    volatile uint32 RST;
+} GTM_TIM_GC_type;
+
+#define RBA_REG_GTM_TIM_GC_INP_VAL_F_OUT_POS                               0
+#define RBA_REG_GTM_TIM_GC_INP_VAL_F_OUT_LEN                               8
+#define RBA_REG_GTM_TIM_GC_INP_VAL_F_IN_POS                                8
+#define RBA_REG_GTM_TIM_GC_INP_VAL_F_IN_LEN                                8
+#define RBA_REG_GTM_TIM_GC_INP_VAL_TIM_IN_POS                              16
+#define RBA_REG_GTM_TIM_GC_INP_VAL_TIM_IN_LEN                              8
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_0_POS                                0
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_0_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_0_POS                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_0_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_1_POS                                4
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_1_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_1_POS                               6
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_1_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_2_POS                                8
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_2_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_2_POS                               10
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_2_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_3_POS                                12
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_3_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_3_POS                               14
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_3_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_4_POS                                16
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_4_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_4_POS                               18
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_4_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_5_POS                                20
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_5_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_5_POS                               22
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_5_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_6_POS                                24
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_6_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_6_POS                               26
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_6_LEN                               2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_7_POS                                28
+#define RBA_REG_GTM_TIM_GC_IN_SRC_VAL_7_LEN                                2
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_7_POS                               30
+#define RBA_REG_GTM_TIM_GC_IN_SRC_MODE_7_LEN                               2
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH0_POS                                 0
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH0_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH1_POS                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH1_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH2_POS                                 2
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH2_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH3_POS                                 3
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH3_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH4_POS                                 4
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH4_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH5_POS                                 5
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH5_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH6_POS                                 6
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH6_LEN                                 1
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH7_POS                                 7
+#define RBA_REG_GTM_TIM_GC_RST_RST_CH7_LEN                                 1
+
+/*************************************************************************
+ * union GTM.TIM
+ *************************************************************************/
+
+typedef union {
+    GTM_TIM_CH_type CH[8];
+    GTM_TIM_GC_type GC;
+    volatile uint32 reserved[512];
+} GTM_TIM_type;
+
+/*************************************************************************
+ * module GTM.TOM.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 SR0;
+    volatile uint32 SR1;
+    volatile uint32 CM0;
+    volatile uint32 CM1;
+    volatile uint32 CN0;
+    volatile uint32 STAT;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 reserved_0[5];
+} GTM_TOM_CH_type;
+
+#define RBA_REG_GTM_TOM_CH_CTRL_SR0_TRIG_POS                               7
+#define RBA_REG_GTM_TOM_CH_CTRL_SR0_TRIG_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_SL_POS                                     11
+#define RBA_REG_GTM_TOM_CH_CTRL_SL_LEN                                     1
+#define RBA_REG_GTM_TOM_CH_CTRL_CLK_SRC_SR_POS                             12
+#define RBA_REG_GTM_TOM_CH_CTRL_CLK_SRC_SR_LEN                             3
+#define RBA_REG_GTM_TOM_CH_CTRL_ECLK_SRC_POS                               15
+#define RBA_REG_GTM_TOM_CH_CTRL_ECLK_SRC_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_TRIG_PULSE_POS                             17
+#define RBA_REG_GTM_TOM_CH_CTRL_TRIG_PULSE_LEN                             1
+#define RBA_REG_GTM_TOM_CH_CTRL_UDMODE_POS                                 18
+#define RBA_REG_GTM_TOM_CH_CTRL_UDMODE_LEN                                 2
+#define RBA_REG_GTM_TOM_CH_CTRL_RST_CCU0_POS                               20
+#define RBA_REG_GTM_TOM_CH_CTRL_RST_CCU0_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_OSM_TRIG_POS                               21
+#define RBA_REG_GTM_TOM_CH_CTRL_OSM_TRIG_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_EXT_TRIG_POS                               22
+#define RBA_REG_GTM_TOM_CH_CTRL_EXT_TRIG_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_EXTTRIGOUT_POS                             23
+#define RBA_REG_GTM_TOM_CH_CTRL_EXTTRIGOUT_LEN                             1
+#define RBA_REG_GTM_TOM_CH_CTRL_TRIGOUT_POS                                24
+#define RBA_REG_GTM_TOM_CH_CTRL_TRIGOUT_LEN                                1
+#define RBA_REG_GTM_TOM_CH_CTRL_SPE_TRIG_POS                               25
+#define RBA_REG_GTM_TOM_CH_CTRL_SPE_TRIG_LEN                               1
+#define RBA_REG_GTM_TOM_CH_CTRL_OSM_POS                                    26
+#define RBA_REG_GTM_TOM_CH_CTRL_OSM_LEN                                    1
+#define RBA_REG_GTM_TOM_CH_CTRL_BITREV_POS                                 27
+#define RBA_REG_GTM_TOM_CH_CTRL_BITREV_LEN                                 1
+#define RBA_REG_GTM_TOM_CH_CTRL_SPEM_POS                                   28
+#define RBA_REG_GTM_TOM_CH_CTRL_SPEM_LEN                                   1
+#define RBA_REG_GTM_TOM_CH_CTRL_GCM_POS                                    29
+#define RBA_REG_GTM_TOM_CH_CTRL_GCM_LEN                                    1
+#define RBA_REG_GTM_TOM_CH_CTRL_FREEZE_POS                                 31
+#define RBA_REG_GTM_TOM_CH_CTRL_FREEZE_LEN                                 1
+#define RBA_REG_GTM_TOM_CH_SR0_SR0_POS                                     0
+#define RBA_REG_GTM_TOM_CH_SR0_SR0_LEN                                     16
+#define RBA_REG_GTM_TOM_CH_SR1_SR1_POS                                     0
+#define RBA_REG_GTM_TOM_CH_SR1_SR1_LEN                                     16
+#define RBA_REG_GTM_TOM_CH_CM0_CM0_POS                                     0
+#define RBA_REG_GTM_TOM_CH_CM0_CM0_LEN                                     16
+#define RBA_REG_GTM_TOM_CH_CM1_CM1_POS                                     0
+#define RBA_REG_GTM_TOM_CH_CM1_CM1_LEN                                     16
+#define RBA_REG_GTM_TOM_CH_CN0_CN0_POS                                     0
+#define RBA_REG_GTM_TOM_CH_CN0_CN0_LEN                                     16
+#define RBA_REG_GTM_TOM_CH_STAT_OL_POS                                     0
+#define RBA_REG_GTM_TOM_CH_STAT_OL_LEN                                     1
+#define RBA_REG_GTM_TOM_CH_IRQ_NOTIFY_CCU0TC_POS                           0
+#define RBA_REG_GTM_TOM_CH_IRQ_NOTIFY_CCU0TC_LEN                           1
+#define RBA_REG_GTM_TOM_CH_IRQ_NOTIFY_CCU1TC_POS                           1
+#define RBA_REG_GTM_TOM_CH_IRQ_NOTIFY_CCU1TC_LEN                           1
+#define RBA_REG_GTM_TOM_CH_IRQ_EN_CCU0TC_IRQ_EN_POS                        0
+#define RBA_REG_GTM_TOM_CH_IRQ_EN_CCU0TC_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_TOM_CH_IRQ_EN_CCU1TC_IRQ_EN_POS                        1
+#define RBA_REG_GTM_TOM_CH_IRQ_EN_CCU1TC_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_TOM_CH_IRQ_FORCINT_TRG_CCU0TC0_POS                     0
+#define RBA_REG_GTM_TOM_CH_IRQ_FORCINT_TRG_CCU0TC0_LEN                     1
+#define RBA_REG_GTM_TOM_CH_IRQ_FORCINT_TRG_CCU1TC0_POS                     1
+#define RBA_REG_GTM_TOM_CH_IRQ_FORCINT_TRG_CCU1TC0_LEN                     1
+#define RBA_REG_GTM_TOM_CH_IRQ_MODE_IRQ_MODE_POS                           0
+#define RBA_REG_GTM_TOM_CH_IRQ_MODE_IRQ_MODE_LEN                           2
+
+/*************************************************************************
+ * module GTM.TOM.TGC
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 reserved_0[12];
+    volatile uint32 GLB_CTRL;
+    volatile uint32 ACT_TB;
+    volatile uint32 FUPD_CTRL;
+    volatile uint32 INT_TRIG;
+    volatile uint32 reserved_1[12];
+    volatile uint32 ENDIS_CTRL;
+    volatile uint32 ENDIS_STAT;
+    volatile uint32 OUTEN_CTRL;
+    volatile uint32 OUTEN_STAT;
+    volatile uint32 reserved_2[96];
+} GTM_TOM_TGC_type;
+
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_HOST_TRIG_POS                         0
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_HOST_TRIG_LEN                         1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH0_POS                           8
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH0_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH1_POS                           9
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH1_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH2_POS                           10
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH2_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH3_POS                           11
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH3_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH4_POS                           12
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH4_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH5_POS                           13
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH5_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH6_POS                           14
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH6_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH7_POS                           15
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_RST_CH7_LEN                           1
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL0_POS                        16
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL0_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL1_POS                        18
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL1_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL2_POS                        20
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL2_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL3_POS                        22
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL3_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL4_POS                        24
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL4_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL5_POS                        26
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL5_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL6_POS                        28
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL6_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL7_POS                        30
+#define RBA_REG_GTM_TOM_TGC_GLB_CTRL_UPEN_CTRL7_LEN                        2
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_ACT_TB_POS                              0
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_ACT_TB_LEN                              24
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_TB_TRIG_POS                             24
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_TB_TRIG_LEN                             1
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_TBU_SEL_POS                             25
+#define RBA_REG_GTM_TOM_TGC_ACT_TB_TBU_SEL_LEN                             2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL0_POS                       0
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL0_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL1_POS                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL1_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL2_POS                       4
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL2_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL3_POS                       6
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL3_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL4_POS                       8
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL4_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL5_POS                       10
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL5_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL6_POS                       12
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL6_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL7_POS                       14
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_FUPD_CTRL7_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH0_POS                       16
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH0_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH1_POS                       18
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH1_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH2_POS                       20
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH2_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH3_POS                       22
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH3_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH4_POS                       24
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH4_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH5_POS                       26
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH5_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH6_POS                       28
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH6_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH7_POS                       30
+#define RBA_REG_GTM_TOM_TGC_FUPD_CTRL_RSTCN0_CH7_LEN                       2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG0_POS                         0
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG0_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG1_POS                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG1_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG2_POS                         4
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG2_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG3_POS                         6
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG3_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG4_POS                         8
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG4_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG5_POS                         10
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG5_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG6_POS                         12
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG6_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG7_POS                         14
+#define RBA_REG_GTM_TOM_TGC_INT_TRIG_INT_TRIG7_LEN                         2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL0_POS                     0
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL0_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL1_POS                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL1_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL2_POS                     4
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL2_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL3_POS                     6
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL3_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL4_POS                     8
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL4_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL5_POS                     10
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL5_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL6_POS                     12
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL6_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL7_POS                     14
+#define RBA_REG_GTM_TOM_TGC_ENDIS_CTRL_ENDIS_CTRL7_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT0_POS                     0
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT0_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT1_POS                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT1_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT2_POS                     4
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT2_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT3_POS                     6
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT3_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT4_POS                     8
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT4_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT5_POS                     10
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT5_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT6_POS                     12
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT6_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT7_POS                     14
+#define RBA_REG_GTM_TOM_TGC_ENDIS_STAT_ENDIS_STAT7_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL0_POS                     0
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL0_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL1_POS                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL1_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL2_POS                     4
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL2_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL3_POS                     6
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL3_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL4_POS                     8
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL4_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL5_POS                     10
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL5_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL6_POS                     12
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL6_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL7_POS                     14
+#define RBA_REG_GTM_TOM_TGC_OUTEN_CTRL_OUTEN_CTRL7_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT0_POS                     0
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT0_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT1_POS                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT1_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT2_POS                     4
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT2_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT3_POS                     6
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT3_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT4_POS                     8
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT4_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT5_POS                     10
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT5_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT6_POS                     12
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT6_LEN                     2
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT7_POS                     14
+#define RBA_REG_GTM_TOM_TGC_OUTEN_STAT_OUTEN_STAT7_LEN                     2
+
+/*************************************************************************
+ * union GTM.TOM
+ *************************************************************************/
+
+typedef union {
+    GTM_TOM_CH_type CH[16];
+    GTM_TOM_TGC_type TGC[2];
+    volatile uint32 reserved[512];
+} GTM_TOM_type;
+
+/*************************************************************************
+ * module GTM.PSM.F2A
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CH_ARU_RD_FIFO[8];
+    volatile uint32 CH_STR_CFG[8];
+    volatile uint32 ENABLE;
+    volatile uint32 CTRL;
+    volatile uint32 reserved_0[14];
+} GTM_PSM_F2A_type;
+
+#define RBA_REG_GTM_PSM_F2A_CH_ARU_RD_FIFO_ADDR_POS                        0
+#define RBA_REG_GTM_PSM_F2A_CH_ARU_RD_FIFO_ADDR_LEN                        9
+#define RBA_REG_GTM_PSM_F2A_CH_STR_CFG_TMODE_POS                           16
+#define RBA_REG_GTM_PSM_F2A_CH_STR_CFG_TMODE_LEN                           2
+#define RBA_REG_GTM_PSM_F2A_CH_STR_CFG_DIR_POS                             18
+#define RBA_REG_GTM_PSM_F2A_CH_STR_CFG_DIR_LEN                             1
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR0_EN_POS                             0
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR0_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR1_EN_POS                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR1_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR2_EN_POS                             4
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR2_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR3_EN_POS                             6
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR3_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR4_EN_POS                             8
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR4_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR5_EN_POS                             10
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR5_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR6_EN_POS                             12
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR6_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR7_EN_POS                             14
+#define RBA_REG_GTM_PSM_F2A_ENABLE_STR7_EN_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR4_CONF_POS                             0
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR4_CONF_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR5_CONF_POS                             2
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR5_CONF_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR6_CONF_POS                             4
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR6_CONF_LEN                             2
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR7_CONF_POS                             6
+#define RBA_REG_GTM_PSM_F2A_CTRL_STR7_CONF_LEN                             2
+
+/*************************************************************************
+ * module GTM.PSM.AFD.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 BUF_ACC;
+    volatile uint32 reserved_0[3];
+} GTM_PSM_AFD_CH_type;
+
+#define RBA_REG_GTM_PSM_AFD_CH_BUF_ACC_DATA_POS                            0
+#define RBA_REG_GTM_PSM_AFD_CH_BUF_ACC_DATA_LEN                            29
+
+/*************************************************************************
+ * module GTM.PSM.AFD
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_PSM_AFD_CH_type CH[8];
+} GTM_PSM_AFD_type;
+
+/*************************************************************************
+ * module GTM.PSM.FIFO.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 END_ADDR;
+    volatile uint32 START_ADDR;
+    volatile uint32 UPPER_WM;
+    volatile uint32 LOWER_WM;
+    volatile uint32 STATUS;
+    volatile uint32 FILL_LEVEL;
+    volatile uint32 WR_PTR;
+    volatile uint32 RD_PTR;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_0[2];
+} GTM_PSM_FIFO_CH_type;
+
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_RBM_POS                               0
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_RBM_LEN                               1
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_RAP_POS                               1
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_RAP_LEN                               1
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_FLUSH_POS                             2
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_FLUSH_LEN                             1
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_WULOCK_POS                            3
+#define RBA_REG_GTM_PSM_FIFO_CH_CTRL_WULOCK_LEN                            1
+#define RBA_REG_GTM_PSM_FIFO_CH_END_ADDR_ADDR_POS                          0
+#define RBA_REG_GTM_PSM_FIFO_CH_END_ADDR_ADDR_LEN                          10
+#define RBA_REG_GTM_PSM_FIFO_CH_START_ADDR_ADDR_POS                        0
+#define RBA_REG_GTM_PSM_FIFO_CH_START_ADDR_ADDR_LEN                        10
+#define RBA_REG_GTM_PSM_FIFO_CH_UPPER_WM_ADDR_POS                          0
+#define RBA_REG_GTM_PSM_FIFO_CH_UPPER_WM_ADDR_LEN                          10
+#define RBA_REG_GTM_PSM_FIFO_CH_LOWER_WM_ADDR_POS                          0
+#define RBA_REG_GTM_PSM_FIFO_CH_LOWER_WM_ADDR_LEN                          10
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_EMPTY_POS                           0
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_EMPTY_LEN                           1
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_FULL_POS                            1
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_FULL_LEN                            1
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_LOW_WM_POS                          2
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_LOW_WM_LEN                          1
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_UP_WM_POS                           3
+#define RBA_REG_GTM_PSM_FIFO_CH_STATUS_UP_WM_LEN                           1
+#define RBA_REG_GTM_PSM_FIFO_CH_FILL_LEVEL_LEVEL_POS                       0
+#define RBA_REG_GTM_PSM_FIFO_CH_FILL_LEVEL_LEVEL_LEN                       11
+#define RBA_REG_GTM_PSM_FIFO_CH_WR_PTR_ADDR_POS                            0
+#define RBA_REG_GTM_PSM_FIFO_CH_WR_PTR_ADDR_LEN                            10
+#define RBA_REG_GTM_PSM_FIFO_CH_RD_PTR_ADDR_POS                            0
+#define RBA_REG_GTM_PSM_FIFO_CH_RD_PTR_ADDR_LEN                            10
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_EMPTY_POS                  0
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_EMPTY_LEN                  1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_FULL_POS                   1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_FULL_LEN                   1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_LWM_POS                    2
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_LWM_LEN                    1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_UWM_POS                    3
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_NOTIFY_FIFO_UWM_LEN                    1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_EMPTY_IRQ_EN_POS               0
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_EMPTY_IRQ_EN_LEN               1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_FULL_IRQ_EN_POS                1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_FULL_IRQ_EN_LEN                1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_LWM_IRQ_EN_POS                 2
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_LWM_IRQ_EN_LEN                 1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_UWM_IRQ_EN_POS                 3
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_EN_FIFO_UWM_IRQ_EN_LEN                 1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_EMPTY_POS             0
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_EMPTY_LEN             1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_FULL_POS              1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_FULL_LEN              1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_LWM_POS               2
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_LWM_LEN               1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_UWM_POS               3
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_FORCINT_TRG_FIFO_UWM_LEN               1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_IRQ_MODE_POS                      0
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_IRQ_MODE_LEN                      2
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_DMA_HYSTERESIS_POS                2
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_DMA_HYSTERESIS_LEN                1
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_DMA_HYST_DIR_POS                  3
+#define RBA_REG_GTM_PSM_FIFO_CH_IRQ_MODE_DMA_HYST_DIR_LEN                  1
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_EMPTY_EIRQ_EN_POS             0
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_EMPTY_EIRQ_EN_LEN             1
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_FULL_EIRQ_EN_POS              1
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_FULL_EIRQ_EN_LEN              1
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_LWM_EIRQ_EN_POS               2
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_LWM_EIRQ_EN_LEN               1
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_UWM_EIRQ_EN_POS               3
+#define RBA_REG_GTM_PSM_FIFO_CH_EIRQ_EN_FIFO_UWM_EIRQ_EN_LEN               1
+
+/*************************************************************************
+ * module GTM.PSM.FIFO
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_PSM_FIFO_CH_type CH[8];
+    volatile uint32 reserved_0[128];
+} GTM_PSM_FIFO_type;
+
+/*************************************************************************
+ * module GTM.PSM
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_PSM_F2A_type F2A;
+    GTM_PSM_AFD_type AFD;
+    volatile uint32 reserved_0[192];
+    GTM_PSM_FIFO_type FIFO;
+    volatile uint32 reserved_1[512];
+    volatile uint32 FIFO_MEMORY[1024];
+    volatile uint32 reserved_2[2048];
+} GTM_PSM_type;
+
+/*************************************************************************
+ * module GTM.DPLL
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL_0;
+    volatile uint32 CTRL_1;
+    volatile uint32 CTRL_2;
+    volatile uint32 CTRL_3;
+    volatile uint32 CTRL_4;
+    volatile uint32 CTRL_5;
+    volatile uint32 ACT_STA;
+    volatile uint32 OSW;
+    volatile uint32 AOSV_2;
+    volatile uint32 APT;
+    volatile uint32 APS;
+    volatile uint32 APT_2C;
+    volatile uint32 APS_1C3;
+    volatile uint32 NUTC;
+    volatile uint32 NUSC;
+    volatile uint32 NTI_CNT;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_0[23];
+    volatile uint32 INC_CNT1;
+    volatile uint32 INC_CNT2;
+    volatile uint32 APT_SYNC;
+    volatile uint32 APS_SYNC;
+    volatile uint32 TBU_TS0_T;
+    volatile uint32 TBU_TS0_S;
+    volatile uint32 ADD_IN_LD1;
+    volatile uint32 ADD_IN_LD2;
+    volatile uint32 reserved_1[11];
+    volatile uint32 STATUS;
+    volatile uint32 ID_PMTR[32];
+    volatile uint32 reserved_2[24];
+    volatile uint32 CTRL_0_SHADOW_TRIGGER;
+    volatile uint32 CTRL_0_SHADOW_STATE;
+    volatile uint32 CTRL_1_SHADOW_TRIGGER;
+    volatile uint32 CTRL_1_SHADOW_STATE;
+    volatile uint32 reserved_3[3];
+    volatile uint32 RAM_INI;
+    volatile uint32 RR1A[128];
+    volatile uint32 TS_T;
+    volatile uint32 TS_T_OLD;
+    volatile uint32 FTV_T;
+    volatile uint32 reserved_4;
+    volatile uint32 TS_S;
+    volatile uint32 TS_S_OLD;
+    volatile uint32 FTV_S;
+    volatile uint32 reserved_5;
+    volatile uint32 THMI;
+    volatile uint32 THMA;
+    volatile uint32 THVAL;
+    volatile uint32 reserved_6;
+    volatile uint32 TOV;
+    volatile uint32 TOV_S;
+    volatile uint32 ADD_IN_CAL1;
+    volatile uint32 ADD_IN_CAL2;
+    volatile uint32 MPVAL1;
+    volatile uint32 MPVAL2;
+    volatile uint32 NMB_T_TAR;
+    volatile uint32 NMB_T_TAR_OLD;
+    volatile uint32 NMB_S_TAR;
+    volatile uint32 NMB_S_TAR_OLD;
+    volatile uint32 reserved_7[2];
+    volatile uint32 RCDT_TX;
+    volatile uint32 RCDT_SX;
+    volatile uint32 RCDT_TX_NOM;
+    volatile uint32 RCDT_SX_NOM;
+    volatile uint32 RDT_T_ACT;
+    volatile uint32 RDT_S_ACT;
+    volatile uint32 DT_T_ACT;
+    volatile uint32 DT_S_ACT;
+    volatile uint32 EDT_T;
+    volatile uint32 MEDT_T;
+    volatile uint32 EDT_S;
+    volatile uint32 MEDT_S;
+    volatile uint32 CDT_TX;
+    volatile uint32 CDT_SX;
+    volatile uint32 CDT_TX_NOM;
+    volatile uint32 CDT_SX_NOM;
+    volatile uint32 TLR;
+    volatile uint32 SLR;
+    volatile uint32 reserved_8[22];
+    volatile uint32 PDT[32];
+    volatile uint32 reserved_9[16];
+    volatile uint32 MLS1;
+    volatile uint32 MLS2;
+    volatile uint32 CNT_NUM_1;
+    volatile uint32 CNT_NUM_2;
+    volatile uint32 PVT;
+    volatile uint32 reserved_10[3];
+    volatile uint32 PSTC;
+    volatile uint32 PSSC;
+    volatile uint32 PSTM;
+    volatile uint32 PSTM_OLD;
+    volatile uint32 PSSM;
+    volatile uint32 PSSM_OLD;
+    volatile uint32 NMB_T;
+    volatile uint32 NMB_S;
+    volatile uint32 RDT_S[64];
+    volatile uint32 TSF_S[64];
+    volatile uint32 ADT_S[64];
+    volatile uint32 DT_S[64];
+    volatile uint32 reserved_11[256];
+    volatile uint32 TSAC[32];
+    volatile uint32 PSAC[32];
+    volatile uint32 ACB[8];
+    volatile uint32 CTRL_11;
+    volatile uint32 THVAL2;
+    volatile uint32 TIDEL;
+    volatile uint32 SIDEL;
+    volatile uint32 APS_SYNC_EXT;
+    volatile uint32 CTRL_EXT;
+    volatile uint32 APS_EXT;
+    volatile uint32 APS_1C3_EXT;
+    volatile uint32 STA;
+    volatile uint32 INCF1_OFFSET;
+    volatile uint32 INCF2_OFFSET;
+    volatile uint32 DT_T_START;
+    volatile uint32 DT_S_START;
+    volatile uint32 STA_MASK;
+    volatile uint32 STA_FLAG;
+    volatile uint32 INC_CNT1_MASK;
+    volatile uint32 INC_CNT2_MASK;
+    volatile uint32 NUSC_EXT1;
+    volatile uint32 NUSC_EXT2;
+    volatile uint32 reserved_12[3109];
+    volatile uint32 RR2[4096];
+} GTM_DPLL_type;
+
+#define RBA_REG_GTM_DPLL_CTRL_0_MLT_POS                                    0
+#define RBA_REG_GTM_DPLL_CTRL_0_MLT_LEN                                    10
+#define RBA_REG_GTM_DPLL_CTRL_0_IFP_POS                                    10
+#define RBA_REG_GTM_DPLL_CTRL_0_IFP_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_SNU_POS                                    11
+#define RBA_REG_GTM_DPLL_CTRL_0_SNU_LEN                                    5
+#define RBA_REG_GTM_DPLL_CTRL_0_TNU_POS                                    16
+#define RBA_REG_GTM_DPLL_CTRL_0_TNU_LEN                                    9
+#define RBA_REG_GTM_DPLL_CTRL_0_AMS_POS                                    25
+#define RBA_REG_GTM_DPLL_CTRL_0_AMS_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_AMT_POS                                    26
+#define RBA_REG_GTM_DPLL_CTRL_0_AMT_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_IDS_POS                                    27
+#define RBA_REG_GTM_DPLL_CTRL_0_IDS_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_IDT_POS                                    28
+#define RBA_REG_GTM_DPLL_CTRL_0_IDT_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_SEN_POS                                    29
+#define RBA_REG_GTM_DPLL_CTRL_0_SEN_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_TEN_POS                                    30
+#define RBA_REG_GTM_DPLL_CTRL_0_TEN_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_0_RMO_POS                                    31
+#define RBA_REG_GTM_DPLL_CTRL_0_RMO_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_DMO_POS                                    0
+#define RBA_REG_GTM_DPLL_CTRL_1_DMO_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_DEN_POS                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_DEN_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_IDDS_POS                                   2
+#define RBA_REG_GTM_DPLL_CTRL_1_IDDS_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_COA_POS                                    3
+#define RBA_REG_GTM_DPLL_CTRL_1_COA_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_PIT_POS                                    4
+#define RBA_REG_GTM_DPLL_CTRL_1_PIT_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SGE1_POS                                   5
+#define RBA_REG_GTM_DPLL_CTRL_1_SGE1_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_DLM1_POS                                   6
+#define RBA_REG_GTM_DPLL_CTRL_1_DLM1_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_PCM1_POS                                   7
+#define RBA_REG_GTM_DPLL_CTRL_1_PCM1_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_SGE2_POS                                   8
+#define RBA_REG_GTM_DPLL_CTRL_1_SGE2_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_DLM2_POS                                   9
+#define RBA_REG_GTM_DPLL_CTRL_1_DLM2_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_PCM2_POS                                   10
+#define RBA_REG_GTM_DPLL_CTRL_1_PCM2_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_SYN_NS_POS                                 11
+#define RBA_REG_GTM_DPLL_CTRL_1_SYN_NS_LEN                                 5
+#define RBA_REG_GTM_DPLL_CTRL_1_SYN_NT_POS                                 16
+#define RBA_REG_GTM_DPLL_CTRL_1_SYN_NT_LEN                                 6
+#define RBA_REG_GTM_DPLL_CTRL_1_LCD_POS                                    22
+#define RBA_REG_GTM_DPLL_CTRL_1_LCD_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SWR_POS                                    23
+#define RBA_REG_GTM_DPLL_CTRL_1_SWR_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SYSF_POS                                   24
+#define RBA_REG_GTM_DPLL_CTRL_1_SYSF_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_1_TS0_HRS_POS                                25
+#define RBA_REG_GTM_DPLL_CTRL_1_TS0_HRS_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_1_TS0_HRT_POS                                26
+#define RBA_REG_GTM_DPLL_CTRL_1_TS0_HRT_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_1_SMC_POS                                    27
+#define RBA_REG_GTM_DPLL_CTRL_1_SMC_LEN                                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SSL_POS                                    28
+#define RBA_REG_GTM_DPLL_CTRL_1_SSL_LEN                                    2
+#define RBA_REG_GTM_DPLL_CTRL_1_TSL_POS                                    30
+#define RBA_REG_GTM_DPLL_CTRL_1_TSL_LEN                                    2
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN0_POS                                   8
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN0_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN1_POS                                   9
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN1_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN2_POS                                   10
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN2_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN3_POS                                   11
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN3_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN4_POS                                   12
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN4_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN5_POS                                   13
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN5_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN6_POS                                   14
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN6_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN7_POS                                   15
+#define RBA_REG_GTM_DPLL_CTRL_2_AEN7_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD0_POS                                   16
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD0_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD1_POS                                   17
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD1_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD2_POS                                   18
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD2_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD3_POS                                   19
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD3_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD4_POS                                   20
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD4_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD5_POS                                   21
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD5_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD6_POS                                   22
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD6_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD7_POS                                   23
+#define RBA_REG_GTM_DPLL_CTRL_2_WAD7_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN8_POS                                   8
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN8_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN9_POS                                   9
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN9_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN10_POS                                  10
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN10_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN11_POS                                  11
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN11_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN12_POS                                  12
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN12_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN13_POS                                  13
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN13_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN14_POS                                  14
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN14_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN15_POS                                  15
+#define RBA_REG_GTM_DPLL_CTRL_3_AEN15_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD8_POS                                   16
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD8_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD9_POS                                   17
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD9_LEN                                   1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD10_POS                                  18
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD10_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD11_POS                                  19
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD11_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD12_POS                                  20
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD12_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD13_POS                                  21
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD13_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD14_POS                                  22
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD14_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD15_POS                                  23
+#define RBA_REG_GTM_DPLL_CTRL_3_WAD15_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN16_POS                                  8
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN16_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN17_POS                                  9
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN17_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN18_POS                                  10
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN18_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN19_POS                                  11
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN19_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN20_POS                                  12
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN20_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN21_POS                                  13
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN21_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN22_POS                                  14
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN22_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN23_POS                                  15
+#define RBA_REG_GTM_DPLL_CTRL_4_AEN23_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD16_POS                                  16
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD16_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD17_POS                                  17
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD17_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD18_POS                                  18
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD18_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD19_POS                                  19
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD19_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD20_POS                                  20
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD20_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD21_POS                                  21
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD21_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD22_POS                                  22
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD22_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD23_POS                                  23
+#define RBA_REG_GTM_DPLL_CTRL_4_WAD23_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN24_POS                                  8
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN24_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN25_POS                                  9
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN25_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN26_POS                                  10
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN26_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN27_POS                                  11
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN27_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN28_POS                                  12
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN28_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN29_POS                                  13
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN29_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN30_POS                                  14
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN30_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN31_POS                                  15
+#define RBA_REG_GTM_DPLL_CTRL_5_AEN31_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD24_POS                                  16
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD24_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD25_POS                                  17
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD25_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD26_POS                                  18
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD26_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD27_POS                                  19
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD27_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD28_POS                                  20
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD28_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD29_POS                                  21
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD29_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD30_POS                                  22
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD30_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD31_POS                                  23
+#define RBA_REG_GTM_DPLL_CTRL_5_WAD31_LEN                                  1
+#define RBA_REG_GTM_DPLL_ACT_STA_ACT_N_POS                                 0
+#define RBA_REG_GTM_DPLL_ACT_STA_ACT_N_LEN                                 32
+#define RBA_REG_GTM_DPLL_OSW_SWON_S_POS                                    0
+#define RBA_REG_GTM_DPLL_OSW_SWON_S_LEN                                    1
+#define RBA_REG_GTM_DPLL_OSW_SWON_T_POS                                    1
+#define RBA_REG_GTM_DPLL_OSW_SWON_T_LEN                                    1
+#define RBA_REG_GTM_DPLL_OSW_OSS_POS                                       8
+#define RBA_REG_GTM_DPLL_OSW_OSS_LEN                                       2
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2A_POS                                0
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2A_LEN                                8
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2B_POS                                8
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2B_LEN                                8
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2C_POS                                16
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2C_LEN                                8
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2D_POS                                24
+#define RBA_REG_GTM_DPLL_AOSV_2_AOSV_2D_LEN                                8
+#define RBA_REG_GTM_DPLL_APT_WAPT_POS                                      1
+#define RBA_REG_GTM_DPLL_APT_WAPT_LEN                                      1
+#define RBA_REG_GTM_DPLL_APT_APT_POS                                       2
+#define RBA_REG_GTM_DPLL_APT_APT_LEN                                       10
+#define RBA_REG_GTM_DPLL_APT_WAPT_2B_POS                                   13
+#define RBA_REG_GTM_DPLL_APT_WAPT_2B_LEN                                   1
+#define RBA_REG_GTM_DPLL_APT_APT_2B_POS                                    14
+#define RBA_REG_GTM_DPLL_APT_APT_2B_LEN                                    10
+#define RBA_REG_GTM_DPLL_APS_WAPS_POS                                      1
+#define RBA_REG_GTM_DPLL_APS_WAPS_LEN                                      1
+#define RBA_REG_GTM_DPLL_APS_APS_POS                                       2
+#define RBA_REG_GTM_DPLL_APS_APS_LEN                                       6
+#define RBA_REG_GTM_DPLL_APS_WAPS_1C2_POS                                  13
+#define RBA_REG_GTM_DPLL_APS_WAPS_1C2_LEN                                  1
+#define RBA_REG_GTM_DPLL_APS_APS_1C2_POS                                   14
+#define RBA_REG_GTM_DPLL_APS_APS_1C2_LEN                                   6
+#define RBA_REG_GTM_DPLL_APT_2C_APT_2C_POS                                 2
+#define RBA_REG_GTM_DPLL_APT_2C_APT_2C_LEN                                 10
+#define RBA_REG_GTM_DPLL_APS_1C3_APS_1C3_POS                               2
+#define RBA_REG_GTM_DPLL_APS_1C3_APS_1C3_LEN                               6
+#define RBA_REG_GTM_DPLL_NUTC_NUTE_POS                                     0
+#define RBA_REG_GTM_DPLL_NUTC_NUTE_LEN                                     10
+#define RBA_REG_GTM_DPLL_NUTC_FST_POS                                      10
+#define RBA_REG_GTM_DPLL_NUTC_FST_LEN                                      1
+#define RBA_REG_GTM_DPLL_NUTC_SYN_T_POS                                    13
+#define RBA_REG_GTM_DPLL_NUTC_SYN_T_LEN                                    3
+#define RBA_REG_GTM_DPLL_NUTC_SYN_T_OLD_POS                                16
+#define RBA_REG_GTM_DPLL_NUTC_SYN_T_OLD_LEN                                3
+#define RBA_REG_GTM_DPLL_NUTC_VTN_POS                                      19
+#define RBA_REG_GTM_DPLL_NUTC_VTN_LEN                                      6
+#define RBA_REG_GTM_DPLL_NUTC_WNUT_POS                                     29
+#define RBA_REG_GTM_DPLL_NUTC_WNUT_LEN                                     1
+#define RBA_REG_GTM_DPLL_NUTC_WSYN_POS                                     30
+#define RBA_REG_GTM_DPLL_NUTC_WSYN_LEN                                     1
+#define RBA_REG_GTM_DPLL_NUTC_WVTN_POS                                     31
+#define RBA_REG_GTM_DPLL_NUTC_WVTN_LEN                                     1
+#define RBA_REG_GTM_DPLL_NUSC_NUSE_POS                                     0
+#define RBA_REG_GTM_DPLL_NUSC_NUSE_LEN                                     6
+#define RBA_REG_GTM_DPLL_NUSC_FSS_POS                                      6
+#define RBA_REG_GTM_DPLL_NUSC_FSS_LEN                                      1
+#define RBA_REG_GTM_DPLL_NUSC_SYN_S_POS                                    7
+#define RBA_REG_GTM_DPLL_NUSC_SYN_S_LEN                                    6
+#define RBA_REG_GTM_DPLL_NUSC_SYN_S_OLD_POS                                13
+#define RBA_REG_GTM_DPLL_NUSC_SYN_S_OLD_LEN                                6
+#define RBA_REG_GTM_DPLL_NUSC_VSN_POS                                      19
+#define RBA_REG_GTM_DPLL_NUSC_VSN_LEN                                      6
+#define RBA_REG_GTM_DPLL_NUSC_WNUS_POS                                     29
+#define RBA_REG_GTM_DPLL_NUSC_WNUS_LEN                                     1
+#define RBA_REG_GTM_DPLL_NUSC_WSYN_POS                                     30
+#define RBA_REG_GTM_DPLL_NUSC_WSYN_LEN                                     1
+#define RBA_REG_GTM_DPLL_NUSC_WVSN_POS                                     31
+#define RBA_REG_GTM_DPLL_NUSC_WVSN_LEN                                     1
+#define RBA_REG_GTM_DPLL_NTI_CNT_NTI_CNT_POS                               0
+#define RBA_REG_GTM_DPLL_NTI_CNT_NTI_CNT_LEN                               10
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PDI_POS                                0
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PDI_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PEI_POS                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PEI_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TINI_POS                               2
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TINI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TAXI_POS                               3
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TAXI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SISI_POS                               4
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SISI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TISI_POS                               5
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TISI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_MSI_POS                                6
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_MSI_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_MTI_POS                                7
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_MTI_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SASI_POS                               8
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SASI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TASI_POS                               9
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TASI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PWI_POS                                10
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_PWI_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_W2I_POS                                11
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_W2I_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_W1I_POS                                12
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_W1I_LEN                                1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_GL1I_POS                               13
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_GL1I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_LL1I_POS                               14
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_LL1I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_EI_POS                                 15
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_EI_LEN                                 1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_GL2I_POS                               16
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_GL2I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_LL2I_POS                               17
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_LL2I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE0I_POS                               18
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE0I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE1I_POS                               19
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE1I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE2I_POS                               20
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE2I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE3I_POS                               21
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE3I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE4I_POS                               22
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TE4I_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_CDTI_POS                               23
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_CDTI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_CDSI_POS                               24
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_CDSI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TORI_POS                               25
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_TORI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SORI_POS                               26
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_SORI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_DCGI_POS                               27
+#define RBA_REG_GTM_DPLL_IRQ_NOTIFY_DCGI_LEN                               1
+#define RBA_REG_GTM_DPLL_IRQ_EN_PDI_IRQ_EN_POS                             0
+#define RBA_REG_GTM_DPLL_IRQ_EN_PDI_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_PEI_IRQ_EN_POS                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_PEI_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TINI_IRQ_EN_POS                            2
+#define RBA_REG_GTM_DPLL_IRQ_EN_TINI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TAXI_IRQ_EN_POS                            3
+#define RBA_REG_GTM_DPLL_IRQ_EN_TAXI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_SISI_IRQ_EN_POS                            4
+#define RBA_REG_GTM_DPLL_IRQ_EN_SISI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TISI_IRQ_EN_POS                            5
+#define RBA_REG_GTM_DPLL_IRQ_EN_TISI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_MSI_IRQ_EN_POS                             6
+#define RBA_REG_GTM_DPLL_IRQ_EN_MSI_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_MTI_IRQ_EN_POS                             7
+#define RBA_REG_GTM_DPLL_IRQ_EN_MTI_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_SASI_IRQ_EN_POS                            8
+#define RBA_REG_GTM_DPLL_IRQ_EN_SASI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TASI_IRQ_EN_POS                            9
+#define RBA_REG_GTM_DPLL_IRQ_EN_TASI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_PWI_IRQ_EN_POS                             10
+#define RBA_REG_GTM_DPLL_IRQ_EN_PWI_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_W2I_IRQ_EN_POS                             11
+#define RBA_REG_GTM_DPLL_IRQ_EN_W2I_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_W1I_IRQ_EN_POS                             12
+#define RBA_REG_GTM_DPLL_IRQ_EN_W1I_IRQ_EN_LEN                             1
+#define RBA_REG_GTM_DPLL_IRQ_EN_GL1I_IRQ_EN_POS                            13
+#define RBA_REG_GTM_DPLL_IRQ_EN_GL1I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_LL1I_IRQ_EN_POS                            14
+#define RBA_REG_GTM_DPLL_IRQ_EN_LL1I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_EI_IRQ_EN_POS                              15
+#define RBA_REG_GTM_DPLL_IRQ_EN_EI_IRQ_EN_LEN                              1
+#define RBA_REG_GTM_DPLL_IRQ_EN_GL2I_IRQ_EN_POS                            16
+#define RBA_REG_GTM_DPLL_IRQ_EN_GL2I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_LL2I_IRQ_EN_POS                            17
+#define RBA_REG_GTM_DPLL_IRQ_EN_LL2I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE0I_IRQ_EN_POS                            18
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE0I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE1I_IRQ_EN_POS                            19
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE1I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE2I_IRQ_EN_POS                            20
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE2I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE3I_IRQ_EN_POS                            21
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE3I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE4I_IRQ_EN_POS                            22
+#define RBA_REG_GTM_DPLL_IRQ_EN_TE4I_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_CDTI_IRQ_EN_POS                            23
+#define RBA_REG_GTM_DPLL_IRQ_EN_CDTI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_CDSI_IRQ_EN_POS                            24
+#define RBA_REG_GTM_DPLL_IRQ_EN_CDSI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_TORI_IRQ_EN_POS                            25
+#define RBA_REG_GTM_DPLL_IRQ_EN_TORI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_SORI_IRQ_EN_POS                            26
+#define RBA_REG_GTM_DPLL_IRQ_EN_SORI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_EN_DCGI_IRQ_EN_POS                            27
+#define RBA_REG_GTM_DPLL_IRQ_EN_DCGI_IRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PDI_POS                           0
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PDI_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PEI_POS                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PEI_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TINI_POS                          2
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TINI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TAXI_POS                          3
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TAXI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SISI_POS                          4
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SISI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TISI_POS                          5
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TISI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_MSI_POS                           6
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_MSI_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_MTI_POS                           7
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_MTI_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SASI_POS                          8
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SASI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TASI_POS                          9
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TASI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PWI_POS                           10
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_PWI_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_W2I_POS                           11
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_W2I_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_W1I_POS                           12
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_W1I_LEN                           1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_GL1I_POS                          13
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_GL1I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_LL1I_POS                          14
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_LL1I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_EI_POS                            15
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_EI_LEN                            1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_GL2I_POS                          16
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_GL2I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_LL2I_POS                          17
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_LL2I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE0I_POS                          18
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE0I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE1I_POS                          19
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE1I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE2I_POS                          20
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE2I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE3I_POS                          21
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE3I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE4I_POS                          22
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TE4I_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_CDTI_POS                          23
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_CDTI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_CDSI_POS                          24
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_CDSI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TORI_POS                          25
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_TORI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SORI_POS                          26
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_SORI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_DCGI_POS                          27
+#define RBA_REG_GTM_DPLL_IRQ_FORCINT_TRG_DCGI_LEN                          1
+#define RBA_REG_GTM_DPLL_IRQ_MODE_IRQ_MODE_POS                             0
+#define RBA_REG_GTM_DPLL_IRQ_MODE_IRQ_MODE_LEN                             2
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PDI_EIRQ_EN_POS                           0
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PDI_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PEI_EIRQ_EN_POS                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PEI_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TINI_EIRQ_EN_POS                          2
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TINI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TAXI_EIRQ_EN_POS                          3
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TAXI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SISI_EIRQ_EN_POS                          4
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SISI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TISI_EIRQ_EN_POS                          5
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TISI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_MSI_EIRQ_EN_POS                           6
+#define RBA_REG_GTM_DPLL_EIRQ_EN_MSI_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_MTI_EIRQ_EN_POS                           7
+#define RBA_REG_GTM_DPLL_EIRQ_EN_MTI_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SASI_EIRQ_EN_POS                          8
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SASI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TASI_EIRQ_EN_POS                          9
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TASI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PWI_EIRQ_EN_POS                           10
+#define RBA_REG_GTM_DPLL_EIRQ_EN_PWI_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_W2I_EIRQ_EN_POS                           11
+#define RBA_REG_GTM_DPLL_EIRQ_EN_W2I_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_W1I_EIRQ_EN_POS                           12
+#define RBA_REG_GTM_DPLL_EIRQ_EN_W1I_EIRQ_EN_LEN                           1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_GL1I_EIRQ_EN_POS                          13
+#define RBA_REG_GTM_DPLL_EIRQ_EN_GL1I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_LL1I_EIRQ_EN_POS                          14
+#define RBA_REG_GTM_DPLL_EIRQ_EN_LL1I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_EI_EIRQ_EN_POS                            15
+#define RBA_REG_GTM_DPLL_EIRQ_EN_EI_EIRQ_EN_LEN                            1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_GL2I_EIRQ_EN_POS                          16
+#define RBA_REG_GTM_DPLL_EIRQ_EN_GL2I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_LL2I_EIRQ_EN_POS                          17
+#define RBA_REG_GTM_DPLL_EIRQ_EN_LL2I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE0I_EIRQ_EN_POS                          18
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE0I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE1I_EIRQ_EN_POS                          19
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE1I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE2I_EIRQ_EN_POS                          20
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE2I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE3I_EIRQ_EN_POS                          21
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE3I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE4I_EIRQ_EN_POS                          22
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TE4I_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_CDTI_EIRQ_EN_POS                          23
+#define RBA_REG_GTM_DPLL_EIRQ_EN_CDTI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_CDSI_EIRQ_EN_POS                          24
+#define RBA_REG_GTM_DPLL_EIRQ_EN_CDSI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TORI_EIRQ_EN_POS                          25
+#define RBA_REG_GTM_DPLL_EIRQ_EN_TORI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SORI_EIRQ_EN_POS                          26
+#define RBA_REG_GTM_DPLL_EIRQ_EN_SORI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_EIRQ_EN_DCGI_EIRQ_EN_POS                          27
+#define RBA_REG_GTM_DPLL_EIRQ_EN_DCGI_EIRQ_EN_LEN                          1
+#define RBA_REG_GTM_DPLL_INC_CNT1_INC_CNT1_POS                             0
+#define RBA_REG_GTM_DPLL_INC_CNT1_INC_CNT1_LEN                             24
+#define RBA_REG_GTM_DPLL_INC_CNT2_INC_CNT2_POS                             0
+#define RBA_REG_GTM_DPLL_INC_CNT2_INC_CNT2_LEN                             24
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_EXT_POS                           0
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_EXT_LEN                           6
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_STATUS_POS                        6
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_STATUS_LEN                        1
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_OLD_POS                           14
+#define RBA_REG_GTM_DPLL_APT_SYNC_APT_2B_OLD_LEN                           10
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_EXT_POS                          0
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_EXT_LEN                          6
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_STATUS_POS                       6
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_STATUS_LEN                       1
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_OLD_POS                          14
+#define RBA_REG_GTM_DPLL_APS_SYNC_APS_1C2_OLD_LEN                          6
+#define RBA_REG_GTM_DPLL_TBU_TS0_T_TBU_TS0_T_POS                           0
+#define RBA_REG_GTM_DPLL_TBU_TS0_T_TBU_TS0_T_LEN                           24
+#define RBA_REG_GTM_DPLL_TBU_TS0_S_TBU_TS0_S_POS                           0
+#define RBA_REG_GTM_DPLL_TBU_TS0_S_TBU_TS0_S_LEN                           24
+#define RBA_REG_GTM_DPLL_ADD_IN_LD1_ADD_IN_LD1_POS                         0
+#define RBA_REG_GTM_DPLL_ADD_IN_LD1_ADD_IN_LD1_LEN                         24
+#define RBA_REG_GTM_DPLL_ADD_IN_LD2_ADD_IN_LD2_POS                         0
+#define RBA_REG_GTM_DPLL_ADD_IN_LD2_ADD_IN_LD2_LEN                         24
+#define RBA_REG_GTM_DPLL_STATUS_FPCE_POS                                   0
+#define RBA_REG_GTM_DPLL_STATUS_FPCE_LEN                                   1
+#define RBA_REG_GTM_DPLL_STATUS_CSO_POS                                    1
+#define RBA_REG_GTM_DPLL_STATUS_CSO_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_CTO_POS                                    3
+#define RBA_REG_GTM_DPLL_STATUS_CTO_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_CRO_POS                                    4
+#define RBA_REG_GTM_DPLL_STATUS_CRO_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_RCS_POS                                    5
+#define RBA_REG_GTM_DPLL_STATUS_RCS_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_RCT_POS                                    6
+#define RBA_REG_GTM_DPLL_STATUS_RCT_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_PSE_POS                                    7
+#define RBA_REG_GTM_DPLL_STATUS_PSE_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_SOR_POS                                    8
+#define RBA_REG_GTM_DPLL_STATUS_SOR_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_MS_POS                                     9
+#define RBA_REG_GTM_DPLL_STATUS_MS_LEN                                     1
+#define RBA_REG_GTM_DPLL_STATUS_TOR_POS                                    10
+#define RBA_REG_GTM_DPLL_STATUS_TOR_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_MT_POS                                     11
+#define RBA_REG_GTM_DPLL_STATUS_MT_LEN                                     1
+#define RBA_REG_GTM_DPLL_STATUS_RAM2_ERR_POS                               12
+#define RBA_REG_GTM_DPLL_STATUS_RAM2_ERR_LEN                               1
+#define RBA_REG_GTM_DPLL_STATUS_LOW_RES_POS                                15
+#define RBA_REG_GTM_DPLL_STATUS_LOW_RES_LEN                                1
+#define RBA_REG_GTM_DPLL_STATUS_CSVS_POS                                   16
+#define RBA_REG_GTM_DPLL_STATUS_CSVS_LEN                                   1
+#define RBA_REG_GTM_DPLL_STATUS_CSVT_POS                                   17
+#define RBA_REG_GTM_DPLL_STATUS_CSVT_LEN                                   1
+#define RBA_REG_GTM_DPLL_STATUS_CAIP2_POS                                  18
+#define RBA_REG_GTM_DPLL_STATUS_CAIP2_LEN                                  1
+#define RBA_REG_GTM_DPLL_STATUS_CAIP1_POS                                  19
+#define RBA_REG_GTM_DPLL_STATUS_CAIP1_LEN                                  1
+#define RBA_REG_GTM_DPLL_STATUS_ISN_POS                                    20
+#define RBA_REG_GTM_DPLL_STATUS_ISN_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_ITN_POS                                    21
+#define RBA_REG_GTM_DPLL_STATUS_ITN_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_BWD2_POS                                   22
+#define RBA_REG_GTM_DPLL_STATUS_BWD2_LEN                                   1
+#define RBA_REG_GTM_DPLL_STATUS_BWD1_POS                                   23
+#define RBA_REG_GTM_DPLL_STATUS_BWD1_LEN                                   1
+#define RBA_REG_GTM_DPLL_STATUS_LOCK2_POS                                  25
+#define RBA_REG_GTM_DPLL_STATUS_LOCK2_LEN                                  1
+#define RBA_REG_GTM_DPLL_STATUS_SYS_POS                                    26
+#define RBA_REG_GTM_DPLL_STATUS_SYS_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_SYT_POS                                    27
+#define RBA_REG_GTM_DPLL_STATUS_SYT_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_FSD_POS                                    28
+#define RBA_REG_GTM_DPLL_STATUS_FSD_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_FTD_POS                                    29
+#define RBA_REG_GTM_DPLL_STATUS_FTD_LEN                                    1
+#define RBA_REG_GTM_DPLL_STATUS_LOCK1_POS                                  30
+#define RBA_REG_GTM_DPLL_STATUS_LOCK1_LEN                                  1
+#define RBA_REG_GTM_DPLL_STATUS_ERR_POS                                    31
+#define RBA_REG_GTM_DPLL_STATUS_ERR_LEN                                    1
+#define RBA_REG_GTM_DPLL_ID_PMTR_ID_PMTR_X_POS                             0
+#define RBA_REG_GTM_DPLL_ID_PMTR_ID_PMTR_X_LEN                             9
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_MLT_POS                     0
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_MLT_LEN                     10
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_IFP_POS                     10
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_IFP_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_AMT_POS                     26
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_AMT_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_IDT_POS                     28
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_IDT_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_RMO_POS                     31
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_TRIGGER_RMO_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_IFP_POS                       10
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_IFP_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_AMS_POS                       25
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_AMS_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_IDS_POS                       27
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_IDS_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_RMO_POS                       31
+#define RBA_REG_GTM_DPLL_CTRL_0_SHADOW_STATE_RMO_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_DMO_POS                     0
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_DMO_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_COA_POS                     3
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_COA_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_PIT_POS                     4
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_PIT_LEN                     1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_SGE1_POS                    5
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_SGE1_LEN                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_DLM1_POS                    6
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_DLM1_LEN                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_PCM1_POS                    7
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_TRIGGER_PCM1_LEN                    1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DMO_POS                       0
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DMO_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_COA_POS                       3
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_COA_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_SGE1_POS                      5
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_SGE1_LEN                      1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DLM1_POS                      6
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DLM1_LEN                      1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_PCM1_POS                      7
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_PCM1_LEN                      1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_SGE2_POS                      8
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_SGE2_LEN                      1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DLM2_POS                      9
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_DLM2_LEN                      1
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_PCM2_POS                      10
+#define RBA_REG_GTM_DPLL_CTRL_1_SHADOW_STATE_PCM2_LEN                      1
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_1A_POS                               0
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_1A_LEN                               1
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_1BC_POS                              1
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_1BC_LEN                              1
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_2_POS                                2
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_2_LEN                                1
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_RAM_POS                              4
+#define RBA_REG_GTM_DPLL_RAM_INI_INIT_RAM_LEN                              1
+#define RBA_REG_GTM_DPLL_TS_T_TRIGGER_TS_POS                               0
+#define RBA_REG_GTM_DPLL_TS_T_TRIGGER_TS_LEN                               24
+#define RBA_REG_GTM_DPLL_TS_T_OLD_TRIGGER_TS_OLD_POS                       0
+#define RBA_REG_GTM_DPLL_TS_T_OLD_TRIGGER_TS_OLD_LEN                       24
+#define RBA_REG_GTM_DPLL_FTV_T_TRIGGER_FT_POS                              0
+#define RBA_REG_GTM_DPLL_FTV_T_TRIGGER_FT_LEN                              24
+#define RBA_REG_GTM_DPLL_TS_S_STATE_TS_POS                                 0
+#define RBA_REG_GTM_DPLL_TS_S_STATE_TS_LEN                                 24
+#define RBA_REG_GTM_DPLL_TS_S_OLD_STATE_TS_OLD_POS                         0
+#define RBA_REG_GTM_DPLL_TS_S_OLD_STATE_TS_OLD_LEN                         24
+#define RBA_REG_GTM_DPLL_FTV_S_STATE_FT_POS                                0
+#define RBA_REG_GTM_DPLL_FTV_S_STATE_FT_LEN                                24
+#define RBA_REG_GTM_DPLL_THMI_THMI_POS                                     0
+#define RBA_REG_GTM_DPLL_THMI_THMI_LEN                                     16
+#define RBA_REG_GTM_DPLL_THMI_NOT_USED_POS                                 16
+#define RBA_REG_GTM_DPLL_THMI_NOT_USED_LEN                                 8
+#define RBA_REG_GTM_DPLL_THMA_THMA_POS                                     0
+#define RBA_REG_GTM_DPLL_THMA_THMA_LEN                                     16
+#define RBA_REG_GTM_DPLL_THMA_NOT_USED_POS                                 16
+#define RBA_REG_GTM_DPLL_THMA_NOT_USED_LEN                                 8
+#define RBA_REG_GTM_DPLL_THVAL_THVAL_POS                                   0
+#define RBA_REG_GTM_DPLL_THVAL_THVAL_LEN                                   24
+#define RBA_REG_GTM_DPLL_TOV_TOV_DB_POS                                    0
+#define RBA_REG_GTM_DPLL_TOV_TOV_DB_LEN                                    10
+#define RBA_REG_GTM_DPLL_TOV_TOV_DW_POS                                    10
+#define RBA_REG_GTM_DPLL_TOV_TOV_DW_LEN                                    6
+#define RBA_REG_GTM_DPLL_TOV_NOT_USED_POS                                  16
+#define RBA_REG_GTM_DPLL_TOV_NOT_USED_LEN                                  8
+#define RBA_REG_GTM_DPLL_TOV_S_DB_POS                                      0
+#define RBA_REG_GTM_DPLL_TOV_S_DB_LEN                                      10
+#define RBA_REG_GTM_DPLL_TOV_S_DW_POS                                      10
+#define RBA_REG_GTM_DPLL_TOV_S_DW_LEN                                      6
+#define RBA_REG_GTM_DPLL_TOV_S_NOT_USED_POS                                16
+#define RBA_REG_GTM_DPLL_TOV_S_NOT_USED_LEN                                8
+#define RBA_REG_GTM_DPLL_ADD_IN_CAL1_ADD_IN_CAL1_POS                       0
+#define RBA_REG_GTM_DPLL_ADD_IN_CAL1_ADD_IN_CAL1_LEN                       24
+#define RBA_REG_GTM_DPLL_ADD_IN_CAL2_ADD_IN_CAL2_POS                       0
+#define RBA_REG_GTM_DPLL_ADD_IN_CAL2_ADD_IN_CAL2_LEN                       24
+#define RBA_REG_GTM_DPLL_MPVAL1_MPVAL1_POS                                 0
+#define RBA_REG_GTM_DPLL_MPVAL1_MPVAL1_LEN                                 16
+#define RBA_REG_GTM_DPLL_MPVAL1_SIX1_POS                                   16
+#define RBA_REG_GTM_DPLL_MPVAL1_SIX1_LEN                                   8
+#define RBA_REG_GTM_DPLL_MPVAL2_MPVAL2_POS                                 0
+#define RBA_REG_GTM_DPLL_MPVAL2_MPVAL2_LEN                                 16
+#define RBA_REG_GTM_DPLL_MPVAL2_SIX2_POS                                   16
+#define RBA_REG_GTM_DPLL_MPVAL2_SIX2_LEN                                   8
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_NMB_T_TAR_POS                           0
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_NMB_T_TAR_LEN                           16
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_NOT_USED_POS                            16
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_NOT_USED_LEN                            8
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_OLD_NMB_T_TAR_OLD_POS                   0
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_OLD_NMB_T_TAR_OLD_LEN                   16
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_OLD_NOT_USED_POS                        16
+#define RBA_REG_GTM_DPLL_NMB_T_TAR_OLD_NOT_USED_LEN                        8
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_NMB_S_TAR_POS                           0
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_NMB_S_TAR_LEN                           20
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_NOT_USED_POS                            20
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_NOT_USED_LEN                            4
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_OLD_NMB_S_TAR_OLD_POS                   0
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_OLD_NMB_S_TAR_OLD_LEN                   20
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_OLD_NOT_USED_POS                        20
+#define RBA_REG_GTM_DPLL_NMB_S_TAR_OLD_NOT_USED_LEN                        4
+#define RBA_REG_GTM_DPLL_RCDT_TX_RCDT_TX_POS                               0
+#define RBA_REG_GTM_DPLL_RCDT_TX_RCDT_TX_LEN                               24
+#define RBA_REG_GTM_DPLL_RCDT_SX_RCDT_SX_POS                               0
+#define RBA_REG_GTM_DPLL_RCDT_SX_RCDT_SX_LEN                               24
+#define RBA_REG_GTM_DPLL_RCDT_TX_NOM_RCDT_TX_NOM_POS                       0
+#define RBA_REG_GTM_DPLL_RCDT_TX_NOM_RCDT_TX_NOM_LEN                       24
+#define RBA_REG_GTM_DPLL_RCDT_SX_NOM_RCDT_SX_NOM_POS                       0
+#define RBA_REG_GTM_DPLL_RCDT_SX_NOM_RCDT_SX_NOM_LEN                       24
+#define RBA_REG_GTM_DPLL_RDT_T_ACT_RDT_T_ACT_POS                           0
+#define RBA_REG_GTM_DPLL_RDT_T_ACT_RDT_T_ACT_LEN                           24
+#define RBA_REG_GTM_DPLL_RDT_S_ACT_RDT_S_ACT_POS                           0
+#define RBA_REG_GTM_DPLL_RDT_S_ACT_RDT_S_ACT_LEN                           24
+#define RBA_REG_GTM_DPLL_DT_T_ACT_DT_T_ACT_POS                             0
+#define RBA_REG_GTM_DPLL_DT_T_ACT_DT_T_ACT_LEN                             24
+#define RBA_REG_GTM_DPLL_DT_S_ACT_DT_S_ACT_POS                             0
+#define RBA_REG_GTM_DPLL_DT_S_ACT_DT_S_ACT_LEN                             24
+#define RBA_REG_GTM_DPLL_EDT_T_EDT_T_POS                                   0
+#define RBA_REG_GTM_DPLL_EDT_T_EDT_T_LEN                                   24
+#define RBA_REG_GTM_DPLL_MEDT_T_MEDT_T_POS                                 0
+#define RBA_REG_GTM_DPLL_MEDT_T_MEDT_T_LEN                                 24
+#define RBA_REG_GTM_DPLL_EDT_S_EDT_S_POS                                   0
+#define RBA_REG_GTM_DPLL_EDT_S_EDT_S_LEN                                   24
+#define RBA_REG_GTM_DPLL_MEDT_S_MEDT_S_POS                                 0
+#define RBA_REG_GTM_DPLL_MEDT_S_MEDT_S_LEN                                 24
+#define RBA_REG_GTM_DPLL_CDT_TX_CDT_TX_POS                                 0
+#define RBA_REG_GTM_DPLL_CDT_TX_CDT_TX_LEN                                 24
+#define RBA_REG_GTM_DPLL_CDT_SX_CDT_SX_POS                                 0
+#define RBA_REG_GTM_DPLL_CDT_SX_CDT_SX_LEN                                 24
+#define RBA_REG_GTM_DPLL_CDT_TX_NOM_CDT_TX_NOM_POS                         0
+#define RBA_REG_GTM_DPLL_CDT_TX_NOM_CDT_TX_NOM_LEN                         24
+#define RBA_REG_GTM_DPLL_CDT_SX_NOM_CDT_SX_NOM_POS                         0
+#define RBA_REG_GTM_DPLL_CDT_SX_NOM_CDT_SX_NOM_LEN                         24
+#define RBA_REG_GTM_DPLL_TLR_TLR_POS                                       0
+#define RBA_REG_GTM_DPLL_TLR_TLR_LEN                                       8
+#define RBA_REG_GTM_DPLL_TLR_NOT_USED_POS                                  8
+#define RBA_REG_GTM_DPLL_TLR_NOT_USED_LEN                                  16
+#define RBA_REG_GTM_DPLL_SLR_SLR_POS                                       0
+#define RBA_REG_GTM_DPLL_SLR_SLR_LEN                                       8
+#define RBA_REG_GTM_DPLL_SLR_NOT_USED_POS                                  8
+#define RBA_REG_GTM_DPLL_SLR_NOT_USED_LEN                                  16
+#define RBA_REG_GTM_DPLL_PDT_DB_POS                                        0
+#define RBA_REG_GTM_DPLL_PDT_DB_LEN                                        14
+#define RBA_REG_GTM_DPLL_PDT_DW_POS                                        14
+#define RBA_REG_GTM_DPLL_PDT_DW_LEN                                        10
+#define RBA_REG_GTM_DPLL_MLS1_MLS1_POS                                     0
+#define RBA_REG_GTM_DPLL_MLS1_MLS1_LEN                                     18
+#define RBA_REG_GTM_DPLL_MLS1_NOT_USED_POS                                 18
+#define RBA_REG_GTM_DPLL_MLS1_NOT_USED_LEN                                 6
+#define RBA_REG_GTM_DPLL_MLS2_MLS2_POS                                     0
+#define RBA_REG_GTM_DPLL_MLS2_MLS2_LEN                                     18
+#define RBA_REG_GTM_DPLL_MLS2_NOT_USED_POS                                 18
+#define RBA_REG_GTM_DPLL_MLS2_NOT_USED_LEN                                 6
+#define RBA_REG_GTM_DPLL_CNT_NUM_1_CNT_NUM_1_POS                           0
+#define RBA_REG_GTM_DPLL_CNT_NUM_1_CNT_NUM_1_LEN                           24
+#define RBA_REG_GTM_DPLL_CNT_NUM_2_CNT_NUM_2_POS                           0
+#define RBA_REG_GTM_DPLL_CNT_NUM_2_CNT_NUM_2_LEN                           24
+#define RBA_REG_GTM_DPLL_PVT_PVT_POS                                       0
+#define RBA_REG_GTM_DPLL_PVT_PVT_LEN                                       24
+#define RBA_REG_GTM_DPLL_PSTC_PSTC_POS                                     0
+#define RBA_REG_GTM_DPLL_PSTC_PSTC_LEN                                     24
+#define RBA_REG_GTM_DPLL_PSSC_PSSC_POS                                     0
+#define RBA_REG_GTM_DPLL_PSSC_PSSC_LEN                                     24
+#define RBA_REG_GTM_DPLL_PSTM_PSTM_POS                                     0
+#define RBA_REG_GTM_DPLL_PSTM_PSTM_LEN                                     24
+#define RBA_REG_GTM_DPLL_PSTM_OLD_PSTM_OLD_POS                             0
+#define RBA_REG_GTM_DPLL_PSTM_OLD_PSTM_OLD_LEN                             24
+#define RBA_REG_GTM_DPLL_PSSM_PSSM_POS                                     0
+#define RBA_REG_GTM_DPLL_PSSM_PSSM_LEN                                     24
+#define RBA_REG_GTM_DPLL_PSSM_OLD_PSSM_OLD_POS                             0
+#define RBA_REG_GTM_DPLL_PSSM_OLD_PSSM_OLD_LEN                             24
+#define RBA_REG_GTM_DPLL_NMB_T_NMB_T_POS                                   0
+#define RBA_REG_GTM_DPLL_NMB_T_NMB_T_LEN                                   16
+#define RBA_REG_GTM_DPLL_NMB_T_NOT_USED_POS                                16
+#define RBA_REG_GTM_DPLL_NMB_T_NOT_USED_LEN                                8
+#define RBA_REG_GTM_DPLL_NMB_S_NMB_S_POS                                   0
+#define RBA_REG_GTM_DPLL_NMB_S_NMB_S_LEN                                   20
+#define RBA_REG_GTM_DPLL_NMB_S_NOT_USED_POS                                20
+#define RBA_REG_GTM_DPLL_NMB_S_NOT_USED_LEN                                4
+#define RBA_REG_GTM_DPLL_RDT_S_RDT_S_POS                                   0
+#define RBA_REG_GTM_DPLL_RDT_S_RDT_S_LEN                                   24
+#define RBA_REG_GTM_DPLL_TSF_S_TSF_S_POS                                   0
+#define RBA_REG_GTM_DPLL_TSF_S_TSF_S_LEN                                   24
+#define RBA_REG_GTM_DPLL_ADT_S_PD_S_POS                                    0
+#define RBA_REG_GTM_DPLL_ADT_S_PD_S_LEN                                    16
+#define RBA_REG_GTM_DPLL_ADT_S_NS_POS                                      16
+#define RBA_REG_GTM_DPLL_ADT_S_NS_LEN                                      6
+#define RBA_REG_GTM_DPLL_ADT_S_NOT_USED_POS                                22
+#define RBA_REG_GTM_DPLL_ADT_S_NOT_USED_LEN                                2
+#define RBA_REG_GTM_DPLL_DT_S_DT_S_POS                                     0
+#define RBA_REG_GTM_DPLL_DT_S_DT_S_LEN                                     24
+#define RBA_REG_GTM_DPLL_TSAC_TSAC_POS                                     0
+#define RBA_REG_GTM_DPLL_TSAC_TSAC_LEN                                     24
+#define RBA_REG_GTM_DPLL_PSAC_PSAC_POS                                     0
+#define RBA_REG_GTM_DPLL_PSAC_PSAC_LEN                                     24
+#define RBA_REG_GTM_DPLL_ACB_ACB_0_POS                                     0
+#define RBA_REG_GTM_DPLL_ACB_ACB_0_LEN                                     5
+#define RBA_REG_GTM_DPLL_ACB_ACB_1_POS                                     8
+#define RBA_REG_GTM_DPLL_ACB_ACB_1_LEN                                     5
+#define RBA_REG_GTM_DPLL_ACB_ACB_2_POS                                     16
+#define RBA_REG_GTM_DPLL_ACB_ACB_2_LEN                                     5
+#define RBA_REG_GTM_DPLL_ACB_ACB_3_POS                                     24
+#define RBA_REG_GTM_DPLL_ACB_ACB_3_LEN                                     5
+#define RBA_REG_GTM_DPLL_CTRL_11_SIP1_POS                                  0
+#define RBA_REG_GTM_DPLL_CTRL_11_SIP1_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_ERZ1_POS                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_ERZ1_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF1_POS                                 2
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF1_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_FSYL1_POS                                 3
+#define RBA_REG_GTM_DPLL_CTRL_11_FSYL1_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_INCF1_POS                                 4
+#define RBA_REG_GTM_DPLL_CTRL_11_INCF1_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF1_INCCNT_B_POS                        5
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF1_INCCNT_B_LEN                        1
+#define RBA_REG_GTM_DPLL_CTRL_11_SIP2_POS                                  8
+#define RBA_REG_GTM_DPLL_CTRL_11_SIP2_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_ERZ2_POS                                  9
+#define RBA_REG_GTM_DPLL_CTRL_11_ERZ2_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF2_POS                                 10
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF2_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_FSYL2_POS                                 11
+#define RBA_REG_GTM_DPLL_CTRL_11_FSYL2_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_INCF2_POS                                 12
+#define RBA_REG_GTM_DPLL_CTRL_11_INCF2_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF2_INCCNT_B_POS                        13
+#define RBA_REG_GTM_DPLL_CTRL_11_PCMF2_INCCNT_B_LEN                        1
+#define RBA_REG_GTM_DPLL_CTRL_11_STATE_EXT_POS                             14
+#define RBA_REG_GTM_DPLL_CTRL_11_STATE_EXT_LEN                             1
+#define RBA_REG_GTM_DPLL_CTRL_11_ACBU_POS                                  15
+#define RBA_REG_GTM_DPLL_CTRL_11_ACBU_LEN                                  1
+#define RBA_REG_GTM_DPLL_CTRL_11_WSIP1_POS                                 16
+#define RBA_REG_GTM_DPLL_CTRL_11_WSIP1_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_WERZ1_POS                                 17
+#define RBA_REG_GTM_DPLL_CTRL_11_WERZ1_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF1_POS                                18
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF1_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WFSYL1_POS                                19
+#define RBA_REG_GTM_DPLL_CTRL_11_WFSYL1_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WINCF1_POS                                20
+#define RBA_REG_GTM_DPLL_CTRL_11_WINCF1_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF1_INCCNT_B_POS                       21
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF1_INCCNT_B_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_11_WSIP2_POS                                 24
+#define RBA_REG_GTM_DPLL_CTRL_11_WSIP2_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_WERZ2_POS                                 25
+#define RBA_REG_GTM_DPLL_CTRL_11_WERZ2_LEN                                 1
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF2_POS                                26
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF2_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WFSYL2_POS                                27
+#define RBA_REG_GTM_DPLL_CTRL_11_WFSYL2_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WINCF2_POS                                28
+#define RBA_REG_GTM_DPLL_CTRL_11_WINCF2_LEN                                1
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF2_INCCNT_B_POS                       29
+#define RBA_REG_GTM_DPLL_CTRL_11_WPCMF2_INCCNT_B_LEN                       1
+#define RBA_REG_GTM_DPLL_CTRL_11_WSTATE_EXT_POS                            30
+#define RBA_REG_GTM_DPLL_CTRL_11_WSTATE_EXT_LEN                            1
+#define RBA_REG_GTM_DPLL_CTRL_11_WACBU_POS                                 31
+#define RBA_REG_GTM_DPLL_CTRL_11_WACBU_LEN                                 1
+#define RBA_REG_GTM_DPLL_THVAL2_THVAL_POS                                  0
+#define RBA_REG_GTM_DPLL_THVAL2_THVAL_LEN                                  24
+#define RBA_REG_GTM_DPLL_TIDEL_TIDEL_POS                                   0
+#define RBA_REG_GTM_DPLL_TIDEL_TIDEL_LEN                                   24
+#define RBA_REG_GTM_DPLL_SIDEL_SIDEL_POS                                   0
+#define RBA_REG_GTM_DPLL_SIDEL_SIDEL_LEN                                   24
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_EXT_POS                      0
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_EXT_LEN                      7
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_STATUS_POS                   15
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_STATUS_LEN                   1
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_OLD_POS                      16
+#define RBA_REG_GTM_DPLL_APS_SYNC_EXT_APS_1C2_OLD_LEN                      7
+#define RBA_REG_GTM_DPLL_CTRL_EXT_SNU_POS                                  0
+#define RBA_REG_GTM_DPLL_CTRL_EXT_SNU_LEN                                  6
+#define RBA_REG_GTM_DPLL_CTRL_EXT_SYN_NS_POS                               16
+#define RBA_REG_GTM_DPLL_CTRL_EXT_SYN_NS_LEN                               6
+#define RBA_REG_GTM_DPLL_APS_EXT_WAPS_POS                                  1
+#define RBA_REG_GTM_DPLL_APS_EXT_WAPS_LEN                                  1
+#define RBA_REG_GTM_DPLL_APS_EXT_APS_POS                                   2
+#define RBA_REG_GTM_DPLL_APS_EXT_APS_LEN                                   7
+#define RBA_REG_GTM_DPLL_APS_EXT_WAPS_1C2_POS                              13
+#define RBA_REG_GTM_DPLL_APS_EXT_WAPS_1C2_LEN                              1
+#define RBA_REG_GTM_DPLL_APS_EXT_APS_1C2_POS                               14
+#define RBA_REG_GTM_DPLL_APS_EXT_APS_1C2_LEN                               7
+#define RBA_REG_GTM_DPLL_APS_1C3_EXT_APS_1C3_POS                           2
+#define RBA_REG_GTM_DPLL_APS_1C3_EXT_APS_1C3_LEN                           7
+#define RBA_REG_GTM_DPLL_STA_STA_T_POS                                     0
+#define RBA_REG_GTM_DPLL_STA_STA_T_LEN                                     8
+#define RBA_REG_GTM_DPLL_STA_CNT_T_POS                                     9
+#define RBA_REG_GTM_DPLL_STA_CNT_T_LEN                                     3
+#define RBA_REG_GTM_DPLL_STA_STA_S_POS                                     12
+#define RBA_REG_GTM_DPLL_STA_STA_S_LEN                                     8
+#define RBA_REG_GTM_DPLL_STA_CNT_S_POS                                     21
+#define RBA_REG_GTM_DPLL_STA_CNT_S_LEN                                     3
+#define RBA_REG_GTM_DPLL_INCF1_OFFSET_DPLL_INCF1_OFFSET_POS                0
+#define RBA_REG_GTM_DPLL_INCF1_OFFSET_DPLL_INCF1_OFFSET_LEN                24
+#define RBA_REG_GTM_DPLL_INCF2_OFFSET_DPLL_INCF2_OFFSET_POS                0
+#define RBA_REG_GTM_DPLL_INCF2_OFFSET_DPLL_INCF2_OFFSET_LEN                24
+#define RBA_REG_GTM_DPLL_DT_T_START_DPLL_DT_T_START_POS                    0
+#define RBA_REG_GTM_DPLL_DT_T_START_DPLL_DT_T_START_LEN                    24
+#define RBA_REG_GTM_DPLL_DT_S_START_DPLL_DT_S_START_POS                    0
+#define RBA_REG_GTM_DPLL_DT_S_START_DPLL_DT_S_START_LEN                    24
+#define RBA_REG_GTM_DPLL_STA_MASK_STA_NOTIFY_T_POS                         0
+#define RBA_REG_GTM_DPLL_STA_MASK_STA_NOTIFY_T_LEN                         8
+#define RBA_REG_GTM_DPLL_STA_MASK_STA_NOTIFY_S_POS                         8
+#define RBA_REG_GTM_DPLL_STA_MASK_STA_NOTIFY_S_LEN                         8
+#define RBA_REG_GTM_DPLL_STA_FLAG_STA_FLAG_T_POS                           0
+#define RBA_REG_GTM_DPLL_STA_FLAG_STA_FLAG_T_LEN                           1
+#define RBA_REG_GTM_DPLL_STA_FLAG_STA_FLAG_S_POS                           8
+#define RBA_REG_GTM_DPLL_STA_FLAG_STA_FLAG_S_LEN                           1
+#define RBA_REG_GTM_DPLL_STA_FLAG_INC_CNT1_FLAG_POS                        9
+#define RBA_REG_GTM_DPLL_STA_FLAG_INC_CNT1_FLAG_LEN                        1
+#define RBA_REG_GTM_DPLL_STA_FLAG_INC_CNT2_FLAG_POS                        10
+#define RBA_REG_GTM_DPLL_STA_FLAG_INC_CNT2_FLAG_LEN                        1
+#define RBA_REG_GTM_DPLL_INC_CNT1_MASK_INC_CNT1_NOTIFY_POS                 0
+#define RBA_REG_GTM_DPLL_INC_CNT1_MASK_INC_CNT1_NOTIFY_LEN                 24
+#define RBA_REG_GTM_DPLL_INC_CNT2_MASK_INC_CNT2_NOTIFY_POS                 0
+#define RBA_REG_GTM_DPLL_INC_CNT2_MASK_INC_CNT2_NOTIFY_LEN                 24
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_SYN_S_POS                               0
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_SYN_S_LEN                               7
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_SYN_S_OLD_POS                           16
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_SYN_S_OLD_LEN                           7
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_WSYN_POS                                30
+#define RBA_REG_GTM_DPLL_NUSC_EXT1_WSYN_LEN                                1
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_NUSE_POS                                0
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_NUSE_LEN                                7
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_FSS_POS                                 15
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_FSS_LEN                                 1
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_VSN_POS                                 16
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_VSN_LEN                                 7
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_WNUS_POS                                29
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_WNUS_LEN                                1
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_WVSN_POS                                31
+#define RBA_REG_GTM_DPLL_NUSC_EXT2_WVSN_LEN                                1
+
+/*************************************************************************
+ * module GTM.CCM.ARP
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 PROT;
+} GTM_CCM_ARP_type;
+
+#define RBA_REG_GTM_CCM_ARP_CTRL_ADDR_POS                                  0
+#define RBA_REG_GTM_CCM_ARP_CTRL_ADDR_LEN                                  16
+#define RBA_REG_GTM_CCM_ARP_CTRL_SIZE_POS                                  16
+#define RBA_REG_GTM_CCM_ARP_CTRL_SIZE_LEN                                  4
+#define RBA_REG_GTM_CCM_ARP_CTRL_DIS_PROT_POS                              24
+#define RBA_REG_GTM_CCM_ARP_CTRL_DIS_PROT_LEN                              1
+#define RBA_REG_GTM_CCM_ARP_CTRL_WPROT_AEI_POS                             31
+#define RBA_REG_GTM_CCM_ARP_CTRL_WPROT_AEI_LEN                             1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT0_POS                                0
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT0_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT1_POS                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT1_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT2_POS                                2
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT2_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT3_POS                                3
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT3_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT4_POS                                4
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT4_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT5_POS                                5
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT5_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT6_POS                                6
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT6_LEN                                1
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT7_POS                                7
+#define RBA_REG_GTM_CCM_ARP_PROT_WPROT7_LEN                                1
+
+/*************************************************************************
+ * module GTM.CCM
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_CCM_ARP_type ARP[10];
+    volatile uint32 reserved_0[98];
+    volatile uint32 AEIM_STA;
+    volatile uint32 HW_CONF;
+    volatile uint32 TIM_AUX_IN_SRC;
+    volatile uint32 EXT_CAP_EN;
+    volatile uint32 TOM_OUT;
+    volatile uint32 ATOM_OUT;
+    volatile uint32 CMU_CLK_CFG;
+    volatile uint32 CMU_FXCLK_CFG;
+    volatile uint32 CFG;
+    volatile uint32 PROT;
+} GTM_CCM_type;
+
+#define RBA_REG_GTM_CCM_AEIM_STA_AEIM_XPT_ADDR_POS                         0
+#define RBA_REG_GTM_CCM_AEIM_STA_AEIM_XPT_ADDR_LEN                         15
+#define RBA_REG_GTM_CCM_AEIM_STA_AEIM_XPT_STA_POS                          24
+#define RBA_REG_GTM_CCM_AEIM_STA_AEIM_XPT_STA_LEN                          2
+#define RBA_REG_GTM_CCM_HW_CONF_GRSTEN_POS                                 0
+#define RBA_REG_GTM_CCM_HW_CONF_GRSTEN_LEN                                 1
+#define RBA_REG_GTM_CCM_HW_CONF_BRIDGE_MODE_RST_POS                        1
+#define RBA_REG_GTM_CCM_HW_CONF_BRIDGE_MODE_RST_LEN                        1
+#define RBA_REG_GTM_CCM_HW_CONF_SYNC_INPUT_REG_POS                         2
+#define RBA_REG_GTM_CCM_HW_CONF_SYNC_INPUT_REG_LEN                         1
+#define RBA_REG_GTM_CCM_HW_CONF_CFG_CLOCK_RATE_POS                         3
+#define RBA_REG_GTM_CCM_HW_CONF_CFG_CLOCK_RATE_LEN                         1
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_OUT_RST_POS                           4
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_OUT_RST_LEN                           1
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_TRIG_CHAIN_POS                        5
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_TRIG_CHAIN_LEN                        3
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_OUT_RST_POS                            8
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_OUT_RST_LEN                            1
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_TRIG_CHAIN_POS                         9
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_TRIG_CHAIN_LEN                         3
+#define RBA_REG_GTM_CCM_HW_CONF_RAM_INIT_RST_POS                           12
+#define RBA_REG_GTM_CCM_HW_CONF_RAM_INIT_RST_LEN                           1
+#define RBA_REG_GTM_CCM_HW_CONF_ERM_POS                                    13
+#define RBA_REG_GTM_CCM_HW_CONF_ERM_LEN                                    1
+#define RBA_REG_GTM_CCM_HW_CONF_ARU_CONNECT_CONFIG_POS                     14
+#define RBA_REG_GTM_CCM_HW_CONF_ARU_CONNECT_CONFIG_LEN                     1
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_LEVEL_POS                         16
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_LEVEL_LEN                         1
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_PULSE_POS                         17
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_PULSE_LEN                         1
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_PULSE_NOTIFY_POS                  18
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_PULSE_NOTIFY_LEN                  1
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_SINGLE_PULSE_POS                  19
+#define RBA_REG_GTM_CCM_HW_CONF_IRQ_MODE_SINGLE_PULSE_LEN                  1
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_TRIG_INTCHAIN_POS                     20
+#define RBA_REG_GTM_CCM_HW_CONF_ATOM_TRIG_INTCHAIN_LEN                     4
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_TRIG_INTCHAIN_POS                      24
+#define RBA_REG_GTM_CCM_HW_CONF_TOM_TRIG_INTCHAIN_LEN                      5
+#define RBA_REG_GTM_CCM_HW_CONF_INT_CLK_EN_GEN_POS                         29
+#define RBA_REG_GTM_CCM_HW_CONF_INT_CLK_EN_GEN_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH0_POS                         0
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH0_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH1_POS                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH1_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH2_POS                         2
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH2_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH3_POS                         3
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH3_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH4_POS                         4
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH4_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH5_POS                         5
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH5_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH6_POS                         6
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH6_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH7_POS                         7
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SRC_CH7_LEN                         1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH0_POS                   16
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH0_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH1_POS                   17
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH1_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH2_POS                   18
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH2_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH3_POS                   19
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH3_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH4_POS                   20
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH4_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH5_POS                   21
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH5_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH6_POS                   22
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH6_LEN                   1
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH7_POS                   23
+#define RBA_REG_GTM_CCM_TIM_AUX_IN_SRC_SEL_OUT_N_CH7_LEN                   1
+#define RBA_REG_GTM_CCM_EXT_CAP_EN_TIM_I_EXT_CAP_EN_POS                    0
+#define RBA_REG_GTM_CCM_EXT_CAP_EN_TIM_I_EXT_CAP_EN_LEN                    8
+#define RBA_REG_GTM_CCM_EXT_CAP_EN_TIM_IP1_EXT_CAP_EN_POS                  8
+#define RBA_REG_GTM_CCM_EXT_CAP_EN_TIM_IP1_EXT_CAP_EN_LEN                  8
+#define RBA_REG_GTM_CCM_TOM_OUT_TOM_OUT_POS                                0
+#define RBA_REG_GTM_CCM_TOM_OUT_TOM_OUT_LEN                                16
+#define RBA_REG_GTM_CCM_TOM_OUT_TOM_OUT_N_POS                              16
+#define RBA_REG_GTM_CCM_TOM_OUT_TOM_OUT_N_LEN                              16
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_I_OUT_POS                            0
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_I_OUT_LEN                            8
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_I_OUT_N_POS                          8
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_I_OUT_N_LEN                          8
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_IP1_OUT_POS                          16
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_IP1_OUT_LEN                          8
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_IP1_OUT_N_POS                        24
+#define RBA_REG_GTM_CCM_ATOM_OUT_ATOM_IP1_OUT_N_LEN                        8
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK0_SRC_POS                           0
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK0_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK1_SRC_POS                           4
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK1_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK2_SRC_POS                           8
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK2_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK3_SRC_POS                           12
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK3_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK4_SRC_POS                           16
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK4_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK5_SRC_POS                           20
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK5_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK6_SRC_POS                           24
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK6_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK7_SRC_POS                           28
+#define RBA_REG_GTM_CCM_CMU_CLK_CFG_CLK7_SRC_LEN                           2
+#define RBA_REG_GTM_CCM_CMU_FXCLK_CFG_FXCLK0_SRC_POS                       0
+#define RBA_REG_GTM_CCM_CMU_FXCLK_CFG_FXCLK0_SRC_LEN                       4
+#define RBA_REG_GTM_CCM_CFG_EN_TIM_POS                                     0
+#define RBA_REG_GTM_CCM_CFG_EN_TIM_LEN                                     1
+#define RBA_REG_GTM_CCM_CFG_EN_TOM_SPE_TDTM_POS                            1
+#define RBA_REG_GTM_CCM_CFG_EN_TOM_SPE_TDTM_LEN                            1
+#define RBA_REG_GTM_CCM_CFG_EN_ATOM_ADTM_POS                               2
+#define RBA_REG_GTM_CCM_CFG_EN_ATOM_ADTM_LEN                               1
+#define RBA_REG_GTM_CCM_CFG_EN_MCS_POS                                     3
+#define RBA_REG_GTM_CCM_CFG_EN_MCS_LEN                                     1
+#define RBA_REG_GTM_CCM_CFG_EN_DPLL_MAP_POS                                4
+#define RBA_REG_GTM_CCM_CFG_EN_DPLL_MAP_LEN                                1
+#define RBA_REG_GTM_CCM_CFG_EN_BRC_POS                                     5
+#define RBA_REG_GTM_CCM_CFG_EN_BRC_LEN                                     1
+#define RBA_REG_GTM_CCM_CFG_EN_PSM_POS                                     6
+#define RBA_REG_GTM_CCM_CFG_EN_PSM_LEN                                     1
+#define RBA_REG_GTM_CCM_CFG_EN_CMP_MON_POS                                 7
+#define RBA_REG_GTM_CCM_CFG_EN_CMP_MON_LEN                                 1
+#define RBA_REG_GTM_CCM_CFG_CLS_CLK_DIV_POS                                16
+#define RBA_REG_GTM_CCM_CFG_CLS_CLK_DIV_LEN                                2
+#define RBA_REG_GTM_CCM_PROT_CLS_PROT_POS                                  0
+#define RBA_REG_GTM_CCM_PROT_CLS_PROT_LEN                                  1
+
+/*************************************************************************
+ * module GTM.CDTM.DTM
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 CTRL;
+    volatile uint32 CH_CTRL1;
+    volatile uint32 CH_CTRL2;
+    volatile uint32 CH_CTRL2_SR;
+    volatile uint32 PS_CTRL;
+    volatile uint32 CH_DTV[4];
+    volatile uint32 CH_SR;
+    volatile uint32 CH_CTRL3;
+    volatile uint32 reserved_0[5];
+} GTM_CDTM_DTM_type;
+
+#define RBA_REG_GTM_CDTM_DTM_CTRL_CLK_SEL_POS                              0
+#define RBA_REG_GTM_CDTM_DTM_CTRL_CLK_SEL_LEN                              2
+#define RBA_REG_GTM_CDTM_DTM_CTRL_DTM_SEL_POS                              2
+#define RBA_REG_GTM_CDTM_DTM_CTRL_DTM_SEL_LEN                              2
+#define RBA_REG_GTM_CDTM_DTM_CTRL_UPD_MODE_POS                             4
+#define RBA_REG_GTM_CDTM_DTM_CTRL_UPD_MODE_LEN                             3
+#define RBA_REG_GTM_CDTM_DTM_CTRL_SR_UPD_EN_POS                            8
+#define RBA_REG_GTM_CDTM_DTM_CTRL_SR_UPD_EN_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CTRL_SHUT_OFF_RST_POS                         16
+#define RBA_REG_GTM_CDTM_DTM_CTRL_SHUT_OFF_RST_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_0_POS                          0
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_0_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_0_POS                           3
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_0_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_0_POS                            4
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_0_LEN                            2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_XDT_EN_0_1_POS                       6
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_XDT_EN_0_1_LEN                       1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_1_POS                          8
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_1_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_1_POS                          9
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_1_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_1_POS                          10
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_1_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_1_POS                           11
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_1_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_1_POS                            12
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_1_LEN                            2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_2_POS                          16
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_2_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_2_POS                          17
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_2_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_2_POS                          18
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_2_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_2_POS                           19
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_2_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_2_POS                            20
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_2_LEN                            2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_XDT_EN_2_3_POS                       22
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_XDT_EN_2_3_LEN                       1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_3_POS                          24
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1SEL_3_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_3_POS                          25
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_I1SEL_3_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_3_POS                          26
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SH_EN_3_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_3_POS                           27
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_SWAP_3_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_3_POS                            28
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL1_O1F_3_LEN                            2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_0_POS                           0
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_0_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_0_POS                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_0_POS                            2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_0_POS                            3
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_0_POS                           4
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_0_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_0_POS                            5
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_0_POS                            6
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_0_POS                            7
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_0_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_1_POS                           8
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_1_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_1_POS                            9
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_1_POS                            10
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_1_POS                            11
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_1_POS                           12
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_1_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_1_POS                            13
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_1_POS                            14
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_1_POS                            15
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_1_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_2_POS                           16
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_2_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_2_POS                            17
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_2_POS                            18
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_2_POS                            19
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_2_POS                           20
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_2_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_2_POS                            21
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_2_POS                            22
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_2_POS                            23
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_2_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_3_POS                           24
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL0_3_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_3_POS                            25
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC0_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_3_POS                            26
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL0_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_3_POS                            27
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT0_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_3_POS                           28
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_POL1_3_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_3_POS                            29
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_OC1_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_3_POS                            30
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SL1_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_3_POS                            31
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_DT1_3_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_0_SR_POS                     0
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_0_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_0_SR_POS                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_0_SR_POS                      2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_0_SR_POS                      3
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_0_SR_POS                     4
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_0_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_0_SR_POS                      5
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_0_SR_POS                      6
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_0_SR_POS                      7
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_0_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_1_SR_POS                     8
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_1_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_1_SR_POS                      9
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_1_SR_POS                      10
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_1_SR_POS                      11
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_1_SR_POS                     12
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_1_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_1_SR_POS                      13
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_1_SR_POS                      14
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_1_SR_POS                      15
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_1_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_2_SR_POS                     16
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_2_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_2_SR_POS                      17
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_2_SR_POS                      18
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_2_SR_POS                      19
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_2_SR_POS                     20
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_2_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_2_SR_POS                      21
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_2_SR_POS                      22
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_2_SR_POS                      23
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_2_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_3_SR_POS                     24
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL0_3_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_3_SR_POS                      25
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC0_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_3_SR_POS                      26
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL0_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_3_SR_POS                      27
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT0_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_3_SR_POS                     28
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_POL1_3_SR_LEN                     1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_3_SR_POS                      29
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_OC1_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_3_SR_POS                      30
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_SL1_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_3_SR_POS                      31
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL2_SR_DT1_3_SR_LEN                      1
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_RELBLK_POS                            0
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_RELBLK_LEN                            10
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_PSU_IN_SEL_POS                        16
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_PSU_IN_SEL_LEN                        1
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_IN_POL_POS                            17
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_IN_POL_LEN                            1
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_TIM_SEL_POS                           18
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_TIM_SEL_LEN                           1
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_SHIFT_SEL_POS                         20
+#define RBA_REG_GTM_CDTM_DTM_PS_CTRL_SHIFT_SEL_LEN                         2
+#define RBA_REG_GTM_CDTM_DTM_CH_DTV_RELRISE_POS                            0
+#define RBA_REG_GTM_CDTM_DTM_CH_DTV_RELRISE_LEN                            10
+#define RBA_REG_GTM_CDTM_DTM_CH_DTV_RELFALL_POS                            16
+#define RBA_REG_GTM_CDTM_DTM_CH_DTV_RELFALL_LEN                            10
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_0_SR_SR_POS                         0
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_0_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_0_SR_SR_POS                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_0_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_1_SR_SR_POS                         2
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_1_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_1_SR_SR_POS                         3
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_1_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_2_SR_SR_POS                         4
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_2_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_2_SR_SR_POS                         5
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_2_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_3_SR_SR_POS                         6
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL0_3_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_3_SR_SR_POS                         7
+#define RBA_REG_GTM_CDTM_DTM_CH_SR_SL1_3_SR_SR_LEN                         1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII0_POS                             0
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII0_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS0_POS                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS0_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_0_POS                          2
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_0_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_0_POS                          3
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_0_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII1_POS                             8
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII1_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS1_POS                             9
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS1_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_1_POS                          10
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_1_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_1_POS                          11
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_1_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII2_POS                             16
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII2_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS2_POS                             17
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS2_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_2_POS                          18
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_2_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_2_POS                          19
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_2_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII3_POS                             24
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CII3_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS3_POS                             25
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_CIS3_LEN                             1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_3_POS                          26
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL0_3_LEN                          1
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_3_POS                          27
+#define RBA_REG_GTM_CDTM_DTM_CH_CTRL3_TSEL1_3_LEN                          1
+
+/*************************************************************************
+ * module GTM.CDTM
+ *************************************************************************/
+
+typedef struct
+{
+    GTM_CDTM_DTM_type DTM[6];
+    volatile uint32 reserved_0[160];
+} GTM_CDTM_type;
+
+/*************************************************************************
+ * module GTM.ATOM.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 RDADDR;
+    volatile uint32 CTRL;
+    volatile uint32 SR0;
+    volatile uint32 SR1;
+    volatile uint32 CM0;
+    volatile uint32 CM1;
+    volatile uint32 CN0;
+    volatile uint32 STAT;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 reserved_0[20];
+} GTM_ATOM_CH_type;
+
+#define RBA_REG_GTM_ATOM_CH_RDADDR_RDADDR0_POS                             0
+#define RBA_REG_GTM_ATOM_CH_RDADDR_RDADDR0_LEN                             9
+#define RBA_REG_GTM_ATOM_CH_RDADDR_RDADDR1_POS                             16
+#define RBA_REG_GTM_ATOM_CH_RDADDR_RDADDR1_LEN                             9
+#define RBA_REG_GTM_ATOM_CH_CTRL_MODE_POS                                  0
+#define RBA_REG_GTM_ATOM_CH_CTRL_MODE_LEN                                  2
+#define RBA_REG_GTM_ATOM_CH_CTRL_TB12_SEL_POS                              2
+#define RBA_REG_GTM_ATOM_CH_CTRL_TB12_SEL_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_ARU_EN_POS                                3
+#define RBA_REG_GTM_ATOM_CH_CTRL_ARU_EN_LEN                                1
+#define RBA_REG_GTM_ATOM_CH_CTRL_ACB_POS                                   4
+#define RBA_REG_GTM_ATOM_CH_CTRL_ACB_LEN                                   5
+#define RBA_REG_GTM_ATOM_CH_CTRL_CMP_CTRL_POS                              9
+#define RBA_REG_GTM_ATOM_CH_CTRL_CMP_CTRL_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_EUPM_POS                                  10
+#define RBA_REG_GTM_ATOM_CH_CTRL_EUPM_LEN                                  1
+#define RBA_REG_GTM_ATOM_CH_CTRL_SL_POS                                    11
+#define RBA_REG_GTM_ATOM_CH_CTRL_SL_LEN                                    1
+#define RBA_REG_GTM_ATOM_CH_CTRL_CLK_SRC_SR_POS                            12
+#define RBA_REG_GTM_ATOM_CH_CTRL_CLK_SRC_SR_LEN                            3
+#define RBA_REG_GTM_ATOM_CH_CTRL_ECLK_SRC_POS                              15
+#define RBA_REG_GTM_ATOM_CH_CTRL_ECLK_SRC_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_WR_REQ_POS                                16
+#define RBA_REG_GTM_ATOM_CH_CTRL_WR_REQ_LEN                                1
+#define RBA_REG_GTM_ATOM_CH_CTRL_TRIG_PULSE_POS                            17
+#define RBA_REG_GTM_ATOM_CH_CTRL_TRIG_PULSE_LEN                            1
+#define RBA_REG_GTM_ATOM_CH_CTRL_UDMODE_POS                                18
+#define RBA_REG_GTM_ATOM_CH_CTRL_UDMODE_LEN                                2
+#define RBA_REG_GTM_ATOM_CH_CTRL_RST_CCU0_POS                              20
+#define RBA_REG_GTM_ATOM_CH_CTRL_RST_CCU0_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_OSM_TRIG_POS                              21
+#define RBA_REG_GTM_ATOM_CH_CTRL_OSM_TRIG_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXT_TRIG_POS                              22
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXT_TRIG_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXTTRIGOUT_POS                            23
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXTTRIGOUT_LEN                            1
+#define RBA_REG_GTM_ATOM_CH_CTRL_TRIGOUT_POS                               24
+#define RBA_REG_GTM_ATOM_CH_CTRL_TRIGOUT_LEN                               1
+#define RBA_REG_GTM_ATOM_CH_CTRL_SLA_POS                                   25
+#define RBA_REG_GTM_ATOM_CH_CTRL_SLA_LEN                                   1
+#define RBA_REG_GTM_ATOM_CH_CTRL_OSM_POS                                   26
+#define RBA_REG_GTM_ATOM_CH_CTRL_OSM_LEN                                   1
+#define RBA_REG_GTM_ATOM_CH_CTRL_ABM_POS                                   27
+#define RBA_REG_GTM_ATOM_CH_CTRL_ABM_LEN                                   1
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXT_FUPD_POS                              29
+#define RBA_REG_GTM_ATOM_CH_CTRL_EXT_FUPD_LEN                              1
+#define RBA_REG_GTM_ATOM_CH_CTRL_SOMB_POS                                  30
+#define RBA_REG_GTM_ATOM_CH_CTRL_SOMB_LEN                                  1
+#define RBA_REG_GTM_ATOM_CH_CTRL_FREEZE_POS                                31
+#define RBA_REG_GTM_ATOM_CH_CTRL_FREEZE_LEN                                1
+#define RBA_REG_GTM_ATOM_CH_SR0_SR0_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_SR0_SR0_LEN                                    24
+#define RBA_REG_GTM_ATOM_CH_SR1_SR1_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_SR1_SR1_LEN                                    24
+#define RBA_REG_GTM_ATOM_CH_CM0_CM0_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_CM0_CM0_LEN                                    24
+#define RBA_REG_GTM_ATOM_CH_CM1_CM1_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_CM1_CM1_LEN                                    24
+#define RBA_REG_GTM_ATOM_CH_CN0_CN0_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_CN0_CN0_LEN                                    24
+#define RBA_REG_GTM_ATOM_CH_STAT_OL_POS                                    0
+#define RBA_REG_GTM_ATOM_CH_STAT_OL_LEN                                    1
+#define RBA_REG_GTM_ATOM_CH_STAT_ACBI_POS                                  16
+#define RBA_REG_GTM_ATOM_CH_STAT_ACBI_LEN                                  5
+#define RBA_REG_GTM_ATOM_CH_STAT_DV_POS                                    21
+#define RBA_REG_GTM_ATOM_CH_STAT_DV_LEN                                    1
+#define RBA_REG_GTM_ATOM_CH_STAT_WRF_POS                                   22
+#define RBA_REG_GTM_ATOM_CH_STAT_WRF_LEN                                   1
+#define RBA_REG_GTM_ATOM_CH_STAT_DR_POS                                    23
+#define RBA_REG_GTM_ATOM_CH_STAT_DR_LEN                                    1
+#define RBA_REG_GTM_ATOM_CH_STAT_ACBO_POS                                  24
+#define RBA_REG_GTM_ATOM_CH_STAT_ACBO_LEN                                  5
+#define RBA_REG_GTM_ATOM_CH_IRQ_NOTIFY_CCU0TC_POS                          0
+#define RBA_REG_GTM_ATOM_CH_IRQ_NOTIFY_CCU0TC_LEN                          1
+#define RBA_REG_GTM_ATOM_CH_IRQ_NOTIFY_CCU1TC_POS                          1
+#define RBA_REG_GTM_ATOM_CH_IRQ_NOTIFY_CCU1TC_LEN                          1
+#define RBA_REG_GTM_ATOM_CH_IRQ_EN_CCU0TC_IRQ_EN_POS                       0
+#define RBA_REG_GTM_ATOM_CH_IRQ_EN_CCU0TC_IRQ_EN_LEN                       1
+#define RBA_REG_GTM_ATOM_CH_IRQ_EN_CCU1TC_IRQ_EN_POS                       1
+#define RBA_REG_GTM_ATOM_CH_IRQ_EN_CCU1TC_IRQ_EN_LEN                       1
+#define RBA_REG_GTM_ATOM_CH_IRQ_FORCINT_TRG_CCU0TC_POS                     0
+#define RBA_REG_GTM_ATOM_CH_IRQ_FORCINT_TRG_CCU0TC_LEN                     1
+#define RBA_REG_GTM_ATOM_CH_IRQ_FORCINT_TRG_CCU1TC_POS                     1
+#define RBA_REG_GTM_ATOM_CH_IRQ_FORCINT_TRG_CCU1TC_LEN                     1
+#define RBA_REG_GTM_ATOM_CH_IRQ_MODE_IRQ_MODE_POS                          0
+#define RBA_REG_GTM_ATOM_CH_IRQ_MODE_IRQ_MODE_LEN                          2
+
+/*************************************************************************
+ * module GTM.ATOM.AGC
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 reserved_0[16];
+    volatile uint32 GLB_CTRL;
+    volatile uint32 ENDIS_CTRL;
+    volatile uint32 ENDIS_STAT;
+    volatile uint32 ACT_TB;
+    volatile uint32 OUTEN_CTRL;
+    volatile uint32 OUTEN_STAT;
+    volatile uint32 FUPD_CTRL;
+    volatile uint32 INT_TRIG;
+    volatile uint32 reserved_1[8];
+} GTM_ATOM_AGC_type;
+
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_HOST_TRIG_POS                        0
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_HOST_TRIG_LEN                        1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH0_POS                          8
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH0_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH1_POS                          9
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH1_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH2_POS                          10
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH2_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH3_POS                          11
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH3_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH4_POS                          12
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH4_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH5_POS                          13
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH5_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH6_POS                          14
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH6_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH7_POS                          15
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_RST_CH7_LEN                          1
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL0_POS                       16
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL0_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL1_POS                       18
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL1_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL2_POS                       20
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL2_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL3_POS                       22
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL3_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL4_POS                       24
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL4_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL5_POS                       26
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL5_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL6_POS                       28
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL6_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL7_POS                       30
+#define RBA_REG_GTM_ATOM_AGC_GLB_CTRL_UPEN_CTRL7_LEN                       2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL0_POS                    0
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL0_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL1_POS                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL1_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL2_POS                    4
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL2_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL3_POS                    6
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL3_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL4_POS                    8
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL4_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL5_POS                    10
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL5_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL6_POS                    12
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL6_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL7_POS                    14
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_CTRL_ENDIS_CTRL7_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT0_POS                    0
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT0_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT1_POS                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT1_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT2_POS                    4
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT2_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT3_POS                    6
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT3_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT4_POS                    8
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT4_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT5_POS                    10
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT5_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT6_POS                    12
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT6_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT7_POS                    14
+#define RBA_REG_GTM_ATOM_AGC_ENDIS_STAT_ENDIS_STAT7_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_ACT_TB_POS                             0
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_ACT_TB_LEN                             24
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_TB_TRIG_POS                            24
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_TB_TRIG_LEN                            1
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_TBU_SEL_POS                            25
+#define RBA_REG_GTM_ATOM_AGC_ACT_TB_TBU_SEL_LEN                            2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL0_POS                    0
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL0_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL1_POS                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL1_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL2_POS                    4
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL2_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL3_POS                    6
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL3_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL4_POS                    8
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL4_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL5_POS                    10
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL5_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL6_POS                    12
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL6_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL7_POS                    14
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_CTRL_OUTEN_CTRL7_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT0_POS                    0
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT0_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT1_POS                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT1_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT2_POS                    4
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT2_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT3_POS                    6
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT3_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT4_POS                    8
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT4_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT5_POS                    10
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT5_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT6_POS                    12
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT6_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT7_POS                    14
+#define RBA_REG_GTM_ATOM_AGC_OUTEN_STAT_OUTEN_STAT7_LEN                    2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL0_POS                      0
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL0_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL1_POS                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL1_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL2_POS                      4
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL2_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL3_POS                      6
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL3_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL4_POS                      8
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL4_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL5_POS                      10
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL5_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL6_POS                      12
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL6_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL7_POS                      14
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_FUPD_CTRL7_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH0_POS                      16
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH0_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH1_POS                      18
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH1_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH2_POS                      20
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH2_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH3_POS                      22
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH3_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH4_POS                      24
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH4_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH5_POS                      26
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH5_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH6_POS                      28
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH6_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH7_POS                      30
+#define RBA_REG_GTM_ATOM_AGC_FUPD_CTRL_RSTCN0_CH7_LEN                      2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG0_POS                        0
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG0_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG1_POS                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG1_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG2_POS                        4
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG2_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG3_POS                        6
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG3_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG4_POS                        8
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG4_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG5_POS                        10
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG5_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG6_POS                        12
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG6_LEN                        2
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG7_POS                        14
+#define RBA_REG_GTM_ATOM_AGC_INT_TRIG_INT_TRIG7_LEN                        2
+
+/*************************************************************************
+ * union GTM.ATOM
+ *************************************************************************/
+
+typedef union {
+    GTM_ATOM_CH_type CH[8];
+    GTM_ATOM_AGC_type AGC;
+    volatile uint32 reserved[512];
+} GTM_ATOM_type;
+
+/*************************************************************************
+ * module GTM.MCS.CH
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 R0;
+    volatile uint32 R1;
+    volatile uint32 R2;
+    volatile uint32 R3;
+    volatile uint32 R4;
+    volatile uint32 R5;
+    volatile uint32 R6;
+    volatile uint32 R7;
+    volatile uint32 CTRL;
+    volatile uint32 ACB;
+    volatile uint32 reserved_0[5];
+    volatile uint32 MHB;
+    volatile uint32 PC;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 reserved_1[10];
+} GTM_MCS_CH_type;
+
+#define RBA_REG_GTM_MCS_CH_R0_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R0_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R1_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R1_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R2_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R2_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R3_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R3_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R4_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R4_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R5_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R5_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R6_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R6_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_R7_DATA_POS                                     0
+#define RBA_REG_GTM_MCS_CH_R7_DATA_LEN                                     24
+#define RBA_REG_GTM_MCS_CH_CTRL_EN_POS                                     0
+#define RBA_REG_GTM_MCS_CH_CTRL_EN_LEN                                     1
+#define RBA_REG_GTM_MCS_CH_CTRL_IRQ_POS                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_IRQ_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_ERR_POS                                    2
+#define RBA_REG_GTM_MCS_CH_CTRL_ERR_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_CY_POS                                     4
+#define RBA_REG_GTM_MCS_CH_CTRL_CY_LEN                                     1
+#define RBA_REG_GTM_MCS_CH_CTRL_Z_POS                                      5
+#define RBA_REG_GTM_MCS_CH_CTRL_Z_LEN                                      1
+#define RBA_REG_GTM_MCS_CH_CTRL_V_POS                                      6
+#define RBA_REG_GTM_MCS_CH_CTRL_V_LEN                                      1
+#define RBA_REG_GTM_MCS_CH_CTRL_N_POS                                      7
+#define RBA_REG_GTM_MCS_CH_CTRL_N_LEN                                      1
+#define RBA_REG_GTM_MCS_CH_CTRL_CAT_POS                                    8
+#define RBA_REG_GTM_MCS_CH_CTRL_CAT_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_CWT_POS                                    9
+#define RBA_REG_GTM_MCS_CH_CTRL_CWT_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_SAT_POS                                    10
+#define RBA_REG_GTM_MCS_CH_CTRL_SAT_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_CTRL_SP_CNT_POS                                 16
+#define RBA_REG_GTM_MCS_CH_CTRL_SP_CNT_LEN                                 3
+#define RBA_REG_GTM_MCS_CH_ACB_ACB0_POS                                    0
+#define RBA_REG_GTM_MCS_CH_ACB_ACB0_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_ACB_ACB1_POS                                    1
+#define RBA_REG_GTM_MCS_CH_ACB_ACB1_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_ACB_ACB2_POS                                    2
+#define RBA_REG_GTM_MCS_CH_ACB_ACB2_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_ACB_ACB3_POS                                    3
+#define RBA_REG_GTM_MCS_CH_ACB_ACB3_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_ACB_ACB4_POS                                    4
+#define RBA_REG_GTM_MCS_CH_ACB_ACB4_LEN                                    1
+#define RBA_REG_GTM_MCS_CH_MHB_DATA_POS                                    0
+#define RBA_REG_GTM_MCS_CH_MHB_DATA_LEN                                    8
+#define RBA_REG_GTM_MCS_CH_PC_PC_POS                                       0
+#define RBA_REG_GTM_MCS_CH_PC_PC_LEN                                       16
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_MCS_IRQ_POS                          0
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_MCS_IRQ_LEN                          1
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_STK_ERR_IRQ_POS                      1
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_STK_ERR_IRQ_LEN                      1
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_ERR_IRQ_POS                          2
+#define RBA_REG_GTM_MCS_CH_IRQ_NOTIFY_ERR_IRQ_LEN                          1
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_MCS_IRQ_EN_POS                           0
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_MCS_IRQ_EN_LEN                           1
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_STK_ERR_IRQ_EN_POS                       1
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_STK_ERR_IRQ_EN_LEN                       1
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_ERR_IRQ_EN_POS                           2
+#define RBA_REG_GTM_MCS_CH_IRQ_EN_ERR_IRQ_EN_LEN                           1
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_MCS_IRQ_POS                     0
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_MCS_IRQ_LEN                     1
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_STK_ERR_IRQ_POS                 1
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_STK_ERR_IRQ_LEN                 1
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_ERR_IRQ_POS                     2
+#define RBA_REG_GTM_MCS_CH_IRQ_FORCINT_TRG_ERR_IRQ_LEN                     1
+#define RBA_REG_GTM_MCS_CH_IRQ_MODE_IRQ_MODE_POS                           0
+#define RBA_REG_GTM_MCS_CH_IRQ_MODE_IRQ_MODE_LEN                           2
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_MCS_EIRQ_EN0_POS                        0
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_MCS_EIRQ_EN0_LEN                        1
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_STK_ERR_EIRQ_EN_POS                     1
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_STK_ERR_EIRQ_EN_LEN                     1
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_ERR_EIRQ_EN_POS                         2
+#define RBA_REG_GTM_MCS_CH_EIRQ_EN_ERR_EIRQ_EN_LEN                         1
+
+/*************************************************************************
+ * module GTM.MCS.GC
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 reserved_0[10];
+    volatile uint32 CTRG;
+    volatile uint32 STRG;
+    volatile uint32 reserved_1[12];
+    volatile uint32 REG_PROT;
+    volatile uint32 CTRL_STAT;
+    volatile uint32 RESET;
+    volatile uint32 CAT;
+    volatile uint32 CWT;
+    volatile uint32 reserved_2[2];
+    volatile uint32 ERR;
+} GTM_MCS_GC_type;
+
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG0_POS                                   0
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG0_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG1_POS                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG1_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG2_POS                                   2
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG2_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG3_POS                                   3
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG3_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG4_POS                                   4
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG4_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG5_POS                                   5
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG5_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG6_POS                                   6
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG6_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG7_POS                                   7
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG7_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG8_POS                                   8
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG8_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG9_POS                                   9
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG9_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG10_POS                                  10
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG10_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG11_POS                                  11
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG11_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG12_POS                                  12
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG12_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG13_POS                                  13
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG13_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG14_POS                                  14
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG14_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG15_POS                                  15
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG15_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG16_POS                                  16
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG16_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG17_POS                                  17
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG17_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG18_POS                                  18
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG18_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG19_POS                                  19
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG19_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG20_POS                                  20
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG20_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG21_POS                                  21
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG21_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG22_POS                                  22
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG22_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG23_POS                                  23
+#define RBA_REG_GTM_MCS_GC_CTRG_TRG23_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG0_POS                                   0
+#define RBA_REG_GTM_MCS_GC_STRG_TRG0_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG1_POS                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG1_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG2_POS                                   2
+#define RBA_REG_GTM_MCS_GC_STRG_TRG2_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG3_POS                                   3
+#define RBA_REG_GTM_MCS_GC_STRG_TRG3_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG4_POS                                   4
+#define RBA_REG_GTM_MCS_GC_STRG_TRG4_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG5_POS                                   5
+#define RBA_REG_GTM_MCS_GC_STRG_TRG5_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG6_POS                                   6
+#define RBA_REG_GTM_MCS_GC_STRG_TRG6_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG7_POS                                   7
+#define RBA_REG_GTM_MCS_GC_STRG_TRG7_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG8_POS                                   8
+#define RBA_REG_GTM_MCS_GC_STRG_TRG8_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG9_POS                                   9
+#define RBA_REG_GTM_MCS_GC_STRG_TRG9_LEN                                   1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG10_POS                                  10
+#define RBA_REG_GTM_MCS_GC_STRG_TRG10_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG11_POS                                  11
+#define RBA_REG_GTM_MCS_GC_STRG_TRG11_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG12_POS                                  12
+#define RBA_REG_GTM_MCS_GC_STRG_TRG12_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG13_POS                                  13
+#define RBA_REG_GTM_MCS_GC_STRG_TRG13_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG14_POS                                  14
+#define RBA_REG_GTM_MCS_GC_STRG_TRG14_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG15_POS                                  15
+#define RBA_REG_GTM_MCS_GC_STRG_TRG15_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG16_POS                                  16
+#define RBA_REG_GTM_MCS_GC_STRG_TRG16_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG17_POS                                  17
+#define RBA_REG_GTM_MCS_GC_STRG_TRG17_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG18_POS                                  18
+#define RBA_REG_GTM_MCS_GC_STRG_TRG18_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG19_POS                                  19
+#define RBA_REG_GTM_MCS_GC_STRG_TRG19_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG20_POS                                  20
+#define RBA_REG_GTM_MCS_GC_STRG_TRG20_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG21_POS                                  21
+#define RBA_REG_GTM_MCS_GC_STRG_TRG21_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG22_POS                                  22
+#define RBA_REG_GTM_MCS_GC_STRG_TRG22_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_STRG_TRG23_POS                                  23
+#define RBA_REG_GTM_MCS_GC_STRG_TRG23_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT0_POS                             0
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT0_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT1_POS                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT1_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT2_POS                             4
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT2_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT3_POS                             6
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT3_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT4_POS                             8
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT4_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT5_POS                             10
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT5_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT6_POS                             12
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT6_LEN                             2
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT7_POS                             14
+#define RBA_REG_GTM_MCS_GC_REG_PROT_WPROT7_LEN                             2
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_SCD_MODE_POS                          0
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_SCD_MODE_LEN                          2
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_SCD_CH_POS                            8
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_SCD_CH_LEN                            4
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_RAM_RST_POS                           16
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_RAM_RST_LEN                           1
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_HLT_SP_OFL_POS                        17
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_HLT_SP_OFL_LEN                        1
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_ERR_SRC_ID_POS                        20
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_ERR_SRC_ID_LEN                        3
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_EN_TIM_FOUT_POS                       24
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_EN_TIM_FOUT_LEN                       1
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_EN_XOREG_POS                          25
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_EN_XOREG_LEN                          1
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_HLT_AEIM_ERR_POS                      26
+#define RBA_REG_GTM_MCS_GC_CTRL_STAT_HLT_AEIM_ERR_LEN                      1
+#define RBA_REG_GTM_MCS_GC_RESET_RST0_POS                                  0
+#define RBA_REG_GTM_MCS_GC_RESET_RST0_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST1_POS                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST1_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST2_POS                                  2
+#define RBA_REG_GTM_MCS_GC_RESET_RST2_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST3_POS                                  3
+#define RBA_REG_GTM_MCS_GC_RESET_RST3_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST4_POS                                  4
+#define RBA_REG_GTM_MCS_GC_RESET_RST4_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST5_POS                                  5
+#define RBA_REG_GTM_MCS_GC_RESET_RST5_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST6_POS                                  6
+#define RBA_REG_GTM_MCS_GC_RESET_RST6_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_RESET_RST7_POS                                  7
+#define RBA_REG_GTM_MCS_GC_RESET_RST7_LEN                                  1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT0_POS                                    0
+#define RBA_REG_GTM_MCS_GC_CAT_CAT0_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT1_POS                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT1_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT2_POS                                    2
+#define RBA_REG_GTM_MCS_GC_CAT_CAT2_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT3_POS                                    3
+#define RBA_REG_GTM_MCS_GC_CAT_CAT3_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT4_POS                                    4
+#define RBA_REG_GTM_MCS_GC_CAT_CAT4_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT5_POS                                    5
+#define RBA_REG_GTM_MCS_GC_CAT_CAT5_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT6_POS                                    6
+#define RBA_REG_GTM_MCS_GC_CAT_CAT6_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CAT_CAT7_POS                                    7
+#define RBA_REG_GTM_MCS_GC_CAT_CAT7_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT0_POS                                    0
+#define RBA_REG_GTM_MCS_GC_CWT_CWT0_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT1_POS                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT1_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT2_POS                                    2
+#define RBA_REG_GTM_MCS_GC_CWT_CWT2_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT3_POS                                    3
+#define RBA_REG_GTM_MCS_GC_CWT_CWT3_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT4_POS                                    4
+#define RBA_REG_GTM_MCS_GC_CWT_CWT4_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT5_POS                                    5
+#define RBA_REG_GTM_MCS_GC_CWT_CWT5_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT6_POS                                    6
+#define RBA_REG_GTM_MCS_GC_CWT_CWT6_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_CWT_CWT7_POS                                    7
+#define RBA_REG_GTM_MCS_GC_CWT_CWT7_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR0_POS                                    0
+#define RBA_REG_GTM_MCS_GC_ERR_ERR0_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR1_POS                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR1_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR2_POS                                    2
+#define RBA_REG_GTM_MCS_GC_ERR_ERR2_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR3_POS                                    3
+#define RBA_REG_GTM_MCS_GC_ERR_ERR3_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR4_POS                                    4
+#define RBA_REG_GTM_MCS_GC_ERR_ERR4_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR5_POS                                    5
+#define RBA_REG_GTM_MCS_GC_ERR_ERR5_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR6_POS                                    6
+#define RBA_REG_GTM_MCS_GC_ERR_ERR6_LEN                                    1
+#define RBA_REG_GTM_MCS_GC_ERR_ERR7_POS                                    7
+#define RBA_REG_GTM_MCS_GC_ERR_ERR7_LEN                                    1
+
+/*************************************************************************
+ * union GTM.MCS
+ *************************************************************************/
+
+typedef union {
+    GTM_MCS_CH_type CH[9];
+    GTM_MCS_GC_type GC;
+    volatile uint32 reserved[1024];
+} GTM_MCS_type;
+
+/*************************************************************************
+ * module GTM
+ *************************************************************************/
+
+typedef struct
+{
+    volatile uint32 REV;
+    volatile uint32 RST;
+    volatile uint32 CTRL;
+    volatile uint32 AEI_ADDR_XPT;
+    volatile uint32 IRQ_NOTIFY;
+    volatile uint32 IRQ_EN;
+    volatile uint32 IRQ_FORCINT;
+    volatile uint32 IRQ_MODE;
+    volatile uint32 EIRQ_EN;
+    volatile uint32 HW_CONF;
+    volatile uint32 CFG;
+    volatile uint32 reserved_0;
+    volatile uint32 BRIDGE_MODE;
+    volatile uint32 BRIDGE_PTR1;
+    volatile uint32 BRIDGE_PTR2;
+    volatile uint32 MCS_AEM_DIS;
+    volatile uint32 TIM_AUX_IN_SRC[7];
+    volatile uint32 EXT_CAP_EN[8];
+    volatile uint32 reserved_1;
+    volatile uint32 TOM_OUT[6];
+    volatile uint32 ATOM0_OUT;
+    volatile uint32 ATOM2_OUT;
+    volatile uint32 ATOM4_OUT;
+    volatile uint32 ATOM6_OUT;
+    volatile uint32 ATOM8_OUT;
+    volatile uint32 ATOM10_OUT;
+    volatile uint32 CLS_CLK_CFG;
+    volatile uint32 reserved_2[3];
+    volatile uint32 SVM_RESERVED[16];
+    GTM_TBU_type TBU;
+    GTM_MON_type MON;
+    volatile uint32 reserved_3[16];
+    GTM_CMP_type CMP;
+    volatile uint32 reserved_4[16];
+    GTM_ARU_type ARU;
+    GTM_CMU_type CMU;
+    volatile uint32 reserved_5[32];
+    GTM_BRC_type BRC;
+    volatile uint32 reserved_6[96];
+    GTM_ICM_type ICM;
+    GTM_SPE_type SPE[6];
+    volatile uint32 reserved_7[256];
+    GTM_MAP_type MAP;
+    GTM_MCFG_type MCFG;
+    volatile uint32 reserved_8[32];
+    GTM_TIM_type TIM[8];
+    volatile uint32 reserved_9[3072];
+    GTM_TOM_type TOM[6];
+    volatile uint32 reserved_10[13312];
+    GTM_PSM_type PSM[3];
+    volatile uint32 reserved_11[4096];
+    GTM_DPLL_type DPLL;
+    volatile uint32 reserved_12[8192];
+    volatile uint32 MCS_MEM[10][8192];
+    volatile uint32 reserved_13[92160];
+    GTM_CCM_type CCM[12];
+    volatile uint32 reserved_14[512];
+    GTM_CDTM_type CDTM[12];
+    volatile uint32 reserved_15[1024];
+    GTM_ATOM_type ATOM[12];
+    volatile uint32 reserved_16[2048];
+    GTM_MCS_type MCS[10];
+    volatile uint32 reserved_17[6144];
+} rba_Reg_GTM_tst;
+
+/* 'extern' declaration for the module struct. */
+/* The module's base address will be assigned by the linker/locator. */
+extern rba_Reg_GTM_tst GTM              RBA_REG_ATTR_MEM_BSS_SECTION;
+
+#define RBA_REG_GTM_REV_STEP_POS                                           0
+#define RBA_REG_GTM_REV_STEP_LEN                                           8
+#define RBA_REG_GTM_REV_NO_POS                                             8
+#define RBA_REG_GTM_REV_NO_LEN                                             4
+#define RBA_REG_GTM_REV_MINOR_POS                                          12
+#define RBA_REG_GTM_REV_MINOR_LEN                                          4
+#define RBA_REG_GTM_REV_MAJOR_POS                                          16
+#define RBA_REG_GTM_REV_MAJOR_LEN                                          4
+#define RBA_REG_GTM_REV_DEV_CODE0_POS                                      20
+#define RBA_REG_GTM_REV_DEV_CODE0_LEN                                      4
+#define RBA_REG_GTM_REV_DEV_CODE1_POS                                      24
+#define RBA_REG_GTM_REV_DEV_CODE1_LEN                                      4
+#define RBA_REG_GTM_REV_DEV_CODE2_POS                                      28
+#define RBA_REG_GTM_REV_DEV_CODE2_LEN                                      4
+#define RBA_REG_GTM_RST_RST_POS                                            0
+#define RBA_REG_GTM_RST_RST_LEN                                            1
+#define RBA_REG_GTM_RST_BRIDGE_MODE_WRDIS_POS                              27
+#define RBA_REG_GTM_RST_BRIDGE_MODE_WRDIS_LEN                              1
+#define RBA_REG_GTM_CTRL_RF_PROT_POS                                       0
+#define RBA_REG_GTM_CTRL_RF_PROT_LEN                                       1
+#define RBA_REG_GTM_CTRL_TO_MODE_POS                                       1
+#define RBA_REG_GTM_CTRL_TO_MODE_LEN                                       1
+#define RBA_REG_GTM_CTRL_TO_VAL_POS                                        4
+#define RBA_REG_GTM_CTRL_TO_VAL_LEN                                        5
+#define RBA_REG_GTM_CTRL_AEIM_CLUSTER_POS                                  12
+#define RBA_REG_GTM_CTRL_AEIM_CLUSTER_LEN                                  4
+#define RBA_REG_GTM_AEI_ADDR_XPT_TO_ADDR_POS                               0
+#define RBA_REG_GTM_AEI_ADDR_XPT_TO_ADDR_LEN                               20
+#define RBA_REG_GTM_AEI_ADDR_XPT_TO_W1R0_POS                               20
+#define RBA_REG_GTM_AEI_ADDR_XPT_TO_W1R0_LEN                               1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_TO_XPT_POS                              0
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_TO_XPT_LEN                              1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_USP_ADDR_POS                            1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_USP_ADDR_LEN                            1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_IM_ADDR_POS                             2
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_IM_ADDR_LEN                             1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_USP_BE_POS                              3
+#define RBA_REG_GTM_IRQ_NOTIFY_AEI_USP_BE_LEN                              1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_USP_ADDR_POS                           4
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_USP_ADDR_LEN                           1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_IM_ADDR_POS                            5
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_IM_ADDR_LEN                            1
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_USP_BE_POS                             6
+#define RBA_REG_GTM_IRQ_NOTIFY_AEIM_USP_BE_LEN                             1
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_ERR_POS                              7
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_ERR_LEN                              1
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_PER_ERR_POS                             8
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_PER_ERR_LEN                             1
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_ERR_STATE_POS                        24
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_ERR_STATE_LEN                        4
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_EXP_STATE_POS                        28
+#define RBA_REG_GTM_IRQ_NOTIFY_CLK_EN_EXP_STATE_LEN                        4
+#define RBA_REG_GTM_IRQ_EN_AEI_TO_XPT_IRQ_EN_POS                           0
+#define RBA_REG_GTM_IRQ_EN_AEI_TO_XPT_IRQ_EN_LEN                           1
+#define RBA_REG_GTM_IRQ_EN_AEI_USP_ADDR_IRQ_EN_POS                         1
+#define RBA_REG_GTM_IRQ_EN_AEI_USP_ADDR_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_IRQ_EN_AEI_IM_ADDR_IRQ_EN_POS                          2
+#define RBA_REG_GTM_IRQ_EN_AEI_IM_ADDR_IRQ_EN_LEN                          1
+#define RBA_REG_GTM_IRQ_EN_AEI_USP_BE_IRQ_EN_POS                           3
+#define RBA_REG_GTM_IRQ_EN_AEI_USP_BE_IRQ_EN_LEN                           1
+#define RBA_REG_GTM_IRQ_EN_AEIM_USP_ADDR_IRQ_EN_POS                        4
+#define RBA_REG_GTM_IRQ_EN_AEIM_USP_ADDR_IRQ_EN_LEN                        1
+#define RBA_REG_GTM_IRQ_EN_AEIM_IM_ADDR_IRQ_EN_POS                         5
+#define RBA_REG_GTM_IRQ_EN_AEIM_IM_ADDR_IRQ_EN_LEN                         1
+#define RBA_REG_GTM_IRQ_EN_AEIM_USP_BE_IRQ_EN_POS                          6
+#define RBA_REG_GTM_IRQ_EN_AEIM_USP_BE_IRQ_EN_LEN                          1
+#define RBA_REG_GTM_IRQ_EN_CLK_EN_ERR_IRQ_EN_POS                           7
+#define RBA_REG_GTM_IRQ_EN_CLK_EN_ERR_IRQ_EN_LEN                           1
+#define RBA_REG_GTM_IRQ_EN_CLK_PER_ERR_IRQ_EN_POS                          8
+#define RBA_REG_GTM_IRQ_EN_CLK_PER_ERR_IRQ_EN_LEN                          1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_TO_XPT_POS                         0
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_TO_XPT_LEN                         1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_USP_ADDR_POS                       1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_USP_ADDR_LEN                       1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_IM_ADDR_POS                        2
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_IM_ADDR_LEN                        1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_USP_BE_POS                         3
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEI_USP_BE_LEN                         1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_USP_ADDR_POS                      4
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_USP_ADDR_LEN                      1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_IM_ADDR_POS                       5
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_IM_ADDR_LEN                       1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_USP_BE_POS                        6
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_AEIM_USP_BE_LEN                        1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_CLK_EN_ERR_POS                         7
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_CLK_EN_ERR_LEN                         1
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_CLK_PER_ERR_POS                        8
+#define RBA_REG_GTM_IRQ_FORCINT_TRG_CLK_PER_ERR_LEN                        1
+#define RBA_REG_GTM_IRQ_MODE_IRQ_MODE_POS                                  0
+#define RBA_REG_GTM_IRQ_MODE_IRQ_MODE_LEN                                  2
+#define RBA_REG_GTM_EIRQ_EN_AEI_TO_XPT_EIRQ_EN_POS                         0
+#define RBA_REG_GTM_EIRQ_EN_AEI_TO_XPT_EIRQ_EN_LEN                         1
+#define RBA_REG_GTM_EIRQ_EN_AEI_USP_ADDR_EIRQ_EN_POS                       1
+#define RBA_REG_GTM_EIRQ_EN_AEI_USP_ADDR_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_EIRQ_EN_AEI_IM_ADDR_EIRQ_EN_POS                        2
+#define RBA_REG_GTM_EIRQ_EN_AEI_IM_ADDR_EIRQ_EN_LEN                        1
+#define RBA_REG_GTM_EIRQ_EN_AEI_USP_BE_EIRQ_EN_POS                         3
+#define RBA_REG_GTM_EIRQ_EN_AEI_USP_BE_EIRQ_EN_LEN                         1
+#define RBA_REG_GTM_EIRQ_EN_AEIM_USP_ADDR_EIRQ_EN_POS                      4
+#define RBA_REG_GTM_EIRQ_EN_AEIM_USP_ADDR_EIRQ_EN_LEN                      1
+#define RBA_REG_GTM_EIRQ_EN_AEIM_IM_ADDR_EIRQ_EN_POS                       5
+#define RBA_REG_GTM_EIRQ_EN_AEIM_IM_ADDR_EIRQ_EN_LEN                       1
+#define RBA_REG_GTM_EIRQ_EN_AEIM_USP_BE_EIRQ_EN_POS                        6
+#define RBA_REG_GTM_EIRQ_EN_AEIM_USP_BE_EIRQ_EN_LEN                        1
+#define RBA_REG_GTM_EIRQ_EN_CLK_EN_ERR_EIRQ_EN_POS                         7
+#define RBA_REG_GTM_EIRQ_EN_CLK_EN_ERR_EIRQ_EN_LEN                         1
+#define RBA_REG_GTM_EIRQ_EN_CLK_PER_ERR_EIRQ_EN_POS                        8
+#define RBA_REG_GTM_EIRQ_EN_CLK_PER_ERR_EIRQ_EN_LEN                        1
+#define RBA_REG_GTM_HW_CONF_GRSTEN_POS                                     0
+#define RBA_REG_GTM_HW_CONF_GRSTEN_LEN                                     1
+#define RBA_REG_GTM_HW_CONF_BRIDGE_MODE_RST_POS                            1
+#define RBA_REG_GTM_HW_CONF_BRIDGE_MODE_RST_LEN                            1
+#define RBA_REG_GTM_HW_CONF_SYNC_INPUT_REG_POS                             2
+#define RBA_REG_GTM_HW_CONF_SYNC_INPUT_REG_LEN                             1
+#define RBA_REG_GTM_HW_CONF_CFG_CLOCK_RATE_POS                             3
+#define RBA_REG_GTM_HW_CONF_CFG_CLOCK_RATE_LEN                             1
+#define RBA_REG_GTM_HW_CONF_ATOM_OUT_RST_POS                               4
+#define RBA_REG_GTM_HW_CONF_ATOM_OUT_RST_LEN                               1
+#define RBA_REG_GTM_HW_CONF_ATOM_TRIG_CHAIN_POS                            5
+#define RBA_REG_GTM_HW_CONF_ATOM_TRIG_CHAIN_LEN                            3
+#define RBA_REG_GTM_HW_CONF_TOM_OUT_RST_POS                                8
+#define RBA_REG_GTM_HW_CONF_TOM_OUT_RST_LEN                                1
+#define RBA_REG_GTM_HW_CONF_TOM_TRIG_CHAIN_POS                             9
+#define RBA_REG_GTM_HW_CONF_TOM_TRIG_CHAIN_LEN                             3
+#define RBA_REG_GTM_HW_CONF_RAM_INIT_RST_POS                               12
+#define RBA_REG_GTM_HW_CONF_RAM_INIT_RST_LEN                               1
+#define RBA_REG_GTM_HW_CONF_ERM_POS                                        13
+#define RBA_REG_GTM_HW_CONF_ERM_LEN                                        1
+#define RBA_REG_GTM_HW_CONF_ARU_CONNECT_CONFIG_POS                         14
+#define RBA_REG_GTM_HW_CONF_ARU_CONNECT_CONFIG_LEN                         1
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_LEVEL_POS                             16
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_LEVEL_LEN                             1
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_PULSE_POS                             17
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_PULSE_LEN                             1
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_PULSE_NOTIFY_POS                      18
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_PULSE_NOTIFY_LEN                      1
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_SINGLE_PULSE_POS                      19
+#define RBA_REG_GTM_HW_CONF_IRQ_MODE_SINGLE_PULSE_LEN                      1
+#define RBA_REG_GTM_HW_CONF_ATOM_TRIG_INTCHAIN_POS                         20
+#define RBA_REG_GTM_HW_CONF_ATOM_TRIG_INTCHAIN_LEN                         4
+#define RBA_REG_GTM_HW_CONF_TOM_TRIG_INTCHAIN_POS                          24
+#define RBA_REG_GTM_HW_CONF_TOM_TRIG_INTCHAIN_LEN                          5
+#define RBA_REG_GTM_HW_CONF_INT_CLK_EN_GEN_POS                             29
+#define RBA_REG_GTM_HW_CONF_INT_CLK_EN_GEN_LEN                             1
+#define RBA_REG_GTM_CFG_SRC_IN_MUX_POS                                     0
+#define RBA_REG_GTM_CFG_SRC_IN_MUX_LEN                                     1
+#define RBA_REG_GTM_BRIDGE_MODE_BRG_MODE_POS                               0
+#define RBA_REG_GTM_BRIDGE_MODE_BRG_MODE_LEN                               1
+#define RBA_REG_GTM_BRIDGE_MODE_MSK_WR_RSP_POS                             1
+#define RBA_REG_GTM_BRIDGE_MODE_MSK_WR_RSP_LEN                             1
+#define RBA_REG_GTM_BRIDGE_MODE_BYPASS_SYNC_POS                            2
+#define RBA_REG_GTM_BRIDGE_MODE_BYPASS_SYNC_LEN                            1
+#define RBA_REG_GTM_BRIDGE_MODE_MODE_UP_PGR_POS                            8
+#define RBA_REG_GTM_BRIDGE_MODE_MODE_UP_PGR_LEN                            1
+#define RBA_REG_GTM_BRIDGE_MODE_BUFF_OVL_POS                               9
+#define RBA_REG_GTM_BRIDGE_MODE_BUFF_OVL_LEN                               1
+#define RBA_REG_GTM_BRIDGE_MODE_SYNC_INPUT_REG_POS                         12
+#define RBA_REG_GTM_BRIDGE_MODE_SYNC_INPUT_REG_LEN                         1
+#define RBA_REG_GTM_BRIDGE_MODE_BRG_RST_POS                                16
+#define RBA_REG_GTM_BRIDGE_MODE_BRG_RST_LEN                                1
+#define RBA_REG_GTM_BRIDGE_MODE_BUFF_DPT_POS                               24
+#define RBA_REG_GTM_BRIDGE_MODE_BUFF_DPT_LEN                               8
+#define RBA_REG_GTM_BRIDGE_PTR1_NEW_TRAN_PTR_POS                           0
+#define RBA_REG_GTM_BRIDGE_PTR1_NEW_TRAN_PTR_LEN                           5
+#define RBA_REG_GTM_BRIDGE_PTR1_FIRST_RSP_PTR_POS                          5
+#define RBA_REG_GTM_BRIDGE_PTR1_FIRST_RSP_PTR_LEN                          5
+#define RBA_REG_GTM_BRIDGE_PTR1_TRAN_IN_PGR_POS                            10
+#define RBA_REG_GTM_BRIDGE_PTR1_TRAN_IN_PGR_LEN                            5
+#define RBA_REG_GTM_BRIDGE_PTR1_ABT_TRAN_PGR_POS                           15
+#define RBA_REG_GTM_BRIDGE_PTR1_ABT_TRAN_PGR_LEN                           5
+#define RBA_REG_GTM_BRIDGE_PTR1_FBC_POS                                    20
+#define RBA_REG_GTM_BRIDGE_PTR1_FBC_LEN                                    6
+#define RBA_REG_GTM_BRIDGE_PTR1_RSP_TRAN_RDY_POS                           26
+#define RBA_REG_GTM_BRIDGE_PTR1_RSP_TRAN_RDY_LEN                           6
+#define RBA_REG_GTM_BRIDGE_PTR2_TRAN_IN_PGR2_POS                           0
+#define RBA_REG_GTM_BRIDGE_PTR2_TRAN_IN_PGR2_LEN                           5
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS0_POS                               0
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS0_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS1_POS                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS1_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS2_POS                               4
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS2_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS3_POS                               6
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS3_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS4_POS                               8
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS4_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS5_POS                               10
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS5_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS6_POS                               12
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS6_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS7_POS                               14
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS7_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS8_POS                               16
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS8_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS9_POS                               18
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS9_LEN                               2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS10_POS                              20
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS10_LEN                              2
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS11_POS                              22
+#define RBA_REG_GTM_MCS_AEM_DIS_DIS_CLS11_LEN                              2
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH0_POS                             0
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH0_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH1_POS                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH1_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH2_POS                             2
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH2_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH3_POS                             3
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH3_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH4_POS                             4
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH4_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH5_POS                             5
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH5_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH6_POS                             6
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH6_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH7_POS                             7
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SRC_CH7_LEN                             1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH0_POS                       16
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH0_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH1_POS                       17
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH1_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH2_POS                       18
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH2_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH3_POS                       19
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH3_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH4_POS                       20
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH4_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH5_POS                       21
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH5_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH6_POS                       22
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH6_LEN                       1
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH7_POS                       23
+#define RBA_REG_GTM_TIM_AUX_IN_SRC_SEL_OUT_N_CH7_LEN                       1
+#define RBA_REG_GTM_EXT_CAP_EN_TIM_I_EXT_CAP_EN_POS                        0
+#define RBA_REG_GTM_EXT_CAP_EN_TIM_I_EXT_CAP_EN_LEN                        8
+#define RBA_REG_GTM_EXT_CAP_EN_TIM_IP1_EXT_CAP_EN_POS                      8
+#define RBA_REG_GTM_EXT_CAP_EN_TIM_IP1_EXT_CAP_EN_LEN                      8
+#define RBA_REG_GTM_TOM_OUT_TOM_OUT_POS                                    0
+#define RBA_REG_GTM_TOM_OUT_TOM_OUT_LEN                                    16
+#define RBA_REG_GTM_TOM_OUT_TOM_OUT_N_POS                                  16
+#define RBA_REG_GTM_TOM_OUT_TOM_OUT_N_LEN                                  16
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_I_OUT_POS                               0
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_I_OUT_LEN                               8
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_I_OUT_N_POS                             8
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_I_OUT_N_LEN                             8
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_IP1_OUT_POS                             16
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_IP1_OUT_LEN                             8
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_IP1_OUT_N_POS                           24
+#define RBA_REG_GTM_ATOM0_OUT_ATOM_IP1_OUT_N_LEN                           8
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_I_OUT_POS                               0
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_I_OUT_LEN                               8
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_I_OUT_N_POS                             8
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_I_OUT_N_LEN                             8
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_IP1_OUT_POS                             16
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_IP1_OUT_LEN                             8
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_IP1_OUT_N_POS                           24
+#define RBA_REG_GTM_ATOM2_OUT_ATOM_IP1_OUT_N_LEN                           8
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_I_OUT_POS                               0
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_I_OUT_LEN                               8
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_I_OUT_N_POS                             8
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_I_OUT_N_LEN                             8
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_IP1_OUT_POS                             16
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_IP1_OUT_LEN                             8
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_IP1_OUT_N_POS                           24
+#define RBA_REG_GTM_ATOM4_OUT_ATOM_IP1_OUT_N_LEN                           8
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_I_OUT_POS                               0
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_I_OUT_LEN                               8
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_I_OUT_N_POS                             8
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_I_OUT_N_LEN                             8
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_IP1_OUT_POS                             16
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_IP1_OUT_LEN                             8
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_IP1_OUT_N_POS                           24
+#define RBA_REG_GTM_ATOM6_OUT_ATOM_IP1_OUT_N_LEN                           8
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_I_OUT_POS                               0
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_I_OUT_LEN                               8
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_I_OUT_N_POS                             8
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_I_OUT_N_LEN                             8
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_IP1_OUT_POS                             16
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_IP1_OUT_LEN                             8
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_IP1_OUT_N_POS                           24
+#define RBA_REG_GTM_ATOM8_OUT_ATOM_IP1_OUT_N_LEN                           8
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_I_OUT_POS                              0
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_I_OUT_LEN                              8
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_I_OUT_N_POS                            8
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_I_OUT_N_LEN                            8
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_IP1_OUT_POS                            16
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_IP1_OUT_LEN                            8
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_IP1_OUT_N_POS                          24
+#define RBA_REG_GTM_ATOM10_OUT_ATOM_IP1_OUT_N_LEN                          8
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS0_CLK_DIV_POS                           0
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS0_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS1_CLK_DIV_POS                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS1_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS2_CLK_DIV_POS                           4
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS2_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS3_CLK_DIV_POS                           6
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS3_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS4_CLK_DIV_POS                           8
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS4_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS5_CLK_DIV_POS                           10
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS5_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS6_CLK_DIV_POS                           12
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS6_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS7_CLK_DIV_POS                           14
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS7_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS8_CLK_DIV_POS                           16
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS8_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS9_CLK_DIV_POS                           18
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS9_CLK_DIV_LEN                           2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS10_CLK_DIV_POS                          20
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS10_CLK_DIV_LEN                          2
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS11_CLK_DIV_POS                          22
+#define RBA_REG_GTM_CLS_CLK_CFG_CLS11_CLK_DIV_LEN                          2
+
+#endif

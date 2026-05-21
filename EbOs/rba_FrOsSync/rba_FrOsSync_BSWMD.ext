@@ -1,0 +1,63 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\rba_FrOsSync$
+ * $Class_____:EXT$
+ * $Name______:rba_FrOsSync_BSWMD$
+ * $Variant___:AR40.8.4.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::rba_FrOsSyncModule;
+import emf;
+import bsw::rba_ArxmlGenModule;
+import bsw::McuModule;
+
+extension templates::mathlib;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+Void rba_FrOsSync_BSWMD_Forward(Autosar model):
+    (model.rba_FrOsSync != null && model.rba_ArxmlGen != null) ?
+       rba_FrOsSync_BSWMD_Forward_Main(model.rba_FrOsSync, model.rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName.matches("rba_FrOsSync"))):null
+;
+
+Void rba_FrOsSync_BSWMD_Forward_Main(rba_FrOsSync FrOsSync,rba_ArxmlGen_Comp ArxmlGencfg):
+    let Sync_strategy  = FrOsSync.rba_FrOsSync_GeneralSettings.synchronizationStrategy:
+    let ArxmlGen = ArxmlGencfg.rba_ArxmlGen_ApplDataType.selectFirst(e|e.shortName=="rba_FrOsSync_internal_t_ApplType"):
+    switch (Sync_strategy)
+    {
+        case 'OFF': rba_FrOsSync_Forward_Execperiod(0.01,ArxmlGencfg)
+        case 'IMPLICIT' : (rba_FrOsSync_Sync_task(FrOsSync,ArxmlGencfg)->
+                          ArxmlGencfg.rba_ArxmlGen_Measurement.fwd(rba_FrOsSync_BSWMD_Create_Meas(ArxmlGen)))
+        case 'EXPLICIT' : (rba_FrOsSync_Sync_task(FrOsSync,ArxmlGencfg) ->
+                           ArxmlGencfg.rba_ArxmlGen_Measurement.fwd(rba_FrOsSync_BSWMD_Create_Meas(ArxmlGen)))
+        default : 0
+    }
+;
+Void rba_FrOsSync_Sync_task(rba_FrOsSync FrOsSync,rba_ArxmlGen_Comp ArxmlGencfg):
+((FrOsSync.rba_FrOsSync_Parameters.synchronizationTask == 'TASK_5')?rba_FrOsSync_Forward_Execperiod(0.005,ArxmlGencfg):
+((FrOsSync.rba_FrOsSync_Parameters.synchronizationTask == 'TASK_10')?rba_FrOsSync_Forward_Execperiod(0.01,ArxmlGencfg):null))
+;
+Void rba_FrOsSync_Forward_Execperiod(Real period,rba_ArxmlGen_Comp ArxmlGencfg):
+    ArxmlGencfg.rba_ArxmlGen_ExecEntity.select(e|e.shortName == 'rba_FrOsSync_MainFunction').fwdRba_ArxmlGen_ExecEntityPeriod(period)
+;
+
+create rba_ArxmlGen_Measurement this rba_FrOsSync_BSWMD_Create_Meas(rba_ArxmlGen_ApplDataType AppType):
+
+    this.fwdShortName("rba_FrOsSync_st")->
+    this.fwdRba_ArxmlGen_MeasCategory("Struct")->
+    this.fwdRba_ArxmlGen_MeasApplDataTypeOwnRef(AppType)->
+    this.fwdRba_ArxmlGen_MeasLongName("rba_FrOsSync Measurement Variable")->
+    this.fwdRba_ArxmlGen_MeasAddrMethodRef("/RB/RBA/Common/CentralElements/SwAddrMethods/INTERNAL_VAR_CLEARED")
+;

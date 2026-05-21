@@ -1,0 +1,146 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_LoTpTxToUp_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/* Import the bsw moudles */
+«IMPORT bsw::PduRModule»
+
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+
+«REM»
+---------------------------------------------------------------------------------------
+    CANTP TO UP STRUCTURE
+«ENDREM»
+
+«REM»Procedure for the structure PduR_canTpTxToUp  -
+The list 1.CanTpTxToUp consists of dcm-cantp UC,MC route details,
+2. UplTp - cantp
+3. Gateway routes with cantp as destn
+«ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+«DEFINE loTpTx_To_Up FOR PduR -»«LET PduR_getLoTpBswModulesName() AS BswModList -»
+    «REM» If Lo Tp modules are present «ENDREM»«
+    IF BswModList.exists(e|e != null) »
+        «REM» For every Lo Tp module, Print the LoTpTx to Up table  «ENDREM»«
+        FOREACH BswModList AS pdurbswmod ITERATOR i»
+            «EXPAND printLoTpTxToUpTable(pdurbswmod.shortName) FOR this»
+        «ENDFOREACH»
+    «ENDIF»
+«ENDLET»«ENDDEFINE»
+
+«DEFINE printLoTpTxToUpTable(String modname) FOR PduR»«
+LET PduR_getAllLoTpModuleOwnedDestPdus(modname) AS DestPduList -»«
+IF DestPduList.exists(e|e != null) -»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+#if defined(PDUR_CONFIG_SINGLE_TPTX_UP )
+#define PduR_«modname»TxToUp NULL_PTR
+#else
+static CONST(PduR_RT_LoTpTxToUp, PDUR_CONST ) PduR_«modname»TxToUp [] = {  «
+FOREACH DestPduList AS destPdu ITERATOR iter -»
+«REM»Check If any Padders have to be inserted«ENDREM»«
+    IF destPdu.PduR_calculateLoTpTxToUpPadder(DestPduList,modname) != null -»«
+        EXPAND addInvalidHandler(destPdu.PduR_calculateLoTpTxToUpPadder(DestPduList,modname),modname,destPdu.shortName) -»«
+    ENDIF »
+«REM»If the route is gateway«ENDREM»«
+IF PduR_isSrcPduFromTp(destPdu.PduR_parentOfDestPath()) -»
+«REM»If the Route is Fifo«ENDREM»«
+    IF PduR_isTPFifo(destPdu.PduR_parentOfDestPath()) -»
+    «element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PduR_GF_Tp_CopyTxData_Func")) -»
+    «element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PduR_GF_Tp_TxConfirmation_Func")) -»
+    { «PduR_getGwTpIndex(destPdu)» , (PduR_upTpProvideTxBufFP)PduR_GF_Tp_CopyTxData, (PduR_upTpTxConfirmationFP)«
+"PduR_GF_Tp_TxConfirmation" -»}«
+    ENDIF -»
+«REM»If the Route is not a gateway«ENDREM»«
+ELSE -»
+«REM»Check if it is a multicast route«ENDREM»«
+    IF PduR_isMulticastRouteExists(destPdu.PduR_parentOfDestPath()) -»
+«REM»If the surce is from Dcm/UplTp - Get the index from McDcmToLo«ENDREM»«
+        IF destPdu.PduR_indexOfMcTpTxToUp() != null -»
+        «element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PduR_MF_McTpTx_"+modname+"_CopyTxData_Func")) -»
+        «element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PduR_MF_McTpTx_"+modname+"_TxConfirmation_Func")) -»
+    {  «destPdu.PduR_indexOfMcTpTxToUp()», (PduR_upTpProvideTxBufFP) PduR_MF_McTpTx_«modname»_CopyTxData, (PduR_upTpTxConfirmationFP)«
+    "PduR_MF_McTpTx_"+modname+"_TxConfirmation" -» }«
+        ENDIF»«
+    ELSE -»
+«REM»Unicast Route«ENDREM»«
+        LET PduR_getUpTpBswModulesName() AS pdurbswmod »«
+        IF pdurbswmod.exists(e|e != null) -»«
+        FOREACH pdurbswmod.shortName AS upModName ITERATOR i»«
+            IF destPdu.PduR_UpTpOwnerPduSrcHandleId(upModName.toUpperCase()) != ""-»
+            «element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PduR_RF_"+upModName+"_CopyTxData_Func")) -»
+            «element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PduR_RF_"+upModName+"_TpTxConfirmation_Func")) -»
+        { «destPdu.PduR_UpTpOwnerPduSrcHandleId(upModName)», (PduR_upTpProvideTxBufFP) PduR_RF_«upModName»_CopyTxData,«
+        "(PduR_upTpTxConfirmationFP) PduR_RF_"+upModName+"_TpTxConfirmation" -» }«
+            ENDIF»«
+        ENDFOREACH»«
+        ENDIF»«
+        ENDLET»«
+    ENDIF»«
+ENDIF»«
+IF iter.lastIteration -»
+    /*Index: «iter.counter0» «destPdu.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ELSE -»
+,   /*Index: «iter.counter0» «destPdu.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+        ENDIF»«
+ENDFOREACH »
+};
+#endif  /* PDUR_CONFIG_SINGLE_TPTX_UP */
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this »«
+ENDIF»
+«ENDLET»«ENDDEFINE»
+
+
+«REM»This Define block is used to insert the Invalid Handlers. The number of IHs added is equal to
+Source handle Id of Current path - Src Handle Id of previous path«ENDREM»
+«DEFINE addInvalidHandler(Integer index,String modName, String rp) FOR Object»«IF index < 0 -»«ERROR "RP ->"+ rp +" PDUR_IH_"+ modName +"Tx_TxConfirmation_Func -> "+index»«ELSEIF index > 0»
+«element().setProperty(up_tpProvideTxBuf(), ((List[String])element().getProperty(up_tpProvideTxBuf())).add("PDUR_IH_"+ modName +"Tx_CopyTxData_Func")) -»
+«element().setProperty(up_tpTxConfirmation(), ((List[String])element().getProperty(up_tpTxConfirmation())).add("PDUR_IH_"+ modName +"Tx_TxConfirmation_Func")) -»
+    { 0,(PduR_upTpProvideTxBufFP) PDUR_IH_«modName»Tx_CopyTxData,«
+" (PduR_upTpTxConfirmationFP)PDUR_IH_"+modName+"Tx_TxConfirmation }," -» «
+    EXPAND addInvalidHandler(index-1,modName, rp) FOR this -»«
+ENDIF»«
+ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00755480	[PduR] Limitation of gateway multicast tp to upper layers(e.g 
+*   Dcm)
+*   CSCRM00708816	[PduR] Remove the Gateway multicast TP limitation
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

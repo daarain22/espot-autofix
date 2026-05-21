@@ -1,0 +1,552 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import AUTOSAR_PduR::EcucModuleDefs;
+import AUTOSAR_PduR::EcucModuleDefs::PduR;
+import AUTOSAR_PduR::EcucModuleDefs::PduR::PduRRoutingTables;
+import AUTOSAR_PduR::EcucModuleDefs::PduR::PduRRoutingTables::PduRRoutingTable;
+import AUTOSAR_PduR::EcucModuleDefs::PduR::PduRRoutingTables::PduRRoutingTable::PduRRoutingPath;
+import AUTOSAR_PduR::EcucModuleDefs::PduR::PduRBswModules;
+
+extension templates::EcuExtractor;
+extension Ecuc_CreateEcuc;
+extension PduR_CreateDefault;
+
+extension org::eclipse::xtend::util::stdlib::io;
+ /**
+  * Creates the Routing Path
+  */
+createPdur(EcuInstance ecu):
+    CreatePduR(ecu)
+;
+
+/*
+create the PduR module
+*/
+private create PduR this CreatePduR(EcuInstance ecu):
+    setShortName("PduR")->
+    createPduRGeneral(this)->
+    createPduRRoutingTables(this,ecu)->
+    createPduRBswModules(this, "Com")
+;
+   //BCT-4070 Filling Parameters in PduRGeneral Module
+  /*
+create the PduRGeneral module
+*/
+private create PduRGeneral this createPduRGeneral(PduR pdurModule):
+    setShortName("PduRGeneral")->
+    //setAttributeValue(this,"PduRDevErrorDetect","false")->
+    //setAttributeValue(this,"PduRVersionInfoApi","false")->
+   // setAttributeValue(this,"PduRZeroCostOperation","false")->
+   // setAttributeValue(this,"PduRFifoTxBufferSupport","false")->
+    //setAttributeValue(this,"PduRIFGatewayOperation","true")->
+    //setAttributeValue(this,"PduRTPGatewayOperation","false")->
+    //setAttributeValue(this,"PduRMemorySize","0")->
+   // setAttributeValue(this,"PduRMinimumRoutingLoModule","")->
+   // setAttributeValue(this,"PduRMinimumRoutingLoRxPduId","0")->
+    //setAttributeValue(this,"PduRMinimumRoutingLoTxPduId","0")->
+    //setAttributeValue(this,"PduRMinimumRoutingUpModule","")->
+    //setAttributeValue(this,"PduRMinimumRoutingUpRxPduId","0")->
+    //setAttributeValue(this,"PduRMinimumRoutingUpTxPduId","0")->
+    //setAttributeValue(this,"PduRMulticastFromIfSupport","false")->
+    //setAttributeValue(this,"PduRMulticastFromTpSupport","false")->
+    //setAttributeValue(this,"PduRMulticastToIfSupport","false")->
+    //setAttributeValue(this,"PduRMulticastToTpSupport","false")->
+    //setAttributeValue(this,"PduRSbTxBufferSupport","false")->
+    //setAttributeValue(this,"PduRSingleIf","")->
+    //setAttributeValue(this,"PduRSingleTp","")->
+    //setAttributeValue(this,"PduRSingleUpperLayerForIF","")->
+    //setAttributeValue(this,"PduRSingleUpperLayerForTP","")->
+    //setAttributeValue(this,"PduRCanTpChangeParameterRequestApi","false")->
+    //setAttributeValue(this,"PduRFrTpChangeParameterRequestApi","false")->
+    updatePduRGeneralParameters(this)->
+    pdurModule.setPduRGeneral(this)
+;
+
+/*
+create the PduRRoutingTables module
+*/
+private create PduRRoutingTables this createPduRRoutingTables(PduR pdurModule,EcuInstance ecu):
+    let pdurIPduGroupsList = ecu.associatedPdurIPduGroups:
+    setShortName("PduRRoutingTables")->
+    setAttributeValue(this, "PduRConfigurationId", 0)->
+    pdurIPduGroupsList.createPduRRoutingPathGroup(this)->
+    pdurModule.setPduRRoutingTables(this)->
+    createPduRRoutingTable(this)
+;
+
+create PduRRoutingPathGroup this createPduRRoutingPathGroup(PdurIPduGroup pdurIPduGroup, PduRRoutingTables pduRRoutingTables):
+    setShortName("PduRRoutingPathGroup_"+pduRRoutingTables.PduRRoutingTables.size)->
+    pduRRoutingTables.PduRRoutingPathGroups.add(this)
+;
+
+/*
+  create the PduRRoutingTable module
+ */
+private create PduRRoutingTable this createPduRRoutingTable(PduRRoutingTables pduRRoutingTables):
+    setShortName("PduRRoutingTable")->
+    //setRoutTable(this)->
+    createPduRIsMinimumRouting(this)->
+    pduRRoutingTables.PduRRoutingTables.add(this)
+;
+
+// Default value configured
+private create PduRIsMinimumRouting this createPduRIsMinimumRouting(PduRRoutingTable pduRRoutingTable):
+	setValue(false)->
+	pduRRoutingTable.setPduRIsMinimumRouting(this)
+;
+
+
+/*
+ create the PduRRoutingPath module
+ */
+create PduRRoutingPath this createPduRRoutingPath(PduR pdurModule,system::fibexcore::corecommunication::Pdu pdu,String RoutingPathName, String pdurSrcName, String pdurDestName):
+    let routingTable = ((PduR) pdurModule).PduRRoutingTables.PduRRoutingTables.first():
+    setShortName(RoutingPathName)->
+    routingTable.PduRRoutingPaths.add(this)->
+    createPduRSrcPdu(routingTable,pdu,pdurSrcName, this)->
+    createPduRDestPdu(routingTable,pdu,pdurDestName, this)
+;
+
+create PduRRoutingPath this createPduRRoutingPath(PduR pdurModule, String RoutingPathName):
+    let routingTable = ((PduR) pdurModule).PduRRoutingTables.PduRRoutingTables.first():
+    setShortName(RoutingPathName)->
+    routingTable.PduRRoutingPaths.add(this)
+;
+
+/*
+  create the PduRSrcPdu module
+  */
+create PduRSrcPdu this createPduRSrcPdu(PduRRoutingTable routingTable, system::fibexcore::corecommunication::Pdu pdu,String pdurSrcName, PduRRoutingPath routingPath):
+    let srcPdu = createEcucPdu(pdu,pdurSrcName):
+    setShortName(pdurSrcName)->
+    setContainerReference(this, "PduRSrcPduRef", srcPdu)->
+    routingPath.setPduRSrcPdu(this)->
+    if(!(routingTable.PduRRoutingPaths.isEmpty))
+    then
+	    (
+	    setAttributeValue(this, "PduRSourcePduHandleId",routingTable.PduRRoutingPaths.size -1)
+	    )
+    else
+	    (
+	    setAttributeValue(this, "PduRSourcePduHandleId",0)
+	    )
+    ;
+
+/*
+ create the PduRDestPdu module
+ */
+create PduRDestPdu this createPduRDestPdu(PduRRoutingTable routingTable,system::fibexcore::corecommunication::Pdu pdu,String pdurDestName, PduRRoutingPath routingPath):
+    let destPdu = createEcucPdu(pdu,pdurDestName):
+    setShortName(pdurDestName)->
+    //setAttributeValue(this, "PduRDefaultValue", "")->
+    setContainerReference(this, "PduRDestPduRef", destPdu)->
+   /* if(getMap(Boolean,"isGateway"))
+    then
+    (
+    let ipdumappingsList = isGatewayPdu(pdu,getMap(List[IPduMapping], "IPduMappings"))->
+    ipdumappingsList.createPduRTpThreshold(this)
+    )*/
+    //setAttributeValue(this, "PduRDestTxBufferRef", "")->
+    //setAttributeValue(this, "PduRTransmissionConfirmation", "")->
+    routingPath.PduRDestPdus.add(this)
+    //getModuleConfiguration()->
+;
+
+create PduRSrcPdu this createPduRSrcPdu(PduRRoutingPath routingPath, AUTOSAR_EcuC::EcucModuleDefs::EcuC::EcucPduCollection::Pdu srcPdu):
+    //let srcPdu = createEcucPdu(pdu,pdurSrcName):
+    let routingTable = routingPath.parent:
+    setShortName(srcPdu.shortName)->
+    setContainerReference(this, "PduRSrcPduRef", srcPdu)->
+    routingPath.setPduRSrcPdu(this)->
+    if(!(routingTable.PduRRoutingPaths.isEmpty))
+    then
+        (
+        setAttributeValue(this, "PduRSourcePduHandleId",routingTable.PduRRoutingPaths.size -1)
+        )
+    else
+        (
+        setAttributeValue(this, "PduRSourcePduHandleId",0)
+        )
+    ;
+
+/*
+ create the PduRDestPdu module
+ */
+create PduRDestPdu this createPduRDestPdu(PduRRoutingPath routingPath, AUTOSAR_EcuC::EcucModuleDefs::EcuC::EcucPduCollection::Pdu destPdu):
+    //let destPdu = createEcucPdu(pdu,pdurDestName):
+    setShortName(destPdu.shortName)->
+    //setAttributeValue(this, "PduRDefaultValue", "")->
+    setContainerReference(this, "PduRDestPduRef", destPdu)->
+   /* if(getMap(Boolean,"isGateway"))
+    then
+    (
+    let ipdumappingsList = isGatewayPdu(pdu,getMap(List[IPduMapping], "IPduMappings"))->
+    ipdumappingsList.createPduRTpThreshold(this)
+    )*/
+    //setAttributeValue(this, "PduRDestTxBufferRef", "")->
+    //setAttributeValue(this, "PduRTransmissionConfirmation", "")->
+    routingPath.PduRDestPdus.add(this)
+    //getModuleConfiguration()->
+;
+
+/*create PduRTpThreshold this createPduRTpThreshold(IPduMapping ipdumapping,PduRDestPdu pduRDestPdu):
+   if(ipdumapping.pdurTpChunkSize != null) then (
+    setValue(ipdumapping.pdurTpChunkSize)
+    )->
+    pduRDestPdu.setPduRTpThreshold(this)
+;*/
+
+//BCT-4070 Creation of  PduRBswModules Module
+create PduRBswModules this createPduRBswModules1(PduR pdur, String moduleName):
+
+	setShortName(moduleName)->
+	createPduRBswModuleRef(this, moduleName)->
+	createPduRCancelReceive(this, moduleName)->
+	createPduRCancelTransmit(this, moduleName)->
+	createPduRChangeParameterRequestApi(this, moduleName)->
+	createPduRCommunicationInterface(this, moduleName)->
+	createPduRLowerModule(this, moduleName)->
+	createPduRRetransmission(this, moduleName)->
+	createPduRTransportProtocol(this, moduleName)->
+	createPduRTriggertransmit(this, moduleName)->
+	createPduRTxConfirmation(this, moduleName)->
+	createPduRUpperModule(this, moduleName)->
+	createPduRUseTag(this, moduleName)->
+	pdur.PduRBswModules.add(this)
+;
+
+createPduRBswModules(PduR pdur, String moduleName):
+
+    if ((pdur.PduRBswModules.isEmpty) || (pdur.PduRBswModules.selectFirst(e|e.shortName==(moduleName)) == null)) then
+    (
+        createPduRBswModules1(pdur, moduleName)
+    )
+
+;
+
+
+private create PduRBswModuleRef this createPduRBswModuleRef(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRBswModuleRef(this)->
+	setValue(null)
+;
+private create PduRCancelReceive this createPduRCancelReceive(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRCancelReceive(this)->
+	(
+		switch (moduleName) {
+		   case "Com" :
+		       setValue(false)
+		   case "UdpNm" :
+		       setValue(false)
+		   case "SoAd" :
+		       setValue(false)
+		   case "CanNm" :
+	           setValue(false)
+	       case "FrNm" :
+	           setValue(false)
+		   case "CanIf" :
+	           setValue(false)
+	       case "FrIf" :
+	           setValue(false)
+	       case "LinIf" :
+	           setValue(false)
+		   case "EthIf" :
+	           setValue(false)
+		   default :
+		       info("PduRCancelReceive")
+		}
+	)
+;
+private create PduRCancelTransmit this createPduRCancelTransmit(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRCancelTransmit(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(false)
+           case "SoAd" :
+               setValue(false)
+           case "CanNm" :
+               setValue(false)
+           case "FrNm" :
+               setValue(false)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(false)
+           case "LinIf" :
+               setValue(false)
+           case "EthIf" :
+               setValue(false)
+           default :
+               info("PduRCancelTransmit")
+        }
+    )
+;
+private create PduRChangeParameterRequestApi this createPduRChangeParameterRequestApi(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRChangeParameterRequestApi(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(false)
+           case "SoAd" :
+               setValue(false)
+           case "CanNm" :
+               setValue(false)
+           case "FrNm" :
+               setValue(false)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(false)
+           case "LinIf" :
+               setValue(false)
+           case "EthIf" :
+               setValue(false)
+           default :
+               info("PduRChangeParameterRequestApi")
+        }
+    )
+;
+private create PduRCommunicationInterface this createPduRCommunicationInterface(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRCommunicationInterface(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(true)
+           case "UdpNm" :
+               setValue(true)
+           case "SoAd" :
+               setValue(true)
+           case "CanNm" :
+               setValue(true)
+           case "FrNm" :
+               setValue(true)
+           case "CanIf" :
+               setValue(true)
+           case "FrIf" :
+               setValue(true)
+           case "LinIf" :
+               setValue(true)
+           case "EthIf" :
+               setValue(true)
+           case "IpduM" :
+               setValue(true)
+           default :
+               info("PduRCommunicationInterface")
+        }
+    )
+;
+private create PduRLowerModule this createPduRLowerModule(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRLowerModule(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(true)
+           case "SoAd" :
+               setValue(true)
+           case "CanNm" :
+               setValue(true)
+           case "FrNm" :
+               setValue(true)
+           case "CanIf" :
+               setValue(true)
+           case "FrIf" :
+               setValue(true)
+           case "LinIf" :
+               setValue(true)
+           case "EthIf" :
+               setValue(true)
+           case "IpduM" :
+               setValue(true)
+           default :
+               info("PduRLowerModule")
+        }
+    )
+;
+private create PduRRetransmission this createPduRRetransmission(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRRetransmission(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(false)
+           case "SoAd" :
+               setValue(false)
+           case "CanNm" :
+               setValue(false)
+           case "FrNm" :
+               setValue(false)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(false)
+           case "LinIf" :
+               setValue(false)
+           case "EthIf" :
+               setValue(false)
+           default :
+               info("PduRRetransmission")
+        }
+    )
+;
+private create PduRTransportProtocol this createPduRTransportProtocol(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRTransportProtocol(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(false)
+           case "SoAd" :
+               setValue(false)
+           case "CanNm" :
+               setValue(false)
+           case "FrNm" :
+               setValue(false)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(false)
+           case "LinIf" :
+               setValue(false)
+           case "EthIf" :
+               setValue(false)
+           case "IpduM" :
+               setValue(false)
+           default :
+               info("PduRTransportProtocol")
+        }
+    )
+;
+private create PduRTriggertransmit this createPduRTriggertransmit(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRTriggertransmit(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(true)
+           case "SoAd" :
+               setValue(true)
+           case "CanNm" :
+               setValue(true)
+           case "FrNm" :
+               setValue(true)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(true)
+           case "LinIf" :
+               setValue(true)
+           case "EthIf" :
+               setValue(true)
+           case "IpduM" :
+               setValue(true)
+           default :
+               info("PduRTriggertransmit")
+        }
+    )
+;
+private create PduRTxConfirmation this createPduRTxConfirmation(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRTxConfirmation(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(false)
+           case "UdpNm" :
+               setValue(true)
+           case "SoAd" :
+               setValue(true)
+           case "CanNm" :
+               setValue(true)
+           case "FrNm" :
+               setValue(true)
+           case "CanIf" :
+               setValue(true)
+           case "FrIf" :
+               setValue(true)
+           case "LinIf" :
+               setValue(true)
+           case "EthIf" :
+               setValue(true)
+           default :
+               info("PduRTxConfirmation")
+        }
+    )
+;
+private create PduRUpperModule this createPduRUpperModule(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRUpperModule(this)->
+	(
+        switch (moduleName) {
+           case "Com" :
+               setValue(true)
+           case "UdpNm" :
+               setValue(false)
+           case "SoAd" :
+               setValue(false)
+           case "CanNm" :
+               setValue(false)
+           case "FrNm" :
+               setValue(false)
+           case "CanIf" :
+               setValue(false)
+           case "FrIf" :
+               setValue(false)
+           case "LinIf" :
+               setValue(false)
+           case "EthIf" :
+               setValue(false)
+           case "IpduM" :
+               setValue(true)
+           default :
+               info("PduRUpperModule")
+        }
+    )
+;
+private create PduRUseTag this createPduRUseTag(PduRBswModules pdurBswModules, String moduleName):
+	pdurBswModules.setPduRUseTag(this)->
+	(
+		switch (moduleName) {
+	           case "Com" :
+	               setValue(false)
+	           case "UdpNm" :
+	               setValue(false)
+	           case "SoAd" :
+	               setValue(false)
+	           case "CanNm" :
+	               setValue(false)
+	           case "FrNm" :
+	               setValue(false)
+	           case "CanIf" :
+	               setValue(false)
+	           case "FrIf" :
+	               setValue(false)
+	           case "LinIf" :
+	               setValue(false)
+	           case "EthIf" :
+	               setValue(false)
+	           default :
+	               info("PduRUseTag")
+	        }
+    )
+;
+
+
+
+
+
+
+
+
+
+
+

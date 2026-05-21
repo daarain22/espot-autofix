@@ -1,0 +1,562 @@
+*******************************************************************************************************
+*                                                                                                     *
+* FscDosVlv_Main                                                                                      *
+* ==============                                                                                      *
+*                                                                                                     *
+*******************************************************************************************************
+
+*******************************************************************************************************
+*                                                                                                     *
+* Output shortcuts                                                                                    *
+* +---------------------------+---------------------------+---------------------------+               *
+* | 1                         |   2                       |   3                       |               *
+* | High side driver          |   Low side driver         |   unused                  |               *
+* +---------------------------+---------------------------+---------------------------+               *
+*                                                                                                     *
+*******************************************************************************************************
+
+*******************************************************************************************************
+*                                                                                                     *
+* Resource mapping                                                                                    *
+* reg_GPR0 = EOC value for OP time (stored from begin PreRun to begin Opening)                        *
+* reg_GPR1 = EOC value for PWM off (stored from begin PreRun to   end Opening)                        *
+* reg_GPR2 = EOC value for PWM on  (stored from begin PreRun to   end Opening)                        *
+* reg_GPR3 = DAC value for HCURL   (stored from begin PreRun to   end Hold)                           *
+* reg_GPR4 = DAC value for HCURH   (stored from begin PreRun to   end Hold)                           *
+* reg_GPR5 = temporary register                                                                       *
+* reg_GPR6 = EOC value for FW time (stored from begin PreRun to begin FreeWheeling)                   *
+* reg_GPR7 = EOC value for FD time (stored from begin PreRun to begin FastDecay)                      *
+*                                                                                                     *
+*******************************************************************************************************
+
+*
+*   _____       _ _
+*   \_   \_ __ (_) |_
+*    / /\/ '_ \| | __|
+* /\/ /_ | | | | | |_
+* \____/ |_| |_|_|\__|
+*
+                        * Enable bias current sources for bias-diagnosis
+FscDosVlv_Main:         bias    FSCDOSVLV_CONST_</SIGIDX/>_BIAS_HS on;
+                        bias    FSCDOSVLV_CONST_</SIGIDX/>_BIAS_LS on;
+                        *
+                        * Set VBatt or VBoost as HS Vds reference and disable automatic diagnosis
+                        slfbk   FSCDOSVLV_CONST_</SIGIDX/>_REFVDS_HS off;
+                        *
+                        * Arithmetic logic mode is "logic_pos_rnd"
+                        stal    al3;
+                        *
+                        * Address base is determined by dedicated register (and not GPR5)
+                        slab    reg;
+                        *
+                        * DRAM access mode is "word" (all 16bit 1:1)
+                        stdrm   word;
+                        *
+                        * SPI address is determined by reg_SpiAddr
+                        slsa    reg;
+                        *
+                        * Init the SPI backdoor write address for changing OA gains
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_O0_OA_ADDR rst;
+                        cp      reg_GPR5 reg_SpiAddr;
+                        *
+                        * Disable automatic interrupt return request
+                        iconf   none;
+                        *
+                        * Set DAC mode to "DAC_ACCESS_MODE" = write only into 8LSBs (DAC value)
+                        stdm    dac;
+                        *
+                        * Set shortcuts
+                        dfsct   FSCDOSVLV_CONST_</SIGIDX/>_OUT_HS FSCDOSVLV_CONST_</SIGIDX/>_OUT_LS undef;
+                        *
+                        * Set hs vsrc voltage threshold for bias-diagnosis (will not change during runtime)
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVSRC_HS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVSRC_HS;
+                        *
+*   _____    _ _      __    __      _ _
+*   \_   \__| | | ___/ / /\ \ \__ _(_) |_
+*    / /\/ _` | |/ _ \ \/  \/ / _` | | __|
+* /\/ /_| (_| | |  __/\  /\  / (_| | | |_
+* \____/ \__,_|_|\___| \/  \/ \__,_|_|\__|
+*
+                        * Jump target for start signal sensitivity
+                        * Poll start signal every 3rd command -> max. jitter 500 ns
+FscDosVlv_IdleWait:     ldjr1   FscDosVlv_PreRun;
+                        jocf    jr1 cc_StartHi;
+                        *
+                        * Set vds voltage thresholds for bias-diagnosis; hs vsrc threshold is set only once in init
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_HS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_HS;
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_LS;
+                        jocf    jr1 cc_StartHi;
+                        *
+                        * Init current acquisition amplification for offset compensation
+                        stgn    FSCDOSVLV_CONST_</SIGIDX/>_GAINOFFCOMP sssc;
+                        *
+                        * Start timer 1 for DIAGSETBDMINTIMACT
+                        ldirh   FSCDOSVLV_CONST_</SIGIDX/>_DIAGSETBDMINTIMACT_EOC_HI rst;
+                        jocf    jr1 cc_StartHi;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_DIAGSETBDMINTIMACT_EOC_LO _rst;
+                        ldca    rst keep keep reg_GPR5 c1;
+                        jocf    jr1 cc_StartHi;
+                        *
+                        * Start timer 2 for DLYLSOFFCOMP
+                        ldirh   FSCDOSVLV_CONST_</SIGIDX/>_DLYLSOFFCOMP_EOC_HI rst;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_DLYLSOFFCOMP_EOC_LO _rst;
+                        jocf    jr1 cc_StartHi;
+                        ldca    rst keep keep reg_GPR5 c2;
+                        *
+                        * Program row1 for start signal sensitivity
+                        cwef    jr1 cc_StartHi row1;
+                        jocf    jr1 cc_StartHi;
+                        *
+                        * Program row2 to start idle diagnosis after timeout
+                        cwer    FscDosVlv_IdleDiag cc_C1overflow row2;
+                        *
+                        * Program row3 to enable offset compensation after timeout
+                        cwer    FscDosVlv_IdleWaitOC cc_C2overflow row3;
+                        *
+                        * There is a check implemented in perl,
+                        * that DIAGSETBDMINTIMACT is always > DLYLSOFFCOMP
+                        * This makes sure, that offset compensation is enabled
+                        wait    row123;
+                        *
+                        * Enable offset compensation
+FscDosVlv_IdleWaitOC:   stoc    on sssc;
+                        wait    row12;
+                        *
+*   _____    _ _         ___ _
+*   \_   \__| | | ___   /   (_) __ _  __ _
+*    / /\/ _` | |/ _ \ / /\ / |/ _` |/ _` |
+* /\/ /_| (_| | |  __// /_//| | (_| | (_| |
+* \____/ \__,_|_|\___/___,' |_|\__,_|\__, |
+*                                    |___/
+*
+                        * Poll start signal every 3rd command -> max. jitter 500 ns
+                        * Both ID_OK cases: Poll -> jocr -> jocr -> Poll -> stsrb -> jmpr -> ...
+FscDosVlv_IdleDiag:     jocf    jr1 cc_StartHi;
+                        *
+                        * Evaluate almighty decision matrix for bias diagnosis
+                        jocr    FscDosVlv_ID_0xx    cc_Sc1VdsFbkLo;
+FscDosVlv_ID_1xx:       jocr    FscDosVlv_ID_OK     cc_Sc2VdsFbkHi;
+FscDosVlv_ID_1x0:       jmpr    FscDosVlv_ID_NOK;
+FscDosVlv_ID_0xx:       jocr    FscDosVlv_ID_OK     cc_Sc1SrcFbkLo;
+FscDosVlv_ID_01x:       jmpr    FscDosVlv_ID_NOK;
+                        *
+                        * Poll start signal every 3rd command
+FscDosVlv_ID_OK:        jocf    jr1 cc_StartHi;
+                        * Report: Bias diagnosis executed successfully
+                        stsrb   high srb_</SIGIDX/>_stBDDone;
+                        * Endless loop until start signal is active
+                        jmpr    FscDosVlv_IdleDiag;
+                        *
+                        * Report: Bias diagnosis fault
+FscDosVlv_ID_NOK:       stsrb   high srb_</SIGIDX/>_stBDFault;
+                        * Fault -> go to TestMode
+                        ldjr1   FscDosVlv_TestMode;
+                        jmpf    jr1;
+                        *
+*    ___               __
+*   / _ \ _ __  ___   /__\ _   _  _ __
+*  / /_)/| '__|/ _ \ / \//| | | || '_ \
+* / ___/ | |  |  __// _  \| |_| || | | |
+* \/     |_|   \___|\/ \_/ \__,_||_| |_|
+*
+*
+                        ************************************************************************************************
+                        * First: capture dataset
+                        *
+                        * Dataset should be written and callback for dataset write should be received before entering
+                        * PreRun phase (by setting start signal active). This is a requirement to complex driver.
+                        * If callback is not received before start signal is changed to active, complex driver shall
+                        * set an DFC/DEM error entry.
+                        *
+                        * Load EOC value for FastDecay time (stored from begin PreRun to begin FastDecay)
+FscDosVlv_PreRun:       load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_FDLNGTH_EOC reg_GPR7 _ofs;
+                        *
+                        * Load EOC value for FreeWheel time (stored from begin PreRun to begin FreeWheel)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_FWLNGTH_EOC reg_GPR6 _ofs;
+                        *
+                        * Load GAINSEL (note: reg_GPR4 only used temporary for gainsel)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_GAINSEL     reg_GPR4 _ofs;
+                        *
+                        * Load DAC value for HCURL/HCURH (stored from begin PreRun to end Hold)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_HCURH_HCURL reg_GPR3 _ofs;
+                        *
+                        * Load EOC value for Opening time (stored from begin PreRun to begin Opening)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_OLNGTH_EOC  reg_GPR0 _ofs;
+                        *
+                        * Load EOC value for PWM off (stored from begin PreRun to end Opening)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_OPOFF_EOC   reg_GPR1 _ofs;
+                        *
+                        * Load EOC value for PWM on (stored from begin PreRun to end Opening)
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSet_OPON_EOC    reg_GPR2 _ofs;
+                        *
+                        ************************************************************************************************
+                        *
+                        * Start timer 3 for PRLNGTH (for _OFS: remove ticks in FscDosVlv_PreRunEnd(etc) until LS is switched on!)
+                        ldirh   FSCDOSVLV_CONST_</SIGIDX/>_PRLNGTH_EOC_HI rst;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_PRLNGTH_EOC_LO _rst;
+                        ldca    rst keep keep reg_GPR5 c3;
+                        *
+                        * Disable offset compensation
+                        stoc    off sssc;
+                        *
+                        * Generate control register bit _stGainSel depending on dataset value
+                        subi    reg_GPR4 0 reg_GPR4;
+                        jarr    FscDosVlv_PreRunG0 acc_Zeroflag;
+FscDosVlv_PreRunG1:     stcrb   high crb_</SIGIDX/>_stGainSel;
+                        jmpr    FscDosVlv_PreRunGx;
+FscDosVlv_PreRunG0:     stcrb   low crb_</SIGIDX/>_stGainSel;
+                        *
+                        * Separate HCURH and HCURL, high byte will be ignored since we use DAC_ACCESS_MODE
+FscDosVlv_PreRunGx:     cp      reg_GPR3 reg_GPR4;
+                        swap    reg_GPR4;
+                        *
+                        * Set vds voltage thresholds for auto-diagnosis; hs vsrc threshold is set only once in init
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_HS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_HS;
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_LS;
+                        *
+                        * Enable automatic diagnosis
+                        endiaga diagon;
+                        *
+                        * Set OA gain via spi backdoor and diffamp gain via stgn, depending on _stGainSel
+                        * Code used two times!
+                        jcrr    FscDosVlv_PreRunOA0 crb_</SIGIDX/>_stGainSel low;
+FscDosVlv_PreRunOA1:    stgn    FSCDOSVLV_CONST_</SIGIDX/>_OGAIN1 sssc;
+                        ldirh   RBA_IOEXTFSCSRV_</SIGNAME/>_O1_OA_HI_VAL rst;
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_O1_OA_LO_VAL _rst;
+                        jmpr    FscDosVlv_PreRunOx;
+FscDosVlv_PreRunOA0:    stgn    FSCDOSVLV_CONST_</SIGIDX/>_OGAIN0 sssc;
+                        ldirh   RBA_IOEXTFSCSRV_</SIGNAME/>_O0_OA_HI_VAL rst;
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_O0_OA_LO_VAL _rst;
+FscDosVlv_PreRunOx:     cp      reg_GPR5 reg_SpiData;
+                        wrspi;
+                        *
+                        * Consider SPI backdoor delay: wait 1 instructions before
+                        * accessing reg_SpiData, reg_SpiAddr or reg_GPR5 again!
+                        *
+                        * Set row1, will be used from now on to poll start signal inactive
+                        ldjr1   FscDosVlv_FastDecay;
+                        cwef    jr1 cc_StartLo row1;
+                        *
+                        * Use row2 to detect end of opening phase
+                        ldjr1   FscDosVlv_Hold;
+                        cwef    jr1 cc_C3overflow row2;
+                        *
+                        * Prepare row4 to wait for end of PreRun
+                        cwer    FscDosVlv_Opening cc_C3overflow row4;
+                        *
+                        * Check if OPOFF_EOC == 0:
+                        *   PWMOff phase is 0  -> we have to output plain DC
+                        *   PWMOff phase is >0 -> we have to output PWM
+                        subi    reg_GPR1 0 reg_GPR1;
+                        jarr    FscDosVlv_PreOffZero acc_Zeroflag;
+                        *
+                        * Prepare row3 to remember the decision DC/PWM
+FscDosVlv_PreOff1ToN:   cwer    FscDosVlv_OpPWM cc_C1overflow row3;
+                        jmpr    FscDosVlv_PreWait;
+                        *
+FscDosVlv_PreOffZero:   cwer    FscDosVlv_OpDC  cc_C1overflow row3;
+                        jmpr    FscDosVlv_PreWait;
+                        *
+                        * use row4 to wait for end of PreRun
+FscDosVlv_PreWait:      wait    row4;
+*    ___                  _
+*   /___\_ __   ___ _ __ (_)_ __   __ _
+*  //  // '_ \ / _ \ '_ \| | '_ \ / _` |
+* / \_//| |_) |  __/ | | | | | | | (_| |
+* \___/ | .__/ \___|_| |_|_|_| |_|\__, |
+*       |_|                       |___/
+*
+                        *
+                        * Jump back to IdleWait when start signal has gone inactive (poll only once, requirement by complex driver)
+FscDosVlv_Opening:      ldjr1   FscDosVlv_IdleWait;
+                        jocf    jr1 cc_StartLo;
+
+                        * Switch on LS and then HS with ACTDLYLSHS delay
+FscDosVlv_OpLSOn:       ldirl   FSCDOSVLV_CONST_</SIGIDX/>_ACTDLYLSHS_EOC rst;
+                        ldca    rst keep on reg_GPR5 c1;
+                        wait    row13;
+                        * 
+                        * DC Mode
+                        * Start timer 3 for opening time and switch on HS
+                        * Wait for start signal inactive or end of opening timer
+                        * (Same timing as PWM mode!)
+FscDosVlv_OpDC:         jmpr    1;
+                        jmpr    1;
+                        ldca    rst keep keep reg_GPR0 c3;
+                        stos    on keep keep;
+                        wait    row12;
+                        *
+                        * PWM Mode
+                        *       PWM Off: reg_GPR1, counter 1, row3
+                        *       PWM On:  reg_GPR2, counter 2, row4
+                        * Start timer 3 for opening time and switch on HS
+                        * Wait for start signal inactive or end of opening timer
+                        * 
+FscDosVlv_OpPWM:        cwer    FscDosVlv_OpPWMOn  cc_C1overflow row3;
+                        cwer    FscDosVlv_OpPWMOff cc_C2overflow row4;
+                        ldca    rst keep keep reg_GPR0 c3; * start opening timer
+                        *
+FscDosVlv_OpPWMOn:      ldca    rst on keep reg_GPR2 c2; * HS on
+                        wait    row124;
+                        *
+FscDosVlv_OpPWMOff:     ldca    rst off keep reg_GPR1 c1; * HS off
+                        wait    row123;
+                        *
+*
+*                _      _
+*   /\  /\ ___  | |  __| |
+*  / /_/ // _ \ | | / _` |
+* / __  /| (_) || || (_| |
+* \/ /_/  \___/ |_| \__,_|
+*
+*
+                        * Switch off HS
+FscDosVlv_Hold:         stos    off keep keep;
+                        *
+                        * Preload max threshold as entry condition, reg_GPR4 = HCURH
+                        cp      reg_GPR4 reg_DacSSSC;
+                        *
+                        * Set OA gain via spi backdoor and diffamp gain via stgn, depending on _stGainSel
+                        * Code used two times!
+                        jcrr    FscDosVlv_HoldOA0 crb_</SIGIDX/>_stGainSel low;
+FscDosVlv_HoldOA1:      stgn    FSCDOSVLV_CONST_</SIGIDX/>_HGAIN1 sssc;
+                        ldirh   RBA_IOEXTFSCSRV_</SIGNAME/>_H1_OA_HI_VAL rst;
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_H1_OA_LO_VAL _rst;
+                        jmpr    FscDosVlv_HoldOAx;
+FscDosVlv_HoldOA0:      stgn    FSCDOSVLV_CONST_</SIGIDX/>_HGAIN0 sssc;
+                        ldirh   RBA_IOEXTFSCSRV_</SIGNAME/>_H0_OA_HI_VAL rst;
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_H0_OA_LO_VAL _rst;
+FscDosVlv_HoldOAx:      cp      reg_GPR5 reg_SpiData;
+                        wrspi;
+                        *
+                        * Consider SPI backdoor delay: wait 1 instructions before
+                        * accessing reg_SpiData, reg_SpiAddr or reg_GPR5 again!
+                        *
+                        * Prepare the wait table for the hold phase
+                        * Row1: start signal inactive -> go to FastDecay
+                        * Row2: current too low, go up
+                        * Row3: current too high, go down
+                        * Row4: current governor timeout diagnosis CG
+                        cwer    FscDosVlv_HoldUp    cc_iOwnFbkLo    row2;
+                        cwer    FscDosVlv_HoldDown  cc_iOwnFbkHi    row3;
+                        *
+                        * Init: program DAC to HCURL
+                        jmpr    FscDosVlv_HoldDown;
+                        *
+                        *
+                        * Start timer 1 for current governor timeout diagnosis CG and switch on HS
+FscDosVlv_HoldUp:       stos    on keep keep;
+                        * reg_GPR4 = HCURH
+                        cp      reg_GPR4 reg_DacSSSC;
+                        wait    row13;
+                        *
+                        * Start timer 1 for current governor timeout diagnosis CG and switch off HS
+FscDosVlv_HoldDown:     stos    off keep keep;
+                        * reg_GPR3 = HCURL
+                        cp      reg_GPR3 reg_DacSSSC;
+                        wait    row12;
+
+*    ___         _      ___
+*   / __\_ _ ___| |_   /   \___  ___ __ _ _   _
+*  / _\/ _` / __| __| / /\ / _ \/ __/ _` | | | |
+* / / | (_| \__ \ |_ / /_//  __/ (_| (_| | |_| |
+* \/   \__,_|___/\__/___,' \___|\___\__,_|\__, |
+*                                         |___/
+*
+                        * Start fast decay timer and switch off HS
+FscDosVlv_FastDecay:    ldca    rst keep keep reg_GPR7 c3;
+                        *
+                        * Switch off LS after delay DACTDLYHSLS
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_DACTDLYHSLS_EOC rst;
+                        cwer    FscDosVlv_FDLS cc_C1overflow row1;
+                        ldca    rst off keep reg_GPR5 c1;
+                        wait    row1;
+                        *
+                        * DACTDLYHSLS delay is over, switch off LS
+FscDosVlv_FDLS:         stos    off off keep;
+                        *
+                        * Report normal actuation
+                        stsrb   high srb_</SIGIDX/>_stActDone;
+                        *
+                        * Increment number of normal actuations
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctNormalAct reg_GPR5 _ofs;
+                        addi    reg_GPR5 1 reg_GPR5;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctNormalAct _ofs;
+                        *
+                        * Set free wheel gains (Current sense + OAOut)
+                        stgn    FSCDOSVLV_CONST_</SIGIDX/>_FWGAIN sssc;
+                        ldirh   RBA_IOEXTFSCSRV_</SIGNAME/>_FW_OA_HI_VAL rst;
+                        ldirl   RBA_IOEXTFSCSRV_</SIGNAME/>_FW_OA_LO_VAL _rst;
+                        cp      reg_GPR5 reg_SpiData;
+                        wrspi;
+                        *
+                        * Consider SPI backdoor delay: wait 1 instructions before
+                        * accessing reg_SpiData, reg_SpiAddr or reg_GPR5 again!
+                        *
+                        * Wait for end of fast decay
+                        cwer    FscDosVlv_FreeWheel cc_C3overflow row1;
+                        wait    row1;
+                        *
+*    ___              __    __ _               _
+*   / __\ __ ___  ___/ / /\ \ \ |__   ___  ___| |
+*  / _\| '__/ _ \/ _ \ \/  \/ / '_ \ / _ \/ _ \ |
+* / /  | | |  __/  __/\  /\  /| | | |  __/  __/ |
+* \/   |_|  \___|\___| \/  \/ |_| |_|\___|\___|_|
+*
+*
+                        * Start free wheel timer and switch on LS for measurement
+FscDosVlv_FreeWheel:    ldca    rst keep on reg_GPR6 c3;
+                        *
+                        * Set rows for start signal active and end of freehweeling
+                        cwer    FscDosVlv_FWToPreRun    cc_StartHi      row1;
+                        cwer    FscDosVlv_FWToIdleWait  cc_C3overflow   row2;
+                        * Do the needful
+                        wait    row12;
+                        *
+                        * Switch off LS -> go to PreRun
+FscDosVlv_FWToPreRun:   stos    off off keep;
+                        ldjr1   FscDosVlv_PreRun;
+                        jmpf    jr1;
+                        *
+                        * Switch off LS -> go to IdleWait
+FscDosVlv_FWToIdleWait: stos    off off keep;
+                        ldjr1   FscDosVlv_IdleWait;
+                        jmpf    jr1;
+                        *
+*  _____          _                    _
+* /__   \___  ___| |_  /\/\   ___   __| | ___
+*   / /\/ _ \/ __| __|/    \ / _ \ / _` |/ _ \
+*  / / |  __/\__ \ |_/ /\/\ \ (_) | (_| |  __/
+*  \/   \___||___/\__\/    \/\___/ \__,_|\___|
+*
+*
+                        * Set vds voltage thresholds for bias-diagnosis; hs vsrc threshold is set only once in init
+FscDosVlv_TestMode:     chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_HS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_HS;
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_LS;
+                        *
+                        * Start timer 1 for DIAGSETBDMINTIMACT
+                        ldirh   FSCDOSVLV_CONST_</SIGIDX/>_DIAGSETBDMINTIMACT_EOC_HI rst;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_DIAGSETBDMINTIMACT_EOC_LO _rst;
+                        ldca    rst keep keep reg_GPR5 c1;
+                        *
+                        * Jump to PreDiag if start signal active
+                        cwer    FscDosVlv_PreDiag cc_StartHi row1;
+                        wait    row1;
+                        *
+*
+*    ___             ___ _
+*   / _ \_ __ ___   /   (_) __ _  __ _
+*  / /_)/ '__/ _ \ / /\ / |/ _` |/ _` |
+* / ___/| | |  __// /_//| | (_| | (_| |
+* \/    |_|  \___/___,' |_|\__,_|\__, |
+*                                |___/
+*
+                        * Wait for timer 1, DIAGSETBDMINTIMACT
+FscDosVlv_PreDiag:      cwer    FscDosVlv_PD_Eval cc_C1overflow row1;
+                        * Wait for timer 1
+                        wait    row1;
+                        *
+                        * Evaluate almighty decision matrix for bias diagnosis
+FscDosVlv_PD_Eval:      jocr    FscDosVlv_PD_x0x  cc_Sc1SrcFbkLo;    * xxx
+                        jocr    FscDosVlv_PD_OL   cc_Sc2VdsFbkLo;    * x1x
+                        jocr    FscDosVlv_PD_BAT  cc_Sc1VdsFbkLo;    * x11
+                        jmpr    FscDosVlv_PD_OK;                     * 111
+FscDosVlv_PD_x0x:       jocr    FscDosVlv_PD_OK   cc_Sc1VdsFbkLo;    * x0x
+                        jocr    FscDosVlv_PD_GND  cc_Sc2VdsFbkLo;    * 10x
+FscDosVlv_PD_OK:        jmpr    FscDosVlv_TestAct;                   * 00x, 101, 111
+FscDosVlv_PD_OL:        stsrb   high srb_</SIGIDX/>_stOLFault;       * x10
+                        jmpr    FscDosVlv_PD_Fault;
+FscDosVlv_PD_BAT:       stsrb   high srb_</SIGIDX/>_stSCBATFault;    * 011
+                        jmpr    FscDosVlv_PD_Fault;
+FscDosVlv_PD_GND:       stsrb   high srb_</SIGIDX/>_stSCGNDFault;    * 100
+                        *
+                        * Jump to TestMode if start signal inactive
+FscDosVlv_PD_Fault:     ldjr1   FscDosVlv_TestMode;
+                        cwef    jr1 cc_StartLo row1;
+                        wait    row1;
+*  _____          _     _        _
+* /__   \___  ___| |_  /_\   ___| |_
+*   / /\/ _ \/ __| __|//_\\ / __| __|
+*  / / |  __/\__ \ |_/  _  \ (__| |_
+*  \/   \___||___/\__\_/ \_/\___|\__|
+*
+                        * Start timer 4 as cool down timer
+FscDosVlv_TestAct:      ldirh   FSCDOSVLV_CONST_</SIGIDX/>_TACSETSCHSLSCOOLDWNTIM_EOC_HI rst;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_TACSETSCHSLSCOOLDWNTIM_EOC_LO _rst;
+                        ldca    rst keep keep reg_GPR5 c4;
+                        *
+                        * Disable automatic diagnosis
+                        endiaga diagoff;
+                        *
+                        * Increment number of test actuations
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctTestAct reg_GPR5 _ofs;
+                        addi    reg_GPR5 1 reg_GPR5;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_OFFS_</SIGNAME/>_Cnt_ctTestAct _ofs;
+                        *
+                        * Set vds voltage thresholds for auto-diagnosis; hs vsrc threshold is set only once in init
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_HS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_HS;
+                        chth    FSCDOSVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_LS;
+                        *
+                        * Wait for cool down timer to finish
+                        cwer    FscDosVlv_TA_Start cc_C4overflow row1;
+                        wait    row1;
+                        *
+                        * Prepare reg_GPR0 with tim max timer value
+                        * Prepare row1 as act tim max timer reaction
+FscDosVlv_TA_Start:     ldirh   FSCDOSVLV_CONST_</SIGIDX/>_TACSETSCHSLSACTTIMMAX_EOC_HI rst;
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_TACSETSCHSLSACTTIMMAX_EOC_LO _rst;
+                        cp      reg_GPR5 reg_GPR0;
+                        ldjr1   FscDosVlv_TA_End;
+                        cwef    jr1 cc_C2overflow row1;
+                        *
+                        * Switch on LS and then HS with ACTDLYLSHS delay
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_ACTDLYLSHS_EOC rst;
+                        cwer    FscDosVlv_TA_HS cc_C1overflow row2;
+                        ldca    rst keep on reg_GPR5 c1;
+                        *
+                        * Wait until ACTDLYLSHS is over
+                        wait    row2;
+                        *
+                        * Switch on HS and start timer 2 as act tim max timer (nops for same runtime ACTDLYLSHS)
+FscDosVlv_TA_HS:        jmpr    1;
+                        jmpr    1;
+                        jmpr    1;
+                        ldca    rst on keep reg_GPR0 c2;
+                        *
+                        * Start timer 1 as disable window HS timer 
+                        * Do not use ldca to switch shortcut to have same timing for both ACTDLYLSHS delays
+                        ldirl   FSCDOSVLV_CONST_</SIGIDX/>_DIAGSETADFDBKDSBLWIN_HS_EOC rst;
+                        ldca    rst keep keep reg_GPR5 c1;
+                        cwer    FscDosVlv_TA_Check cc_C1overflow    row2;
+                        *
+                        * Prepare wait table entries for threshold check
+                        cwer    FscDosVlv_TA_Fault cc_Sc1VdsFbkHi   row3;
+                        cwer    FscDosVlv_TA_Fault cc_Sc2VdsFbkHi   row4;
+                        *
+                        * Wait until test actuation is over or disable window time is over
+                        wait    row12;
+                        *
+                        * Wait until test actuation is over or we are above threshold
+FscDosVlv_TA_Check:     wait    row134;
+                        *
+                        * Switch off HS and LS without delay
+FscDosVlv_TA_Fault:     stos    off off keep;
+                        *
+                        * Report test actuation done without fault detected
+                        stsrb   high srb_</SIGIDX/>_stSCHSLSFault;
+                        *
+                        * Jump to TestMode if start signal inactive
+                        ldjr1   FscDosVlv_TestMode;
+                        cwef    jr1 cc_StartLo row1;
+                        wait    row1;
+                        *
+                        * Switch off HS and LS without delay
+FscDosVlv_TA_End:       stos    off off keep;
+                        *
+                        * Report test actuation done without fault detected
+                        stsrb   high srb_</SIGIDX/>_stTestActDone;
+                        *
+                        * Jump back to IdleWait as soon as start signal is inactive
+                        ldjr1   FscDosVlv_IdleWait;
+                        cwef    jr1 cc_StartLo row1;
+                        wait    row1;

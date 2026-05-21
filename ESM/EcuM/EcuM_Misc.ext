@@ -1,0 +1,1690 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:EXT$
+ * $Name______:EcuM_Misc$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import emf;
+import bsw::EcuMModule;
+extension templates::mathlib;
+
+/*Below inclusion 'io' is for debugging. Uncomment, If needed for debugging.*/
+/*
+extension org::eclipse::xtend::util::stdlib::io;
+*/
+
+/***********************************************************************************************
+Function Name: EcuM_getListOfWrongModule
+Description: This method will return the List of modules that have more than one config data set name / post build
+             pointers
+ParameterIn: config -> EcuMConfiguration
+             auto -> Autosar
+ReturnValue: List - modules name list.
+***********************************************************************************************/
+List EcuM_getListOfWrongModule(EcuMConfiguration config, Autosar auto):
+//List which will hold the module which have more config set name.
+let ModuleWithMoreConfigset = {}:
+//List which will hold the mip names of module which have more configset name.
+let WrongMips = {}:
+if(EcuM_isPostBuildVariationCriterionUsed(auto)) then
+(
+    //PBVC Approach is used.
+    //Add the modules in the list which returns false from the method "EcuM_isWrongItemWithMoreConfigSet".
+    ModuleWithMoreConfigset.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.select(e|EcuM_isWrongItemWithMoreConfigSet(e, config,auto)==false))->
+    //Collect the Mip from the module name list got from the above step.
+    WrongMips.addAll(ModuleWithMoreConfigset.collect(e|e.EcuM_getModuleName())).toSet()
+)
+else
+(
+    //MCC Approach is used.
+    //Add the module id  in the list which returns false from the method "EcuM_isWrongItemWithMoreConfigSet".
+    ModuleWithMoreConfigset.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.select(e|EcuM_isWrongItemWithMoreConfigSet(e, config,auto)==false).ecuMModuleID)
+)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getListOfMultipleParameterModule
+Description: This method will return the List of modules that have more than one configuration with same module service but with
+                different function parameter(Null_PTR/Valid PB Pointer/Void)
+ParameterIn: config -> EcuMConfiguration
+             auto -> Autosar
+ReturnValue: List - modules name list.
+***********************************************************************************************/
+List EcuM_getListOfMultipleParameterModule(EcuMConfiguration config, Autosar auto):
+//List which will hold the module which have more config set name.
+let ModuleWithMoreConfigset = {}:
+//List which will hold the mip names of module which have more configset name.
+let WrongMips = {}:
+if(EcuM_isPostBuildVariationCriterionUsed(auto)) then
+(
+    //PBVC Approach is used.
+    //Add the modules in the list which returns false from the method "EcuM_isWrongItemWithMoreParameter".
+    ModuleWithMoreConfigset.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+        select(e|EcuM_isWrongItemWithMoreParameter(e, config,auto)==false))->
+    //Collect the Mip from the module name list got from the above step.
+    WrongMips.addAll(ModuleWithMoreConfigset.collect(e|e.EcuM_getModuleName())).toSet()
+)
+else
+(
+    //MCC Approach is used.
+    //Add the module id  in the list which returns false from the method "EcuM_isWrongItemWithMoreParameter".
+    ModuleWithMoreConfigset.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+        select(e|EcuM_isWrongItemWithMoreParameter(e, config,auto)==false).ecuMModuleID)
+)
+;
+/***********************************************************************************************
+Function Name: EcuM_getListOfWrongFlexConfiguredModule
+Description: This method will return the List of module's ID for that more than one Flex configuration is configured.
+ParameterIn: config -> EcuMConfiguration
+ReturnValue: List -> Module ID which has more than one configured flex configuration.
+***********************************************************************************************/
+List EcuM_getListOfWrongFlexConfiguredModule(EcuMConfiguration config):
+//Empty list which will hold the modules for which more than one flex configurations are configured.
+let ModuleWithMoreFlexConfigset = {}:
+//Module Id of the module which returns true by the method "EcuM_isWrongItemWithMoreFlexConfigSet()" is added.
+ModuleWithMoreFlexConfigset.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.select(e|EcuM_isWrongItemWithMoreFlexConfigSet(e, config)==true).ecuMModuleID)->
+//List is returned to the caller.
+ModuleWithMoreFlexConfigset
+;
+/***********************************************************************************************
+Function Name: EcuM_isWrongItemWithMoreFlexConfigSet
+Description: This method will return boolean.
+                True - If the moudle does not have more than one config set.
+                False - If the module has more than one config set.
+ParameterIn: config -> EcuMConfiguration, item -> EcuMDriverInitItem
+ReturnValue: Boolean: True - If the moudle does not have more than one config set. False - If the module has more than one config set.
+***********************************************************************************************/
+Boolean EcuM_isWrongItemWithMoreFlexConfigSet(bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item, EcuMConfiguration config):
+//For the passsed module name this condition statement checks if the module has more than one flex configuration configured or not.
+((config.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.reject(e|e == "null").select(e|e.fullQualifiedName.split(",").
+                split("/").withoutLast().last().toString() == item.ecuMModuleID).toSet().size)>1)
+;
+/***********************************************************************************************
+Function Name: EcuM_isWrongItemWithMoreConfigSet
+Description: This method will return boolean value as described below.
+                True - If the moudle does not have more than one config set.
+                False - If the module has more than one config set.
+ParameterIn: config -> EcuMConfiguration, item -> EcuMDriverInitItem
+             auto Autosar
+ReturnValue: Boolean: True - If the moudle does not have more than one config set. False - If the module has more than
+                      one config set.
+***********************************************************************************************/
+Boolean EcuM_isWrongItemWithMoreConfigSet(bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item, EcuMConfiguration config, Autosar auto):
+let ConfigDataSetNameList ={}:
+if(EcuM_isPostBuildVariationCriterionUsed(auto)) then
+(
+   /* in case of EcuMModuleID is not configured then, Traverse the complete list of driverinititem and compare each driveritem
+    either with its EcuMModuleID or with EcuMModuleRef for the same module name and for different postbuild pointers.*/
+  if(item.ecuMModuleID == null) then
+  (
+    //PBVC Approach is used.
+    //Collect the post pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+      select(e|((e.ecuMModuleID == null?e.ecuMModuleRef.EcuM_getMip() == item.ecuMModuleRef.EcuM_getMip():e.ecuMModuleID == item.ecuMModuleRef.EcuM_getMip()))).
+         collect(e|e.ecuMModuleParameter).reject(e|e=="VOID"))->
+            ConfigDataSetNameList.toSet().size <= 1
+   )
+      /* in case of EcuMModuleID is configured then, Traverse the complete list of driverinititem and compare each driveritem
+    either with its EcuMModuleID or with EcuMModuleRef for the same module name and for different postbuild pointers.*/
+   else
+   (
+
+    //PBVC Approach is used.
+    //Collect the post pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+      select(e|((e.ecuMModuleID == null?e.ecuMModuleRef.EcuM_getMip() == item.ecuMModuleID:e.ecuMModuleID == item.ecuMModuleID))).
+         collect(e|e.ecuMModuleParameter).reject(e|e=="VOID"))->
+            ConfigDataSetNameList.toSet().size <= 1
+   )
+)
+else
+(
+    //MCC Approach is used.
+    //Collect the postbuild pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+        select(e|(e.ecuMModuleID == item.ecuMModuleID)).collect(e|EcuM_getMccMultiplePointerNames(e,config)).reject(e|e == "null")).toSet().size <= 1
+)
+;
+
+
+/***********************************************************************************************
+Function Name: EcuM_isWrongItemWithMoreParameter
+Description: This method will return boolean value as described below.
+                True - If the moudle does not have more than one Parameter.
+                False - If the module has more than one Parameter.
+ParameterIn: config -> EcuMConfiguration, item -> EcuMDriverInitItem
+             auto Autosar
+ReturnValue: Boolean: True - If the moudle does not have more than one Parameter. False - If the module has more than
+                      one Parameter.
+***********************************************************************************************/
+Boolean EcuM_isWrongItemWithMoreParameter(bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item, EcuMConfiguration config, Autosar auto):
+let ConfigDataSetNameList ={}:
+if(EcuM_isPostBuildVariationCriterionUsed(auto)) then
+(
+   /* in case of EcuMModuleID is not configured then, Traverse the complete list of driverinititem and compare each driveritem
+    either with its EcuMModuleID or with EcuMModuleRef for the same module name and for different postbuild pointers.*/
+  if(item.ecuMModuleID == null) then
+  (
+    //PBVC Approach is used.
+    //Collect the post pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+      select(e|((e.ecuMModuleID == null?((e.ecuMModuleRef.EcuM_getMip() == item.ecuMModuleRef.EcuM_getMip()) &&
+        (e.ecuMModuleService == item.ecuMModuleService)): ((e.ecuMModuleID == item.ecuMModuleRef.EcuM_getMip())&&(e.ecuMModuleService == item.ecuMModuleService))))).
+         collect(e|e.ecuMModuleParameter))->
+            ConfigDataSetNameList.toSet().size <= 1
+   )
+      /* in case of EcuMModuleID is configured then, Traverse the complete list of driverinititem and compare each driveritem
+    either with its EcuMModuleID or with EcuMModuleRef for the same module name and for different postbuild pointers.*/
+   else
+   (
+
+    //PBVC Approach is used.
+    //Collect the post pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+      select(e|((e.ecuMModuleID == null?((e.ecuMModuleRef.EcuM_getMip() == item.ecuMModuleID)&&
+        (e.ecuMModuleService == item.ecuMModuleService)):((e.ecuMModuleID == item.ecuMModuleID)&& (e.ecuMModuleService == item.ecuMModuleService))))).
+         collect(e|e.ecuMModuleParameter))->
+            ConfigDataSetNameList.toSet().size <= 1
+   )
+
+)
+else
+(
+    //MCC Approach is used.
+    //Collect the postbuild pointers configured for the passed module. Put those pointers in the list.  Check whether the size is greater than one, then return false.
+    ConfigDataSetNameList.addAll(config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+        select(e|(e.ecuMModuleID == item.ecuMModuleID)&&(e.ecuMModuleService == item.ecuMModuleService)).collect(e|EcuM_getMccMultiplePointerNames(e,config))).toSet().size <= 1
+)
+;
+/***********************************************************************************************
+Function Name: EcuM_getModuleName
+Description: This method will check the availability of EcuMModuleId parameter. If EcuMModuleId parameter is configured
+            then it will return EcuMModuleId as module name. Otherwise it will calculate mip using EcuMModuleRef parameter
+            and will return mip.
+ParameterIn: DriverInitItem
+ReturnValue: EcuMModuleId/mip- > if EcuMModuleId Parameter is configured/else  mip.
+***********************************************************************************************/
+String EcuM_getModuleName(EObject DriverInitItem):
+
+    (DriverInitItem.ecuMModuleID != null)? DriverInitItem.ecuMModuleID:EcuM_getMip(DriverInitItem.ecuMModuleRef)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_isPostBuildVariationCriterionUsed
+Description: This method is used to check if the the MultipleConfigurationContainer approach or
+             PostBuildVariationCriterion approach shall be used configuration.
+ParameterIn: Autosar
+ReturnValue: true if PBVC shall be used or false if MCC shall be used.
+***********************************************************************************************/
+Boolean EcuM_isPostBuildVariationCriterionUsed(Autosar auto):
+    /* Availibility of EcuCPostBuildVariants container is used as switch between MCC and PBVC approach */
+    auto.isModuleExistent("EcuC") && (auto.ecuC.getChildByName("ecucPostBuildVariants") != null)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getShutdowninfo
+Description: This method will will return the shutdown target and corresponding mode for Configured
+             EcuMDefaultShutdowntarget.
+ParameterIn: EcuMConfiguration
+ReturnValue: A list which contains Selected shutdown target and mode
+***********************************************************************************************/
+List EcuM_getShutdowninfo(EcuMConfiguration EcuMConfig):
+
+/*List to store the selected shutdown target info*/
+let shutdowninfo = {}:
+
+/*Temporary variable to store the Default state of the selected shutdown target*/
+let shutdownTarget = EcuMConfig.ecuMCommonConfiguration.ecuMDefaultShutdownTarget.ecuMDefaultState:
+
+     switch (shutdownTarget)
+        {
+            case "EcuMStateReset":
+            (
+                /*Add ECUM_STATE_RESET as Default state of the selected shutdown target to the shutdowninfo List*/
+                shutdowninfo.add("ECUM_STATE_RESET")->
+                /*Add Default Reset Mode to the shutdowninfo List*/
+                shutdowninfo.add("EcuMConf_EcuMResetMode_"+EcuMConfig.ecuMCommonConfiguration.ecuMDefaultShutdownTarget.
+                    ecuMDefaultResetModeRef.shortName)->
+                /*Return the List*/
+                shutdowninfo
+            )
+
+            case "EcuMStateSleep":
+            (
+                /*Add ECUM_STATE_SLEEP as Default state of the selected shutdown target to the shutdowninfo List*/
+                shutdowninfo.add("ECUM_STATE_SLEEP")->
+                /*Add Default Sleep Mode to the shutdowninfo List*/
+                shutdowninfo.add("EcuMConf_EcuMSleepMode"+EcuMConfig.ecuMCommonConfiguration.ecuMDefaultShutdownTarget.
+                    ecuMDefaultSleepModeRef.shortName)->
+                /*Return the List*/
+                shutdowninfo
+            )
+
+            case "EcuMStateOff":
+            (
+                /*Add ECUM_STATE_OFF as Default state of the selected shutdown target to the shutdowninfo List*/
+                shutdowninfo.add("ECUM_STATE_OFF")->
+                /*Add dummy value 0 to the shutdowninfo List.No Shutdown Mode is required for OFF*/
+                shutdowninfo.add("0")->
+                shutdowninfo
+            )
+
+            default :
+            (   /*This section of code should not be reached*/
+                throwError("Default Shutdown Target is wrong.Use BCT tool for configuration instead of editing EcuCValues by hand ")
+            )
+        }
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getAllHeaders
+Description: This method will return <MIP> or <MA> of the BSW module which is initialized.
+             If PBVC approach is selected in the project then the list of <mip>'s configured in EcuMDriverInitListZero
+             and EcuMDriverInitListOne is returned. If Mcc is approach is selected then  <ma> is returned:
+ParameterIn: EcuM
+ReturnValue: List of <ma>'s or <mip>'s
+***********************************************************************************************/
+List EcuM_getAllHeaders(EcuM ecuM):
+let Modulelist = {}:
+
+        if (ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListZero != null) then
+        (
+            /*Extract <mip> from DriverInitListZero items and then add  <mip> to Modulelist*/
+             Modulelist.addAll(ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+                ecuMDriverInitListZero.ecuMDriverInitItem.collect(e|EcuM_getModuleName (e)))
+
+        )->
+
+        if (ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne != null) then
+        (
+            /*Extract <mip> from DriverInitListOne items and then add  <mip> to Modulelist*/
+             Modulelist.addAll(ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+                ecuMDriverInitListOne.ecuMDriverInitItem.collect(e|EcuM_getModuleName (e)))
+
+        )->
+
+        /*Return ModuleList*/
+         Modulelist.toSet()
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPbCfgHeaders
+Description: This method will return headers List which contains module headers with PB support. This function iterates
+             the modules initialized in DriverinitListOne and collect <mip>/<ma> if PBVC/MCC is selected. the returned
+             list shall be used for generating header inclusions in EcuM_Pbcfg.c
+ParameterIn: EcuM
+ReturnValue: headers List which contains
+                1. <mip> with PB support if PBVC is selected or
+                2. <ma> with PB support if MCC is selected
+***********************************************************************************************/
+List EcuM_getPbCfgHeaders (EcuM ecuM):
+/*List to store the module headers with PB support*/
+let headers = {}:
+
+    if (ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne != null) then
+    (
+        /*Check whether PBVC is selected*/
+        if (EcuM_isPostBuildVariationCriterionUsed(ecuM.parent)) then
+        (
+            /*Extract <mip> from DriverInitListOne items and then add <mip> to headers List*/
+            headers.addAll(ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.
+                ecuMDriverInitItem.collect(e|EcuM_getPbvcPbCfgHeaders (e, ecuM.parent )))->
+
+            /*return headers list with Pb supported <mip>s*/
+            headers.toSet().reject(e|e == "null")
+        )
+
+        /*MCC is selected*/
+        else
+        (
+            /*Extract <ma> from DriverInitListOne items and then add <ma> to headers List*/
+            headers.addAll(ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.
+                ecuMDriverInitItem.collect(e|EcuM_getMccPbCfgHeaders (e )))->
+
+            /*return headers list with Pb supported <ma>s*/
+            headers.toSet().reject(e|e == "null")
+        )
+    )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPbvcPbCfgHeaders
+Description: This method will return <MIP> of the Post build supported BSW module which is initialized.
+ParameterIn: EcuMDriverInitItem - Driver Init items configured in EcuMDriverInitListOne, auto -> Autosar model
+ReturnValue: <mip> of Pb supported modules
+***********************************************************************************************/
+String EcuM_getPbvcPbCfgHeaders (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item , Autosar auto):
+
+/* If EcuMModuleId is configured use EcuMModuleId for Evaluation. If not calculate mip using EcuMModueRefParameter and
+use mip for evaluation */
+let mip= EcuM_getModuleName (item):
+
+    /* If EcuMModuleParameter is configured with a value other than VOID then enter this loop with high priority*/
+    if (item.ecuMModuleParameter !=null) then
+    (
+        if (item.ecuMModuleParameter != "VOID") then
+        (
+            /* Since EcuMModuleParameter is configured as POST-BUILD/NULL_PTR this module is considered as a postbuild
+            supported module. Return mip in this case*/
+            mip
+        )
+        else
+        (
+            "null"
+        )
+    )
+
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getMip
+Description: This method extract <mip> from the passed ecuMModuleRef parameter.
+ParameterIn: ecuMModuleRef
+ReturnValue: <mip>
+***********************************************************************************************/
+String EcuM_getMip (String ecuMModuleRef):
+
+    /*Extract the <mip> from the passed ecuMModuleRef parameter*/
+    ecuMModuleRef.toString().split("/").last()
+;
+
+
+/***********************************************************************************************
+Function Name: EcuM_getMccPbCfgHeaders
+Description: This method will return <ma> of the Post build supported BSW module which is initialized.
+ParameterIn: EcuMDriverInitItem - Driver Init items configured in EcuMDriverInitListOne
+ReturnValue: <ma> of Pb supported modules
+***********************************************************************************************/
+String EcuM_getMccPbCfgHeaders (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item):
+
+/*For MCC <ma> is EcuMModuleId*/
+let ma = item.ecuMModuleID:
+let IsAutosarModule = ((item.ecuMRbServiceIsNonAutosar == null) || (item.ecuMRbServiceIsNonAutosar == false)):
+
+    /*Check whether the passed ma is autosar module or not*/
+    if (IsAutosarModule) then
+    (
+        /*Check whether the passed <ma> is Postbuild capable or not*/
+        if (EcuM_IsModulePBCapable_b(ma))  then
+        (
+            /*Since the module is Autosar compliant and post build capable , return <ma>.*/
+            ma
+        )
+
+        /* If not post build capable*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+    )
+
+    /*Module is not Autosar compliant*/
+    else
+    (
+        /*Check whether ecuMRbModuleIsPbCapable parameter is configured as true*/
+        if ((item.ecuMRbModuleIsPbCapable != null) && (item.ecuMRbModuleIsPbCapable == true))  then
+        (
+            /*Since ecuMRbModuleIsPbCapable is set to true ,the module is considered as post build hence return <ma>*/
+            ma
+        )
+
+        /*ecuMRbModuleIsPbCapable parameter is configured as false or not configured*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+    )
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPbvcDriverItem
+Description: For PBVC approach This method will return the module initialization of DriverInitOneItems/EcuMDriverRestartItems
+             in the following format
+                1. If EcuMModuleParameter is post build  or NULL_PTR
+                    <mip>_<EcuMModuleService>(ConfigPtr->ModuleInitPtrPB.<mip>InitConfigPtr_cpst)
+                2. If EcuMModuleParameter is VOID
+                    <mip>_<EcuMModuleService>()
+ParameterIn: item -> Driver Init items configured in EcuMDriverInitListone/EcuMDriverRestartLiost ,
+             Autosar -> Autosar model
+ReturnValue: <mip>_<EcuMModuleService>(ConfigPtr->ModuleInitPtrPB.<mip>InitConfigPtr_cpst) / <mip>_<EcuMModuleService>()
+***********************************************************************************************/
+String EcuM_getPbvcDriverItem (EObject item, Autosar auto):
+/* If EcuMModuleId is configured use EcuMModuleId for Evaluation. If not calculate mip using EcuMModueRefParameter and
+use mip for evaluation */
+let mip= EcuM_getModuleName (item):
+
+        if (item.ecuMModuleParameter != "VOID") then
+        (
+
+            /* Since EcuMModuleParameter is configured as POST-BUILD/NULL_PTR this module is considered as a postbuild
+            supported module. Return Module initialization with a Pointer to structure corresponding to the <mip>*/
+            mip+"_"+item.ecuMModuleService+"(ConfigPtr->ModuleInitPtrPB."+mip+"InitConfigPtr_cpst)"
+         )
+        else
+        (
+            /* Since supported configuration variant of the module is  not VARIANT-POST-BUILD ,Return Module
+            initialization  with void*/
+            mip+"_"+item.ecuMModuleService+"()"
+        )
+
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getMccDriverInitOneItem
+Description: For MCC approach this method will return the module initialization off DriverInitOneItems/EcuMDriverRestartItems
+             in the following format
+                1. If the module is postbuild capable
+                    <ma>_<EcuMModuleService>(ConfigPtr->ModuleInitPtrPB.<mip>InitConfigPtr_cpst)
+                2. If the module is not a postbuild capable
+                    <ma>_<EcuMModuleService>()
+ParameterIn: item -> Driver Init items configured in EcuMDriverInitListone/EcuMDriverRestartLiost ,
+             Autosar -> Autosar model
+ReturnValue: <ma>_<EcuMModuleService>(ConfigPtr->ModuleInitPtrPB.<mip>InitConfigPtr_cpst) / <ma>_<EcuMModuleService>()
+***********************************************************************************************/
+String EcuM_getMccDriverInitItem (EObject item):
+
+/*For MCC <ma> is EcuMModuleId*/
+let ma = item.ecuMModuleID:
+let IsAutosarModule = ((item.ecuMRbServiceIsNonAutosar == null) || (item.ecuMRbServiceIsNonAutosar == false)):
+
+    /*Check whether the passed ma is autosar module or not*/
+    if (IsAutosarModule) then
+    (
+        /*Check whether the passed <ma> is Postbuild capable or not*/
+        if (EcuM_IsModulePBCapable_b(ma))  then
+        (
+            /*Since the module is Autosar compliant and post build capable , Return Module initialization with a Pointer
+             to structure corresponding to the <ma>*/
+
+            ma+"_"+item.ecuMModuleService+"(ConfigPtr->ModuleInitPtrPB."+ma+"InitConfigPtr_cpst)"
+
+        )
+
+        /* If not post build capable*/
+        else
+        (
+            /* Since the module is  not Postbuild capable ,Return Module initialization  with void*/
+            ma+"_"+item.ecuMModuleService+"()"
+        )
+    )
+
+    /*Module is not Autosar compliant*/
+    else
+    (
+
+        /*Check whether ecuMRbModuleIsPbCapable parameter is configured as true*/
+        if ((item.ecuMRbModuleIsPbCapable != null) && (item.ecuMRbModuleIsPbCapable == true))  then
+        (
+            /*Since ecuMRbModuleIsPbCapable is set to true ,the module is considered as post build capable ,Return
+            Module initialization with a Pointer to structure corresponding to the <ma>*/
+            ma+"_"+item.ecuMModuleService+"(ConfigPtr->ModuleInitPtrPB."+ma+"InitConfigPtr_cpst)"
+
+        )
+
+        /*ecuMRbModuleIsPbCapable parameter is configured as false or not configured*/
+        else
+        (
+            /* Since the module is  not Postbuild capable ,Return Module initialization  with void*/
+            ma+"_"+item.ecuMModuleService+"()"
+        )
+    )
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_GetCpstName
+Description: This method will return the List of Pointer to structure names of modules initialized in EcuMDriverInitListOne
+             with the recommended naming pattern based on the selected approach.
+ParameterIn: listOne -> EcuMDriverInitListOne , Autosar -> Autosar model
+ReturnValue:  List of Pointer to structure names based on selected approach
+***********************************************************************************************/
+List EcuM_GetCpstName (EcuMDriverInitListOne listOne , Autosar auto):
+/*list to store the Pointer to constant names for PBVC approach*/
+let CpstName = {}:
+
+    /*If the selected approach is Pbvc*/
+    if (EcuM_isPostBuildVariationCriterionUsed(auto)) then
+    (
+        /*Iterate the DriverInitItems and call EcuM_GetPbvcCpstName method to get the Pointer to constant names for Pbvc
+         and store the collected names to CpstName List*/
+        CpstName.addAll(listOne.ecuMDriverInitItem.collect(e|EcuM_GetPbvcCpstName (e)))->
+
+        /*reject the dummy value null to get the actual result. Refer EcuM_GetPbvcCpstName method to know the Purpose of
+        "null". For each repeated EcuMModuleId/EcuMModuleRef there will be only one pointer generated */
+        CpstName.reject(e|e == "null").toSet()
+    )
+
+    /*If the selected approach is Mcc*/
+    else
+    (
+        /*Iterate the DriverInitItems and call EcuM_GetMccCpstName method to get the Pointer to constant names for Mcc
+         and store the collected names to CpstName List*/
+        CpstName.addAll(listOne.ecuMDriverInitItem.collect(e|EcuM_GetMccCpstName (e)))->
+
+        /*reject the dummy value null to get the actual result. Refer EcuM_GetMccCpstName method to know the Purpose of
+        "null". For each repeated EcuMModuleId/EcuMModuleRef there will be only one pointer generated */
+        CpstName.reject(e|e == "null").toSet()
+    )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_GetPbvcCpstName
+Description: This method is the sub function of EcuM_GetCpstName. This method will return the List of Pointer to
+             structure names of modules initialized in EcuMDriverInitListOne <mip> for PBVC approach with the following
+             convention
+                1. If module is PB supported
+                     const <mip>ConfigType *<mip>InitConfigPtr_cpst
+                2. If module is not PB supported
+                        null
+ParameterIn: EcuMDriverInitListOne , Autosar -> Autosar model
+ReturnValue: const <mip>ConfigType *<mip>InitConfigPtr_cpst / null
+***********************************************************************************************/
+String EcuM_GetPbvcCpstName (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item):
+
+/*If EcuMModuleId is configured use EcuMModuleId for Evaluation. If not calculate mip using EcuMModueRefParameter and
+use mip for evaluation */
+let mip= EcuM_getModuleName (item):
+
+        if (item.ecuMModuleParameter != "VOID") then
+        (
+            /* Since EcuMModuleParameter is configured as POST-BUILD/NULL_PTR this module is considered as a postbuild
+            supported module. Return Pointer to structure corresponding to <mip>*/
+                   "const "+mip+"_"+"ConfigType *"+mip+"InitConfigPtr_cpst;"
+        )
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+         )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_GetMccCpstName
+Description: This method is the sub function of EcuM_GetCpstName. This method will return the Pointer to
+             structure names of modules initialized in EcuMDriverInitListOne <mip> for PBVC approach with the following
+             convention
+                1. If module is PB supported
+                     const <ma>ConfigType *<ma>InitConfigPtr_cpst
+                2. If module is not PB supported
+                        null
+ParameterIn: EcuMDriverInitListOne , Autosar -> Autosar model
+ReturnValue: const <ma>ConfigType *<ma>InitConfigPtr_cpst / null
+***********************************************************************************************/
+String EcuM_GetMccCpstName (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item):
+
+/*For MCC <ma> is EcuMModuleId*/
+let ma = item.ecuMModuleID:
+
+let IsAutosarModule = ((item.ecuMRbServiceIsNonAutosar == null) || (item.ecuMRbServiceIsNonAutosar == false)):
+
+    /*Check whether the passed ma is autosar module or not*/
+  if (IsAutosarModule) then
+    (
+        /*Check whether the passed <ma> is Postbuild capable or not*/
+        if (EcuM_IsModulePBCapable_b(ma))  then
+        (
+            /* Since supported configuration variant of the module is VARIANT-POST-BUILD ,Return a Pointer to structure
+             corresponding to the <ma>*/
+
+                   "const "+ma+"_"+"ConfigType *"+ma+"InitConfigPtr_cpst;"
+        )
+
+        /* If not post build capable*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+    )
+
+    /*Module is not Autosar compliant*/
+    else
+    (
+        /*Check whether ecuMRbModuleIsPbCapable parameter is configured as true* and a valid pointer is configured in
+        ecuMRbModuleIsPbCapable*/
+        if ((item.ecuMRbModuleIsPbCapable != null) && (item.ecuMRbModuleIsPbCapable == true)) then
+        (
+            /*Since ecuMRbModuleIsPbCapable is set to true and a valid pointer is available, it should return A pointer
+            to structure corresponds to <ma>*/
+
+                   "const "+ma+"_"+"ConfigType *"+ma+"InitConfigPtr_cpst;"
+        )
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+
+    )
+;
+
+
+/***********************************************************************************************
+Function Name: EcuM_GetEcuMStructureName
+Description: This method will return the C structure name of EcuM in the following format
+                1. If PBVC is selected
+                     EcuM_Config[_<predefinedvariant>] -> predifined variant is selected incase of multiple configuration
+                2. If MCC is selected
+                       EcuMConfiguration[_<predefinedvariant>] -> predifined variant is selected incase of multiple configuration
+ParameterIn: Autosar -> Autosar model
+ReturnValue: EcuM_Config[_<predefinedvariant>] for PBVC /EcuMConfiguration[_<predefinedvariant>] for MCC
+***********************************************************************************************/
+List EcuM_GetEcuMStructureName(Autosar auto):
+
+/*temporary list to store the result*/
+let EcuM_PbvcEcuMStructureName ={}:
+
+    /*Check whether PBVC is selected*/
+    if (EcuM_isPostBuildVariationCriterionUsed (auto)) then
+    (
+        /*If EcuM has more than one config set available*/
+        if (auto.ecuM.eContents.typeSelect(EcuMConfiguration).size >1) then
+        (
+            /*Iterate the EcuMConfiguration and collect the EcuM Structure name by Replacing the EcuMConfiguration
+            container name with EcuM_Config and add the result to EcuM_PbvcEcuMStructureName List*/
+            EcuM_PbvcEcuMStructureName.addAll(auto.ecuM.eContents.typeSelect(EcuMConfiguration).sortBy(e|e.shortName).
+                shortName.collect(e|e.replaceFirst("EcuMConfiguration", "EcuM_Config")))->
+
+            /*Return the list*/
+            EcuM_PbvcEcuMStructureName
+         )
+
+         /*If EcuM has only one configset*/
+         else
+         (
+            /*Return the list*/
+            {"EcuM_Config"}
+         )
+    )
+
+    /*If Mcc is selected*/
+    else
+    (
+        /*Return the Configset names as available in the model*/
+        auto.ecuM.eContents.typeSelect(EcuMConfiguration).sortBy(e|e.shortName).shortName
+    )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPointerNames
+Description: This method will return the List of Pointer names of modules initialized in EcuMDriverInitListOne
+             with the recommended naming pattern based on the selected approach.
+ParameterIn: EcuMConfiguration , Autosar -> Autosar model, IsPbvcUsed -> true for Pbvc/ False for Mcc
+ReturnValue:  List of Pointer names based on selected approach
+***********************************************************************************************/
+List EcuM_getPointerNames (EcuMConfiguration EcuMConfig , Autosar auto ):
+
+/*list to store the Pointer names */
+let PointerName = {}:
+/*List to store the predefined variants*/
+let predefinedVariant = EcuMConfig.shortName.split("EcuMConfiguration").last():
+
+    /*If the selected approach is Pbvc*/
+    if (EcuM_isPostBuildVariationCriterionUsed(auto)) then
+    (
+         /*Iterate the DriverInitItems and call EcuM_getPbvcPointerNames method to get the Pointer to constant names for
+         Pbvc and store the collected names to PointerName List*/
+         PointerName.addAll(EcuMConfig.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+            collect(e|EcuM_getPbvcPointerNames(e, auto, predefinedVariant)))->
+
+        /*reject the dummy value null to get the actual result. Refer EcuM_getPbvcPointerNames method to know the
+        Purpose of "null". For each repeated EcuMModuleId/EcuMModuleRef there will be only one pointer generated   */
+        PointerName.reject(e|e =="null").toSet()
+    )
+
+    /*If the selected approach is Mcc*/
+    else
+    (
+        /*Iterate the DriverInitItems and call EcuM_getMccPointerNames method to get the Pointer names for Mcc
+         and store the collected names to MccPointerName List*/
+         PointerName.addAll(auto.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+            collect(e|EcuM_getMccPointerNames (e, EcuMConfig)))->
+
+        /*reject the dummy value null to get the actual result. Refer EcuM_getMccPointerNames method to know the
+        Purpose of "null". For each repeated EcuMModuleId/EcuMModuleRef there will be only one pointer generated */
+        PointerName.reject(e|e =="null").toSet()
+    )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPbvcPointerNames
+Description: This method is the sub function of EcuM_getPointerNames. This method will return the Pointer to
+             structure names of modules initialized in EcuMDriverInitListOne <mip> for PBVC approach with the following
+             convention
+                1. If module is PB supported
+                     &<mip>_Config<predefinedVariant>
+                2. If module is not PB supported
+                        NULL_PTR
+ParameterIn: EcuMDriverInitListOne , Autosar -> Autosar model , predefinedVariant ->ex:_4cyl
+ReturnValue: &<mip>_Config"<predefinedVariant> / NULL_PTR
+***********************************************************************************************/
+String EcuM_getPbvcPointerNames (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item , Autosar auto , String predefinedVariant):
+
+/* If EcuMModuleId is configured use EcuMModuleId for Evaluation. If not calculate mip using EcuMModueRefParameter and
+use mip for evaluation */
+let mip= EcuM_getModuleName (item):
+
+
+let EcuM_NoOfConfigsets = auto.ecuM.eContents.typeSelect(EcuMConfiguration).size:
+
+        /*Since EcuMModuleParameter is configured as POST-BUILD, this module is considered as a postbuild.*/
+        if (item.ecuMModuleParameter == "POSTBUILD_PTR") then
+        (
+            if (EcuM_NoOfConfigsets == 1) then
+            (
+                /*return the pointer name with the following convention */
+                 "&"+mip+"_Config"+"    /*   "+ mip +"    */"
+            )
+            else
+            (
+                /*return the pointer name with the following convention */
+                "&"+mip+"_Config"+predefinedVariant+"    /*   "+ mip +"    */"
+            )
+        )
+
+        /*Since EcuMModuleParameter is configured as NULL_PTR, this module is considered as a postbuild.*/
+        else if (item.ecuMModuleParameter == "NULL_PTR") then
+        (
+            /*return NULL_PTR*/
+            "NULL_PTR"+"    /*   "+ mip +"    */"
+        )
+
+         /*Since EcuMModuleParameter is configured as VOID, this module is considered as a precompile.*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getMccPointerNames
+Description: This method is the sub function of EcuM_getPointerNames. This method will return the Pointer to
+             structure names of modules initialized in EcuMDriverInitListOne <mip> for PBVC approach with the following
+             convention
+                1. If module is autosar and PB supported
+                     &<EcuMFlexModuleConfigref>
+                2. If module is Rb specific and PB supported
+                     &<ecuMRbModuleConfigDataSetName>
+                2. If module is not PB supported
+                        NULL_PTR
+ParameterIn: item -> DriverInitListOne , flexconfig -> EcuMFlexConfiguration
+ReturnValue: &<EcuMFlexModuleConfigref> / &<ecuMRbModuleConfigDataSetName> /NULL_PTR
+***********************************************************************************************/
+String EcuM_getMccPointerNames (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item , EcuMConfiguration config ):
+
+/*For MCC <ma> is EcuMModuleId*/
+let ma = item.ecuMModuleID:
+
+let initItem = config.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.select(e|((e.ecuMModuleID+"_"+e.
+    ecuMModuleService) ==(item.ecuMModuleID+"_"+item.ecuMModuleService))).first():
+
+let IsAutosarModule = ((initItem.ecuMRbServiceIsNonAutosar == null) || (initItem.ecuMRbServiceIsNonAutosar == false)):
+
+
+
+
+ /*Check whether the passed ma is autosar module or not*/
+  if (IsAutosarModule) then
+    (
+        /*Check whether the passed <ma> is Postbuild capable or not*/
+        if (EcuM_IsModulePBCapable_b(ma))  then
+        (
+            /* Check whether a valid EcuMFlexModuleRef is available for corresponding <ma>*/
+             if (config.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.reject(e|e == null).exists(e|e.fullQualifiedName.split(",").
+                split("/").withoutLast().last().toString() == ma)) then
+            (
+                /*Return the valid PB pointer*/
+                "&"+config.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.reject(e|e == null).selectFirst(e|e.fullQualifiedName.
+                    split(",").split("/").withoutLast().last().toString() == ma).shortName+"    /*   "+ ma +"    */"
+            )
+
+            /*If EcuMFlexModuleRef is not available*/
+            else
+            (
+                /*return NULL_PTR*/
+                "NULL_PTR"+"    /*   "+ ma +"    */"
+            )
+
+        )
+        /*if passed <ma> is not PB capable*/
+        else
+        (
+        /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+        unwanted white space during code generation.*/
+         "null"
+        )
+
+    )
+
+    /*Module is not Autosar compliant*/
+    else
+    (
+
+             /*Check whether ecuMRbModuleIsPbCapable parameter is configured as true*/
+        if ((initItem.ecuMRbModuleIsPbCapable != null) && (initItem.ecuMRbModuleIsPbCapable == true)) then
+        (
+            /*if ecuMRbModuleConfigDataSetName is configured with a value */
+            if (initItem.ecuMRbModuleConfigDataSetName != null) then
+            (
+                /*return a valid pointer*/
+                "&"+initItem.ecuMRbModuleConfigDataSetName+"    /*   "+ ma +"    */"
+            )
+
+            /*If ecuMRbModuleConfigDataSetName parameter is not configured */
+            else
+            (
+                /*return NULL_PTR*/
+                "NULL_PTR"+"    /*   "+ ma +"    */"
+            )
+        )
+
+        /*ecuMRbModuleIsPbCapable parameter is not configured or configured as false then it is considered as a
+        pre-compile module*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+
+    )
+;
+
+
+
+/***********************************************************************************************
+Function Name: EcuM_getDuplicateFlexUsers
+Description: This method will return the List of Repeated EcuMFlexusers configured in EcuMFlexonfiguration.
+ParameterIn: item -> EcuMFlexUserConfig container
+ReturnValue: A list of Duplicate EcuMFlexUsers
+***********************************************************************************************/
+List EcuM_getDuplicateFlexUsers (List[EcuMFlexUserConfig] item):
+/*Max index value. The maximum index value of array is (size of array -1) because the array index starts from 0.*/
+let upperlimit = (item.size -1):
+
+/*compare the consecutive items in an array sorted in ascending order. incase of duplicate items in a list, the adjacent
+items will be same. Iterate the list and store the duplicate items to result list.
+Ex: a= [0,1,2,0,1,3].
+Step1 -> sort the array ; a= [0,0,1,1,2,3] -> this step is done in chk file.
+step2 -> itearte the list until last item and compare adjacent items ex: for (i< uppelimit;i++)
+step3 -> store the repeated item to the result list. ex: if a[i] == a[i+1] then result.add(a[i])
+*/
+let result = item.select(e|(upperlimit != item.indexOf(e)) ? ( e.ecuMFlexUser == item.get(item.indexOf(e)+1).
+             ecuMFlexUser):false).shortName:
+
+/*return the result List*/
+result.toSet()
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getDuplicateGodownUsers
+Description: This method will return the List of Repeated EcuMGoDownAllowedUseres configured in EcuMFlexonfiguration.
+ParameterIn: item - EcuMGoDownAllowedUserRef container
+ReturnValue: A list of Duplicate EcuMGoDownAllowedUseres
+***********************************************************************************************/
+List EcuM_getDuplicateGodownUsers (List[EcuMGoDownAllowedUserRef] item):
+
+/*List to store list of EcuMGoDownAllowedUserRef user name*/
+let username = item.ecuMFlexUser:
+
+/*Max index value. The maximum index value of array is (size of array -1) because the array index starts from 0.*/
+let upperlimit = (item.size -1):
+
+/*compare the consecutive items in an array sorted in ascending order. incase of duplicate items in a list, the adjacent
+items will be same. Iterate the list and store the duplicate items to result list.
+Ex: a= [0,1,2,0,1,3].
+Step1 -> sort the array ; a= [0,0,1,1,2,3] -> this step is done in chk file.
+step2 -> itearte the list until last item and compare adjacent items ex: for (i< uppelimit;i++)
+step3 -> store the repeated item to the result list. ex: if a[i] == a[i+1] then result.add(a[i])
+*/
+let result =username.select(e|(upperlimit != username.indexOf(e)) ? ( e == username.get(username.indexOf(e)+1)):false):
+
+/*return the result List*/
+result.toSet()
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getPbvcListZeroPbModules
+Description: This method will check any post build supported module is configured in EcuMDriverInitListZero or not.
+             PB.
+ParameterIn: item - EcuMDriverInitItem of EcuMDriverInitListZero, auto -> Autosar Model
+ReturnValue: True -> Pb supported module configured, False -> No Pb supported modules configured
+***********************************************************************************************/
+Boolean EcuM_getPbvcListZeroPbModules (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListZero::EcuMDriverInitItem item, Autosar auto):
+
+    /*Check whether EcuMModuleParameter is not configured. When EcuMModuleParameter is empty add all items to list which
+     have supportedConfigVariant == POST-BUILD*/
+    if (item.ecuMModuleParameter != null) then
+    (
+        /*Use EcuMModuleParameter to calculate supported config variant.Return True if supported config variant
+        VARIANT-POST-BUILD else False*/
+        item.ecuMModuleParameter != "VOID"
+    )
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getConfiguredOsCoreIds
+Description: This method  will collect the List of Os Ids that are mapped with the EcuMDriverinitItems of EcuMDriverInitListOne
+ParameterIn: EcuM - >EcuM Model
+ReturnValue: A list Os Ids mapped to DriverInitListOne Items.
+**********************************************************************************************/
+List EcuM_getConfiguredOsCoreIds (EcuM ecum):
+    this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.
+        ecuMDriverInitItem.collect(e|e.ecuMRbDriverInitCoreId != null ? e.ecuMRbDriverInitCoreId : "OS_CORE_ID_MASTER").
+            toSet()
+;
+
+
+
+/***********************************************************************************************
+Function Name: EcuM_getMccDuplicateFlexConfigRef
+Description: This method will will collect the List of Repeated EcuMFlexModuleConfigurationReferances .
+ParameterIn: EcuM -> EcuM Model
+ReturnValue: A list which contains Duplicate EcuMFlexModuleConfigurationReferances.
+***********************************************************************************************/
+List EcuM_getMccDuplicateFlexConfigRef (List FlexRefs):
+
+/*Max index value. The maximum index value of array is (size of array -1) because the array index starts from 0.*/
+let upperlimit = (FlexRefs.size -1):
+
+    /*collect duplicate EcuMFlexModuleConfigurationReferances*/
+    FlexRefs.select(e|(upperlimit != FlexRefs.indexOf(e)) ? (e == FlexRefs.get(FlexRefs.indexOf(e)+1)) :false).toSet()
+;
+
+/***********************************************************************************************
+Function Name: EcuM_IsRestartRealsubset_a
+Description  : This method will check whether the modules initialized in EcuMDriverRestartList is the subset of
+               DriverInitListZero and One.This check will ensure no new modules initialized apart from Driver init List Zero and One.
+ParameterIn: conf -> EcuMCommonConfiguration Container
+ReturnValue: A list which contains modules configured in DriverRestartList which are not configured in both DriverInitListZero and One
+***********************************************************************************************/
+List EcuM_IsRestartRealsubset_a (EcuMCommonConfiguration conf , String approach):
+
+/*List to Store <EcuMModuleId>_<EcuMModuleService> of EcuM DriverInitListZero And EcuMDriverIitListOne*/
+let CombinedList ={}:
+
+/*List to Store <EcuMModuleId>_<EcuMModuleService> of EcuM DriverRestartList*/
+let DriverRestartList ={}:
+    if (conf.ecuMDriverInitListZero != null) then
+    (
+        if (approach == "Mcc") then
+        (
+            /*Add <EcuMModuleId>_<EcuMModuleService> from ecuMDriverInitListZero to CombinedList*/
+            conf.ecuMDriverInitListZero.ecuMDriverInitItem.select(e|CombinedList.add(e.ecuMModuleID+"_"+e.ecuMModuleService))
+        )
+        else
+        (
+            /*Add <Mip>_<EcuMModuleService> from ecuMDriverInitListZero to CombinedList*/
+            conf.ecuMDriverInitListZero.ecuMDriverInitItem.select(e|CombinedList.add(EcuM_getModuleName(e)+"_"+
+                e.ecuMModuleService+"("+e.ecuMModuleParameter+")"))
+        )
+    )->
+    if (conf.ecuMDriverInitListOne != null) then
+    (
+        if (approach == "Mcc") then
+        (
+            /*Add <EcuMModuleId>_<EcuMModuleService> from ecuMDriverInitListOne to CombinedList*/
+            conf.ecuMDriverInitListOne.ecuMDriverInitItem.reject(e|e.ecuMRbDriverInitCoreId != null).select(e|CombinedList.add(e.ecuMModuleID+"_"+e.ecuMModuleService))
+        )
+        else
+        (
+            /*Add <Mip>_<EcuMModuleService> from ecuMDriverInitListOne to CombinedList*/
+            conf.ecuMDriverInitListOne.ecuMDriverInitItem.reject(e|e.ecuMRbDriverInitCoreId != null).select(e|CombinedList.add(EcuM_getModuleName(e)+"_"+
+                e.ecuMModuleService+"("+e.ecuMModuleParameter+")"))
+        )
+    )->
+
+    if (conf.ecuMDriverRestartList != null) then
+    (
+        if (approach == "Mcc") then
+        (
+            /*Add <EcuMModuleId>_<EcuMModuleService> from ecuMDriverRestartList to DriverRestartList*/
+            conf.ecuMDriverRestartList.ecuMDriverInitItem.select(e|DriverRestartList.add(e.ecuMModuleID+"_"+e.ecuMModuleService))
+        )
+        else
+        (
+            /*Add <Mip>_<EcuMModuleService> from ecuMDriverRestartList to DriverRestartList*/
+            conf.ecuMDriverRestartList.ecuMDriverInitItem.select(e|DriverRestartList.add(EcuM_getModuleName(e)+"_"+
+                e.ecuMModuleService+"("+e.ecuMModuleParameter+")"))
+        )
+    )->
+
+    /*Collect the DriverRestartList modules which are not present in EcuM DriverInitListZero And EcuMDriverIitListOne*/
+    DriverRestartList.without(CombinedList).toSet()
+ ;
+
+
+/***********************************************************************************************
+Function NAme:       EcuM_IsModuleIDServiceComboUnique_b
+
+Description:         This method is used to check if the combination of EcuMModuleId and EcumModuleService
+		             is unique throughout the configuration.
+		             It takes EcuMConfiguration container, and the combination of
+		             EcuMModuleId and EcuMModuleService of each EcuMDriverInitItem then returns a Boolean value.
+		             True if the combination is unique.
+		             False if the combination is not available only one time (i.e., unique)
+
+Parameter (in)    :   EcuMCommonConfiguration, String (ModuleID_Service).
+
+Parameter (inout) :   None
+
+Parameter (out)   :   None
+
+Return value      :   Boolean. (True or False).
+
+***********************************************************************************************/
+Boolean EcuM_IsModuleIDServiceComboUnique_b(EcuMCommonConfiguration EcuMCommonConfiguration, String moduleService) :
+	/*Create the list and add the list with all configured ModuleID_Service by calling EcuM_ModuleAndserviceId_a()*/
+	let list = EcuM_ModuleAndserviceId_a(EcuMCommonConfiguration):
+	/*Check passed moduleService combination(ModuleID_Service) is in list only once. Return the boolean result of the same check*/
+	(list.select(e|e == moduleService).size == 1)
+;
+
+/************************************************************************************************
+Function Name	:	EcuM_RemoveDuplicateHeader_EcumShutdownCfg_a
+Description		:	This funcion will take EcuM Configuration as input and return the list of module id
+					that are configured for the shutdown callouts.
+************************************************************************************************/
+List EcuM_RemoveDuplicateHeader_EcumShutdownCfg_a(EcuM ecuM):
+let ListHeader = {}:
+	if ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout != null then
+	{
+		ListHeader.addAll(ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.ecuMRbModuleID)->
+		if (ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+		{
+
+		if(ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+			ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+			{
+
+				ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select(e|ListHeader.add(e.ecuMRbCalloutConditionHeader))
+			}
+		}
+	}->
+	if (ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout !=null) then
+        {
+		ListHeader.addAll(ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.ecuMRbModuleID)->
+		if (ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+		{
+
+		if(ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+			ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+			{
+
+				ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select(e|ListHeader.add(e.ecuMRbCalloutConditionHeader))
+			}
+		}
+
+	}->
+	if (ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout !=null) then
+        {
+		ListHeader.addAll(ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.ecuMRbModuleID)->
+		if (ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+		{
+
+		if(ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+			ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+			{
+
+				ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select(e|ListHeader.add(e.ecuMRbCalloutConditionHeader))
+			}
+		}
+	}->
+
+	ListHeader.toSet()
+;
+
+/************************************************************************************************
+Function Name	:	EcuM_ShutdownConfigHeaderList_a
+
+Description		:	This funcion will take EcuM as input and will return the list of Autosar modules that needs version check
+					for header inclusion.
+************************************************************************************************/
+List EcuM_ShutdownConfigHeaderList_a (EcuM ecuM):
+let list = {}:
+
+	if (ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout != null) then
+	 {
+			list.addAll(ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.
+				select(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).ecuMRbModuleID)->
+
+			if (ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+			 {
+
+				if(ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+						{
+
+							ecuM.ecuMGeneral.ecuMRbOnGoOffOneCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+								ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select
+									(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).select(e|list.add(e.ecuMRbCalloutConditionHeader))
+						}
+			 }
+	  }->
+
+		if (ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout != null) then
+	 {
+			list.addAll(ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.
+				select(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).ecuMRbModuleID)->
+
+			if (ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+			 {
+
+				if(ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+						{
+
+							ecuM.ecuMGeneral.ecuMRbOnGoOffTwoCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+								ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select
+									(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).select(e|list.add(e.ecuMRbCalloutConditionHeader))
+						}
+			 }
+	  }->
+
+
+		if (ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout != null) then
+		 {
+			list.addAll(ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.
+				select(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).ecuMRbModuleID)->
+			if (ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).ecuMRbCalloutCondition.size !=0) then
+			 {
+
+				if(ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+					ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.size !=0) then
+						{
+
+							ecuM.ecuMGeneral.ecuMRbAlSwitchOffCallout.ecuMRbCallOutItem.select(e|e.ecuMRbCalloutCondition!=null).
+								ecuMRbCalloutCondition.select(e|e.ecuMRbCalloutHeaderList != null).ecuMRbCalloutHeaderList.select
+									(e|e.ecuMRbServiceIsNonAutosar == null || e.ecuMRbServiceIsNonAutosar == false).select(e|list.add(e.ecuMRbCalloutConditionHeader))
+						}
+			 }
+		 }->
+	 	list.toSet()
+;
+
+
+
+/***********************************************************************************************
+Function Name: EcuM_ModuleAndserviceId_a
+
+Description: This method is used make a list of Combined EcuMModuleId and EcuMModuleService of each EcuMDriverInitItem
+             configured in container ecuMDriverInitListZero, ecuMDriverInitListOne and static drivers.
+	     The list will be in the form , 	<EcuMModuleId>_<EcuMModuleService>=<ecuMRbDriverInitCoreId> in
+	     case of core id configured. <EcuMModuleId>_<EcuMModuleService>=A in case of core id
+	     not configured.
+	     Hint: the extension with = is mainly for easy splitting the api name from Core Id,
+
+Parameter (in)    :   EcuMCommonConfiguration.
+
+Parameter (inout) :   None
+
+Parameter (out)   :   None
+
+Return value      :   List.
+***********************************************************************************************/
+cached List EcuM_ModuleAndserviceId_a(EcuMCommonConfiguration EcuMCommonConfiguration) :
+	/* Creates empty list */
+	let list = {}:
+	/* Check for ecuMDriverInitListZero is NOT null  */
+	if EcuMCommonConfiguration.ecuMDriverInitListZero != null then
+	/* Add the list with ecuMModuleID_ecuMModuleService those are configured in ecuMDriverInitListZero*/
+	EcuMCommonConfiguration.ecuMDriverInitListZero.ecuMDriverInitItem.select(e|list.
+	add(e.ecuMModuleID+"_"+e.ecuMModuleService+"=A")) ->
+	/* Check for ecuMDriverInitListOne is NOT null  */
+	if EcuMCommonConfiguration.ecuMDriverInitListOne != null then
+	/* Append the list with ecuMModuleID_ecuMModuleService those are configured in ecuMDriverInitListOne*/
+    EcuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.select(e|e.ecuMRbDriverInitCoreId != null ?
+    list.add(e.ecuMModuleID+"_"+e.ecuMModuleService+"="+e.ecuMRbDriverInitCoreId) :
+    list.add(e.ecuMModuleID+"_"+e.ecuMModuleService+"=A")) ->
+	/* Append the list with ecuMModuleID_ecuMModuleService those are static*/
+    list.add("BswM_Init=A") ->
+    list.add("SchM_Init=A") ->
+	/*Returning the list*/
+    list
+;
+
+/***********************************************************************************************
+Function Name: EcuM_ModuleServiceDifCore_a
+Description: This method is used make a list of same init items that are configured in different cores.
+    Hint : Each EcuMDriverInitListOne-ecuMDriverInitItem is compared and
+    collect the same driver init configured with different ecuMRbDriverInitCoreId.
+Parameter (in)    :   EcuMDriverInitListOne.
+Parameter (inout) :   None
+Parameter (out)   :   None
+Return value      :   List.
+***********************************************************************************************/
+cached List EcuM_ModuleServiceDifCore_a(EcuMDriverInitListOne EcuMDriverInitListOne ,String approach) :
+    	/* Creates empty list */
+	let list = {}:
+
+	if (approach == "Mcc") then
+	(
+    	/* Each DriverInitItem configured in EcuMDriverInitListOne compared for <ModuleId> and <ModuleService>.
+	   If there are repeated configuration then collected to list*/
+        EcuMDriverInitListOne.ecuMDriverInitItem.select(e|EcuMDriverInitListOne.ecuMDriverInitItem.
+            select(a|((a.ecuMModuleID == e.ecuMModuleID && a.ecuMModuleService == e.ecuMModuleService) &&
+	           (a.ecuMRbDriverInitCoreId != e.ecuMRbDriverInitCoreId)) ?
+                    list.add(a.ecuMModuleID+"_"+a.ecuMModuleService) : null)) ->
+        /*Returning the list*/
+        list.toSet()
+    )
+
+    else
+    (
+       /* Each DriverInitItem configured in EcuMDriverInitListOne compared for <ModuleId> and <ModuleService>.
+       If there are repeated configuration then collected to list*/
+        EcuMDriverInitListOne.ecuMDriverInitItem.select(e|EcuMDriverInitListOne.ecuMDriverInitItem.
+            select(a|((EcuM_getModuleName(a) == EcuM_getModuleName(e) && a.ecuMModuleService == e.ecuMModuleService) &&
+               (a.ecuMRbDriverInitCoreId != e.ecuMRbDriverInitCoreId)) ?
+                    list.add(EcuM_getModuleName(a)+"_"+a.ecuMModuleService) : null)) ->
+        /*Returning the list*/
+        list.toSet()
+
+    )
+
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Wkups_with_validation
+Description: This method is used make a list of wakeup sources which are configured with wakeup validation timeout
+***********************************************************************************************/
+List EcuM_Wkups_with_validation(EcuMCommonConfiguration conf) :
+let list = {}:
+(conf.ecuMWakeupSource !=null)?(conf.ecuMWakeupSource.select(e|e.ecuMValidationTimeout!=0 && e.ecuMValidationTimeout!= null).shortName):list
+;
+
+/***********************************************************************************************
+Function Name: EcuM_Wkups_without_validation
+Description: This method is used make a list of wakeup sources which are not configured with wakeup validation timeout
+***********************************************************************************************/
+List EcuM_Wkups_without_validation(EcuMCommonConfiguration conf) :
+let list = {}:
+(conf.ecuMWakeupSource !=null)?conf.ecuMWakeupSource.select(e|e.ecuMValidationTimeout == 0 || e.ecuMValidationTimeout == null).shortName:list
+;
+
+/***********************************************************************************************
+Function Name     :   EcuM_CollectModuleIDServiceRepeat_a
+
+Description       :   This function returns the list. The list contains duplicated ModuleID_Service configured
+                      in both ecuMDriverInitListZero and ecuMDriverInitListOne.
+
+Parameter (in)    :   EcuMCommonConfiguration.
+
+Parameter (inout) :   None
+
+Parameter (out)   :   None
+
+Return value      :   List.
+
+***********************************************************************************************/
+List EcuM_CollectModuleIDServiceRepeat_a(EcuMCommonConfiguration Config) :
+    /*List is added with all configured ModuleID_Service by calling EcuM_ModuleAndserviceId_a( )*/
+	let list = EcuM_ModuleAndserviceId_a(Config):
+	/*List is formed which fails in uniqueness check and the same list is returned to the caller*/
+	list.select(e|EcuM_IsModuleIDServiceComboUnique_b(Config,e) == false)
+;
+
+/***********************************************************************************************
+Function NAme:   EcuM_IsModulePBCapable_b
+Description       :   This function is used to check the passed moduleID is Postbuild capable or not.
+                      If the module ID passed is post build capable, it returns TRUE.
+                      If the module ID passed is NOT post build capable, it returns FALSE.
+
+Parameter (in)    :   ecuMModuleID.
+
+Parameter (inout) :   None
+
+Parameter (out)   :   None
+
+Return value      :   Boolen Value.(TRUE OR FALSE)
+***********************************************************************************************/
+cached Boolean EcuM_IsModulePBCapable_b(String Module) :
+/*Compares the passed string with all the post build capable moduleID.*/
+    let list_PbCapableModule = {
+                                "Adc","Can","Dem","Fls","Gpt","Icu","Lin","Mcu","Port","Pwm","Spi","WdgM","Wdg",
+                                 /*Modules added from EcuM Fixed list*/
+                                 "BswM","CanIf","CanNm","CanSM","CanTp","Com","Dbg","Dcm","Dio","Dlt",
+                                 "Eep","Eth","EthIf","EthTrcv","FiM","FrIf","Fr","FrNm","FrSM","FrTp","IpduM",
+                                 "J1939Tp","LinIf","LinTp","PduR","Rte","SoAd","UdpNm","Xcp"
+                                }:
+
+    (list_PbCapableModule.exists(e| e == Module) ||
+	Module.startsWith("Can_") == 0 ||
+	Module.startsWith("Fls_") == 0 ||
+	Module.startsWith("Icu_") == 0 ||
+	Module.startsWith("Lin_") == 0 ||
+	Module.startsWith("Pwm_") == 0 ||
+	Module.startsWith("Wdg_") == 0)
+;
+
+/***********************************************************************************************
+Function Name: EcuM_HasDuplicate_b
+Description: This method checks whether each item in the list is unique or not.
+***********************************************************************************************/
+Boolean EcuM_HasDuplicate_b(List list) :
+	list.size != list.toSet().size
+;
+
+/***********************************************************************************************
+Function Name: EcuM_DataPrintComma_u8
+Description: This method will return a comma if the current item is not the last in the list.
+			 This is useful for printing arrays where the elements are seperated by comma
+			 except the last element.
+***********************************************************************************************/
+private String EcuM_DataPrintComma_u8( List list, Object item ) :
+	list.indexOf(item) < (list.size - 1) ? ',' : ''
+;
+
+/************************************************************************************************
+Function Name	:	EcuM_DriverInitZeroCheck_b
+
+Description		:	This funcion is to check any PB capable modules configured in
+					EcuMFlexModuleConfigurationRef is configured in DriverInitZero.
+************************************************************************************************/
+Boolean EcuM_DriverInitZeroCheck_b(String ModuleID, EcuMDriverInitListZero zero):
+
+let final_list = {}:
+final_list.addAll(zero.ecuMDriverInitItem.select(e|e.ecuMModuleID == ModuleID))->
+final_list.reject(e|e.ecuMRbServiceIsNonAutosar == true).size >=1
+;
+
+
+/************************************************************************************************
+Function Name	:	EcuM_BasicWakeupCheck_b
+
+Description		:	This funcion will take EcuMWakeupSource as input and check whether the
+					input is a Basic wakeup source or not.
+************************************************************************************************/
+Boolean EcuM_BasicWakeupCheck_b (EcuMWakeupSource conf):
+	(conf.shortName == "ECUM_WKSOURCE_POWER" ||conf.shortName == "ECUM_WKSOURCE_RESET" ||
+	conf.shortName == "ECUM_WKSOURCE_INTERNAL_RESET" ||conf.shortName == "ECUM_WKSOURCE_INTERNAL_WDG" ||
+	conf.shortName == "ECUM_WKSOURCE_EXTERNAL_WDG")
+;
+
+
+/************************************************************************************************
+Function Name	:	EcuM_DriverInitConfChk_a
+Description		:	This funcion will take EcuM Configuration container as input and Check whether
+    				Driver Init item one/Zero/Restart configured in first container is available on all remaining configured container
+************************************************************************************************/
+List EcuM_DriverInitConfChk_a (List[EcuMConfiguration] ecumconf ,String DriverListIdentifier):
+let DrvInitListSize = ecumconf.size:
+let DrvInitList ={}:
+let MissedParLis = {}:
+let BaseList = {}:
+    EcuM_GetFullList_DriverInit_a(ecumconf.first(),BaseList,DriverListIdentifier)->
+    ecumconf.select(e|EcuM_GetFullList_DriverInit_a(e,DrvInitList,DriverListIdentifier))->
+    DrvInitList.select(e|EcuM_GetMissing_DriverInitItem_a(e,BaseList,DrvInitList,DrvInitListSize ,MissedParLis))->
+    MissedParLis
+;
+/************************************************************************************************
+Function Name	:	EcuM_GetMissing_DriverInitItem_a
+Description		:	This funcion will return missed parameter that is not been configured.
+************************************************************************************************/
+private List EcuM_GetMissing_DriverInitItem_a (String Param , List BaseList , List DrvInitList , Integer DrvInitListSize  ,List MissedParLis):
+	let repeatcount = (BaseList.select(e|e == Param).size):
+    (DrvInitList.select(e|e == Param).size != ((DrvInitListSize)*repeatcount))?MissedParLis.add(Param):MissedParLis
+;
+
+/************************************************************************************************
+Function Name	:	EcuM_GetFullList_DriverInit_a
+Description		:	This funcion will take EcuM Configuration as input and return the list of Driver
+					Init one/Zero/Restart item. For DriverInitListOne alone the CoreId parameter also cosidered
+					for checking between different config Sets. For other containers this parameter is not needed.
+************************************************************************************************/
+private List EcuM_GetFullList_DriverInit_a(EcuMConfiguration ecumconf, List DrvInitList ,String DriverListIdentifier):
+
+    if ((DriverListIdentifier == "driverlistone") && (ecumconf.ecuMCommonConfiguration.ecuMDriverInitListOne != null)) then
+    (
+        /*For EcuMDriverInitListOne alone the comparison is done also with the parameter ecuMRbDriverInitCoreId.
+        This is because ListOne modules can be called from different cores and this core Id is Pre-Compile.
+        For other containers this parameter is hidden. So its not considered for comparison.*/
+      ecumconf.ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+       select(e|DrvInitList.add(CollectDriveroneList(e)))
+
+
+    )->
+
+	if ((DriverListIdentifier == "driverlistZero") && (ecumconf.ecuMCommonConfiguration.ecuMDriverInitListZero !=null )) then
+	(
+		ecumconf.ecuMCommonConfiguration.ecuMDriverInitListZero.ecuMDriverInitItem.select(e|DrvInitList.add(e.ecuMModuleID+"_"+e.ecuMModuleService))
+	)->
+
+	if ((DriverListIdentifier == "driverRestart") && (ecumconf.ecuMCommonConfiguration.ecuMDriverRestartList != null)) then
+	(
+		ecumconf.ecuMCommonConfiguration.ecuMDriverRestartList.ecuMDriverInitItem.select(e|DrvInitList.add(CollectRestartList(e)))
+	)->
+
+	DrvInitList
+
+;
+/************************************************************************************************
+Function Name   :   CollectDriveroneList
+Description     :   This funcion will take EcuMDriverItem as input and returns the informations of PB or NonPB,
+                    configured core ID information. which will be used to ensure the driveritem initialized in all the available
+                    configset are configured in a same manner.
+************************************************************************************************/
+String CollectDriveroneList(bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item):
+
+    if(item.ecuMRbServiceIsNonAutosar == null || item.ecuMRbServiceIsNonAutosar == false) then
+    (
+
+      EcuM_IsModulePBCapable_b(item.ecuMModuleID) == true?(item.ecuMModuleID+"_"+item.ecuMModuleService+"="+item.ecuMRbDriverInitCoreId+"#"+"PB"):
+        (item.ecuMModuleID+"_"+item.ecuMModuleService+"="+item.ecuMRbDriverInitCoreId+"#"+"Non_PB")
+
+    )
+
+    else
+    (
+
+            item.ecuMRbModuleIsPbCapable == true?(item.ecuMModuleID+"_"+item.ecuMModuleService+"="+item.ecuMRbDriverInitCoreId+"#"+"PB"):
+                (item.ecuMModuleID+"_"+item.ecuMModuleService+"="+item.ecuMRbDriverInitCoreId+"#"+"Non_PB")
+
+    )
+
+ ;
+/************************************************************************************************
+Function Name   :   CollectRestartList
+Description     :    This funcion will take EcuMDriverItem as input and returns the informations of PB or NonPB,
+                    configured core ID information. which will be used to ensure the driveritem initialized in all the available
+                    configset are configured in a same manner.
+************************************************************************************************/
+String CollectRestartList(bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverRestartList::EcuMDriverInitItem item):
+
+    if(item.ecuMRbServiceIsNonAutosar == null || item.ecuMRbServiceIsNonAutosar == false) then
+    (
+      EcuM_IsModulePBCapable_b(item.ecuMModuleID)?(item.ecuMModuleID+"_"+item.ecuMModuleService+"#"+"PB"):
+        (item.ecuMModuleID+"_"+item.ecuMModuleService+"#"+"Non_PB")
+
+    )
+    else
+    (
+
+          item.ecuMRbModuleIsPbCapable == true?(item.ecuMModuleID+"_"+item.ecuMModuleService+"#"+"PB"):
+            (item.ecuMModuleID+"_"+item.ecuMModuleService+"#"+"Non_PB")
+
+    )
+
+;
+
+/* Sleep*/
+/***********************************************************************************************
+Function Name: EcuM_WakeupSrcMask_a
+Description: This method will return a mask of wakeup sources that are linked with the selected sleep mode
+***********************************************************************************************/
+Integer EcuM_WakeupSrcMask_a (List Ids):
+let WakeupSrcMask = {0}:
+	(Ids.select(e|EcuM_WakeupSrcMaskgen_a((Integer)e,WakeupSrcMask))!= null)?("0x"+WakeupSrcMask.last()+"u"):("0x"+WakeupSrcMask.last()+"u")
+;
+
+/***********************************************************************************************
+Function Name: EcuM_WakeupSrcMaskgen_a
+Description: This method will create a bit mask of all wakeup sources mapped to a sleep mode
+***********************************************************************************************/
+private List EcuM_WakeupSrcMaskgen_a (Integer e,List WakeupSrcMask):
+	WakeupSrcMask.add(1.shiftLeftOperand(e).convertToHex().bitWiseOr(WakeupSrcMask.last().toString()))
+;
+
+/***********************************************************************************************
+Function Name: EcuM_getMccMultiplePointerNames
+Description: This method will return the Pointer to structure names of modules initialized in EcuMDriverInitListOne
+                 <mip> for PBVC approach with the following convention
+                1. If module is autosar and PB supported
+                     &<EcuMFlexModuleConfigref>
+                2. If module is Rb specific and PB supported
+                     &<ecuMRbModuleConfigDataSetName>
+                2. If module is not PB supported
+                        NULL_PTR
+ParameterIn: item -> DriverInitListOne , flexconfig -> EcuMFlexConfiguration
+ReturnValue: &<EcuMFlexModuleConfigref> / &<ecuMRbModuleConfigDataSetName> /NULL_PTR
+***********************************************************************************************/
+String EcuM_getMccMultiplePointerNames (bsw::EcuM::EcuMConfiguration::EcuMCommonConfiguration::EcuMDriverInitListOne::EcuMDriverInitItem item , EcuMConfiguration config ):
+
+/*For MCC <ma> is EcuMModuleId*/
+let ma = item.ecuMModuleID:
+
+let IsAutosarModule = ((item.ecuMRbServiceIsNonAutosar == null) || (item.ecuMRbServiceIsNonAutosar == false)):
+
+
+
+
+ /*Check whether the passed ma is autosar module or not*/
+  if (IsAutosarModule) then
+    (
+        /*Check whether the passed <ma> is Postbuild capable or not*/
+        if (EcuM_IsModulePBCapable_b(ma))  then
+        (
+            /* Check whether a valid EcuMFlexModuleRef is available for corresponding <ma>*/
+             if (config.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.reject(e|e == null).exists(e|e.fullQualifiedName.split(",").
+                split("/").withoutLast().last().toString() == ma)) then
+            (
+                /*Return the valid PB pointer*/
+                "&"+config.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.reject(e|e == null).selectFirst(e|e.fullQualifiedName.
+                    split(",").split("/").withoutLast().last().toString() == ma).shortName
+            )
+
+            /*If EcuMFlexModuleRef is not available*/
+            else
+            (
+                /*return NULL_PTR*/
+                "NULL_PTR"
+            )
+
+        )
+        /*if passed <ma> is not PB capable*/
+        else
+        (
+        /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+        unwanted white space during code generation.*/
+         "null"
+        )
+
+    )
+
+    /*Module is not Autosar compliant*/
+    else
+    (
+
+             /*Check whether ecuMRbModuleIsPbCapable parameter is configured as true*/
+        if ((item.ecuMRbModuleIsPbCapable != null) && (item.ecuMRbModuleIsPbCapable == true)) then
+        (
+            /*if ecuMRbModuleConfigDataSetName is configured with a value */
+            if (item.ecuMRbModuleConfigDataSetName != null) then
+            (
+                /*return a valid pointer*/
+                "&"+item.ecuMRbModuleConfigDataSetName
+            )
+
+            /*If ecuMRbModuleConfigDataSetName parameter is not configured */
+            else
+            (
+                /*return NULL_PTR*/
+                "NULL_PTR"
+            )
+        )
+
+        /*ecuMRbModuleIsPbCapable parameter is not configured or configured as false then it is considered as a
+        pre-compile module*/
+        else
+        (
+            /*return a dummy value null. This value will be rejected later during list collection.This is done to avoid
+            unwanted white space during code generation.*/
+            "null"
+        )
+
+    )
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 KEL1COB
+ *   PBVC enhancements and reworks
+ * 
+ * AR40.6.1.0; 0     30.04.2015 JNA5COB
+ *   CSCRM00764579:Implementation of EcuMModuleID to PBVC environment
+ * 
+ * AR40.6.0.1; 0     24.03.2015 RRJ2COB
+ *   CSCRM00798427 : Fix for Wrong Post Build Pointer generation during Code 
+ *   generation
+ * 
+ * AR40.6.0.0; 2     09.01.2015 RRJ2COB
+ *   CSCRM00614749 : Pbvc_Implementation
+ * 
+ * AR40.6.0.0; 1     01.12.2014 KEL1COB
+ *   CSCRM00722315 : Initialization with Different Cores
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.5.0.1; 0     14.08.2014 JNA5COB
+ *   CSCRM00703392:Bugfix for Errata 4205
+ * 
+ * AR40.5.0.0; 1     24.07.2014 RRJ2COB
+ *   CSCRM00639820 : EcuM: Unecessary methods removed. no change in 
+ *   functionality
+ * 
+ * AR40.5.0.0; 0     30.06.2014 KEL1COB
+ *   CSCRM00656100: Rba_IoMcuDio Forward.
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

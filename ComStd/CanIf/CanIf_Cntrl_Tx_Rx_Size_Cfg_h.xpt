@@ -1,0 +1,252 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanIf$
+* $Class_____:XPT$
+* $Name______:CanIf_Cntrl_Tx_Rx_Size_Cfg_h$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM» /**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.canif.codegen
+ *    Package/Class Name                    :    templates/canif/canif_cfgh_cntrl_tx_rx_size.xpt
+ *    Current Version                    :    1.3
+ *    Author(s)                           :    Ananda Babu, nir4kor (RBIN/EMT2)
+ *    Date Created                    :    1-june-2007
+ *
+ *    Description: This Template is to generate Transmit
+   and Receive buffers information to be printed in canif_cfg.h file.
+ *
+ *
+  *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     canif_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *       |_ canif_cfg_h.xpt
+ *           |
+ *             |
+ *             |_ canif\common\copyright-DEFINE(copyrightDefine)
+ *             |
+ *              |_ canif\canif_cfgh_commonpublished-DEFINE(expandcommonPublishedInformation)
+ *            |
+ *              |_ canif\canif_cfgh_publiccfg-DEFINE(expandCIfPublicConfig)
+ *              |
+ *             |_ canif\canif_cfgh_privatecfg-DEFINE(expandCIfPrivateConfig)
+ *              |
+ *             |_ canif\canif_cfgh_publiccfg-DEFINE(expandCIfPublicConfig1)
+ *             |
+ *             |_ canif\canif_cfgh_privatecfg-DEFINE(expandCIfPrivateConfig1)
+ *             |
+ *             |_ canif_cfgh_publiccfg-DEFINE(expandCIfPublicConfig2)
+             |
+ *             |_ canif\canif_cfgh_cntrl_tx_rx_size-DEFINE(expandCIfControllerConfig)      (Current Template)
+ *             |
+ *             |_ canif\canif_cfgh_publiccfg-DEFINE(expandCIfPublicConfig3)
+ *           |
+ *             |_ canif\canif_cfgh_networkcfg-DEFINE(expandCIfNetworkConfig)
+ *
+ *
+ *
+ */
+«ENDREM»
+«REM»IMPORT BLOCK«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CanIfModule»
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION templates::CanIf::common::CanIf_GenerateCodeFileConstants»
+«EXTENSION templates::CanIf::common::CanIf_GenUtils»
+«EXTENSION templates::mathlib»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«DEFINE expandCIfControllerConfig FOR CanIf»
+/* Total number of Controllers present in one or more drivers */
+«FOREACH this.canIfInitCfg AS configset»
+«LET configset.CanIf_GetCtrlsinCfgSet() AS Ctrls»
+#define CANIF_NUM_CONTROLLERS_«configset.CanIf_GetIndexofCfgSet()»                   «Ctrls.size»
+«ENDLET»
+«ENDFOREACH»
+
+
+/* Configuration for the Tx and Rx buffer size */
+«IF canIfPublicCfg.canIfPublicTxBuffering == true»
+«EXPAND gettxBufferSize FOREACH canIfInitCfg -»
+«ELSE»
+«EXPAND getDefaulttxBufferSize FOREACH canIfInitCfg»
+«ENDIF»
+«REM» FC_DeviationPoint_START «ENDREM»«
+IF canIfPublicCfg.canIfPublicRxBuffering == true»
+«REM» FC_DeviationPoint_END «ENDREM»
+
+«REM» FC_CODE_START «ENDREM»
+«REM»«IF canIfPublicCfg.canIfPublicReadRxPduDataApi == true»«ENDREM»
+«REM» FC_CODE_END «ENDREM»
+
+«EXPAND getrxBufferSize FOREACH canIfInitCfg -»
+«ELSE»
+«EXPAND getDefaultrxBufferSize FOREACH canIfInitCfg»
+«ENDIF»
+
+
+/* Configuration for retransmission of PDU */
+#define CANIF_MAX_RETRY_TIMES                     1
+«ENDDEFINE»
+
+«REM»
+/* How to Calculate the CANIF_TXBUFFER_SIZE  */
+/*
+    Size = 0;
+    for(i=0;i<(CANIF_NUM_CANTXPDUIDS + CANIF_NUM_DYNAMIC_CANTXPDUIDS);i++)
+    {
+        CanIf_TxBuffer_Map[i] = Size;
+        Size = Size + CanIf_TxPduConfig[i].CanIf_CanTxPduId_Dlc + 1;
+        // here 1 coz we are storing DLC in TxBuffer.
+    }
+
+*/
+«ENDREM»
+
+«DEFINE gettxBufferSize FOR CanIfInitCfg -»
+«setProperty(CanIf_TX_SIZE(),0) -»
+«REM» FC_VariationPoint_START «ENDREM»
+«REM» CHECK FOR CALIBRATION «ENDREM»
+«IF( ((CanIf)this.parent).canIfPublicCfg.canIfCalibrationSupport != null && ((CanIf)this.parent).canIfPublicCfg.canIfCalibrationSupport.canIfCalibration)»
+«FOREACH canIfTxPduCfg AS object ITERATOR iterator -»«
+    IF (object.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType == "BASIC") -»
+    «IF(CanIf_IsTxPduFDFrame(object))-»«
+    setProperty(CanIf_TX_SIZE(),CanIf_incrementInt((Integer)getProperty(CanIf_TX_SIZE()),64)) -»«
+    ELSE»«setProperty(CanIf_TX_SIZE(),CanIf_incrementInt((Integer)getProperty(CanIf_TX_SIZE()),8))»«
+    ENDIF»«
+    ENDIF»
+«ENDFOREACH -»
+«ELSE» «REM» CALIBRATION OFF «ENDREM»«REM» FC_VariationPoint_END «ENDREM»
+«FOREACH canIfTxPduCfg AS object ITERATOR iterator -»«
+    IF (object.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType == "BASIC") -»
+    «setProperty(CanIf_TX_SIZE(),CanIf_incrementInt((Integer)getProperty(CanIf_TX_SIZE()),object.canIfTxPduDlc)) -»«
+    ENDIF-»
+«ENDFOREACH -»
+«REM» FC_VariationPoint_START «ENDREM»«ENDIF»«REM» FC_VariationPoint_END «ENDREM»
+
+#define CANIF_TXBUFFER_SIZE_«this.CanIf_GetIndexofCfgSet()»                     «getProperty(CanIf_TX_SIZE())»
+«ENDDEFINE»
+
+«DEFINE getDefaulttxBufferSize FOR CanIfInitCfg -»
+
+#define CANIF_TXBUFFER_SIZE_«this.CanIf_GetIndexofCfgSet()»                     0
+
+«ENDDEFINE»
+
+«REM»
+/* How to Calculate the CANIF_RXBUFFER_SIZE  */
+/*
+    Size = 0;
+    for(i=0;i<CANIF_NUM_CANRXPDUIDS;i++)
+    {
+        if(CanIf_RxPduConfig[i].CanIf_ReadRxPdu_Data == TRUE)
+        {
+            CanIf_RxBuffer_Map[i] = Size;
+            Size = Size + CanIf_RxPduConfig[i].CanIf_CanRxPduId_Dlc + 1;
+            // here 1 coz we are storing DLC in RxBuffer.
+        }
+        else
+        {
+            CanIf_RxBuffer_Map[i] = 0xFFFF;
+            // i.e for CanRxPduId (here it is 'i') is not stored in RxBuffer.
+        }
+    }
+
+*/
+«ENDREM»
+«DEFINE getrxBufferSize FOR CanIfInitCfg -»
+«setProperty(CanIf_RX_SIZE(),0) -»
+«FOREACH canIfRxPduCfg AS object ITERATOR iterator -»
+    «IF (object.canIfRxPduReadData) -»
+        «REM» FC_VariationPoint_START «ENDREM»«IF (object.canIfRxPduCanIdType.endsWith("FD_CAN"))»
+            «setProperty(CanIf_RX_SIZE(),CanIf_incrementInt((Integer)getProperty(CanIf_RX_SIZE()),object.canIfRxPduControllerRef.canIfMaxDlc)) -»
+        «ELSE-»«REM» FC_VariationPoint_END «ENDREM»
+            «setProperty(CanIf_RX_SIZE(),CanIf_incrementInt((Integer)getProperty(CanIf_RX_SIZE()),8)) -»
+        «REM» FC_VariationPoint_START «ENDREM»«ENDIF -»«REM» FC_VariationPoint_END «ENDREM»
+    «ENDIF -»
+«ENDFOREACH -»
+#define CANIF_RXBUFFER_SIZE_«this.CanIf_GetIndexofCfgSet()»                     «getProperty(CanIf_RX_SIZE())»
+«ENDDEFINE»
+
+«DEFINE getDefaultrxBufferSize FOR CanIfInitCfg -»
+#define CANIF_RXBUFFER_SIZE_«this.CanIf_GetIndexofCfgSet()»                     0
+«ENDDEFINE»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00893279;CSCRM00835761;CSCRM00878627;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00699825;CSCRM00850625;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00732313	[CUBAS] Optimisation of oAW performance. Also, migrate to AEEE
+*    and modify oAW scripts to support generators for Enum values.
+*   CSCRM00614662	[CanIf Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code. Also, migrate to AEEE and modify oAW scripts to support generators 
+*   for Enum values.
+* 
+* AR40.15.1.0; 0     12.11.2014 BSH4KOR
+*   CSCRM00723242	[ComStd][CanIf] CAN-FD support 64 Bytes
+*   CSCRM00717205	[ComStd][CanIf][CanSm]Remove valid warnings which were 
+*   identified in MISRA QAC.
+*   CSCRM00712606	[ComStd][Can] Activation of INPUT_VALIDATION1 in the AR4.0 
+*   COMP specific BAMF
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00670223	[ComStd][CanIf][AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration ans measurement data in A2L
+*   CSCRM00669664	[CUBAS][CanIf] CDG-SMT identification in BAMF
+*   CSCRM00671602	[CanIf AR40]Updating J1939Tp_CanIf_Aspects.ext file
+*   CSCRM00686084	[ComStd][CanIf]Ignore the CanFD bit in CanIf
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

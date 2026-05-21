@@ -1,0 +1,98 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmDspUds_Seca_ValUtils$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw::DcmModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw;
+
+extension templates::emfUtils;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants;
+
+Boolean isSecurityLevelZero(Integer securityLevel):
+	securityLevel == 0 ? true : false
+;
+
+Boolean isAttDelayGrThanLock(DcmDspSecurityRow this):
+	dcmDspSecurityNumAttDelay >= dcmDspSecurityNumAttLock ? true : false
+;
+/* FC_VariationPoint_START */
+/* SES and SECA session References Validation */
+Boolean isSECASessionLevConfig(DcmDspSecurityRow this):
+(this.dcmDspSecuritySessionRef.isEmpty ? false : true)
+;
+/* FC_VariationPoint_END */
+cached List[DcmDspSessionRow] getSesRow(DcmDsp this):
+let sesList = {}:
+ if dcmDspSession != null && !dcmDspSession.dcmDspSessionRow.isEmpty then sesList.addAll(dcmDspSession.dcmDspSessionRow)
+;
+Boolean isSessionLevelValid(DcmDspSecurityRow this):
+	let sesList = getSesRow(((DcmDsp)(this.parent.parent))):
+	this.dcmDspSecuritySessionRef.forAll(e|sesList.contains(e))
+;
+
+Boolean ChkServiceInNonDefSession(DcmDsdService this):
+this.dcmDsdSidTabSessionLevelRef.select(e|e.dcmDspSessionLevel == 1).size >0 || (this.dcmDsdSidTabSessionLevelRef.size==0) ? false : true
+;
+
+
+Boolean IsShortNameForSec01(DcmDspSecurityRow this):
+(this.dcmDspSecurityLevel == 1) && (this.shortName == "DCM_SEC_LEV_L1") ? true : false
+;
+
+Boolean isElementPresentInList(Integer element, List[Integer] listOfInteger):
+    listOfInteger.select(e|e==element).size>0
+;
+
+/*Check for SECA service configured in all security levels */
+Boolean ChkAllSecurityInSECA(DcmDsdService this):
+if(!this.dcmDsdSidTabSecurityLevelRef.isEmpty) then
+(
+let SecurityList = {}:
+SecurityList.addAll(this.dcmDsdSidTabSecurityLevelRef.dcmDspSecurityLevel)->
+((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.dcmDspSecurityLevel.forAll(e|isElementPresentInList(e.toString().asInteger(), SecurityList))
+)
+else
+true
+;
+
+/* Utility to check if the short names are shared between DcmDslProtocolRow and DcmDspSecurityRow */
+Boolean SecurityProtTabShortNameCheck (DcmDsp this):
+let SecuProtTabList = {}:
+let ProtoTabList = {}:
+SecuProtTabList.addAll(this.dcmDspSecurity.dcmDspSecurityRow.shortName)->
+SecuProtTabList.addAll(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("PERIODIC") && !e.dcmDslProtocolID.contains("ROE")).shortName)->
+ProtoTabList.addAll(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("PERIODIC") && !e.dcmDslProtocolID.contains("ROE")).shortName)->
+if(SecuProtTabList.toSet().size == this.dcmDspSecurity.dcmDspSecurityRow.size + ProtoTabList.size) then
+true else false
+;
+/*  Utility to check if the short names are shared between DcmDsdServiceTable and DcmDspSecurityRow */
+Boolean SecurityServiceTabShortNameCheck (DcmDsp this):
+let SecuSrvTabList = {}:
+SecuSrvTabList.addAll(this.dcmDspSecurity.dcmDspSecurityRow.shortName)->
+SecuSrvTabList.addAll(((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.shortName)->
+if(SecuSrvTabList.toSet().size == this.dcmDspSecurity.dcmDspSecurityRow.size + ((DcmConfigSet)this.parent).dcmDsd.dcmDsdServiceTable.size) then
+true else false
+;

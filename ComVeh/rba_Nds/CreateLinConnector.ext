@@ -1,0 +1,82 @@
+import system::cancommunication;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::cantopology;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector::rba_Nds_LinReceiveFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector::rba_Nds_LinReceiveFrame::rba_Nds_LinReceivePduLinkage;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector::rba_Nds_LinTransmitFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_LinConnector::rba_Nds_LinTransmitFrame::rba_Nds_LinTransmitPduLinkage;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension org::eclipse::xtend::util::stdlib::counter;
+
+
+/***************************************************************************************************/
+/* Lin          creates the NDS Lin Connectors container based on AUTOSAR system                   */
+/***************************************************************************************************/
+
+create rba_Nds_LinConnector createRbaNdsLinConnector(PhysicalChannel PhysicalChannel_AR):
+
+    let AllFrameTriggerings = getFrameTriggeringList_x(PhysicalChannel_AR):
+    let RxFrameTriggering_NDS = AllFrameTriggerings.select(e|e.framePorts.communicationDirection.toString().contains("IN")):
+    let TxFrameTriggering_NDS = AllFrameTriggerings.select(e|e.framePorts.communicationDirection.toString().contains("OUT")):
+
+	/* set short name to NDS controller */
+    this.setShortName(getShortNamePreFix("LinConnector") + PhysicalChannel_AR.shortName) ->
+    this.setContainerReference("rba_Nds_LinControllerRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_Controllers.rba_Nds_LinControllers, "LinController", (String)(PhysicalChannel_AR.commConnectors.communicationConnector.commController.first().shortName)))->
+    this.setContainerReference("rba_Nds_LinNetworkRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_LinNetworks, "LinNetwork", (String)(PhysicalChannel_AR.shortName)))->
+
+    /* add all the LIN network elements to the NDS model */
+    this.rba_Nds_LinReceiveFrames.addAll(RxFrameTriggering_NDS.createRbaNdsLinRxFrame())->
+    this.rba_Nds_LinTransmitFrames.addAll(TxFrameTriggering_NDS.createRbaNdsLinTxFrame())->
+    null
+;
+
+/***************************************************************************************************/
+/* Lin                 creates the Lin Receive Frame container                                     */
+/***************************************************************************************************/
+
+create rba_Nds_LinReceiveFrame createRbaNdsLinRxFrame(FrameTriggering RxFrameTriggering_AR):
+
+	/* set short name of CAN controller */
+    this.setShortName(getShortNamePreFix("RxCon") + RxFrameTriggering_AR.shortName) ->
+    this.setAttributeReference("rba_Nds_FramePriority", counterGet("LinReferenceCounterCurrent")) ->
+    this.setContainerReference("rba_Nds_LinFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_LinNetworks.rba_Nds_LinFrameTriggerings, "LinFrameTriggering", (String)(RxFrameTriggering_AR.shortName)))->
+    this.setRba_Nds_LinReceivePduLinkage(RxFrameTriggering_AR.createRba_Nds_LinReceivePduLinkage()) ->
+    counterInc("LinReferenceCounterCurrent")->
+    null
+;
+create rba_Nds_LinReceivePduLinkage createRba_Nds_LinReceivePduLinkage(FrameTriggering RxFrameTriggering_AR):
+    this.setShortName("rba_Nds_LinReceivePduLinkage") ->
+    this.setContainerReference("rba_Nds_ReceivePduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_ReceivePdus, "ReceivePdu", (String)(RxFrameTriggering_AR.frame.shortName))) ->
+    null
+;
+
+/***************************************************************************************************/
+/* Lin                 creates the Lin Transmit Frame container                                     */
+/***************************************************************************************************/
+
+create rba_Nds_LinTransmitFrame createRbaNdsLinTxFrame(FrameTriggering TxFrameTriggering_AR):
+
+	/* set short name of CAN controller */
+    this.setShortName(getShortNamePreFix("TxCon") + TxFrameTriggering_AR.shortName) ->
+    this.setAttributeReference("rba_Nds_FramePriority", counterGet("LinReferenceCounterCurrent"))->
+   this.setContainerReference("rba_Nds_LinFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_LinNetworks.rba_Nds_LinFrameTriggerings, "LinFrameTriggering", (String)(TxFrameTriggering_AR.shortName)))->
+    this.setRba_Nds_LinTransmitPduLinkage(TxFrameTriggering_AR.createRba_Nds_LinTransmitPduLinkage()) ->
+    counterInc("LinReferenceCounterCurrent")->
+    null
+;
+create rba_Nds_LinTransmitPduLinkage createRba_Nds_LinTransmitPduLinkage(FrameTriggering TxFrameTriggering_AR):
+    this.setShortName("rba_Nds_LinReceivePduLinkage") ->
+    this.setContainerReference("rba_Nds_TransmitPduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_TransmitPdus, "TransmitPdu", (String)(TxFrameTriggering_AR.shortName.replaceAll("_Trgr", "")))) ->
+    null
+;

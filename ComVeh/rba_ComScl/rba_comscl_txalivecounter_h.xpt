@@ -1,0 +1,156 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_TxAliveCounter_H$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«REM»the rba_ComScl_SignalUtil.ext is used here for determination of the signal«ENDREM»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_ComScl_PduUtil»
+«EXTENSION rba_ComScl_TxCbk_C»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+«REM»DEFINE BLOCK START«ENDREM»
+
+«REM»
+    FUNCTION     : PrintTxAliveCounterCbk
+    DESCRIPTION  :
+    PARAMETERS   : NodeName
+«ENDREM»
+«DEFINE PrintTxAliveCounterHeader FOR rba_Nds»
+    «IF rba_Nds_isTxSrcGenTypeNodeBased() »
+        «REM» TXPDUSRCGEN = NODE_BASED «ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null»
+                «EXPAND PrintTxAliveCounterHeaderFile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM» TXPDUSRCGEN != NODE_BASED «ENDREM-»
+        «EXPAND PrintTxAliveCounterHeaderFile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : rba_Nds_PrintTxAliveCounterCbkfile
+    DESCRIPTION  : prints the rba_ComScl_TxAliveCounter.c file
+    PARAMETERS   : NodeName
+«ENDREM»
+«DEFINE PrintTxAliveCounterHeaderFile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    «rba_ComScl_getHdrIncludeProt(transmitter,"TxAliveCounter")»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+
+
+    /*************************************************/
+    /* TX alive counter buffers                      */
+    /*************************************************/
+    «LET rba_ComScl_getTransmitPdusAppTransmitter(this, transmitter) AS txPduList»
+    «FOREACH txPduList AS txPdu-»
+        «FOREACH txPdu.rba_Nds_TransmitSignalNetworkPort.select(e|
+            e.rba_Nds_isAliveCounter()).sortBy(e|e.shortName) AS txSigNetPort»
+            «IF (rba_ComScl_getChecksumName(txPdu) != "E2E_P02Protect") ||
+                (rba_ComScl_getAliveCounterName(txPdu) != "E2E_P02Protect")-»
+                «IF txSigNetPort.rba_Nds_isGroupSignal()»
+                    extern «txSigNetPort.rba_Nds_getSignal().rba_Nds_getType()» g_ComScl_BufferedTxAliveCounter_«txSigNetPort.rba_Nds_getTxSignalGroupNetworkPort().rba_Nds_getSignalGroup().rba_Nds_Name»;
+                «ELSE»
+                    extern «txSigNetPort.rba_Nds_getSignal().rba_Nds_getType()» g_ComScl_BufferedTxAliveCounter_«txPdu.rba_Nds_PduRef.rba_Nds_Name»;
+                «ENDIF»
+            «ENDIF-»
+        «ENDFOREACH-»
+    «ENDFOREACH-»
+    «FOREACH txPduList AS txPdu-»
+        «FOREACH txPdu.rba_Nds_TransmitSignalNetworkPort.select(e|
+            e.rba_Nds_isAliveCounter()).sortBy(e|e.shortName) AS txSigNetPort»
+            «IF (rba_ComScl_getChecksumName(txPdu) != "E2E_P02Protect") ||
+                (rba_ComScl_getAliveCounterName(txPdu) != "E2E_P02Protect")-»
+                «LET txSigNetPort.rba_Nds_getSignal() AS sig»
+                «IF txSigNetPort.rba_Nds_isGroupSignal()»
+                    «LET txSigNetPort.rba_Nds_getTxSignalGroupNetworkPort().rba_Nds_getSignalGroup().rba_Nds_Name AS sigGrpName»
+                    /* Set Transmit AliveCounter for «sigGrpName» */
+                    static inline «txSigNetPort.rba_Nds_getSignal().rba_Nds_getType()» ComScl_GetTxAliveCounter_«sigGrpName»(void)
+                    {
+                        return g_ComScl_BufferedTxAliveCounter_«sigGrpName»;
+                    }
+                    /* Get Transmit AliveCounter of «sigGrpName» */
+                    static inline void ComScl_SetTxAliveCounter_«sigGrpName»(«sig.rba_Nds_getType()» value)
+                    {
+                        g_ComScl_BufferedTxAliveCounter_«sigGrpName» = value;
+                    }
+                    «ENDLET»
+                «ELSE»
+                    «LET txPdu.rba_Nds_PduRef.rba_Nds_Name AS txPduName»
+                    /* Set Transmit AliveCounter for «txPduName» */
+                    static inline «txSigNetPort.rba_Nds_getSignal().rba_Nds_getType()» ComScl_GetTxAliveCounter_«txPduName»(void)
+                    {
+                        return g_ComScl_BufferedTxAliveCounter_«txPduName»;
+                    }
+                    /* Get Transmit AliveCounter of «txPduName» */
+                    static inline void ComScl_SetTxAliveCounter_«txPduName»(«sig.rba_Nds_getType()» value)
+                    {
+                        g_ComScl_BufferedTxAliveCounter_«txPduName» = value;
+                    }
+                    «ENDLET»
+                «ENDIF»
+                «ENDLET»
+        «ENDIF-»
+        «ENDFOREACH-»
+    «ENDFOREACH-»
+    «ENDLET»
+    /* Prototype to set all TX alive counters to a specific value */
+    void ComScl_SetTxAliveCounters(uint32 value);
+    #endif
+«ENDDEFINE»
+«REM»DEFINE BLOCK END«ENDREM»
+«REM»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*
+*
+* $
+*********************************************************************************************************
+</BASDKey>*/
+«ENDREM»

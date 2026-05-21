@@ -1,0 +1,387 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+#include "common.h"
+#include "srvb.h"
+#include "ats.h"
+#include "prfxxx_msg.h"
+#include "delib_stdsens_auto.h"
+#include "prfxxx_stdsens_auto.h"
+#include "prfxxx_stdsensininbxxx_auto.h"
+#include "stdsens.h"
+#include "prfxxx_delib_stdsensininbxxx_dat.h"
+#if(EEPSIGSEL_FEAT==1)
+#include "avs.h"
+#endif
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_stdsensininb1_dat.h"
+#endif //#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1)
+
+/* Safety checks */
+
+/* Temperature/Pressure/Ratio macros: In future all supported sensors should be done here */
+
+#ifdef TSENS_FEAT
+  #if(TSENS_FEAT == 1)
+   #define PHYSICAL_ZERO TEMP_CELS_ZERO
+  #endif
+ #endif
+ #ifdef PSENS_FEAT
+  #if(PSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRES_HPA_ZERO
+  #endif
+ #endif
+ #ifdef RSENS_FEAT
+  #if(RSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef RACTSENS_FEAT
+  #if(RACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+ #ifdef AGSENS_FEAT
+  #if(AGSENS_FEAT == 1)
+   #define PHYSICAL_ZERO AG_DEG_ZR
+  #endif
+ #endif
+ #ifdef CNDSENS_FEAT
+  #if(CNDSENS_FEAT == 1)
+   #define PHYSICAL_ZERO CND_ZERO
+  #endif
+ #endif
+   #ifdef CURRSENS_FEAT
+  #if(CURRSENS_FEAT == 1)
+   #define PHYSICAL_ZERO RBPTCEL_CURR_ZERO
+  #endif
+ #endif
+    #ifdef STACTSENS_FEAT
+  #if(STACTSENS_FEAT == 1)
+   #define PHYSICAL_ZERO FALSE
+  #endif
+ #endif
+  #ifdef SPDSENS_FEAT
+  #if(SPDSENS_FEAT == 1)
+   #define PHYSICAL_ZERO PRC_ZERO
+  #endif
+ #endif
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables                                                                            */
+/*                                                                                                */
+/**************************************************************************************************/
+
+extern void PrfXXX_DDStdSensBXXX_Ini(void);
+extern void PrfXXX_DDStdSensReadBXXX_Ini(void);
+extern void PrfXXX_VDStdSensBXXX_Ini(void);
+extern void PrfXXX_VDMonStdSensBXXX_Ini(void);
+#if((EXTDIAG_FEAT == 1) || 	(OFFSLRN_FEAT == 1))
+extern void PrfXXX_ExtDiagStdSensBXXX_Ini(void);
+#endif
+
+/**************************************************************************************************/
+//Proc Call
+/**************************************************************************************************/
+
+    void PrfXXX_StdSensIninBXXX_Proc_Ini(void)
+    {
+/*-------------------------------------Intitialize Swtconf_C------------------------------------------------*/
+/**************************************************************************************************/
+/************************************** swtConf Setting********************************************/
+/**************************************************************************************************/
+    PrfXXX_swtConfStdSensC = PrfXXX_swtConfStdSens_C;
+	#if(DELIB_RQONE00422998_SC == 1)
+		PrfXXX_swtSensMode = 255;
+	#endif //DELIB_RQONE00422998_SC
+	#if(EEPSIGSEL_FEAT==1) 
+	#if ECU_GENR_SY == 6
+		AVS_GetReturn_t retValAVS;
+		AVS_BufMSB_t swtEEPSig;
+
+		retValAVS = Avs_Get(AvsId_PrfXXX_swtSig,&swtEEPSig);
+		if(retValAVS == AVS_GET_SUCCEEDED)
+		{
+			PrfXXX_swtEEPSig = swtEEPSig;
+		}
+		else
+		{
+			PrfXXX_swtEEPSig = (uint8) (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP));			
+		}
+		
+	#else
+		if( EEP_READRAM_I_SUCCEEDED != Eep_ReadRam(EEP_AVSPOSTDRIVE_PRFXXX_SWTSIG_U8, &PrfXXX_swtEEPSig))
+		{
+			PrfXXX_swtEEPSig = (uint8) (SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP));
+		}
+	#endif			
+	if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_EEPSIGSEL_BP))
+	{	
+		
+		if((PrfXXX_swtEEPSig == (uint8) 1))
+		{
+		
+			#if(CANSENS_FEAT == 1)
+			{
+				SrvB_SetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+				
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+				
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+			}
+			#else
+			{
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+				#if(ADCSENS_FEAT == 0)
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+				#endif
+
+				#if(PWMSENS_FEAT == 0)
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+				#endif
+			}
+			#endif	
+		}
+		else
+		{
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+			#if(ADCSENS_FEAT == 0)
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+			#endif			
+
+			#if(PWMSENS_FEAT == 0)
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+			#endif
+		}
+	}
+	else
+	{
+		if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP))
+		{
+			#if(CANSENS_FEAT == 1)
+			{
+				SrvB_SetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+				
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+				
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+			}
+			#else
+			{
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+				#if(ADCSENS_FEAT == 0)
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+				#endif
+
+				#if(PWMSENS_FEAT == 0)
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+				SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+				#endif
+			}
+			#endif
+		}
+		else
+		{
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+			#if(ADCSENS_FEAT == 0)
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+			#endif
+
+			#if(PWMSENS_FEAT == 0)
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+			#endif
+			#if((PWMSENS_FEAT == 0) || (SPDSENS_FEAT == 0))
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SPDSENS_BP);
+			#endif
+		}	
+	}
+	#else	
+		#if(ADCSENS_FEAT == 0)
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP);
+		#endif
+
+		#if(CANSENS_FEAT == 0)
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP);
+		#endif
+
+		#if(PWMSENS_FEAT == 0)
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP);
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWM_IN_BP);
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FM_IN_BP);
+		#endif
+		#if((PWMSENS_FEAT == 0) || (SPDSENS_FEAT == 0))
+		SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SPDSENS_BP);
+		#endif
+	#endif  // #if(EEPSIGSEL_FEAT==1) 
+	
+    #if(GRADIENT_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_GRADIENT_BP);
+    #endif
+
+    #if(ADCINDIGOUT_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCINDIGOUT_BP);
+    #endif
+
+    #if(STDSENSPHYSRNGCHK_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PHYSRNGCHK_BP);
+    #endif
+
+    #if(DIGSENS_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_DIGIN_BP);
+    #endif
+
+    #if(PLAUS_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ENGOFFPLAUSCHK_BP);
+    #endif
+	
+	#if (STDSENSCODAVL_FEAT == 0 && STDSENSPNP_FEAT == 1)
+             SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_STDSENSPNP_BP);
+	#endif
+	#if (STDSENSCODAVL_FEAT == 1 && STDSENSPNP_FEAT == 1)
+	if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_STDSENSPNP_BP)==1 && SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_STDSENSFULLDEACTV_BP)==0)
+    {
+			SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_STDSENSPNP_BP);
+	}
+	#endif
+
+    #if(STDSENSPNP_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_STDSENSPNP_BP);
+    #endif
+
+    #if(SENTSENS_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SENT_BP);
+	 /*init sent with Sent_enable() if swtConf is set, further development*/
+    #endif
+
+    #if(PLSTCMPSENS_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PLL_BP);
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PLLHEMENA_BP);
+    #endif
+    #if(EEPSIGSEL_FEAT == 0)
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_EEPSIGSEL_BP);
+    #endif
+    #if(RELPRES_FEAT == 0)
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_RELPRES_BP);
+    #endif
+    #if(SPDUP_FEAT == 0)
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SPDUP_BP);
+    #endif
+    #if(EXTDIAG_FEAT == 0)
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PLAUSSTRTUP_BP);
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_DYNPLAUS_BP);
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_HSLNMON_BP);
+    #endif
+    #if(OFFSLRN_FEAT == 0)
+	SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_OFSLRN_BP);
+    #endif
+    #if(DIGSENSPLAUS_FEAT == 0)
+     SrvB_ClrBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_DIGSENSPLAUS_BP);
+    #endif
+	#if(DELIB_RQONE00422998_SC == 1)
+	/* Sensor Modes */
+	if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ENABLE_BP)==0)
+	{
+		PrfXXX_swtSensMode = 0;
+	}
+	else
+	{
+	if((SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_ADCSENS_BP) || SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PWMSENS_BP)) == 1)
+	{
+		PrfXXX_swtSensMode = 1;
+		if((((SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FILENA_BP) && !SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_PTAFTERFIR_BP)) || !SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_FILENA_BP)) == 1) && (PrfXXX_tiRawVoltPT1_C != MAXSINT32))
+		{
+			if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SPDUP_BP)==1)
+			{
+				PrfXXX_swtSensMode = 3;
+			}
+			else
+			{
+				PrfXXX_swtSensMode = 2;
+			}
+		}
+		else if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_SPDUP_BP)==1)
+		{
+			PrfXXX_swtSensMode = 4;
+		}
+		else
+		{
+			/*Do nothing*/
+		}
+	}
+	else if(SrvB_GetBit(PrfXXX_swtConfStdSensC, SENS_SWTCONF_CANSENS_BP)==1)
+	{
+		PrfXXX_swtSensMode = 5;
+	}
+	else
+	{
+		PrfXXX_swtSensMode = 6;
+	}
+		
+	}
+	#endif //DELIB_RQONE00422998_SC
+/*----------------------------------------------------------------------------------------------------*/
+	PrfXXX_DDStdSensBXXX_Ini();
+	PrfXXX_DDStdSensReadBXXX_Ini();
+	PrfXXX_VDStdSensBXXX_Ini();
+	PrfXXX_VDMonStdSensBXXX_Ini();
+    #if((EXTDIAG_FEAT == 1) || 	(OFFSLRN_FEAT == 1))
+    PrfXXX_ExtDiagStdSensBXXX_Ini();	
+    #endif
+	DELib_num_mp = DELIB_VERSION;
+	DELib_numVar_mp = DELIB_VARIANT;
+    }//Proc End
+
+#undef PHYSICAL_ZERO
+
+
+

@@ -1,0 +1,184 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_MRlyModule;
+
+/*Below inclusion 'io' is for debugging (usage of info() and debug()). Uncomment, If needed for debugging.*/
+extension org::eclipse::xtend::util::stdlib::io;
+
+/**********************************************************************************************************************
+Function Name : forward
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : This the main method for forwarding called from rba_MRly_FiM_Forwarder.oaw. This method will check
+                whether the  modules that need forwarding data is present in the Project or not.If available forwarding
+                will happen ,if not forwarding will not happen to avoid null evaluation problem.
+
+**********************************************************************************************************************/
+Void forward(Autosar auto):
+    /* Preconditions check:
+        rba_MRly_MechanicalDiagnosis_Inhibition -> enabled (the enum value for enabled is true) .
+        rba_MRly_Diag_StkBehaviour -> shutdown/upPhase.
+        Dem -> Dem module should be available in the project and a DemEventparameter with a shortname MRlySCG should be
+               configured.
+        FiM -> FiM module should be available in the project and it should not be empty.
+    */
+    if (auto.rba_MRly.rba_MRlyConfig_General.rba_MRly_MechanicalDiagnosis_Inhibition == true) then
+    (
+        /* If the above mentioned preconditions are met, then proceed with the FiM forwarding*/
+        rba_MRly_FiM_forward (auto)
+    )
+
+;
+
+/**********************************************************************************************************************
+Function Name : rba_MRly_FiM_forward
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for FiM forward. From here Creation Of New fiMFID and fiMInhibitionConfiguration
+                containers start.
+
+**********************************************************************************************************************/
+private Void rba_MRly_FiM_forward (Autosar auto):
+    auto.fiM.fiMConfigSet.fiMFID.fwd(createFiMFID(auto))->
+    auto.fiM.fiMConfigSet.fiMInhibitionConfiguration.fwd(createFiMInhibitionConf (auto))
+;
+
+/********************************************* Container creation and forwarding**************************************
+
+To forward a value to the targeted module, it is necessary to create the container which holds the Parameter to be
+forwarded in the model.To Create a container "create" Keyword is used. To Forward a Parameter "fwd" keyword is used.
+
+**********************************************************************************************************************/
+
+/**********************************************************************************************************************
+Function Name : createFiMFID
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : FiMFiD container is created.The parameters ShortName, FiMFunctionId are forwarded to that container.
+
+**********************************************************************************************************************/
+private create bsw::FiMModule::FiMFID this createFiMFID (Autosar auto):
+    this.fwdShortName("FiMFID_rba_MRly_Diag_Stk")->
+    this.fwdFiMFunctionId(0)
+;
+
+
+/**********************************************************************************************************************
+Function Name : createFiMInhibitionConf
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : FiMInhibitionConfiguration container is created.The parameters ShortName, FiMInhInhibitionMask and
+                FiMInhFunctionIdRef are forwarded to that container. FiMInhEventId subcontainer creation is triggered
+
+**********************************************************************************************************************/
+private create bsw::FiMModule::FiMInhibitionConfiguration this createFiMInhibitionConf(Autosar auto):
+	this.fwdShortName("FiMInhibitionConfiguration_rba_MRly_Diag_Stk")->
+	this.fwdFiMInhInhibitionMask("FIM_LAST_FAILED" )->
+	this.fwdFiMInhFunctionIdRef(auto.fiM.fiMConfigSet.fiMFID.select(e|e.shortName == "FiMFID_rba_MRly_Diag_Stk").first())->
+	/*sub container creation point*/
+	this.fwdFiMInhEventId(createFiMInhEventId(auto))
+;
+
+/**********************************************************************************************************************
+Function Name : createFiMInhEventId
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : FiMInhEventId container is created.No parameter is forwarded. It is just to trigger the subcontainer
+                FiMInhRefChoice.Short name will be created automatically. No need to forward shortname.
+
+**********************************************************************************************************************/
+private create bsw::FiMModule::FiMInhEventId this createFiMInhEventId(Autosar auto):
+    this.fwdFiMInhRefChoice(createfiMInhRefChoice(auto))
+;
+
+/**********************************************************************************************************************
+Function Name : createfiMInhRefChoice
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : FiMInhRefChoice container is created.No parameter is forwarded. It is just to trigger the subcontainer
+                FiMInhChoiceDemRef.Short name will be created automatically. No need to forward shortname.
+
+**********************************************************************************************************************/
+private create bsw::FiMModule::FiMInhRefChoice this createfiMInhRefChoice(Autosar auto):
+    this.fwdFiMInhChoiceDemRef(createfiMInhChoiceDemRef (auto))
+;
+
+/**********************************************************************************************************************
+Function Name : createfiMInhRefChoice
+
+Parameter     : auto ->  Autosar model
+
+Return Value  : None
+
+Description   : FiMInhChoiceDemRef container is created. The parameter FiMInhEventRef is forwarded to that container.
+                Short name will be created automatically. No need to forward shortname.
+
+**********************************************************************************************************************/
+private create bsw::FiMModule::FiMInhChoiceDemRef this createfiMInhChoiceDemRef(Autosar auto):
+    this.fwdFiMInhEventRef(auto.dem.demConfigSet.demEventParameter.select(e|e.shortName == "MRlySCG").first())
+;
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * List of changes
+ *
+ * $History$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/

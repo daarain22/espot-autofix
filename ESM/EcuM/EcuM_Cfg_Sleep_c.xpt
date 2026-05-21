@@ -1,0 +1,158 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_Cfg_Sleep_c$
+ * $Variant___:AR40.6.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+«EXTENSION templates::mathlib»
+«REM»Below inclusion 'elementprops' and 'io' is for debugging. Uncomment, If needed for debugging.«ENDREM-»
+«REM»«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»«ENDREM»
+«REM»«EXTENSION org::eclipse::xtend::util::stdlib::io»«ENDREM»
+«EXTENSION ESM::EcuM::scripts::util::EcuM_Misc»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_Cfg_Sleep.c"»
+«IF ((this.os != null && this.os.osOS.osNumberOfCores != null) && (this.os.osOS.osNumberOfCores > 1) &&
+        ((this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMSleepMode.size != 0)
+            && (this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+                ecuMSleepMode.exists(e|e.ecuMSleepModeMcuModeRef !=null)) && (this.ecuM.eContents.typeSelect
+                    (EcuMConfiguration).first().ecuMFlexConfiguration.ecuMNormalMcuModeRef !=null)))»
+«REM»«IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+	ecuMSleepMode.size != 0 && this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+		ecuMSleepMode.select(e|e.ecuMSleepModeMcuModeRef !=null).size != 0 && this.ecuM.eContents.typeSelect
+			(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMNormalMcuModeRef !=null»«ENDREM»«
+Copyright_getComment()»
+#include "EcuM.h"
+
+#include "Os.h" /* required for Osresource */
+#if (!defined(OS_AR_RELEASE_MAJOR_VERSION) || (OS_AR_RELEASE_MAJOR_VERSION != 4))
+	#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(OS_AR_RELEASE_MINOR_VERSION) || (OS_AR_RELEASE_MINOR_VERSION != 0))
+	#error “AUTOSAR minor version undefined or mismatched“
+#endif
+#include "EcuM_Prv.h"
+
+#define ECUM_START_SEC_CODE
+#include "EcuM_Cfg_MemMap.h"
+/*********************************************************************
+  Function name     :   EcuM_Prv_GetResource
+  Description       :   This call aquires the EcuM resource for the core which id is passed as parameter.
+                        This API is used for Resource mapping with respect to the Core_ID.
+  Parameter (in)    :   Core_ID
+  Parameter (inout) :   None
+  Parameter (out)   :   None
+  Return value      :   StatusType. E_OK - Will be returned if GetResource is successful
+                                    E_OS_ID - Will be returned if resource is not valid/configured
+  Remarks           :
+***********************************************************************/
+
+FUNC(StatusType, ECUM_CODE) EcuM_Prv_GetResource(CoreIdType core_ID)
+{
+   /*Local variable declaration for API return value.*/
+   VAR(StatusType,AUTOMATIC) Return_Value = E_OK;
+	switch (core_ID)
+	{
+	«FOREACH 0.upTo(this.os.osOS.osNumberOfCores-1) AS e»
+	/*Resource mapping with respect to the core ID*/
+	case «e» :
+	  Return_Value = GetResource(RES_AUTOSAR_ECUM_CORE«e»);
+      break;
+    «ENDFOREACH»
+    default:
+         Return_Value = E_OS_ID;
+         break;
+
+	}
+
+	return Return_Value;
+
+}
+
+/*********************************************************************
+  Function name     :   EcuM_Prv_ReleaseResource
+  Description       :   This call releases the EcuM resource for the core which id is passed as parameter.
+                        This API is used for Resource mapping with respect to the Core_ID.
+  Parameter (in)    :   Core_ID
+  Parameter (inout) :   None
+  Parameter (out)   :   None
+  Return value      :   StatusType. E_OK - Will be returned if ReleaseResource is successful
+                                    E_OS_ID - Will be returned if resource is not valid/configured
+  Remarks           :
+***********************************************************************/
+
+FUNC(StatusType, ECUM_CODE) EcuM_Prv_ReleaseResource(CoreIdType core_ID)
+{
+   /*Local variable declaration for API return value.*/
+   VAR(StatusType,AUTOMATIC) Return_Value = E_OK;
+	switch (core_ID)
+	{
+	«FOREACH 0.upTo(this.os.osOS.osNumberOfCores-1) AS e»
+	/*Resource mapping with respect to the core ID*/
+	case «e» :
+	  Return_Value = ReleaseResource(RES_AUTOSAR_ECUM_CORE«e»);
+      break;
+    «ENDFOREACH»
+    default:
+         Return_Value = E_OS_ID;
+         break;
+
+	}
+
+	return Return_Value;
+
+}
+#define ECUM_STOP_SEC_CODE
+#include "EcuM_Cfg_MemMap.h"
+«ELSE»
+/*
+This file is empty, Because Multicore enviroment is not enabled.
+*/
+«ENDIF»
+«ENDFILE»
+«ENDDEFINE»
+
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.1.0; 0     30.04.2015 RMU9COB
+ *   CSCRM00636819_ImplementationOfEcuMGoHalt- Variant updated
+ * 
+ * AR40.6.0.0; 1     29.04.2015 RMU9COB
+ *   CSCRM00636819_ImplementationOfEcuMGoHalt
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.4.1.0; 0     05.05.2014 JNA5COB
+ *   initial version
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

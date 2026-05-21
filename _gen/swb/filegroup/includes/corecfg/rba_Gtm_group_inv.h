@@ -1,0 +1,57 @@
+#ifndef RBA_GTM_GROUP_INV_H
+#define RBA_GTM_GROUP_INV_H
+
+#include "rba_Gtm_Mcs_RamDef.h"
+
+#if (!(defined(LINK_RUN)))
+#include "rba_Reg.h"
+#include RBA_REG_GTM_H
+#include "rba_Gtm_Types.h"
+#include "rba_Gtm_Cfg.h"
+#include "rba_Gtm_PBcfg.h"
+#endif
+
+/* This file is exclusively used in group.inv and rba_Gtm_McsMon.c */
+/* Define offset of MCS code in assembled array, for each module in each Pb variant */
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS0RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS0_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS0RAM_ACU32_CDSHDG_GTMLIB_OUTPUT)
+#else
+#define RBA_GTM_OFFSET_MCS0_PBVAR0    0
+#endif
+
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS1RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS1_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS1RAM_ACU32_CDSHDG_GTMLIB_OUTPUT)
+#else
+#define RBA_GTM_OFFSET_MCS1_PBVAR0    0
+#endif
+
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS2RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS2_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS2RAM_ACU32_RBA_GTM_STARTCODEGLOBAL)
+#else
+#define RBA_GTM_OFFSET_MCS2_PBVAR0    0
+#endif
+
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS3RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS3_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS3RAM_ACU32_SYNCPWMMCS)
+#else
+#define RBA_GTM_OFFSET_MCS3_PBVAR0    0
+#endif
+
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS4RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS4_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS4RAM_ACU32_RBA_GTM_STARTCODEGLOBAL)
+#else
+#define RBA_GTM_OFFSET_MCS4_PBVAR0    0
+#endif
+
+#if (SIZE_RBA_GTM_CONFIG_4CYL_MCS5RAM_ACU32 > 32)
+#define RBA_GTM_OFFSET_MCS5_PBVAR0 (4 * LABEL_RBA_GTM_CONFIG_4CYL_MCS5RAM_ACU32_RBA_GTM_STARTCODEGLOBAL)
+#else
+#define RBA_GTM_OFFSET_MCS5_PBVAR0    0
+#endif
+
+
+#if (!(defined(LINK_RUN)))
+extern const volatile uint32 rba_Gtm_McsChks_acu32[RBA_GTM_NUM_MCS_MODULES][RBA_GTM_NUM_PB_VRNT_E];
+#endif
+
+#endif

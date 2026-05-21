@@ -1,0 +1,1036 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:EXT$
+* $Name______:PduR_GenUtils_If_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.frtp
+ *  Package/Class Name              :   templates/common/pdur_genutils_if_pbcfg_c.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sandeepthi (RBEI/EMT2)
+ *
+ *  Description: The file contains the common methods used in pbcfg_c file
+ *               related to IF (com, canif,frif,linif,ipdum)
+ *  the below hierarchy shows the current template as root and all those templates
+ *  who use extensions from the current template
+ * Template Hierarchy:
+ *    pdur_genutils.ext (current template)
+ *                 |
+                   |_____pdur_canifrxtoup_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_frifrxtoup_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_linifrxtoup_pbcfg_c.xpt
+ *
+ *                      |_ pdur_iftxtoup_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_comtolo_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_mc_comtolo_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_cdd_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_ipdumtolo_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_ipdumrxtoup_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_ipdumtxtoup_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_mc_ipdumtolo_pbcfg_c.xpt
+ *                      |
+ *                      |_ pdur_pbconfigtype_pbcfg_c.xpt
+ *                      |
+ *                      |__ pdur_cfg_h.xpt
+ *
+
+ *
+ *
+ */
+
+/* import bsw modules */
+import bsw;
+import bsw::PduRModule;
+
+import bsw::EcuCModule;
+import bsw::CddModule;
+
+/* include the following files form templates folder */
+extension templates::PduR::common::PduR_ModelUtils;
+extension templates::PduR::common::PduR_GenUtils;
+extension templates::PduR::aspects::PduR_AspectStubs;
+extension templates::PduR::common::PduR_Model_Constants;
+extension templates::PduR::common::PduR_ValGenUtils_Var2_Var3;
+extension templates::PduR::common::PduR_ValGenUtils_Var1;
+extension templates::PduR::common::PduR_GenUtils_TP_PBcfg_c;
+extension org::eclipse::xtend::util::stdlib::io; /* to print debug info */
+
+cached List[PduRRoutingPath] PduR_getUpIfMCRoutes (PduR this) :
+    let list = { } :
+    PduR_getUpIfBswModulesName().forAll(e|(list.addAll(PduR_getAllUpIfMCRoutesFromPduR(this, e.shortName)))-> true) ->
+    list
+;
+
+List[PduRRoutingPath] PduR_getAllUpIfMCRoutesFromPduR (PduR this, String UpIfModName):
+    switch (UpIfModName.toUpperCase())
+    {
+      case COM()    :   PduR_getComMCRoutesWithoutRPG()
+      case IPDUM_UPCASE():  PduR_getIpduMMCRoutesWithoutRPG()
+      default   :   PduR_getCddIfMCRoutesFromPduR(UpIfModName)//PduR_getCddIfMCRoutesFromPduR()
+    }
+;
+
+List[PduRRoutingPath] PduR_getAllUpIfRoutesFromPduR (PduR this, String UpIfModName):
+    switch (UpIfModName.toUpperCase())
+    {
+      case COM()    :   PduR_getAllSortedComOwnedSrcPdus()
+      case IPDUM_UPCASE():  PduR_getAllSortedIpduMUpOwnedSrcPdus()
+      default   :   PduR_getSortedCddIfRoutesFromPduR(UpIfModName)
+    }
+;
+
+cached List[PduRRoutingPath] PduR_getAllSortedIpduMUpOwnedSrcPdus(PduR this) :
+PduR_getAllIpduMUpOwnedSrcPdus().PduR_sortOnSrcHandleId()
+;
+
+cached List[PduRRoutingPath] PduR_getCddIfMCRoutesFromPduR(PduR this, String UpIfModName):
+let list = {}:
+let UpCDD = ecu().cdd.select(e|e.Cdd_nullCheckforCddComStackContribution() && e.Cdd_nullCheckforCddPduRUpperLayerContribution()).select(e|e.shortName.toUpperCase() == UpIfModName.toUpperCase()) :
+(UpCDD.forAll(e|(list.addAll(PduR_getCddIfMCRoutesWithoutRPG(this, e)))->true))->
+list
+;
+
+cached List[PduRRoutingPath] PduR_getSortedCddIfRoutesFromPduR(PduR this, String UpIfModName):
+let list = {}:
+let UpCDD = ecu().cdd.select(e|e.Cdd_nullCheckforCddComStackContribution() && e.Cdd_nullCheckforCddPduRUpperLayerContribution()).select(e|e.shortName.toUpperCase() == UpIfModName.toUpperCase()) :
+(UpCDD.forAll(e|(list.addAll(PduR_getAllCddOwnedSrcPdus_1(this, e).PduR_sortOnSrcHandleId()))->true))->
+list
+;
+
+/* Methods for the structure mc_com_to_lo */
+cached List[PduRRoutingPath] PduR_getComMCRoutes (PduR this) :
+this != null ? PduR_getAllSortedComR30_OwnedSrcPdus().select(path | path.pduRDestPdu.size > 1 || path.PduR_isRPathUnderAnyRPGroupDestRPathRef()) : {}
+;
+
+cached List[PduRRoutingPath] PduR_getComMCRoutesWithoutRPG (PduR this) :
+this != null ? PduR_getAllSortedComR30_OwnedSrcPdus().select(path | path.pduRDestPdu.size > 1 ) : {}
+;
+
+/* MC index for the Path to be assigned = 0 if it is the 1st route else,
+    mcindex = mcindex of previous path + no of dstns in the previous path*/
+Integer PduR_getComMCIndex (PduRRoutingPath this) :
+ PduR_getMCIndexForComPath() == 0 ? 0 :
+ PduR_getPreviousMCComPath().pduRDestPdu.size +  PduR_getComMCIndex(PduR_getPreviousMCComPath())
+;
+
+/* Get the previous Routing path */
+private PduRRoutingPath PduR_getPreviousMCComPath (PduRRoutingPath this) :
+(PduR_getEcuFromRoutingPath().pduR).PduR_getComMCRoutes().get(PduR_getMCIndexForComPath() - 1)
+;
+
+/* get the Mc index for the current path */
+private Integer PduR_getMCIndexForComPath (PduRRoutingPath this) :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getComMCRoutes().indexOf(this)
+;
+
+Integer PduR_getMCIndexForComNP(PduR this) :
+(PduR_getComMCRoutes().get(PduR_getComMCRoutes().size - 1).PduR_getComMCIndex() + 1 )
+;
+
+
+/* mc_ipdum_to_lo */
+cached List[PduRRoutingPath] PduR_getIpduMMCRoutes (PduR this) :
+PduR_getAllIpduMUpOwnedSrcPdus().select(path | path.pduRDestPdu.size > 1 || path.PduR_isRPathUnderAnyRPGroupDestRPathRef()).PduR_sortOnSrcHandleId()
+;
+
+cached List[PduRRoutingPath] PduR_getIpduMMCRoutesWithoutRPG (PduR this) :
+PduR_getAllIpduMUpOwnedSrcPdus().select(path | path.pduRDestPdu.size > 1 ).PduR_sortOnSrcHandleId()
+;
+
+/* MC index for the Path to be assigned = 0 if it is the 1st route else,
+    mcindex = mcindex of previous path + no of dstns in the previous path*/
+Integer PduR_getIpduMMCIndex (PduRRoutingPath this) :
+ PduR_getMCIndexForIpduMPath() == 0 ? 0 :
+ PduR_getPreviousMCIpduMPath().pduRDestPdu.size +  PduR_getIpduMMCIndex(PduR_getPreviousMCIpduMPath())
+;
+
+/* Get the previous Routing path */
+private PduRRoutingPath PduR_getPreviousMCIpduMPath (PduRRoutingPath this) :
+(PduR_getEcuFromRoutingPath().pduR).PduR_getIpduMMCRoutes().get(PduR_getMCIndexForIpduMPath() - 1)
+;
+
+/* get the Mc index for the current path */
+private Integer PduR_getMCIndexForIpduMPath (PduRRoutingPath this) :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getIpduMMCRoutes().indexOf(this)
+;
+
+Integer PduR_getMCIndexForIpduMNP(PduR this) :
+(PduR_getIpduMMCRoutes().get(PduR_getIpduMMCRoutes().size - 1).PduR_getIpduMMCIndex() + 1 )
+;
+
+
+/* Methods to retrieve the Destination handle Id for Routes involving Upper layer to IpduM
+ used in gwif
+ Methods to retrieve the Destination handle Id for Routes involving Lower layer to IpduM */
+
+/***********************START: UPIF_TO_LO_Structure *************************************/
+cached List[PduRRoutingPath] PduR_getAllSortedUpIfOwnedSrcPdus(PduR this, String modulename)  :
+    switch (modulename.toUpperCase()) {
+      case COM()    :   PduR_getAllSortedComOwnedSrcPdus()
+      /*CDD Part needs to be changed*/
+      case CDD()    :   PduR_getAllSortedComOwnedSrcPdus()
+      case IPDUM_UPCASE():  PduR_getAllSortedIpduMOwnedSrcPdus()
+      default   :   {}
+      }
+;
+
+cached List[PduRRoutingPath] PduR_getAllSortedLoIfOwnedSrcPdus(PduR this, String modulename)  :
+    switch (modulename.toUpperCase()) {
+      case CANIF()  :   PduR_getAllSortedCanIfOwnedSrcPdus()
+      case FRIF()   :   PduR_getAllSortedFrIfOwnedSrcPdus()
+      case LINIF()  :   PduR_getAllSortedLinIfOwnedSrcPdus()
+      case SOADIF() :   PduR_getAllSortedSoAdIfOwnedSrcPdus()
+      case CANNM()  :   PduR_getAllSortedCanNmOwnedSrcPdus()
+      case FRNM()   :   PduR_getAllSortedFrNmOwnedSrcPdus()
+      case UDPNM()  :   PduR_getAllSortedUdpNmOwnedSrcPdus()
+      case RBA_PSI5IF_UPCASE()  :   PduR_getAllSortedRbaPsi5IfOwnedSrcPdus()
+      case IPDUM_UPCASE():  PduR_getAllSortedIpduMLoOwnedSrcPdus()
+      default   :   pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+                    select( rp | rp.PduR_nullCheckforPduRRoutingPath() && rp.PduR_isPduOwnedByCddLoIfShortName(modulename) )     /*CDD Part needs to be changed*/
+      }
+;
+
+String PduR_getModNameIfFirstMiddleCaps(PduR this, String modulename)   :
+    switch (modulename) {
+      case CANIF()  :   CAN_IF()
+      case CANNM()  :   CAN_NM()
+      case FRIF()   :   FR_IF()
+      case FRNM()   :   FR_NM()
+      case UDPNM()  :   UDP_NM()
+      case LINIF()  :   LIN_IF()
+      case SOADIF() :   SOAD_IF()
+      case RBA_PSI5IF() :   RBA_PSI5_IF()
+      case IPDUM_UPCASE():  IPDUM_FIRST_UP()
+      default   :   modulename.toLowerCase() /*CDD Part -> return the Module name.*/
+      }
+;
+
+/* Returns padder count */
+Integer PduR_calculateUpIfPadder(PduRRoutingPath this, String modname)  :
+    switch (modname.toUpperCase()) {
+      case COM()    :   (PduR_indexOfComToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForCom(PduR_indexOfComToLo()))
+      /*CDD Part needs to be changed*/
+      case CDD()    :   (PduR_indexOfComToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForCom(PduR_indexOfComToLo()))
+      case IPDUM_UPCASE():  (PduR_indexOfIpduMToLo() == 0 ? PduR_calculateFirstPadder() :
+                             PduR_calculateNextPadderForIpduM(PduR_indexOfIpduMToLo()))
+      default   :   null
+      }
+
+;
+
+/* Returns padder count */
+Integer PduR_calculateLoIfPadder(PduRRoutingPath this, String modname)  :
+    switch (modname.toUpperCase()) {
+      case CANIF()  :   (PduR_indexOfCanIfToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForCanIf(PduR_indexOfCanIfToLo()))
+      case FRIF()   :   (PduR_indexOfFrIfToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForFrIf(PduR_indexOfFrIfToLo()))
+      case LINIF()  :   (PduR_indexOfLinIfToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForLinIf(PduR_indexOfLinIfToLo()))
+      /*CDD Part needs to be changed*/
+      case SOADIF() :   (PduR_indexOfSoAdIfToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForSoAdIf(PduR_indexOfSoAdIfToLo()))
+      case RBAPSI5IF()  :   (PduR_indexOfRbaPsi5IfToLo() == 0 ? PduR_calculateFirstPadder() :
+                         PduR_calculateNextPadderForRbaPsi5If(PduR_indexOfRbaPsi5IfToLo()))
+      case IPDUM_UPCASE():  (PduR_indexOfIpduMLoToLo() == 0 ? PduR_calculateFirstPadder() :
+                             PduR_calculateNextPadderForIpduMLo(PduR_indexOfIpduMLoToLo()))
+      default : null
+      }
+
+;
+
+/* Returns index of current routingPath from mcComToLo list */
+Integer PduR_indexFromMcUpIfToLo(PduRRoutingPath this, String modname)  :
+    switch (modname.toUpperCase()) {
+      case COM()    :   PduR_indexFromMcComToLo()
+      case IPDUM_UPCASE():  PduR_indexFromMcIpduMToLo()
+      default   :   PduR_indexFromMcCddUpIfToLo(this)
+      }
+
+;
+
+/***********************END: UPIF_TO_LO_Structure *************************************/
+
+/***********************COM_TO_LO_STRUCTURE****************************************/
+/* Group all COM originating routes */
+cached List[PduRRoutingPath] PduR_getAllSortedComOwnedSrcPdus(PduR this)  :
+    PduR_getAllSortedComR30_OwnedSrcPdus()
+;
+
+private cached List[PduRRoutingPath] PduR_getAllSortedComR30_OwnedSrcPdus(PduR this)  :
+this != null ? PduR_getAllComOwnedSrcPdus().PduR_sortOnSrcHandleId() : {}
+;
+
+/* Returns padder count */
+Integer PduR_calculateComPadder(PduRRoutingPath this):
+    PduR_indexOfComToLo() == 0 ? PduR_calculateFirstPadder() : PduR_calculateNextPadderForCom(PduR_indexOfComToLo())
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForCom(PduRRoutingPath this, int index) :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId - PduR_getPrevComRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevComRPSrcHandleId(PduR this, int index)  :
+    PduR_getAllSortedComOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from comtoLo list */
+private Integer PduR_indexOfComToLo(PduRRoutingPath this)   :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedComOwnedSrcPdus().indexOf(this)
+;
+
+/* Returns index of current routingPath from mcComToLo list */
+private Integer PduR_indexFromMcComToLo(PduRRoutingPath this)   :
+    PduR_getComMCIndex()
+;
+/* The size of the ComToLo structure is (Largest Src Handle Id with Com as source + 1) */
+Integer PduR_sizeOfComToLo(PduR this) :
+PduR_getAllSortedComOwnedSrcPdus().last().pduRSrcPdu.pduRSourcePduHandleId + 1
+;
+
+/******************************************************************************/
+/* mc_CddIf_tolo */
+
+cached List[PduRRoutingPath] PduR_getCddIfMCRoutes(PduR this,Cdd cdd) :
+PduR_getAllCddOwnedSrcPdus_1(cdd).select(path | path.pduRDestPdu.size > 1 || path.PduR_isRPathUnderAnyRPGroupDestRPathRef()).PduR_sortOnSrcHandleId()
+;
+
+cached List[PduRRoutingPath] PduR_getCddIfMCRoutesWithoutRPG(PduR this,Cdd cdd) :
+PduR_getAllCddOwnedSrcPdus_1(cdd).select(path | path.pduRDestPdu.size > 1).PduR_sortOnSrcHandleId()
+;
+
+/* MC index for the Path to be assigned = 0 if it is the 1st route else,
+    mcindex = mcindex of previous path + no of dstns in the previous path*/
+Integer PduR_getCddIfMCIndex(PduRRoutingPath this,Cdd cdd) :
+ PduR_getMCIndexForCddIfPath(cdd) == 0 ? 0 :
+ PduR_getPreviousMCCddIfPath(cdd).pduRDestPdu.size +  PduR_getCddIfMCIndex(PduR_getPreviousMCCddIfPath(cdd),cdd)
+;
+
+/* Get the previous Routing path */
+private PduRRoutingPath PduR_getPreviousMCCddIfPath(PduRRoutingPath this,Cdd cdd) :
+(PduR_getEcuFromRoutingPath().pduR).PduR_getCddIfMCRoutes(cdd).get(PduR_getMCIndexForCddIfPath(cdd) - 1)
+;
+
+/* get the Mc index for the current path */
+private Integer PduR_getMCIndexForCddIfPath(PduRRoutingPath this,Cdd cdd) :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getCddIfMCRoutes(cdd).indexOf(this)
+;
+
+Integer PduR_getMCIndexForCddIfNP(PduR this,Cdd cdd) :
+( PduR_getCddIfMCRoutes(cdd).get(PduR_getCddIfMCRoutes(cdd).size - 1).PduR_getCddIfMCIndex(cdd) + 1 )
+;
+
+/********************CDD_If_TO_LO_STRUCTURE**********************************/
+/* Group all CDD originating routes */
+cached List[PduRRoutingPath] PduR_getAllSortedCddIfOwnedSrcPdus(PduR this, Cdd cdd)  :
+    PduR_getAllCddOwnedSrcPdus_1(cdd).PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder count */
+Integer PduR_calculateCddIfPadder(PduRRoutingPath this, Cdd cdd)    :
+    PduR_indexOfCddIfToLo(cdd) == 0 ? PduR_calculateFirstPadder() :
+    PduR_calculateNextPadderForCddIf(PduR_indexOfCddIfToLo(cdd),cdd)
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForCddIf(PduRRoutingPath this, int index, Cdd cdd)  :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getCddIfPrevRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index,cdd) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getCddIfPrevRPSrcHandleId(PduR this , int index,Cdd cdd)   :
+    PduR_getAllSortedCddIfOwnedSrcPdus(cdd).get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from CddIftoLo list */
+private Integer PduR_indexOfCddIfToLo(PduRRoutingPath this,Cdd cdd) :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedCddIfOwnedSrcPdus(cdd).indexOf(this)
+;
+
+/* Returns index of current routingPath from mcCddIfToLo list */
+Integer PduR_indexFromMcCddIfToLo(PduRRoutingPath this,Cdd cdd) :
+    PduR_getCddIfMCIndex(cdd)!= null ? PduR_getCddIfMCIndex(cdd) : null
+;
+
+/* Returns index of current routingPath from mcCddIfToLo list */
+Integer PduR_indexFromMcCddUpIfToLo(PduRRoutingPath this) :
+let list = {} :
+let UpCDD = PduR_getEcuFromRoutingPath().cdd.select(e|e.Cdd_nullCheckforCddComStackContribution() && e.Cdd_nullCheckforCddPduRUpperLayerContribution()) :
+UpCDD.forAll(e|(list.add(PduR_getCddIfMCIndex(this,e)))-> true) ->
+list.get(0)
+;
+
+/* return the size of CDD if To Lo */
+Integer PduR_sizeOfCddIfToLo(PduR this,Cdd cdd) :
+PduR_getAllSortedCddIfOwnedSrcPdus(cdd).last().pduRSrcPdu.pduRSourcePduHandleId + 1
+;
+
+/* Group all CddLo If destination routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedCddLoIfOwnedSrcPdus(PduR this, Cdd cdd)  :
+    PduR_getAllCddLoIfOwnedSrcPdus(cdd).PduR_sortOnSrcHandleId()
+;
+
+Integer PduR_sizeOfCddLoIfToUp(PduR this,Cdd cdd) :
+PduR_getAllSortedCddLoIfOwnedSrcPdus(cdd).last().pduRSrcPdu.pduRSourcePduHandleId + 1
+;
+
+String PduR_cddLoIfNameFromDestPdu(PduRDestPdu this)    :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddLoIfConfigMod().
+    select(e | e.PduR_isCddLoTxContainsPdu(this.pduRDestPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.first().PduR_cddShortName() : ""
+;
+
+String PduR_cddUpIfNameFromDestPdu(PduRDestPdu this)    :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().
+    select(e | e.PduR_isCddUpRxContainsPdu(this.pduRDestPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.first().PduR_cddShortName() : ""
+;
+
+String PduR_cddUpIfNameFromSrcPdu(PduRSrcPdu this)  :
+    let cddname = PduR_getEcuFromPduRSrcPdu().PduR_getCddIfConfigMod().select(e | e.PduR_isCddUpTxContainsPdu(this.pduRSrcPduRef)):
+    cddname.exists(e|e != null)  ? cddname.first().PduR_cddShortName() : ""
+    /*select(e | e.PduR_isCddUpRxContainsPdu(this.pduRDestPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.first().PduR_cddShortName() : null */
+;
+
+Integer PduR_cddLoIfTxPduIds(PduRDestPdu this,String modName)   :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddLoIfConfigMod().
+    select(e | e.shortName.toUpperCase() == modName.toUpperCase() && e.PduR_isCddLoTxContainsPdu(this.pduRDestPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.cddComStackContribution.cddPduRLowerLayerContribution.
+    cddPduRLowerLayerTxPdu.selectFirst(e|e.cddPduRLowerLayerPduRef == this.pduRDestPduRef).Cdd_getCddPduRLowerLayerHandleId() : null
+;
+
+Integer PduR_cddUpIfRxPduIds(PduRDestPdu this)  :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().
+    select(e | e.PduR_isCddUpRxContainsPdu(this.pduRDestPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.cddComStackContribution.cddPduRUpperLayerContribution.
+    cddPduRUpperLayerRxPdu.selectFirst(e|e.cddPduRUpperLayerPduRef == this.pduRDestPduRef).Cdd_getCddPduRRxUpperLayerHandleId() : null
+;
+
+String PduR_cddUpIfRxPduName(PduRDestPdu this)  :
+let CddUpRxPdu = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().select(e|e.PduR_isCddUpRxContainsPdu(this.pduRDestPduRef)).cddComStackContribution.
+                    cddPduRUpperLayerContribution.cddPduRUpperLayerRxPdu.selectFirst(e|e.cddPduRUpperLayerPduRef == this.pduRDestPduRef) :
+let modName = PduR_cddUpIfNameFromDestPdu(this):
+(CddUpRxPdu != null) ? ""+modName+"Conf_CddPduRUpperLayerRxPdu_"+CddUpRxPdu.shortName+"" : ""
+;
+
+Integer PduR_cddUpIfTxPduIds(PduRSrcPdu this)   :
+    let cddname = PduR_getEcuFromPduRSrcPdu().PduR_getCddIfConfigMod().select(e | e.PduR_isCddUpTxContainsPdu(this.pduRSrcPduRef)) :
+    cddname.exists(e|e != null)  ? cddname.cddComStackContribution.cddPduRUpperLayerContribution.
+    cddPduRUpperLayerTxPdu.select(e|e.cddPduRUpperLayerPduRef == this.pduRSrcPduRef).Cdd_getCddPduRTxUpperLayerHandleId() : null
+;
+
+String PduR_cddLoIfTxPduName(PduRDestPdu this,String modName)   :
+let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddLoIfConfigMod().select(e|e.shortName.toUpperCase() == modName.toUpperCase() && e.PduR_isCddLoTxContainsPdu(this.pduRDestPduRef)):
+let CddLoTxPdu = cddname.cddComStackContribution.cddPduRLowerLayerContribution.cddPduRLowerLayerTxPdu.selectFirst(e|e.cddPduRLowerLayerPduRef == this.pduRDestPduRef):
+(cddname.exists(e|e != null)  && CddLoTxPdu != null) ?
+""+modName+"Conf_CddPduRLowerLayerTxPdu_"+CddLoTxPdu.shortName+"" : ""
+;
+
+/***********************IpduM_TO_LO_STRUCTURE****************************************/
+/* Group all IpduM originating routes */
+List[PduRRoutingPath] PduR_getAllSortedIpduMOwnedSrcPdus(PduR this)  :
+    PduR_getAllIpduMUpOwnedSrcPdus().PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder count */
+Integer PduR_calculateIpduMPadder(PduRRoutingPath this) :
+    PduR_indexOfIpduMToLo() == 0 ? PduR_calculateFirstPadder() : PduR_calculateNextPadderForIpduM(PduR_indexOfIpduMToLo())
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForIpduM(PduRRoutingPath this, int index)   :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevIpduMRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevIpduMRPSrcHandleId(PduR this, int index)    :
+    PduR_getAllSortedIpduMOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from IpduMtoLo list */
+private Integer PduR_indexOfIpduMToLo(PduRRoutingPath this) :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedIpduMOwnedSrcPdus().indexOf(this)
+;
+
+/* Returns index of current routingPath from mcIpduMToLo list */
+private Integer PduR_indexFromMcIpduMToLo(PduRRoutingPath this) :
+    PduR_getIpduMMCIndex()
+;
+/* The size of the IpduMToLo structure is (Largest Src Handle Id with IpduM as source + 1) */
+Integer PduR_sizeOfIpduMToLo(PduR this) :
+PduR_getAllSortedIpduMOwnedSrcPdus().last().pduRSrcPdu.pduRSourcePduHandleId + 1
+;
+
+/* start of canifTxToUp */
+/***************************************************************/
+
+/* GET ALL THE PduRDestPdu's WITH LOIF AS DESTNATION */
+List[PduRDestPdu] PduR_getAllIfModuleOwnedDestPdus(PduR this, String modName)  :
+ switch (modName.toUpperCase()) {
+      case CANIF()  :   PduR_getCanIfModuleOwnedDestPdus(this, modName)
+      case FRIF()   :   PduR_getFrIfModuleOwnedDestPdus(this, modName)
+      case LINIF()  :   PduR_getLinIfModuleOwnedDestPdus(this, modName)
+      case SOADIF() :   PduR_getSoAdIfModuleOwnedDestPdus(this, modName)
+      case FRNM()   :   PduR_getFrNmModuleOwnedDestPdus(this,modName)
+      case CANNM() :    PduR_getCanNmModuleOwnedDestPdus(this,modName)
+      case UDPNM() :    PduR_getUdpNmModuleOwnedDestPdus(this,modName)
+      case RBA_PSI5IF_UPCASE() :    PduR_getRbaPsi5IfModuleOwnedDestPdus(this,modName)
+      case IPDUM_UPCASE()   :   PduR_getIpduMOwnDestPduForTx()
+      default   :       PduR_getDestPduRefList().
+                        select(destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+
+      }
+;
+
+private cached List[PduRDestPdu] PduR_getCanIfModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getFrIfModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getLinIfModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getSoAdIfModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getCanNmModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getUdpNmModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getRbaPsi5IfModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+private cached List[PduRDestPdu] PduR_getFrNmModuleOwnedDestPdus(PduR this, String modName)  :
+PduR_getDestPduRefList(this).select( destPdu | destPdu.PduR_isOwnedByIfModule(modName) )
+;
+
+List[PduRRoutingPath] PduR_getAllLoIfModuleOwnedDestPdusForZeroCost(PduR this, String modName)  :
+ switch (modName.toUpperCase()) {
+      case CANIF()  :   PduR_getCanIfOwnedDestPdusRoutingPathForZeroCost(this, modName)
+      case FRIF()   :   PduR_getFrIfOwnedDestPdusRoutingPathForZeroCost(this, modName)
+      case LINIF()  :   PduR_getLinIfOwnedDestPdusRoutingPathForZeroCost(this, modName)
+      case SOADIF() :   PduR_getSoAdIfOwnedDestPdusRoutingPathForZeroCost(this, modName)
+      case FRNM()   :   PduR_getFrNmOwnedDestPdusRoutingPathForZeroCost(this,modName)
+      case CANNM()  :   PduR_getCanNmOwnedDestPdusRoutingPathForZeroCost(this,modName)
+      case UDPNM()  :   PduR_getUdpNmOwnedDestPdusRoutingPathForZeroCost(this,modName)
+      case RBA_PSI5IF_UPCASE() :    PduR_getRbaPsi5IfOwnedDestPdusRoutingPathForZeroCost(this,modName)
+      default       :   PduR_getCddLoIfOwnedDestPdusRoutingPathForZeroCost(this,modName)
+      }
+;
+
+List[PduRRoutingPath] PduR_getCanIfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getFrIfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getLinIfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getSoAdIfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getFrNmOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getCanNmOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getUdpNmOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getRbaPsi5IfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+List[PduRRoutingPath] PduR_getCddLoIfOwnedDestPdusRoutingPathForZeroCost(PduR this, String modName)  :
+pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.
+select( path | path.PduR_nullCheckforPduRRoutingPath() && path.PduR_isOwnedByIfModuleForZeroCost(modName))
+;
+
+//Returns PduRSrcPdu handleId for the module that owns PduRDestPdu's
+String PduR_OwnerIFPduSrcHandleId(PduRDestPdu this, String str) :
+      switch (str.toUpperCase()) {
+      case COM()    :   ( Com_Aspects_doesComOwnSrPdu(this.parent) ? PduR_parentOfDestPath().pduRSrcPdu.Com_Aspects_getComTxIpduName()  : null)
+      case CANIF()  :   ( let canifId = CanIf_Aspects_getCanIfRxId(PduR_parentOfDestPath().pduRSrcPdu) :
+                        canifId ? PduR_parentOfDestPath().pduRSrcPdu.CanIf_Aspects_getCanIfRxPduName(): null )
+      case FRIF()   :   ( let frifId = FrIf_Aspects_getFrIfRxId(PduR_parentOfDestPath().pduRSrcPdu) :
+                        frifId ? PduR_parentOfDestPath().pduRSrcPdu.FrIf_Aspects_getFrIfRxPduName() : null )
+      case LINIF()  :   ( let linifId = LinIf_Aspects_getLinIfRxId(PduR_parentOfDestPath().pduRSrcPdu):
+                        linifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case SOADIF() :   ( let soadifId = SoAdIf_Aspects_doesSoAdIfOwnSrcPdu(this.parent) :
+                        soadifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case RBAPSI5IF()  :   ( let rbaPsi5IfId = RbaPsi5If_Aspects_doesRbaPsi5IfRxPduEcucRefMatch(PduR_parentOfDestPath().pduRSrcPdu) :
+                        rbaPsi5IfId ? PduR_parentOfDestPath().pduRSrcPdu.RbaPsi5If_Aspects_doesRbaPsi5IfRxPduEcucRefMatch(): null )
+      case IPDUM_UPCASE() : (IpduM_Aspects_getPduRSrcPduHandleId_Up(PduR_parentOfDestPath().pduRSrcPdu) != null ? IpduM_Aspects_getipduMTxRequestName_Up(PduR_parentOfDestPath().pduRSrcPdu) :
+                        IpduM_Aspects_getPduRSrcPduHandleId_Lo(PduR_parentOfDestPath().pduRSrcPdu))
+      case DCM()     :   ( PduR_parentOfDestPath().Dcm_Aspects_doesDcmOwnSrcPdu()  ?
+                        PduR_DcmTxConfName(this.parent) : null)
+      default   :   (let cddifId = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().select(e|e.shortName.toUpperCase() == str.toUpperCase()).cddComStackContribution.
+                    cddPduRUpperLayerContribution.cddPduRUpperLayerTxPdu.selectFirst(e|e.cddPduRUpperLayerPduRef == PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef):
+                    cddifId != null ? ""+str+"Conf_CddPduRUpperLayerTxPdu_"+cddifId.shortName+"" : null)
+      }
+;
+
+/* Returns LoIf PduRSrcPdu handleId for the module that owns PduRDestPdu's */
+Integer PduR_OwnerLoIFPduSrcHandleId(PduRDestPdu this, String str) :
+      switch (str.toUpperCase()) {
+      case CANIF()  :   (let canifId = CanIf_Aspects_getCanIfRxId(PduR_parentOfDestPath().pduRSrcPdu) :
+                        canifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case FRIF()   :   (let frifId = FrIf_Aspects_getFrIfRxId(PduR_parentOfDestPath().pduRSrcPdu) :
+                        frifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case LINIF()  :   (let linifId = LinIf_Aspects_getLinIfRxId(PduR_parentOfDestPath().pduRSrcPdu):
+                        linifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case SOADIF() :   (let soadifId = SoAdIf_Aspects_doesSoAdIfOwnSrcPdu(this.parent) :
+                        soadifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case RBAPSI5IF()  :   (let rbaPsi5IfId = RbaPsi5If_Aspects_doesRbaPsi5IfRxPduEcucRefMatch(PduR_parentOfDestPath().pduRSrcPdu) :
+                        rbaPsi5IfId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null )
+      case IPDUM() :    (IpduM_Aspects_getPduRSrcPduHandleId_Lo(PduR_parentOfDestPath().pduRSrcPdu))
+      default   :       (let cddifId = PduR_getEcuFromPduRDestPdu().PduR_getCddLoIfConfigMod().
+                        exists(e | e.shortName.toUpperCase() == str.toUpperCase() && e.cddComStackContribution.cddPduRLowerLayerContribution.cddPduRLowerLayerRxPdu.
+                    exists(e|e.cddPduRLowerLayerPduRef == PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef )):
+                    cddifId ? PduR_parentOfDestPath().pduRSrcPdu.pduRSourcePduHandleId : null)
+      }
+;
+
+/* Returns the Lo IF Tx Pdu Ids */
+String PduR_loIfTxPduIds(PduRDestPdu this, String str) :
+    switch(str.toUpperCase()) {
+    case CANIF()    :   CanIf_Aspects_getCanIfTxPduName()
+    case FRIF()     :   FrIf_Aspects_getFrIfTxPduName()
+    case LINIF()    :   LinIf_Aspects_getLinIfTxPduName()
+    case IPDUM()    :   PduR_ipduMDestTxPduIds()
+    case SOADIF()   :   PduR_soAdIfTxPduIds()
+    case RBAPSI5IF()    :   PduR_RbaPsi5IfTxPduIds()
+    case CANNM()    :   CanNm_Aspects_getCanNmTxPduName()
+    case FRNM() :   FrNm_Aspects_getFrNmTxPduName()
+    case UDPNM()    :   UdpNm_Aspects_getUdpNmTxPduName()
+    default :   PduR_cddLoIfTxPduName(this,str)
+    }
+;
+
+/* Returns true for the module that has the same Pdu as PduRDestPdu */
+boolean PduR_isOwnedByIfModule(PduRDestPdu this, String str) :
+      switch (str.toUpperCase()) {
+      case CANIF()  :   (CanIf_Aspects_doesCanIfMatchPdurDestPdu(this) )
+      case FRIF()   :   (FrIf_Aspects_doesFrIfMatchPdurDestPdu(this) )
+      case LINIF()  :   (LinIf_Aspects_doesLinIfMatchPdurDestPdu(this))
+      case SOADIF() :   (SoAdIf_Aspects_doesSoAdIfMatchPdurDestPdu(this))
+      case FRNM()   :   FrNm_Aspects_isOwnedByFrNmModule()
+      case CANNM()  :   CanNm_Aspects_isOwnedByCanNmModule()
+      case UDPNM()  :   UdpNm_Aspects_isOwnedByUdpNmModule()
+      case RBA_PSI5IF_UPCASE()  :   RbaPsi5If_Aspects_doesRbaPsi5IfMatchPdurDestPdu(this)
+      default   :   (PduR_cddLoIfTxPduIds(this,str) != null)
+      }
+;
+
+boolean PduR_isOwnedByIfModuleForZeroCost(PduRRoutingPath this, String str) :
+      switch (str.toUpperCase()) {
+      case CANIF()  :   (PduR_doesCanIfOwnDestPdu())
+      case FRIF()   :   (PduR_doesFrIfOwnDestPdu())
+      case LINIF()  :   (PduR_doesLinIfOwnDestPdu())
+      case SOADIF() :   (PduR_doesSoAdIfOwnDestPdu())
+      case FRNM()   :   FrNm_Aspects_doesFrNmDestInfoExists(this.pduRDestPdu.get(0).pduRDestPduRef)
+      case CANNM()  :   CanNm_Aspects_doesCanNmDestInfoExists(this.pduRDestPdu.get(0).pduRDestPduRef)
+      case UDPNM()  :   UdpNm_Aspects_doesUdpNmDestInfoExists(this.pduRDestPdu.get(0).pduRDestPduRef)
+      case RBA_PSI5IF_UPCASE()  :   PduR_doesRbaPsi5IfOwnDestPdu()
+      default   :   (PduR_cddLoIfTxPduIds(this.pduRDestPdu.first(),str) != null)
+      }
+;
+
+// Returns true if the Pdu in pduRDestPdu is referred in CanIfTxPduCfg
+private boolean PduR_doesCanIfOwnDestPdu(PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|e.pduRDestPduRef.CanIf_Aspects_doesCanIfDestInfoExists())
+;
+
+// Returns true if the Pdu in pduRDestPdu is referred in frIfTxPdu
+private cached boolean PduR_doesFrIfOwnDestPdu(PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|e.pduRDestPduRef.FrIf_Aspects_doesFrIfDestInfoExists())
+;
+
+// Returns true if the Pdu in pduRDestPdu is referred in LinIfTxPdu
+private cached boolean PduR_doesLinIfOwnDestPdu(PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|e.pduRDestPduRef.LinIf_Aspects_doesLinIfDestInfoExists())
+;
+
+private cached boolean PduR_doesSoAdIfOwnDestPdu(PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|e.pduRDestPduRef.SoAdIf_Aspects_doesSoAdIfDestInfoExists())
+;
+
+private cached boolean PduR_doesRbaPsi5IfOwnDestPdu(PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|e.pduRDestPduRef.Rba_Psi5If_Aspects_doesRba_Psi5IfDestInfoExists())
+;
+
+boolean PduR_isModuleNonTriggerTransmit(PduRDestPdu this,String modname) :
+    switch(modname.toUpperCase()) {
+    case CANIF() : CanIf_Aspects_isCanIfTxConfirm(pduRDestPduRef)
+    case SOADIF()   :   true
+    case RBA_PSI5IF_UPCASE()    :   true
+    case IPDUM_UPCASE() :   true
+     default    :   (PduR_cddLoIfTxPduIds(this,modname) != null)
+     }
+;
+
+/* Start: CDD Part */
+String PduR_cddNameFromDestPdu(PduRDestPdu this)    :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().
+    selectFirst(e | e.PduR_isCddTxContainsPdu(PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef)) :
+    cddname != null  ? cddname.shortName : null
+;
+
+private boolean PduR_isCddTxContainsPdu (Cdd this,Pdu srcPdu) :
+((Cdd_nullCheckforCddComStackContribution() && Cdd_nullCheckforCddPduRUpperLayerContribution()) && this.cddComStackContribution.cddPduRUpperLayerContribution.cddPduRUpperLayerTxPdu.
+exists(tx|tx.cddPduRUpperLayerPduRef.shortName == srcPdu.shortName))
+;
+
+/* Start: CDD Part */
+String PduR_cddRxNameFromDestPdu(PduRDestPdu this)  :
+    let cddname = PduR_getEcuFromPduRDestPdu().PduR_getCddIfConfigMod().
+    selectFirst(e | e.PduR_isCddRxContainsPdu(this.pduRDestPduRef)) :
+    cddname != null  ? cddname.shortName : null
+;
+
+private boolean PduR_isCddRxContainsPdu (Cdd this,Pdu destPdu) :
+(Cdd_nullCheckforCddComStackContribution() && Cdd_nullCheckforCddPduRUpperLayerContribution()) && this.cddComStackContribution.cddPduRUpperLayerContribution.cddPduRUpperLayerRxPdu.
+           exists(rx|rx.cddPduRUpperLayerPduRef != null && rx.cddPduRUpperLayerPduRef == destPdu)
+;
+/* End: CDD Part */
+
+/* Returns padder count */
+/* Now the invalid Handlers(IH) will not be generated in xxxIfTxToUp table, */
+/* Because the PduRDestHandleId are genarated based on the indexes of the routing path, */
+/* So if IH's are genarated these indexes will point wrong entry in the table */
+Integer PduR_calculateIfDestPadder(PduRDestPdu this, List[PduRDestPdu] modDestPdus, String str) :
+ null
+;
+
+/* Returns index of previous PduRDestPdu from Module list */
+private PduRDestPdu PduR_prevIfModule(PduRDestPdu this, List[PduRDestPdu] modDestPdus)  :
+    modDestPdus.get(modDestPdus.indexOf(this)-1)
+;
+
+/* Returns index of current routingPath from Module list */
+private Integer PduR_indexOfIfModule(PduRDestPdu this, List[PduRDestPdu] modDestPdus)   :
+    modDestPdus.indexOf(this)
+;
+/* List of Dest Pdus with IpduM */
+private cached List[PduRDestPdu] PduR_getIpduMOwnDestPdu_TxDyn(PduR this) :
+PduR_getDestPduRefList().select(destPdu | IpduM_Aspects_doesIpduMTxDynExists(destPdu.pduRDestPduRef))
+;
+
+private cached List[PduRDestPdu] PduR_getIpduMOwnDestPdu_TxSt(PduR this) :
+PduR_getDestPduRefList().select(destPdu | IpduM_Aspects_doesIpduMTxStaticExists(destPdu.pduRDestPduRef))
+;
+
+/* List of integers with with IpduMTxDynamic + IpduMTxStatic */
+private List[Integer] PduR_getAllDestIpduMHandleIds (PduR this) :
+let dynHandleIdList  =  IpduM_Aspects_getTxDynHandleId(PduR_getIpduMOwnDestPdu_TxDyn()).sortBy(e|e) :
+let staticHandleIdList  =  IpduM_Aspects_getTxStaticHandleId(PduR_getIpduMOwnDestPdu_TxSt()).sortBy(e|e) :
+dynHandleIdList.addAll(staticHandleIdList)
+;
+
+
+private cached List[PduRDestPdu] PduR_getAllDestIpduMForTxToUp(PduR this) :
+let list = {} :
+list.addAll(PduR_getIpduMOwnDestPdu_TxDyn().PduR_sortDestOnIpduMDynDestId()) ->
+list.addAll(PduR_getIpduMOwnDestPdu_TxSt().PduR_sortDestOnIpduMStaticDestId())
+;
+
+private cached List[PduRDestPdu] PduR_getIpduMOwnDestPduForTx(PduR this) :
+    pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.select( path |
+    path.PduR_nullCheckforPduRRoutingPath() && path.PduR_doesIpduMOwnDestPdu()).pduRDestPdu
+;
+
+/* Returns true if the Pdu in pduRDestPdu is referred in IpduMTxPdu */
+cached boolean PduR_doesIpduMOwnDestPdu (PduRRoutingPath this) :
+this.pduRDestPdu.exists(e|(e.pduRDestPduRef.IpduM_Aspects_doesIpduMTxDynExists() ||
+e.pduRDestPduRef.IpduM_Aspects_doesIpduMTxStaticExists()))
+;
+
+private cached Integer PduR_getLeast(List[Integer] pduIdList) :
+pduIdList.sortBy (e | e).first()
+;
+
+private List[PduRDestPdu] PduR_getSortedList(List[PduRDestPdu] pdus, List[Integer] pduIdList,  List[PduRDestPdu] sortedList)  :
+let idx = pduIdList.indexOf(PduR_getLeast(pduIdList)):
+sortedList.add(pdus.get(idx)) ->
+pduIdList.remove(PduR_getLeast(pduIdList)) ->
+pdus.remove(pdus.get(idx)) ->
+(pduIdList.exists(e|e == null) ) ? (sortedList) : PduR_getSortedList(pdus,pduIdList,sortedList)
+;
+
+private Object PduR_createDestHandleIdPair(PduRDestPdu this) :
+let map = {} :
+map.add(this) ->
+map.add(PduR_ipduMDestTxPduIds())
+;
+
+private List[Object] PduR_addAllDestHandleObjects(List[PduRDestPdu] pdus,List[Object] list):
+list.add(PduR_createDestHandleIdPair(pdus.first())) ->
+pdus.remove(pdus.first()) ->
+pdus.exists(e|e == null) ? list : PduR_addAllDestHandleObjects(pdus,list)
+;
+
+/* end of canifTxToUp */
+
+/******************CanIf_RxToUp_Structure**********************************/
+/* Group all CanIf originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedCanIfOwnedSrcPdus(PduR this )  :
+    PduR_getAllCanIfOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForCanIf(PduRRoutingPath this, int index)   :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevCanIfRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index):
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevCanIfRPSrcHandleId(PduR this , int index)   :
+    PduR_getAllSortedCanIfOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from CanIftoLo list */
+private Integer PduR_indexOfCanIfToLo(PduRRoutingPath this )    :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedCanIfOwnedSrcPdus().indexOf(this)
+;
+
+/******************Rba_Psi5If_RxToUp_Structure**********************************/
+// Group all Rba_Psi5If originating routes
+private cached List[PduRRoutingPath] PduR_getAllSortedRbaPsi5IfOwnedSrcPdus(PduR this )  :
+    PduR_getAllrbaPsi5IfOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+// Returns padder for the current routing path
+private Integer PduR_calculateNextPadderForRbaPsi5If(PduRRoutingPath this, int index)   :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevRbaPsi5IfRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index):
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+// Returns source HandleId for the previous routing path
+private Integer PduR_getPrevRbaPsi5IfRPSrcHandleId(PduR this , int index)   :
+    PduR_getAllSortedRbaPsi5IfOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+// Returns index of current routingPath from RbaPsi5IftoLo list
+private Integer PduR_indexOfRbaPsi5IfToLo(PduRRoutingPath this )    :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedRbaPsi5IfOwnedSrcPdus().indexOf(this)
+;
+
+/******************CanNm_RxToUp_Structure**********************************/
+/* Group all CanNm originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedCanNmOwnedSrcPdus(PduR this)  :
+    PduR_getAllCanNmOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/******************FrNm_RxToUp_Structure**********************************/
+// Group all FrNm originating routes
+private cached List[PduRRoutingPath] PduR_getAllSortedFrNmOwnedSrcPdus(PduR this)  :
+    PduR_getAllFrNmOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/******************UdpNm_RxToUp_Structure**********************************/
+// Group all UdpNm originating routes
+private cached List[PduRRoutingPath] PduR_getAllSortedUdpNmOwnedSrcPdus(PduR this)  :
+    PduR_getAllUdpNmOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/******************FrIf_RxToUp_Structure**********************************/
+/* Group all FrIf originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedFrIfOwnedSrcPdus(PduR this)  :
+    PduR_getAllFrIfOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForFrIf(PduRRoutingPath this, int index)    :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevFrIfRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevFrIfRPSrcHandleId(PduR this, int index) :
+    PduR_getAllSortedFrIfOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from FrIftoLo list */
+private Integer PduR_indexOfFrIfToLo(PduRRoutingPath this)  :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedFrIfOwnedSrcPdus().indexOf(this)
+;
+
+/******************LinIf_RxToUp_Structure**********************************/
+/* Group all LinIf originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedLinIfOwnedSrcPdus(PduR this)  :
+    PduR_getAllLinIfOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForLinIf(PduRRoutingPath this, int index)   :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevLinIfRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevLinIfRPSrcHandleId(PduR this, int index)    :
+    PduR_getAllSortedLinIfOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from LinIftoLo list */
+private Integer PduR_indexOfLinIfToLo(PduRRoutingPath this):
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedLinIfOwnedSrcPdus().indexOf(this)
+;
+
+/******************SoAdIf_RxToUp_Structure**********************************/
+/* Group all CanIf originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedSoAdIfOwnedSrcPdus(PduR this)  :
+    PduR_getAllSoAdIfOwnedSourcePdus().PduR_sortOnSrcHandleId()
+;
+
+private Integer PduR_indexOfSoAdIfToLo(PduRRoutingPath this )   :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedSoAdIfOwnedSrcPdus().indexOf(this)
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForSoAdIf(PduRRoutingPath this, int index)  :
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevSoAdIfRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevSoAdIfRPSrcHandleId(PduR this, int index)   :
+    PduR_getAllSortedSoAdIfOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+
+/******************IpduM_RxToUp_Structure**********************************/
+/* Group all IpduMIf originating routes */
+private cached List[PduRRoutingPath] PduR_getAllSortedIpduMLoOwnedSrcPdus(PduR this):
+    PduR_getAllIpduMLoOwnedSrcPdus().PduR_sortOnSrcHandleId()
+;
+
+/* Returns padder for the current routing path */
+private Integer PduR_calculateNextPadderForIpduMLo(PduRRoutingPath this, int index):
+    let iVal = pduRSrcPdu.pduRSourcePduHandleId -  PduR_getPrevIpduMLoRPSrcHandleId(PduR_getEcuFromRoutingPath().pduR,index) :
+    iVal != null ? ( iVal - 1 )  : null
+;
+
+/* Returns source HandleId for the previous routing path */
+private Integer PduR_getPrevIpduMLoRPSrcHandleId(PduR this, int index)  :
+    PduR_getAllSortedIpduMLoOwnedSrcPdus().get(index-1).pduRSrcPdu.pduRSourcePduHandleId
+;
+
+/* Returns index of current routingPath from IpduMLotoLo list */
+private Integer PduR_indexOfIpduMLoToLo(PduRRoutingPath this)   :
+    (PduR_getEcuFromRoutingPath().pduR).PduR_getAllSortedIpduMLoOwnedSrcPdus().indexOf(this)
+;
+
+/*********************   Start: PduRBswModules Container ************************/
+/* Get all Up modules which interacts with Communication Interface */
+cached List[PduRBswModules] PduR_getUpIfBswModulesName(PduR this):
+this.pduRBswModules.select(bswmodule|bswmodule.PduR_nullCheckforPduRBswModules() && (bswmodule.pduRUpperModule && bswmodule.pduRCommunicationInterface)).sortBy(e|e.shortName)
+;
+
+/* Get all Low IF modules */
+cached List[PduRBswModules] PduR_getLoIfBswModulesName(PduR this):
+this.pduRBswModules.select(bswmodule|bswmodule.PduR_nullCheckforPduRBswModules() && ((bswmodule.pduRLowerModule) && bswmodule.pduRCommunicationInterface)).sortBy(e|e.shortName)
+;
+
+/* Get all Low IF Direct Transmit modules */
+cached List[PduRBswModules] PduR_getLoIfDBswModulesName(PduR this):
+this.pduRBswModules.select(bswmodule|bswmodule.PduR_nullCheckforPduRBswModules() && (bswmodule.pduRLowerModule && bswmodule.pduRCommunicationInterface
+                            && !(bswmodule.pduRTriggertransmit))).sortBy(e|e.shortName)
+;
+
+/* Get all Low IF Trigger Transmit modules */
+cached List[PduRBswModules] PduR_getLoIfTTBswModulesName(PduR this):
+this.pduRBswModules.select(bswmodule|bswmodule.PduR_nullCheckforPduRBswModules() && (bswmodule.pduRLowerModule && bswmodule.pduRCommunicationInterface
+                            && bswmodule.pduRTriggertransmit)).sortBy(e|e.shortName)
+;
+
+cached List[PduRBswModules] PduR_getAllBswModulesName(PduR this):
+this.pduRBswModules.select(e|e.PduR_nullCheckforPduRBswModules()).sortBy(e|e.shortName)
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

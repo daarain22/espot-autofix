@@ -1,0 +1,873 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\BswM$
+ * $Class_____:EXT$
+ * $Name______:BswM_Genutils$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+/*
+ *    Description: BswM oAW utilities
+ *
+ */
+
+import bsw;
+import bsw::BswMModule;
+import emf;
+
+// include the I/O stdlib in order to define the method "info" - see below
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension BSMM::BswM::scripts::BswM_Expressions;
+
+/*	Returns the list of Mode Declarstion Group referred by the SchM Switch Action.
+ *  The items returned in the list are unique.
+ */
+List[String] BswM_Genutils_getUniqueMDG(List[BswMSchMSwitchedMode] mode) :
+	let retlist = {} :
+	mode.select(e| retlist.add( e.toString().BswM_Genutils_String_trimEnd() )) ->
+	retlist.toSet()
+;
+
+
+/*	Return the list of Action Lists which are executed out of a Rte/SchM related Mode Request Port,
+ *	and are configured as CONDITIONAL
+ */
+List BswM_Genutils_dataInvalidRteActionLists_a( BswMConfig config ) :
+
+  /* list down the action lists which is configured as CONDITIONAL */
+  let actionlist = config.bswMModeControl.bswMActionList.select(e|e.bswMActionListExecution=="BSWM_CONDITION") :
+
+  /* list down all the rules which have action lists with CONDITIONAL */
+  let rules = config.bswMArbitration.bswMRule.select(e|
+          ( !actionlist.select(ee|ee==e.bswMRuleTrueActionList).isEmpty    ||
+            !actionlist.select(ee|ee==e.bswMRuleFalseActionList).isEmpty   ))  :
+
+  /* list of all Mode Request Ports which are related to Rte/SchM */
+  let ports = config.bswMArbitration.bswMModeRequestPort.select( e| e.bswMModeRequestSource != null).
+                        select( e|  (e.bswMModeRequestSource.bswMBswModeNotification != null )
+                                 || (e.bswMModeRequestSource.bswMSwcModeNotification != null )
+                                 || (e.bswMModeRequestSource.bswMSwcModeRequest      != null ) ) :
+
+  /* list of all Mode Conditions which are related to Rte/SchM */
+  let conditions = config.bswMArbitration.bswMModeCondition.select(e| ports.exists( p | p == e.bswMConditionMode ) ) :
+
+  /* Logical Expressions which are related to Rte/SchM */
+  let logexps = config.bswMArbitration.bswMLogicalExpression.select(le| le.bswMArgumentRef.exists( l | conditions.exists(c| l == c) ) ) :
+
+  /* Rules which are related to Rte/SchM and configured as CONDITIONAL */
+  let rulesConditional = rules.select( r | logexps.exists( le | le == r.bswMRuleExpressionRef ) ) :
+
+  /* Return the ActionLists which are executed by the above Rules and are configured as CONDITIONAL */
+  actionlist.select( a | rulesConditional.exists( r| (r.bswMRuleTrueActionList == a || r.bswMRuleFalseActionList == a) ) ).shortName
+;
+
+/* This function will check all Rte/SchM related Mode Request Ports.
+ * For every such ports there should be a corresponding Rte/SchM switch
+ * with the same mode declaration group. This is used by the validation scripts.
+ * this function returns a list of erroneus Mode Request Ports
+ */
+List BswM_Genutils_dataInvalidRteMRP_a( BswMConfig config ) :
+
+  /* list of the Rte/SchM related Mode Conditions */
+  let conditions = config.bswMArbitration.bswMModeCondition.select(c| c.bswMConditionValue != null).
+                                        select(d| d.bswMConditionValue.bswMModeDeclaration != null) :
+
+  /* Shortlist only the conditions either with Rte Request of SchM Request */
+  let conditions = conditions.select(e|
+        (e.bswMConditionMode != null) &&
+        (e.bswMConditionMode.bswMModeRequestSource != null) &&
+        ((e.bswMConditionMode.bswMModeRequestSource.bswMSwcModeRequest != null || e.bswMConditionMode.bswMModeRequestSource.bswMGenericRequest != null)) ) :
+
+  /* list of all Rte/SchM related actions */
+  let actions = config.bswMModeControl.bswMAction.select(e| ( e.bswMAvailableActions.bswMRteSwitch != null
+                              ||  e.bswMAvailableActions.bswMSchMSwitch!= null ) ) :
+
+  /* list of conditions which does not have any corresponding action with the same Mode Declaration Group */
+  let conditions = conditions.select(c| actions.select
+          ( a |
+             (
+               (a.bswMAvailableActions.bswMRteSwitch != null)	?
+
+               (
+                 a.bswMAvailableActions.bswMRteSwitch.bswMSwitchedMode.toString().BswM_Genutils_String_trimEnd()		==
+                  c.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef.toString().BswM_Genutils_String_trimEnd()
+              )
+
+              :
+
+              (
+                a.bswMAvailableActions.bswMSchMSwitch.bswMSchMSwitchedMode.toString().BswM_Genutils_String_trimEnd()	==
+                 c.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef.toString().BswM_Genutils_String_trimEnd()
+              )
+             )
+          ).isEmpty ) :
+
+  /* return the Mode Request Ports within the Mode Conditions */
+  conditions.bswMConditionMode.shortName
+;
+
+
+
+// Define a helper method in order to simplify console output
+Void BswM_Genutils_PrintInfo(String s):
+     "".info()->s.info()
+;
+
+
+// Define a helper method in order to simplify console output
+Void BswM_Genutils_PrintDebug(String s):
+    "".debug()->s.debug()
+;
+
+
+// Define a helper method in order to simplify console output
+Void BswM_Genutils_PrintError(String s):
+    s.error()->"".error()
+;
+
+
+/*
+ * Expands each Mode condition and appends it with the logical operator
+ * available in the logical expression
+ */
+String BswM_Genutils_GetModeCondition(BswMArgumentRef ArgRef, BswMLogicalExpression LogExp, Boolean FirstItr,
+                                      Boolean LastItr, EObject ModeSource) :
+       /* In case of only one Argument reference in the logical expression */
+       if(FirstItr && LastItr) then
+           "        "                                     + /* space for formating */
+           BswM_Genutils_EvaluateModeCondition(ArgRef,ModeSource)
+       /* In case of first Argument reference in the logical expression */
+       else if (FirstItr) then
+           "        "                                     + /* space for formating */
+           BswM_Is_LogicalOperator_NAND(LogExp)             + /* Check if LogicalOperator is NAND and insert a Negation operator ( ! ) */
+           "( "                                             +
+           BswM_Genutils_EvaluateModeCondition(ArgRef,ModeSource)   +
+           "  \\"
+       /* In case of last Argument reference in the logical expression */
+       else if (LastItr) then
+           "        "                                      + /* space for formating */
+           BswM_Expressions_GetLogicalOp(LogExp)              +
+           BswM_Genutils_EvaluateModeCondition(ArgRef,ModeSource)   +
+           " )"
+       /* For the remaining Argument references in the logical expression */
+       else
+           "        "                                     + /* space for formating */
+           BswM_Expressions_GetLogicalOp(LogExp)              +
+           BswM_Genutils_EvaluateModeCondition(ArgRef,ModeSource)   +
+           "  \\"
+;
+
+
+/*
+ * Expands the mode condition and the arguments of the mode request port(referred by the Mode Condition)
+ * This is a sub routine to BswM_Genutils_GetModeCondition
+ */
+String BswM_Genutils_EvaluateModeCondition(BswMArgumentRef ArgRef,EObject ModeSource) :
+       if(ArgRef.metaType.name == BswM_BswMLogicalExpression()) then
+                "BSWMLOGEXP_" +
+                ArgRef.shortName.toUpperCase()
+
+       else
+           "( "                                                 +
+               BswM_Expressions_GetConditionValue(((BswMModeCondition)ArgRef).bswMConditionValue) +
+               BswM_Expressions_GetConditionType((BswMModeCondition)ArgRef) +
+               BswM_Expressions_EvaluateModeRequestPort(ModeSource) +
+
+           " )"
+;
+
+
+/*
+ * Expands each mode condition(the arguments of the mode request port,referred by the Mode Condition) and appends it with logical "&&" operator
+ * It is the code generation for the check,whether the initvalue of the mode request port is not Undefined
+ */
+String BswM_Genutils_GetModeValueUndefChk(BswMArgumentRef ArgRef,Boolean FirstItr,
+                                      Boolean LastItr,EObject ModeSource) :
+       /* In case of only one Argument reference in the logical expression */
+       if(FirstItr && LastItr) then
+           "        "                                     + /* space for formating */
+            BswM_Genutils_EvaluateModeValueUndefChk( ArgRef, ModeSource)
+       /* In case of first Argument reference in the logical expression */
+       else if (FirstItr) then
+           "        "                                     + /* space for formating */
+           "( "                                             +
+            BswM_Genutils_EvaluateModeValueUndefChk( ArgRef, ModeSource) +
+           "  \\"
+       /* In case of last Argument reference in the logical expression */
+       else if (LastItr) then
+           "        "                                      + /* space for formating */
+           " && "                                              +
+           BswM_Genutils_EvaluateModeValueUndefChk( ArgRef, ModeSource) +
+           " )"
+       /* For the remaining Argument references in the logical expression */
+       else
+           "        "                                     + /* space for formating */
+           " && "                                              +
+           BswM_Genutils_EvaluateModeValueUndefChk( ArgRef, ModeSource) +
+           "  \\"
+;
+
+
+/*
+ * Expands the mode condition and the arguments of the mode request port(referred by the Mode Condition)
+ * This is a sub routine to BswM_Genutils_GetModeValueUndefChk
+ */
+String BswM_Genutils_EvaluateModeValueUndefChk(BswMArgumentRef ArgRef,EObject ModeSource) :
+       if(ArgRef.metaType.name  == BswM_BswMLogicalExpression() ) then
+                "BSWMMODEVALUE_"                                 +
+                ArgRef.shortName.toUpperCase()
+       else
+           "( "                                                       +
+           "FALSE  !=  "                                            +
+           BswM_Expressions_EvaluateModeRequestPortType(ModeSource)   +
+           " )"
+
+;
+
+
+/*
+ * Check for the Action list execution type
+ */
+Boolean BswM_Genutils_CheckActionListType(BswMActionList Actionlist) :
+
+       switch (Actionlist.bswMActionListExecution)
+       {
+          case "BSWM_CONDITION": false /* for conditional action list */
+          case "BSWM_TRIGGER"  : true  /* for triggered action list */
+          default              : false /* by default, conditional action list */
+       }
+;
+
+/*
+ * Returns TrueActionList referred in a BswMRule
+ */
+BswMActionList BswM_Genutils_GetTrueAL ( BswMRule Rule ) :
+	   Rule.bswMRuleTrueActionList
+;
+/*
+ * Returns FalseActionList referred in a BswMRule
+ */
+BswMActionList BswM_Genutils_GetFalseAL ( BswMRule Rule ) :
+	   Rule.bswMRuleFalseActionList
+;
+
+
+/*
+ * Returns the list of configured ModeRequestPorts of the ModeRequestSources matching the "Name"
+ */
+List[BswMModeRequestPort] bswM_ModeRequestSource_Configured_List(Set[BswMModeRequestPort] list, String Name):
+    if (list != null) then
+        list.eContents.eContents.select(e|e.metaType.name == Name).parent.parent.toList()
+;
+
+
+/*
+ * Set of functions returning the list of configured ModeRequestSources for the corresponding rule matching the "Name"
+ */
+    // returns the list of configured ModeRequestSources matching the Name
+List[EObject] bswM_GetListOfModeRequests(Set[BswMModeRequestPort] ModeRequests, String Name):
+	ModeRequests.select(e|e != null).
+	select(e|e.eContents.size > 0).eContents.
+	select(e|e.eContents.size > 0).eContents.
+	select(e|e.metaType.name == Name).
+	toList()
+;
+    // returns the list of configured ModeRequestSources for the corresponding ModeConditions
+List[EObject] bswM_GetListOfModeConditions(List[BswMModeCondition] ModeCondition, String Name):
+    if ModeCondition != null then
+        bswM_GetListOfModeRequests(	ModeCondition.bswMConditionMode.toSet(), Name)
+;
+    // returns the list of configured ModeRequestSources for the corresponding Logical expression
+List[EObject] bswM_GetListOfLogicalExp(BswMLogicalExpression LogicalExp, String Name):
+    if LogicalExp != null then
+      bswM_GetListOfModeConditions(LogicalExp.bswMArgumentRef.typeSelect(BswMModeCondition), Name)
+;
+    // returns the list of configured ModeRequestSources for the corresponding rule
+List[EObject] bswM_GetListOfRequestSourcesForRule(BswMRule rule, String Name):
+    if rule != null then
+        bswM_GetListOfLogicalExp(rule.bswMRuleExpressionRef, Name)
+;
+
+
+/*
+ * Set of functions returning the list of configured ModeRequestSources for the corresponding rule, where
+ * Nested Logical expression are configured
+ */
+    // returns the list of configured ModeConditions of Nested Logical expression
+List[BswMLogicalExpression] bswM_GetListOfNestedLogicalExp(List[BswMLogicalExpression] Arg, List[EObject] NestedLEs):
+    if ( Arg.bswMArgumentRef.typeSelect(BswMLogicalExpression).size > 0 ) && (NestedLEs.size < 500) then
+        bswM_GetListOfNestedLogicalExp(Arg.bswMArgumentRef.typeSelect(BswMLogicalExpression),(List[EObject])NestedLEs.addAll(Arg))
+    else
+        NestedLEs.addAll(Arg)
+;
+
+    // returns the list of configured ModeRequestSources for the corresponding Nested Logical expression
+List[EObject] bswM_GetListOfLogicalExp_Nested_LE(BswMLogicalExpression LogicalExp, String Name):
+	if (LogicalExp != null) && (LogicalExp.bswMArgumentRef != null) then
+    	bswM_GetListOfNestedLogicalExp(
+    		LogicalExp.bswMArgumentRef.typeSelect(BswMLogicalExpression), {} ).
+    		bswMArgumentRef.typeSelect(BswMModeCondition).bswMConditionMode.toSet().
+    		select(e|e.eContents.size > 0).eContents.
+    		select(e|e.eContents.size > 0).eContents.
+    		select(e|e.metaType.name == Name).toList()
+;
+
+
+
+    // returns the list of configured ModeRequestSources for the corresponding rule, where Nested Logical expression are configured
+List[EObject] bswM_GetListOfRequestSourcesForRule_Nested_LE(BswMRule rule, String Name):
+    bswM_GetListOfLogicalExp_Nested_LE(rule.bswMRuleExpressionRef, Name)
+;
+
+
+/*
+ * Returns the list of configured ModeConditions for the configured rules
+ */
+List[EObject] bswM_GetListOfModeConditionsForRule(BswMRule rule):
+    rule.bswMRuleExpressionRef.bswMArgumentRef.typeSelect(BswMModeCondition).
+    union(bswM_GetListOfNestedLogicalExp(rule.bswMRuleExpressionRef.bswMArgumentRef.typeSelect(BswMLogicalExpression), {}).
+    bswMArgumentRef.typeSelect(BswMModeCondition))
+;
+
+
+/*
+ * Set of functions returning true/false, if specified module name is present
+ * and configured in the global tree
+ */
+
+/*
+ * returns true if the specified module name is present in the given list of objects, used by bswM_IsModuleUsed and IsModuleExistent
+ */
+Boolean bswM_IsModulePresentInList(List[EObject] list, String moduleName):
+    if (list != null) then
+        list.exists(e|e.name == moduleName)
+;
+
+/*
+ * returns true if the specified module name is present in the given list of objects
+ */
+Boolean bswM_IsModuleUsed(Autosar this, String moduleName):
+    bswM_IsModulePresentInList(this.getAllModules().toList(), moduleName)
+;
+
+/*
+ * returns true if the specified module name is present in the given list of objects, used by bswM_IsModuleUsed
+ */
+Boolean IsModuleExistent(Autosar this, String moduleName):
+    bswM_IsModulePresentInList(this.getAllModules().toList(), moduleName)
+;
+
+/*
+ * Returns true/false, whether any "deferred request" is configured for any ModeRequestPort
+ */
+Boolean bswM_IsAnyDeferredRequestConfigured(BswMConfig Config):
+    Config.bswMArbitration.bswMModeRequestPort.exists(e|e.bswMRequestProcessing == "BSWM_DEFERRED")
+;
+
+
+/*
+ * Function returning the count of ModeRequestPorts of type matching the moduleName and subString
+ */
+    // returns number items which contain specified keywords
+Integer bswM_GetCountOfConfiguredItemsByKeywordsFromList(List[EObject] list, String moduleName, String subString):
+    list.eContents.select(e|e.name.toLowerCase().contains(moduleName.toLowerCase())).select(e|e.name.contains(subString)).
+    	select(e|e.name.contains("Ref")).shortName.toSet().size
+    + list.eContents.select(e|e.name.toLowerCase().contains(moduleName.toLowerCase())).select(e|e.name.contains(subString)).
+    	reject(e|e.name.contains("Ref")).name.toList().size
+;
+/*
+ * This function returns the count of BswMGenericRequest Mode request ports which are of type "SWC"
+ */
+Integer bswM_GetCountOfConfiguredBswMGenericRequestAsSWC(Autosar this):
+
+	let RequestPort = this.bswM.bswMConfig.bswMArbitration.bswMModeRequestPort.select(e|(e.bswMModeRequestSource != null)
+													&& (e.bswMModeRequestSource.bswMGenericRequest != null)
+													&& (e.bswMModeRequestSource.bswMGenericRequest.bswMRbRequestType != null)):
+
+	RequestPort.bswMModeRequestSource.bswMGenericRequest.select(e|e.bswMRbRequestType == "SWC").size
+;
+
+/*
+ * Returns the list of configured Actions of the BswMAvailableActions matching the "Name"
+ */
+List[BswMAction] bswM_Actions_Configured_List(Set[BswMAction] list, String Name):
+	if(BswMAction != null) then
+    	list.eContents.eContents.select(e|e.metaType.name == Name).parent.parent.toList()
+
+;
+
+/*
+ * Returns the list of configured Core ID's in "BswMTriggerSlaveRTEStop" actions.
+ */
+List[Integer] bswM_CoreId_ConfiguredList_InRteStop(Set[BswMAction] list):
+    list.bswMAvailableActions.bswMTriggerSlaveRTEStop.select(e|e != null).bswMCoreId.select(e|e != null)
+;
+
+/*
+ * Returns the list of configured Core ID's in "BswMTriggerStartUpPhase2" actions.
+ */
+List[Integer] bswM_CoreId_ConfiguredList_InRteStart(Set[BswMAction] list):
+    list.bswMAvailableActions.bswMTriggerStartUpPhase2.select(e|e != null).bswMCoreId.select(e|e != null)
+;
+
+/*
+ * Returns number of configured action items
+ */
+Integer bswM_GetCountOfConfiguredActionsByKeywords(BswMConfig this, String moduleName, String subString):
+    bswM_GetCountOfConfiguredItemsByKeywordsFromList(this.bswMModeControl.bswMAction.bswMAvailableActions.eContents, moduleName, subString)
+;
+
+
+/*
+ * Returns list of configured action items
+ */
+List[EObject] bswM_GetListOfConfiguredActionsByKeywords(BswMConfig this, String moduleName, String subString):
+    bswM_GetListOfConfiguredItemsByKeywordsFromList(this.bswMModeControl.bswMAction.bswMAvailableActions.eContents, moduleName, subString)
+;
+
+/*
+ * Generates a unique id for the ModeRequestPorts related to RTE
+ */
+Integer BswM_GetUserIDCounter(BswMConfig this, Integer Counter) :
+     if bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),BswM_BswMGenericRequest())
+                               .bswMModeRequestSource.bswMGenericRequest.bswMModeRequesterId.exists(e|e == Counter) then
+        BswM_GetUserIDCounter(this, counterInc("RTE_ModeRequesterPorts_ID"))
+     else
+         counterGet("RTE_ModeRequesterPorts_ID")
+;
+
+
+/*
+ * Increments a count for the instance "Counter"
+ */
+Integer BswM_IncrementCounter(String Counter) :
+    counterInc(Counter)-> "\n"
+;
+
+
+/*
+ * return the last string by truncating the last sub-string
+ * eg: from the string "/ModeManager/MDG_AppModeType/APP_MODE_A", returns "/ModeManager/MDG_AppModeType"
+ * Extension used by RTE generation (shall be moved to a seperate file shortly)
+ */
+String BswM_Genutils_String_trimEnd(String ProcessString) :
+    if (ProcessString != null) && (ProcessString.contains("/")) then
+        ProcessString.subString( 0, ProcessString.length - ( ProcessString.split("/").last().length + 1 ) )
+;
+
+
+/*
+ * return the last sub-string, the string are seperated by "/"
+ * eg: from the string "/ModeManager/MDG_AppModeType/APP_MODE_A", returns "APP_MODE_A"
+ * Extension used by RTE generation (shall be moved to a seperate file shortly)
+ */
+String BswM_Genutils_String_getEnd(String ProcessString) :
+    if (ProcessString != null) && (ProcessString.contains("/")) then
+    ProcessString.split("/").last()
+;
+
+/* Separate EXTENSION to access the BswMRbModeGroup for BswMSwitchPort */
+String BswM_Genutils_GetSwitchPort( BswMSwitchPort SwitchPort ) :
+    SwitchPort.bswMRbModeGroup
+;
+
+String BswM_Genutils_GetSwitchPort( BswMRteSwitchPortRef SwitchPort ) :
+	/* Place holder for BswM_Genutils_BswMSwitchPort for type BswMRteSwitchPortRef */
+	/* To avoid error */
+		" "
+;
+
+/*
+ * Traverses through each level of cascaded action lists and collect the "Rules" referred by them in a temporary list
+ * Increments the count (BswM_LevelCount ()) for each hierarchy level ( not exceeds the maximum of 7 )
+ * returns the collection of rules, when the hierarchy ends or the hierarchy level exceeds more than seven
+ */
+List[BswMRule] BswM_CollectRule_From_CascadedAL( List[BswMActionList] NestedALs,  List[EObject] Collect_Rule, Integer LevelCnt  ):
+
+      if( ( NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList).size > 0  ||
+           NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule).size > 0 ) &&
+          ( LevelCnt < BswM_Hierarchy_Limit() ) ) then
+          BswM_CollectRule_From_CascadedAL( BswM_Merge_AL_TrueAL_FalseAL( NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+                             NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ),
+                          (List[EObject]) Collect_Rule.addAll(NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule)),
+                          counterInc(BswM_LevelCount()) )
+      else
+        Collect_Rule
+;
+
+
+/*
+ *  returns the collection of cascaded rules referred by the actionlist of the main rule
+ */
+List[BswMRule] BswM_CollectRule_From_AL( BswMActionList AL ):
+
+	BswM_CollectRule_From_CascadedAL( BswM_Merge_AL_TrueAL_FalseAL( AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+						  			  AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ),
+									  (List[EObject]) {}.addAll(AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule)),
+									  counterReset(BswM_LevelCount()) )
+;
+
+
+/*
+ *  Returns "True" or "False" whether the BswMRule has a reference back to itself from the references in the
+ *  Trueactionlist or Falseactionlist hierarchy
+ */
+Boolean BswM_IsRule_Contains_RefToSelf( BswMRule Rule ):
+		let tAL = BswM_Genutils_GetTrueAL(Rule):
+		let fAL = BswM_Genutils_GetFalseAL(Rule):
+		if ((tAL != null) && (fAL == null)) then
+			(tAL.bswMActionListItem.bswMActionListItemRef.exists(e|e == Rule))
+		else if ((tAL == null) && (fAL != null)) then
+			(fAL.bswMActionListItem.bswMActionListItemRef.exists(e|e == Rule))
+		else if ((tAL != null) && (fAL != null)) then
+			((tAL.bswMActionListItem.bswMActionListItemRef.exists(e|e == Rule) ||
+			 fAL.bswMActionListItem.bswMActionListItemRef.exists(e|e == Rule)))
+		else
+			false
+;
+
+
+/*
+ * Traverses through each level of cascaded action lists and collects them in a temporary list
+ * Increments the count (BswM_LevelCount ()) for each hierarchy level ( not exceeds the maximum of 7 )
+ * Keeps track for self-referencing of action list in the cascading loop (BswM_AL_RefToSelf())
+ */
+Void BswM_CascadedAL(List[BswMActionList] NestedALs, List[EObject] Collect_AL, BswMActionList MatchAL ) :
+ 	if( ( NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList).size > 0  ||
+ 		 NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule).size > 0 ) &&
+ 		( counterGet(BswM_LevelCount()) < BswM_Hierarchy_Limit()) ) then
+	{
+		counterInc(BswM_LevelCount()) ->
+		BswM_CascadedAL( BswM_Merge_AL_TrueAL_FalseAL ( NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+						   NestedALs.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ), (List[EObject])Collect_AL.addAll(NestedALs),
+						   MatchAL )
+	}
+	else if ( NestedALs.size != 0 ) then
+	{
+		counterInc(BswM_LevelCount()) ->
+		Collect_AL.addAll(NestedALs).contains(MatchAL) ? counterInc(BswM_AL_RefToSelf()) : " "
+	}
+;
+
+
+/*
+ *  returns "True" or "False" whether the cascaded action lists have a hierarchy level greater than "seven"
+ */
+Boolean BswM_IsCascadedAL_AboveLimit(BswMActionList AL) :
+	counterReset(BswM_LevelCount()) ->
+	BswM_CascadedAL( BswM_Merge_AL_TrueAL_FalseAL ( AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+						  AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ), {}, AL ) ->
+	if ( counterGet(BswM_LevelCount()) > BswM_Hierarchy_Limit() ) then
+		true
+	else
+		false
+;
+
+
+/*
+ *  returns "True" or "False" whether the cascaded action lists refer back to the "referring action lists" (self-referencing)
+ */
+Boolean BswM_IsCascadedAL_Contains_RefToSelf(BswMActionList AL) :
+	counterReset(BswM_LevelCount()) ->
+	counterReset(BswM_AL_RefToSelf()) ->
+	BswM_CascadedAL( BswM_Merge_AL_TrueAL_FalseAL ( AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+						  AL.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ), {}, AL) ->
+	if ( counterGet(BswM_AL_RefToSelf()) != 0  ) then
+		true
+	else
+		false
+;
+
+
+/*
+ *  Returns the temporary list which contains the collection of cascaded items referred by an "action list"
+ *  Merges the "cascaded action lists" and action lists of the "cascaded rules" in to a temporary list
+ */
+List[BswMActionList] BswM_Merge_AL_TrueAL_FalseAL( List[BswMActionList] ALs, List[BswMRule] Rule ) :
+
+	let templist = {}:
+	if( Rule.bswMRuleFalseActionList.typeSelect(BswMActionList).size != 0 ) then
+	{
+		templist.addAll(Rule.bswMRuleFalseActionList)
+	} ->
+	if( Rule.bswMRuleTrueActionList.typeSelect(BswMActionList).size != 0 ) then
+	{
+		templist.addAll(Rule.bswMRuleTrueActionList)
+	} ->
+	if( ALs.size != 0 ) then
+	{
+		templist.addAll(ALs)
+	} ->
+
+	templist
+;
+
+/* This function will check whether there exists a nested action list
+   the return value will be a boolean.
+   true when there is a nested action list and
+   false  when there is no nested action list
+*/
+Boolean BswM_Is_AL_Nested( List[BswMActionList] ALs, List[BswMRule] Rule, BswMActionList aL ) :
+
+    let templist = {}:
+    if( Rule.bswMRuleFalseActionList.typeSelect(BswMActionList).size != 0 ) then
+    {
+        templist.addAll(Rule.bswMRuleFalseActionList)
+    } ->
+    if( Rule.bswMRuleTrueActionList.typeSelect(BswMActionList).size != 0 ) then
+    {
+        templist.addAll(Rule.bswMRuleTrueActionList)
+    } ->
+    if( ALs.size != 0 ) then
+    {
+        templist.addAll(ALs)
+    } ->
+
+    templist.contains(aL)?true:false
+;
+/* This function will check whether there exists a mode condition
+ * which fulfills the following conditions
+ * - contains a reference to the mode request port passed as argument
+ * - has a defined BswMModeDeclaration
+ */
+
+Boolean BswM_Prv_hasBswMModeDeclaration_b( Autosar auto, BswMModeRequestPort port ) :
+	let condition = auto.bswM.bswMConfig.bswMArbitration.bswMModeCondition.select(e|e.bswMConditionMode==port) :
+	if ( condition.size > 0) then
+		condition.exists(e| e.bswMConditionValue.bswMModeDeclaration!=null )
+	else
+		false
+;
+
+/* This function returns a list whose size is of the parameter "bswMRbIntrptQueueMaxSize".
+ * The list is used for iteration by the FOREACH keyword where this extension is called.
+ * The FOREACH iterates to the count of bswMRbIntrptQueueMaxSize.
+ * For ex: If bswMRbIntrptQueueMaxSize has a value of 3,the function returns [1,2,3].
+ * As the function would return the same output through out the generation, the "cached"
+ * keyword is used. It returns the same output after the first evaluation of the function.
+ * The function is not evaluated every time further on.
+ */
+cached List[Integer] BswM_Genutils_Convert_IntrptQueue_MaxSize_To_List ( BswMGeneral this ) :
+
+	1.upTo(this.bswMRbIntrptQueueMaxSize)
+;
+
+/* return the true or false based on CoreID is configured in Os or not */
+Boolean  BswM_OsCoreIDConfigured_Check( BswMAction this, Integer CoreID ) :
+	 this.parent.parent.parent.parent.os.osApplication.exists(e|e.osApplicationCoreAssignment == CoreID)
+;
+
+/* return the number of core configured in Os */
+Integer BswM_Get_NumOfOsCoresConfigured( BswMAction this ) :
+	 this.parent.parent.parent.parent.os.osOS.osNumberOfCores
+;
+
+/* return the true if BswMBswModeNotification/BswMSwcModeRequest/BswMSwcModeNotification Request
+ * port or Rte_Switch/SchM_Switch Action is configured, else return false
+  */
+Boolean  BswM_RteConfigEnableCheck_b( BswMConfig this ) :
+
+	if ( ((bswM_ModeRequestSource_Configured_List(this.parent.bswMConfig.bswMArbitration.bswMModeRequestPort,BswM_BswMBswModeNotification())).size > 0 ) ||
+		 ((bswM_ModeRequestSource_Configured_List(this.parent.bswMConfig.bswMArbitration.bswMModeRequestPort,BswM_BswMSwcModeNotification())).size > 0 ) ||
+		 ((bswM_ModeRequestSource_Configured_List(this.parent.bswMConfig.bswMArbitration.bswMModeRequestPort,BswM_BswMSwcModeRequest())).size > 0 )      ||
+		 (bswM_GetCountOfConfiguredActionsByKeywords(this, "Rte", "RteSwitch") > 0)                                                       ||
+		 (bswM_GetCountOfConfiguredActionsByKeywords(this, "SchM", "SchMSwitch") > 0))
+	 then
+		true
+	else
+		false
+;
+
+
+/* This Extension returns Configured MRP's(Mode request ports) but not used in any MC (Mode condition) */
+List BswM_Genutils_GetUnusedMRP( BswMConfig config ):
+
+	/* list of all Mode Request Ports in the configuration */
+	let ports = config.bswMArbitration.bswMModeRequestPort.select( e| e.bswMModeRequestSource != null).shortName :
+
+	/* list of all Mode Conditions*/
+	let conditions = config.bswMArbitration.bswMModeCondition.select(e|e != null).select(e|e.bswMConditionMode != null).bswMConditionMode.toSet().shortName:
+
+	/* list down the all MRP's which are not used in any of Mode conditions */
+	let unusedMRP = ports.without(conditions):
+
+	unusedMRP
+;
+
+/* This Extension returns Configured MC's(Mode Conditions) but not used in any LE (Logical expression) */
+List BswM_Genutils_GetUnusedMC( BswMConfig config ):
+
+  /* list of all Mode Conditions*/
+  let conditions = config.bswMArbitration.bswMModeCondition.select(mc| mc.bswMConditionMode != null).shortName :
+
+  /*list all logical expressions*/
+  let logexps = config.bswMArbitration.bswMLogicalExpression.select(le| le.bswMArgumentRef!= null ).bswMArgumentRef.shortName :
+
+  /* list down the all MC's which are not used in any of logical expression */
+  let unusedMC = conditions.without(logexps):
+
+	unusedMC
+;
+
+/* This Extension returns Configured LE's(Logical expression) but not used in any RL (Rule) */
+List BswM_Genutils_GetUnusedLE( BswMConfig config ):
+
+  /*list all logical expressions*/
+  let logexps = config.bswMArbitration.bswMLogicalExpression.select(le| le.bswMArgumentRef!= null ).shortName :
+
+  /*list all Rule*/
+  let rule = config.bswMArbitration.bswMRule.select(rl|rl.bswMRuleExpressionRef != null).bswMRuleExpressionRef.shortName :
+
+  /*list down the all LE's which are not used in any of Rule*/
+  let unusedLE = logexps.without(rule):
+
+  unusedLE
+;
+
+/* This Extension returns Configured AC's(Actions) but not used in any AL (Action list) */
+List BswM_Genutils_GetUnusedAC( BswMConfig config ):
+
+  /* list of all actions in the configuration */
+  let actions = config.bswMModeControl.bswMAction.select(ac|ac.bswMAvailableActions != null).shortName :
+
+  /* list of all action lists in the configuration*/
+  let actionlist = config.bswMModeControl.bswMActionList.bswMActionListItem.select(e|e.bswMActionListItemRef != null).bswMActionListItemRef.shortName :
+
+  /* list down the all actions's which are not used in any of Action lists */
+  let unusedAC = actions.without(actionlist) :
+
+  unusedAC
+;
+
+/* This Extension returns Configured AL's(Action lists) but not used in any rule */
+List BswM_Genutils_GetUnusedAL( BswMConfig config ):
+
+  /* list of all action lists in the configuration*/
+  let actionlist = config.bswMModeControl.bswMActionList.shortName :
+
+  /*list down all false actionlists which are used in rule*/
+  let rule1 = config.bswMArbitration.bswMRule.select(e|e.bswMRuleFalseActionList != null).bswMRuleFalseActionList.shortName:
+
+  /* list down all true actionlists which are used in rule */
+  let rule2 = config.bswMArbitration.bswMRule.select(e|e.bswMRuleTrueActionList != null).bswMRuleTrueActionList.shortName:
+
+  /* list down all the nested actionlists  */
+  let rule3 = BswM_Merge_AL_TrueAL_FalseAL (config.bswMModeControl.bswMActionList.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMActionList),
+                          config.bswMModeControl.bswMActionList.bswMActionListItem.bswMActionListItemRef.typeSelect(BswMRule) ).shortName:
+
+  /*combine all actionlists used in rule*/
+  let rule4 = rule1.addAll(rule2):
+
+  /*combine all actionlists and nested actionlists*/
+  let rule = rule4.addAll(rule3):
+
+  /* list down the all actionlist's which are not used in rule*/
+  let unusedAL = actionlist.without(rule):
+
+  unusedAL
+;
+
+/* This Extension returns Configured Switch ports(Actions) but not used in Actions */
+List BswM_Genutils_GetUnusedSwitchPorts( BswMConfig config ):
+
+  /* list of all switchports in the configuration*/
+  let switchports = config.bswMModeControl.bswMSwitchPort.shortName:
+
+  /* list down all switch ports used in rte switch action*/
+  let action = config.bswMModeControl.bswMAction.select(e|e.bswMAvailableActions != null).bswMAvailableActions.select(e|e.bswMRteSwitch != null).bswMRteSwitch.select(e|e.bswMRteSwitchPortRef != null).bswMRteSwitchPortRef.toSet().shortName :
+
+  /* list down the all switchports which are not used in any Rte switch action */
+  let unusedswitchports = switchports.without(action):
+
+  unusedswitchports
+
+;
+
+/* This Extension returns true/false based on duplicate entry of BswMModeValueRef in Mode Conditions which are 
+ * refrencing to same MRP 
+*/
+Boolean BswM_UniqueCheckfor_ModeCondition( BswMModeCondition condition ):
+
+    /* Get the BswMModeRequestPort which is referred in passed modecondition */
+    let port = condition.bswMConditionMode :
+                        
+    /* list of all Mode Conditions which are related to the above BswMModeRequestPort */                  
+    let modeconditions = condition.parent.bswMModeCondition.select(e|e.bswMConditionValue != null).
+                                                            select(e|e.bswMConditionValue.bswMModeDeclaration != null).
+                                                            select(e| port == e.bswMConditionMode ):
+
+    /* Check for duplicate entry of BswMModeValueRef in the collected list of Mode Confitions */
+    let tempresult = modeconditions.select( e| e.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef != null).
+                                            bswMConditionValue.bswMModeDeclaration.bswMModeValueRef.
+                                            remove(condition.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef ).
+                                            matches(condition.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef.toString()):
+    
+    /* Duplicate entry registered? */
+    let result = tempresult.selectFirst(e|e == true):
+    
+    /* if duplicate entry present then return false / if not return true */
+    if ( result != true ) then
+        true
+    else
+        false
+;
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.8.0.0; 0     28.04.2015 CRD5KOR
+ *   CSCRM00781248--Todo points for AR40.8.0.0_PRE
+ * 
+ * AR40.7.0.0; 0     29.09.2014 GJR1KOR
+ *   Support for Generic Request and User Callout for Rte
+ * 
+ * AR40.6.0.0; 4     18.07.2014 PMR1KOR
+ *   CSCRM00690938- Bugfix for Errata 4164
+ * 
+ * AR40.6.0.0; 3     16.07.2014 SIH6KOR
+ *   CSCRM00687313 : [CUBAS] Change class of Perl processors from CONFPROC to 
+ *   ECUCPROC
+ *   CSCRM00652285 : [CUBAS] CDG-SMT identification in BAMF
+ *   CSCRM00637449 : [CUBAS] BSWMD/SWCD improvements regarding VendorId and 
+ *   CodeDescriptor
+ *   CSCRM00637609 : [CUBAS] ARXML files must using the correct encoding.
+ * 
+ * AR40.6.0.0; 2     07.07.2014 SIH6KOR
+ *   CSCRM00629568 : [CUBAS] Optimisation of oAW performance
+ * 
+ * AR40.6.0.0; 1     06.06.2014 PMR1KOR
+ *   CSCRM00631842: To Do Points
+ * 
+ * AR40.6.0.0; 0     28.03.2014 GJR1KOR
+ *   renamed version to AR40.6.0.0
+ * 
+ * AR40.6.0.0_PRE; 0     25.03.2014 SIH6KOR
+ *   CSCRM00555475 - remaining RTE implementation part1
+ * 
+ * AR40.5.0.0; 1     11.12.2013 SIH6KOR
+ *   CSCRM00460443 [BSMM] BswM_TriggerStartUpPhase2 and 
+ *   BswM_TriggerSlaveRTEStop. 
+ *   
+ * 
+ * AR40.5.0.0; 0     11.11.2013 GJR1KOR
+ *   CSCRM00572866 - Interrupt handling - Queue implementation
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

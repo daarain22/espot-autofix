@@ -1,0 +1,771 @@
+* ==================================================================================================================== *
+*                                                                                                                      *
+* rba_IoExtFscDcdc_main                                                                                                *
+* =====================                                                                                                *
+*                                                                                                                      *
+*                                                                                                                      *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    Resource mapping                                                                                                  *
+* ==================================================================================================================== *
+* Register:                                                                                                            *
+*   reg_GPR0 = DCDC_BSTCURMAX1                                                                                         *
+*   reg_GPR1 = DCDC_BSTCURMAX2                                                                                         *
+*   reg_GPR2 = DCDC_DISBL_WIN                                                                                          *
+*   reg_GPR3 = DCDC_SETPNTVOLTMAX                                                                                      *
+*   reg_GPR4 = DCDC_SETPNTVOLT                                                                                         *
+*   reg_GPR5 = Scratch pad (holds after init the value of DCDC_DEFECT_THRESHOLD)                                       *
+*   reg_GPR6 = DCDC_DAC_WAIT_TIME (BMFTIM + dac settling time + comparator switching time)                             *
+*   reg_GPR7 = DCDC_SOFTSLEWDELAY                                                                                      *
+*                                                                                                                      *
+* Rows:                                                                                                                *
+*   row1 = different triggers     --> Discharge current threshold handling                                             *
+*   row4 = cc_VBoostFbkHi         --> Detection of target voltage reached                                              *
+*   row2 = cc_AsyncModeEna        --> Request for async mode from own asic                                             *
+*   row3 = cc_AsyncModeEna_Asic2  --> Request for async mode from other asic                                           *
+*   row5 = cc_C1overflow          --> In init state: Waiting for offset compensation to finish                         *
+*                                 --> In pwm state: Pwm on and pwm off phase timer                                     *
+*                                 --> In off state: Detection of target voltage underflow                              *
+*                                 --> In boost diag state: Waiting for disable window time                             *
+*                                                          Waiting for DCDC_DAC_WAIT_TIME                              *
+*                                                                                                                      *
+* Timer:                                                                                                               *
+*   Timer 1 = On init: Waiting for offset compensation to finish; On run: Pwm on and pwm off phase timer               *
+*   Timer 2 = Threshold handling, disable window time, wait time for dac switching                                     *
+*   Timer 3 = Not used                                                                                                 *
+*   Timer 4 = Not used                                                                                                 *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+
+* ==================================================================================================================== *
+*    Initialization state (Dcdc__Init)                                                                                 *
+* ==================================================================================================================== *
+* 1. Set output shortcuts for control of the FETs                                                                      *
+* 2. Set OpAmp gain                                                                                                    *
+* 3. Start offset compensation                                                                                         *
+* 4. Wait until a complete offset compensation is finished                                                             *
+* 5. Initialize boost dac                                                                                              *
+* 6. Initialize registers and rows                                                                                     *
+* 7. Stop offset compensation                                                                                          *
+* 8. Set failure current theshold to initialization value                                                              *
+* 9. Start async regulation and go to async regulation state                                                           *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+                        * 1. Set output shortcuts for control of the FETs                                              *
+Dcdc__Init:             dfsct    undef        </DCDC_OUT/>       undef;
+
+                        * 2. Set OpAmp gain                                                                            *
+                        stgn     DCDC_GAIN_PLAIN             </DCDC_DAC/>;
+
+                        * 3. Start offset compensation                                                                 *
+                        *    The offset compensation is finished after 31 offset compensation cycles (RQ3868)          *
+                        stoc     on           </DCDC_DAC/>;
+
+                        * 4. Wait until a complete offset compensation is finished                                     *
+                        *    Load the required counter value to wait for the offset compensation                       *
+                        ldirl    DCDC_OFFSETCMPTIMEMAX_LO    rst;
+                        ldirh    DCDC_OFFSETCMPTIMEMAX_HI    _rst;
+                        ldca     rst          keep           off             reg_GPR5            c1;
+
+#variant begin DCDC_ASYNCSOFTSTART
+                        ldirl    RBA_IOEXTFSCSRV_</DCDC_OUT_UC/>_DCDC_SOFT_ALTSLEW_ADDR          rst;
+                        cp       reg_GPR5                     reg_SpiAddr;
+#variant end DCDC_ASYNCSOFTSTART
+
+                        * 5. Initialize boost dac                                                                      *
+                        stdm     null;
+                        stdrm    low;
+                        ldirl    DCDC_SETPNTVOLTMAX_LO       rst;
+                        cp       reg_GPR5     DCDC_SETPNTVOLTMAX;
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_SETPNTVOLT      DCDC_SETPNTVOLT          _ofs;
+                        sub      DCDC_SETPNTVOLT             DCDC_SETPNTVOLTMAX     reg_GPR5;
+                        jarr     Dcdc__InitNoLimit           sgn;
+                        cp       DCDC_SETPNTVOLTMAX          DCDC_SETPNTVOLT;
+Dcdc__InitNoLimit:      cp       DCDC_SETPNTVOLT             </DCDC_DACREG_XHXN/>;
+
+                        * 6. Initialize registers and rows                                                             *
+                        ldirl    DCDC_DISBL_WIN_LO           rst;
+                        cp       reg_GPR5     DCDC_DISBL_WIN;
+
+                        ldirh    DCDC_BSTCURMAX1_LO          rst;
+                        cp       reg_GPR5     DCDC_BSTCURMAX1;
+
+                        ldirh    DCDC_BSTCURMAX2_LO          rst;
+                        cp       reg_GPR5     DCDC_BSTCURMAX2;
+
+                        ldirl    DCDC_DAC_WAIT_TIME_LO       rst;
+                        ldirh    DCDC_DAC_WAIT_TIME_HI       _rst;
+                        cp       reg_GPR5     DCDC_DAC_WAIT_TIME;
+
+                        *    Initialization of rows which don't change over runtime                                    *
+                        ldjr1    Dcdc__Async2Off;
+#variant begin DCDC_PWM_ACTIVE
+                        ldjr2    Dcdc__Async2Pwm;
+#variant else DCDC_PWM_ACTIVE
+                        ldjr2    Dcdc__Async2Off;
+#variant end DCDC_PWM_ACTIVE
+                        *    jr1                              Dcdc__Async2Off                                          *
+                        cwef     jr1          cc_VBoostFbkHi                 row4;
+
+                        *    jr2                              Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    jr2                              Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        cwef     jr2          cc_AsyncModeEna_neg            row2;
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        *    jr2                              Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    jr2                              Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        cwef     jr2          cc_AsyncModeEna_Asic2_neg      row3;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        *    Prepare initialization of DCDC current threshold                                          *
+                        *    Set address base register                                                                 *
+                        stab     0;
+
+                        *    Prepare jump register for entering async mode                                             *
+                        ldjr1    Dcdc__Async;
+
+                        *    Set row entry for overflow of the timer and wait until the overflow occurs                *
+                        cwer     Dcdc__OffsetCmpWait         cc_C1overflow   row5;
+
+                        *    Prepare jump register for setting initial row entry of current threshold switching        *
+                        ldjr2    Dcdc__CurTh2;
+
+                        *    Prepare current regulation threshold dac access                                           *
+                        stdm     dac;
+
+                        *    row5  timer1 overflow            Dcdc__OffsetCmpWait                                      *
+                        wait     row5;
+
+                        * 7. Stop offset compensation                                                                  *
+Dcdc__OffsetCmpWait:    stoc     off          </DCDC_DAC/>;
+
+                        *    Initialize current regulation thresholds                                                  *
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_CHRGCURR      </DCDC_DACREG/>     _ofs;
+                        stdrm    high;
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_CHRGCURR      </DCDC_DACREG_XHXN/>     _ofs;
+                        *    Prepare DRAM access for switch back of SETPNTVOLT                                         *
+                        stdrm    low;
+                        * 8. Restore old DAC access mode to save time when change of current threshold is requested    *
+                        *    This also leads to a constant runtime of the Change current threshold state               *
+                        stdm     offset;
+
+                        *    Set initialization value for DCDC current threshold                                       *
+                        cp       DCDC_BSTCURMAX1             </DCDC_DACREG_XHXN/>;
+
+                        *    If ACT = 0 the converter is switched off                                                  *
+                        jcrr     Dcdc__Async2Off    crb_DCDC_Disable               high;
+
+                        * 9. Exit initialization state                                                                 *
+                        *    Start async/async_vds mode first time without starting the boost voltage diagnosis        *
+#variant begin DCDC_ASYNCVDS_MODE
+                        stdcctl  async_vds;
+#variant else DCDC_ASYNCVDS_MODE
+                        stdcctl  async;
+#variant end DCDC_ASYNCVDS_MODE
+                        jmpf     jr1;
+* ==================================================================================================================== *
+*    Initialization state end                                                                                          *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    Off state (Dcdc__Off)                                                                                             *
+* ==================================================================================================================== *
+* 1. Activate sync mode                                                                                                *
+* 2. Switch FET off                                                                                                    *
+* 3. Load new SETPNTVOLT value                                                                                         *
+* 4. Set state exit conditions                                                                                         *
+* 5. Wait for necessary exit conditions                                                                                *
+* 6. Determine which is the next state                                                                                 *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+                        *    Set row entry for switching of current thresholds                                         *
+                        *    jr2                              Dcdc__CurTh2                                             *
+Dcdc__Async2Off:        cwef     jr2                         cc_MulBoostActv row1;
+
+                        * 1. Activate sync mode                                                                        *
+Dcdc__Off:              stdcctl  sync;
+
+                        * 2. Switch FET off                                                                            *
+                        stos     keep         off            keep;
+
+                        * 3. Change boost dac to new value                                                             *
+                        *    This has to be done here to ensure voltage threshold is switched back in case boost       *
+                        *    diagnosis state is left with boost dac set to diagnosis threshold                         *
+Dcdc__OffBoostDac:      stdm     null;
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_SETPNTVOLT      DCDC_SETPNTVOLT          _ofs;
+                        sub      DCDC_SETPNTVOLT             DCDC_SETPNTVOLTMAX     reg_GPR5;
+                        jarr     Dcdc__OffNoLimit            sgn;
+                        cp       DCDC_SETPNTVOLTMAX          DCDC_SETPNTVOLT;
+Dcdc__OffNoLimit:       cp       DCDC_SETPNTVOLT             </DCDC_DACREG_XHXN/>;
+
+                        * If VBoost is reached set status bit for UMax reached to allow host to check power up time    *
+                        jocr     Dcdc__ExitCond              cc_VBoostFbkLo;
+                        stsrb    high                        srb_DCDC_UMax;
+
+                        * 4. Set state exit conditions                                                                 *
+Dcdc__ExitCond:         cwer     Dcdc__OffExit               cc_VBoostFbkLo   row5;
+                        *    Restore old DAC access mode to save time when change of current threshold is requested    *
+                        *    This also leads to a constant runtime of the Change current threshold state               *
+                        stdm     offset;
+
+                        * 5. Wait for necessary exit conditions                                                        *
+                        *    row1  cc_MulBoostActv            Dcdc__CurTh1     if last state was Dcdc__CurTh1Wait      *
+                        *    row1  cc_MulBoostActv_neg        Dcdc__CurTh1Wait if last state was Dcdc__CurTh2          *
+                        *    row1  cc_C2overflow              Dcdc__CurTh2     if last state was Dcdc__CurTh1          *
+                        *    row5  cc_VBoostFbkLo             Dcdc__OffExit                                            *
+Dcdc__OffState:         wait     row15;
+Dcdc__OffExit:          jcrr     Dcdc__Off    crb_DCDC_Disable               high;
+
+                        * 6. Determine which is the next state                                                         *
+#variant begin DCDC_PWM_ACTIVE
+                        *    If true next state is pwm state                                                           *
+                        jocr     Dcdc__Pwm                   cc_AsyncModeEna_neg;
+    #variant begin DCDC_MASTERSLAVE_ACTIVE
+                        *    If true next state is pwm state                                                           *
+                        jocr     Dcdc__Pwm                   cc_AsyncModeEna_Asic2_neg;
+    #variant end DCDC_MASTERSLAVE_ACTIVE
+#variant else DCDC_PWM_ACTIVE
+                        *    If true next state is off state                                                           *
+                        jocr     Dcdc__OffState              cc_AsyncModeEna_neg;
+    #variant begin DCDC_MASTERSLAVE_ACTIVE
+                        *    If true next state is off state                                                           *
+                        jocr     Dcdc__OffState              cc_AsyncModeEna_Asic2_neg;
+    #variant end DCDC_MASTERSLAVE_ACTIVE
+#variant end DCDC_PWM_ACTIVE
+                        *    None of the signals is true next state is boost voltage diagnosis                         *
+                        ldjr1    Dcdc__BoostDiag;
+                        *    jr1                              Dcdc__BoostDiag                                          *
+                        jmpf     jr1;
+
+* ==================================================================================================================== *
+*    Off state end                                                                                                     *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    SW PWM regulation state (Dcdc__Pwm)                                                                               *
+* ==================================================================================================================== *
+* 1. Activate sync mode                                                                                                *
+* 2. Load new SETPNTVOLT value                                                                                         *
+* 3. Check if converter is disabled by ACT interface                                                                   *
+* 4. Switch FET off and init and activate timer (PWM off phase)                                                        *
+* 5. Set state exit conditions (PWM off phase)                                                                         *
+* 6. Wait for exit conditions (PWM off phase)                                                                          *
+* 7. Set state exit conditions (PWM on phase)                                                                          *
+* 8. Init and activate timer (PWM on phase)                                                                            *
+* 9. Wait for exit conditions (PWM on phase)                                                                           *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+#variant begin DCDC_PWM_ACTIVE
+                        *    Set row entry for switching of current thresholds                                         *
+                        *    jr2                              Dcdc__CurTh2                                             *
+Dcdc__Async2Pwm:        cwef     jr2                         cc_MulBoostActv row1;
+                        * 1. Activate sync mode                                                                        *
+Dcdc__Pwm:              stdcctl  sync;
+                        *    Switch DRAM read mode to be able to write the PWM timing values to the timers             *
+                        stdrm    word;
+
+                        * 2. Change boost dac to new value                                                             *
+                        *    This has to be done here to ensure voltage threshold is switched back in case boost       *
+                        *    diagnosis state is left with boost dac set to diagnosis threshold                         *
+                        stdm     null;
+                        cp       DCDC_SETPNTVOLT             </DCDC_DACREG_XHXN/>;
+
+                        *    Prepare jump register for exit to Dcdc__Off. Used in case of voltage level reached / ACT  *
+                        ldjr1    Dcdc__Off;
+
+                        * 3. Check if converter is disabled by ACT interface                                           *
+                        *    jr1                              Dcdc__Off                                                *
+                        jcrf     jr1          crb_DCDC_Disable               high;
+
+                        *    Restore old DAC access mode to save time when change of current threshold is requested    *
+                        *    This also leads to a constant runtime of the Change current threshold state               *
+                        stdm     offset;
+                        * 4. Switch FET off and init and activate timer (PWM off phase)                                *
+
+Dcdc__PwmOff:           ldcd     rst    ofs    keep     off    RBA_IOEXTFSCSRV_DRAMWORD_OFFS_DCDC_PWMCHRGTMDEACT   c1;
+#count begin DCDC_COUNT_PWMCHRGTMDEACT
+                        * 5. Set state exit conditions (PWM off phase)                                                 *
+                        *    After Pwm off time over                                                                   *
+                        cwer     Dcdc__PwmOffExit            cc_C1overflow   row5;
+
+                        * 6. Wait for exit conditions (PWM off phase)                                                  *
+                        *    row1  cc_MulBoostActv            Dcdc__CurTh1     if last state was Dcdc__CurTh1Wait      *
+                        *    row1  cc_MulBoostActv_neg        Dcdc__CurTh1Wait if last state was Dcdc__CurTh2          *
+                        *    row1  cc_C2overflow              Dcdc__CurTh2     if last state was Dcdc__CurTh1          *
+                        *    row5  cc_C1overflow              Dcdc__PwmOffExit                                         *
+                        wait     row15;
+
+                        *    jr1                              Dcdc__Off                                                *
+Dcdc__PwmOffExit:       jocf     jr1          cc_VBoostFbkHi;
+                        *    Determine which is the next state                                                         *
+    #variant begin DCDC_MASTERSLAVE_ACTIVE
+                        *    If true we stay in pwm mode (go to PwmOn)                                                 *
+                        jocr     Dcdc__PwmOn  cc_AsyncModeEna_neg;
+                        *    If true next state is Dcdc__BoostDiag state                                               *
+                        jocr     Dcdc__BoostDiag          cc_AsyncModeEna_Asic2;
+    #variant else DCDC_MASTERSLAVE_ACTIVE
+                        *    If true next state is Dcdc__BoostDiag state                                               *
+                        jocr     Dcdc__BoostDiag          cc_AsyncModeEna;
+
+                        *    Dummy operation for equivalent runtime in normal mode and master/slave mode               *
+                        jmpr     1;
+    #variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        * 7. Set state exit conditions (PWM on phase)                                                  *
+                        *    After Pwm on time over                                                                    *
+Dcdc__PwmOn:            load     RBA_IOEXTFSCSRV_DRAMWORD_OFFS_DCDC_PWMCHRGTMACT    reg_GPR5        ofs;
+                        * Check if RBA_IOEXTFSCSRV_DRAMWORD_OFFS_DCDC_PWMCHRGTMACT is 0 -> keep FET off                *
+                        subi     reg_GPR5     0              reg_GPR5;
+                        jarr     Dcdc__PwmOff                acc_Zeroflag;
+                        cwer     Dcdc__PwmOff                cc_C1overflow          row5;
+#count end DCDC_COUNT_PWMCHRGTMDEACT
+
+                        * 8. Init and activate timer (PWM on phase)                                                    *
+
+                        ldca     rst          keep           on     reg_GPR5      c1;
+#count begin DCDC_COUNT_PWMCHRGTMACT
+                        * 9. Wait for exit conditions (PWM on phase)                                                   *
+                        *    row1  cc_MulBoostActv            Dcdc__CurTh1     if last state was Dcdc__CurTh1Wait      *
+                        *    row1  cc_MulBoostActv_neg        Dcdc__CurTh1Wait if last state was Dcdc__CurTh2          *
+                        *    row1  cc_C2overflow              Dcdc__CurTh2     if last state was Dcdc__CurTh1          *
+                        *    row5  cc_C1overflow              Dcdc__PwmOff                                             *
+                        wait     row15;
+#count end DCDC_COUNT_PWMCHRGTMACT
+
+#variant else DCDC_PWM_ACTIVE
+* SW PWM regulation state (Dcdc__Pwm) not active                                                                       *
+#count begin DCDC_COUNT_PWMCHRGTMACT
+#count end DCDC_COUNT_PWMCHRGTMACT
+
+#count begin DCDC_COUNT_PWMCHRGTMDEACT
+#count end DCDC_COUNT_PWMCHRGTMDEACT
+#variant end DCDC_PWM_ACTIVE
+
+* ==================================================================================================================== *
+*    SW PWM regulation state end                                                                                       *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    Boost voltage diagnosis state (Dcdc__BoostDiag)                                                                   *
+* ==================================================================================================================== *
+* 1. Prepare waiting for disable window time                                                                           *
+* 2. Set new dac values for charge current                                                                             *
+* 3. Prepare switching of boost dac value for diagnosis                                                                *
+* 4. Restore dac access mode and prepare jump registers                                                                *
+* 5. Wait until disable window time is over                                                                            *
+* 6. Activate async mode (free-running)                                                                                *
+* 7. Intermediate check for rba_IoExtFscInjS check                                                                     *
+* 8. Switch boost dac to diagnosis threshold                                                                           *
+* 9. Wait for boost dac value to be valid                                                                              *
+* 10. Test if diagnosis threshold / voltage was reached                                                                *
+* 11. Restore original boost dac value (SETPNTVOLT)                                                                    *
+* 12. Wait for boost dac value to be valid                                                                             *
+* -------------------------------------------------------------------------------------------------------------------- *
+                        * 1. Start timer for waiting until disable window time is over                                 *
+Dcdc__BoostDiag:        ldca     rst          keep           keep            DCDC_DISBL_WIN      c2;
+
+                        * 2. Set DAC values from DRAM                                                                  *
+                        *    Set DAC access mode to dac4h value                                                        *
+                        stdm     dac;
+
+                        *    Set DAC Xh and DAC Xl                                                                     *
+                        stdrm    low;
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_CHRGCURR      </DCDC_DACREG/>     _ofs;
+                        stdrm    high;
+                        load     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_DCDC_CHRGCURR      </DCDC_DACREG_XHXN/>     _ofs;
+
+                        *    Prepare DRAM access for switch back of SETPNTVOLT                                         *
+                        stdrm    low;
+
+                        cwer     Dcdc__BoostDiagInjChk1      cc_AsyncModeEna   row5;
+                        *    Check for Injs request                                                                    *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncModeEna            Dcdc__BoostDiagInjChk1                                   *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+#variant begin DCDC_ASYNCSOFTSTART
+                        *    Change slewrate of LS fet to softstart value
+                        *    Spi register address already loaded in init to avoid spi backdoor bug in 3325 A/B         *  
+                        *    Address is the same for normal and slow slewrate                                          *
+Dcdc__BoostDiagInjChk1: ldirl    RBA_IOEXTFSCSRV_</DCDC_OUT_UC/>_DCDC_SOFT_ALTSLEW_LO_VAL        rst;
+                        ldirh    RBA_IOEXTFSCSRV_</DCDC_OUT_UC/>_DCDC_SOFT_ALTSLEW_HI_VAL        _rst;
+                        cp       reg_GPR5                     reg_SpiData;
+                        wrspi;
+
+                        cwer     Dcdc__BoostDiagInjChk2      cc_AsyncModeEna   row5;
+#variant else DCDC_ASYNCSOFTSTART
+
+Dcdc__BoostDiagInjChk1: cwer     Dcdc__BoostDiagInjChk2      cc_AsyncModeEna   row5;
+#variant end DCDC_ASYNCSOFTSTART
+
+                        *    Check for Injs request                                                                    *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncModeEna            Dcdc__BoostDiagInjChk1                                   *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        * 4. Restore old DAC access mode to save time when change of current threshold is requested    *
+                        *    This also leads to a constant runtime of the Change current threshold state               *
+Dcdc__BoostDiagInjChk2: stdm     offset;
+
+                        *    Prepare jump register for exit to Dcdc__Async2Off. Used in case of voltage level reached  *
+                        *    jr1                              Dcdc__Async2Off                                          *
+                        ldjr1    Dcdc__Async2Off;
+
+#variant begin DCDC_ASYNCSOFTSTART
+                        *    Change slewrate of LS fet to normal value                                                 *
+                        *    Spi register address already loaded in init to avoid spi backdoor bug in 3325 A/B         *  
+                        *    Address is the same for normal and slow slewrate                                          *
+                        ldirl    RBA_IOEXTFSCSRV_</DCDC_OUT_UC/>_DCDC_NORMAL_ALTSLEW_LO_VAL      rst;
+                        ldirh    RBA_IOEXTFSCSRV_</DCDC_OUT_UC/>_DCDC_NORMAL_ALTSLEW_HI_VAL      _rst;
+                        cp       reg_GPR5                     reg_SpiData;
+#variant end DCDC_ASYNCSOFTSTART
+
+                        * 5. Wait until disable window time is over.                                                   *
+                        cwer     Dcdc__BoostDiagAsyncOn      cc_C2overflow   row5;
+                        *    This can be interrupted by request from rba_IoExtFscInjS                                  *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_C2overflow              Dcdc__BoostDiagAsyncOn                                   *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        *    Set initialization value for DCDC current threshold (has to be done before async reg.)    *
+Dcdc__BoostDiagAsyncOn: cp       DCDC_BSTCURMAX1             </DCDC_DACREG_XHXN/>;
+
+                        * 6. Activate async/async_vds mode (free-running)                                              *
+                        *    Check voltage before activation of FET                                                    *
+                        *    jr1                              Dcdc__Async2Off                                          *
+                        jocf     jr1          cc_VBoostFbkHi;
+#variant begin DCDC_ASYNCSOFTSTART
+                        ldirl    DCDC_SOFTSTART_DELAY_LO        rst;
+                        cp       reg_GPR5                       DCDC_SOFTSLEWDELAY;
+#variant end DCDC_ASYNCSOFTSTART
+#variant begin DCDC_ASYNCVDS_MODE
+                        cwer     Dcdc__SwNormalSlew             cc_C1overflow   row5;
+                        stdcctl  async_vds;
+                        ldca     rst          keep           keep            DCDC_SOFTSLEWDELAY            c1;
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_C1overflow              Dcdc__SwNormalSlew                                       *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+Dcdc__SwNormalSlew:     wrspi;
+#variant else DCDC_ASYNCVDS_MODE
+#variant begin DCDC_ASYNC_EXT_ACTIVE
+                        ldjr1    Dcdc__Async_DiagSeqDrv;
+                        cwer     Dcdc__SwNormalSlew      cc_C1overflow   row4;
+#variant else DCDC_ASYNC_EXT_ACTIVE
+                        stdcctl  async;
+#variant end DCDC_ASYNC_EXT_ACTIVE
+#variant end DCDC_ASYNCVDS_MODE
+
+                        ldirl    DCDC_DEFECT_THRESHOLD_LO    rst;
+                        *    Set always true exit condition for row5                                                   *
+                        cwer     Dcdc__InjSCheck1            cc_C2overflow   row5;
+                        
+                        * 7. Check for request from rba_IoExtFscInjS to maintain reaction time                         *
+                        *    Hint: row5 still true; wait used here instead of to conditional jumps (with ldjrX)        *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_C2overflow              Dcdc__InjSCheck1                                         *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        * 8. Prepare boost dac access and preload boost voltage diagnosis threshold                    *
+Dcdc__InjSCheck1:       stdm     null;
+
+                        *    Set boost dac to boost voltage diagnosis threshold                                        *
+                        cp       reg_GPR5     </DCDC_DACREG_XHXN/>;
+
+                        * 9. Wait until dac value is valid (BMFTIM + dac settling time + comparator switching time     *
+                        ldca     rst          keep           keep            DCDC_DAC_WAIT_TIME            c2;
+
+#variant begin DCDC_ASYNC_EXT_ACTIVE
+                        *    jr1                              Dcdc__Async_DiagSeqDrv                                   *
+                        cwef     jr1      cc_C1overflow   row1;
+                        cwef     jr1      cc_AsyncModeEna   row5;
+                        ldjr1    Dcdc__BoostDiagCheck;
+                        stdcctl  async;
+                        ldca     rst          keep           keep            DCDC_SOFTSLEWDELAY            c1;
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row4  cc_C1overflow              Dcdc__SwNormalSlew                                       *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row234;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row24;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+Dcdc__SwNormalSlew:     wrspi;
+#variant else DCDC_ASYNC_EXT_ACTIVE
+                        cwer     Dcdc__BoostDiagCheck        cc_C2overflow   row5;
+#variant end DCDC_ASYNC_EXT_ACTIVE
+
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncModeEna            Dcdc__Async_DiagSeqDrv if DCDC_ASYNC_EXT_ACTIVE          *
+                        *    row5  cc_C2overflow              Dcdc__BoostDiagCheck if not DCDC_ASYNC_EXT_ACTIVE        *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        * 10. Check if voltage is reached and set failure / tested information                         *
+                        * Activate sequencer driven mode to allow switch off of FET                                    *
+Dcdc__BoostDiagCheck:   jocr     Dcdc__BoostDiagTstBit       cc_VBoostFbkHi;
+
+                        stsrb    high                        srb_DCDC_UBoost;
+Dcdc__BoostDiagTstBit:  stsrb    high                        srb_DCDC_UBoostTst;
+
+                        cwer     Dcdc__InjSCheck2            cc_AsyncModeEna row5;
+
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncModeEna            Dcdc__InjSCheck2                                         *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+                        * 11. Switch back to SETPNTVOLT                                                                *
+Dcdc__InjSCheck2:       cp       DCDC_SETPNTVOLT             </DCDC_DACREG_XHXN/>;
+
+                        * 12. Wait until dac value is valid (BMFTIM + dac settling time + comparator switching time    *
+                        ldca     rst          keep           keep            DCDC_DAC_WAIT_TIME            c2;
+
+#variant begin DCDC_ASYNC_EXT_ACTIVE
+                        ldjr1    Dcdc__BoostDiagEnd;
+                        cwer     Dcdc__Async_DiagSeqDrv      cc_AsyncModeEna row5;
+#variant else DCDC_ASYNC_EXT_ACTIVE
+                        cwer     Dcdc__Async                 cc_C2overflow   row5;
+#variant end DCDC_ASYNC_EXT_ACTIVE
+
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncModeEna            Dcdc__Async_DiagSeqDrv if DCDC_ASYNC_EXT_ACTIVE          *
+                        *    row5  cc_C2overflow              Dcdc__Async if not DCDC_ASYNC_EXT_ACTIVE                 *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row25;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+#variant begin DCDC_ASYNC_EXT_ACTIVE 
+Dcdc__BoostDiagEnd:     ldjr1    Dcdc__Async2Off;
+                        cwef     jr1                         cc_VBoostFbkHi  row4;
+                        jmpr     Dcdc__Async;
+#variant else DCDC_ASYNC_EXT_ACTIVE
+Dcdc__BoostDiagEnd:     cwef     jr1                         cc_VBoostFbkHi  row4;
+#variant end DCDC_ASYNC_EXT_ACTIVE
+* ==================================================================================================================== *
+*    Boost voltage diagnosis state end                                                                                 *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    2 point HW regulation state (Dcdc__Async)                                                                         *
+* ==================================================================================================================== *
+* 1. Wait for exit conditions                                                                                          *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+#variant begin DCDC_ASYNC_EXT_ACTIVE
+Dcdc__Async_DiagSeqDrv: stdcctl  async;
+                        jocf     jr1          cc_C2overflow;
+                        cwer     Dcdc__Async_DiagDirDrv      cc_AsyncResStaCtrl_neg                        row5;
+                        ldirl    DCDC_ASYNC_VDS_DIAGTIMEOUT_LO   rst;
+                        ldca     rst      keep     keep      reg_GPR5      c1;
+                        * 1. Wait for async state exit conditions (voltage reached or rba_IoExtFscInjS request         *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncResStaCtrl_neg     Dcdc__Async_DiagDirDrv                                   *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row1235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row125;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+Dcdc__Async_DiagDirDrv: stdcctl  sync;
+                        ldirl    DCDC_ASYNC_VDS_TIMEOUT_LO   rst;
+                        ldca     rst      keep     keep      reg_GPR5      c1;
+                        cwer     Dcdc__Async_DiagSeqDrv      cc_AsyncResStaCtrl                            row5;
+
+                        * 1. Wait for async state exit conditions (voltage reached or rba_IoExtFscInjS request         *
+                        *    row1  cc_C1overflow              Dcdc__Async_SeqDrv                                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row5  cc_AsyncResStaCtrl         Dcdc__Async_DiagSeqDrv                                   *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row1235;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row125;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+Dcdc__Async:            cwer     Dcdc__Async_SeqDrv          cc_C1overflow                                 row1;
+Dcdc__Async_SeqDrv:     stdcctl  async;
+                        cwer     Dcdc__Async_DirDrv          cc_AsyncResStaCtrl_neg                        row5;
+
+                        * 1. Wait for async state exit conditions (voltage reached or rba_IoExtFscInjS request         *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row4  cc_C2overflow              Dcdc__BoostDiagCheck boost voltage diag DEFECT_THRESHOLD *
+                        *    row4  cc_C2overflow              Dcdc__BoostDiagEnd boost voltage diag SETPNTVOLT         *
+                        *    row4  cc_VBoostFbkHi             Dcdc__Async2Off if boost voltage diagnosis is finished   *
+                        *    row5  cc_AsyncResStaCtrl_neg     Dcdc__Async_DirDrv                                       *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row2345;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row245;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+
+Dcdc__Async_DirDrv:     stdcctl  sync;
+                        ldirl    DCDC_ASYNC_VDS_TIMEOUT_LO   rst;
+                        ldca     rst      keep     keep      reg_GPR5      c1;
+                        cwer     Dcdc__Async_SeqDrv          cc_AsyncResStaCtrl                            row5;
+
+                        * 1. Wait for async state exit conditions (voltage reached or rba_IoExtFscInjS request         *
+                        *    row1  cc_C1overflow              Dcdc__Async_SeqDrv                                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row4  cc_C2overflow              Dcdc__BoostDiagCheck boost voltage diag DEFECT_THRESHOLD *
+                        *    row4  cc_C2overflow              Dcdc__BoostDiagEnd boost voltage diag SETPNTVOLT         *
+                        *    row4  cc_VBoostFbkHi             Dcdc__Async2Off if boost voltage diagnosis is finished   *
+                        *    row5  cc_AsyncResStaCtrl         Dcdc__Async_SeqDrv                                       *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+                        wait     row12345;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+                        wait     row1245;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+                        
+#variant else DCDC_ASYNC_EXT_ACTIVE
+                        * 1. Wait for async state exit conditions (voltage reached or rba_IoExtFscInjS request         *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row2  cc_AsyncModeEna_neg        Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Pwm if DCDC_PWM_ACTIVE                       *
+                        *    row3  cc_AsyncModeEna_Asic2_neg  Dcdc__Async2Off if not DCDC_PWM_ACTIVE                   *
+                        *    row4  cc_VBoostFbkHi             Dcdc__Async2Off                                          *
+#variant begin DCDC_MASTERSLAVE_ACTIVE
+Dcdc__Async:            wait     row234;
+#variant else DCDC_MASTERSLAVE_ACTIVE
+Dcdc__Async:            wait     row24;
+#variant end DCDC_MASTERSLAVE_ACTIVE
+#variant end DCDC_ASYNC_EXT_ACTIVE
+
+
+* ==================================================================================================================== *
+*    2 point HW regulation state end                                                                                   *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    Change current threshold state (Dcdc__CurTh1, Dcdc__CurTh2, Dcdc__CurTh1Wait)                                     *
+* ==================================================================================================================== *
+* The actions performed in this state depend on the current value of the current sens threshold. To implement this     *
+* behaviour the state can be accessed by three entry points.                                                           *
+*                                                                                                                      *
+* Dcdc__CurTh1Wait (Condition: Current threshold is DCDC_BSTCURMAX2 and cc_MulBoostActv changed to low)                *
+* 1. Init and activate timer                                                                                           *
+* 2. Set new entry condition                                                                                           *
+* 3. Exit state                                                                                                        *
+*                                                                                                                      *
+* Dcdc__CurTh2 (Condition: Current threshold is DCDC_BSTCURMAX1 and cc_MulBoostActv changed to high)                   *
+* 1. Set dac4n to current threshold DCDC_BSTCURMAX2                                                                    *
+* 2. Set new entry condition                                                                                           *
+* 3. Exit state                                                                                                        *
+*                                                                                                                      *
+* Dcdc__CurTh1 (Condition: Current threshold is DCDC_BSTCURMAX2 and timer expired after the disableWindow time)        *
+* 1. Set dac4n to current threshold DCDC_BSTCURMAX1                                                                    *
+* 2. Set new entry condition                                                                                           *
+* 3. Exit state                                                                                                        *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+                        * 1. Init and activate timer                                                                   *
+Dcdc__CurTh1Wait:       ldca     rst          keep           keep            DCDC_DISBL_WIN      c2;
+
+                        * 2. Set new entry condition                                                                   *
+                        cwer     Dcdc__CurTh1                cc_C2overflow                       row1;
+
+                        * 3. Exit state                                                                                *
+                        *    Implemented not as real exit or jump for faster response times. Exit is realized as       *
+                        *    waiting for the same conditions as in the state which was executed before Change current  *
+                        *    threshold state.                                                                          *
+                        wait     row15;
+
+
+                        * 1. Set dac4n to current threshold DCDC_BSTCURMAX2                                            *
+Dcdc__CurTh2:           cp       DCDC_BSTCURMAX2             </DCDC_DACREG_XHXN/>;
+
+                        * 2. Set new entry condition                                                                   *
+                        cwer     Dcdc__CurTh1Wait            cc_MulBoostActv_neg                 row1;
+
+                        * 3. Exit state                                                                                *
+                        *    Implemented not as real exit or jump for faster response times. Exit is realized as       *
+                        *    waiting for the same conditions as in the state which was executed before Change current  *
+                        *    threshold state.                                                                          *
+                        wait     row15;
+
+
+                        * 1. Set dac4n to current threshold DCDC_BSTCURMAX1                                            *
+Dcdc__CurTh1:           cp       DCDC_BSTCURMAX1             </DCDC_DACREG_XHXN/>;
+
+                        * 2. Set new entry condition                                                                   *
+                        cwer     Dcdc__CurTh2                cc_MulBoostActv                     row1;
+
+                        * 3. Exit state                                                                                *
+                        *    Implemented not as real exit or jump for faster response times. Exit is realized as       *
+                        *    waiting for the same conditions as in the state which was executed before Change current  *
+                        *    threshold state.                                                                          *
+                        wait     row15;
+
+* ==================================================================================================================== *
+*    Change current threshold state end                                                                                *
+* ==================================================================================================================== *

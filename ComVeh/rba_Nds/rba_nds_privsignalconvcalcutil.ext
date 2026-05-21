@@ -1,0 +1,1135 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+
+extension templates::maputil;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+extension rba_Nds_Util;
+extension rba_Nds_MathUtil;
+extension rba_Nds_SignalConvUtil;
+extension rba_Nds_SignalGroupConvUtil;
+extension rba_Nds_SignalConvCalcUtil;
+extension rba_Nds_SignalGroupConvCalcUtil;
+extension rba_Nds_SignalCommUtil;
+extension rba_Nds_ReferencedUtil;
+
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Network to Application
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClass(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(appRepr)):
+    let maxIn = rba_Nds_asReal(rba_Nds_getMaxNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let minIn = rba_Nds_asReal(rba_Nds_getMinNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMinimumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let map = createMap():
+    //info("-----------------------------------------------------------------------------------------")->
+    netRepr != null ? (
+        //info("netRepr " + netRepr.shortName)->
+        netRepr.getNumeratorsAndDenominators(map, "In")->
+        setTypeRx(netRepr, rxSigConv, map)
+    ): (
+        //info("sig conv " + rxSigConv.shortName)->
+        getDefaultNumeratorsAndDenominators(map, "In")->
+        setTypeRx(rxSigConv, "In", map)
+    )->
+    appRepr != null ? (
+        //info("appRepr " + appRepr.shortName)->
+        appRepr.getNumeratorsAndDenominators(map, "Out")->
+        setTypeRx(appRepr, rxSigConv, map)
+    ): (
+        //info("netRepr " + netRepr.shortName)->
+        getDefaultNumeratorsAndDenominators(map, "Out")->
+        setTypeRx(rxSigConv, "Out", map)
+    )->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Network to Application.
+/*  This function is for the case that appRepr is null, otherwise there is an error.
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClassRx(rba_Nds_NetworkRepresentation netRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(null)):
+    let maxIn = rba_Nds_asReal(rba_Nds_getMaxNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let minIn = rba_Nds_asReal(rba_Nds_getMinNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMinimumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let map = createMap():
+    netRepr != null ? (
+        netRepr.getNumeratorsAndDenominators(map, "In")->
+        setTypeRx(netRepr, rxSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "In")->
+        setTypeRx(rxSigConv, "In", map)
+    )->
+    getDefaultNumeratorsAndDenominators(map, "Out")->
+    setTypeRx(rxSigConv, "Out", map)->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Application to Network
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClass(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(appRepr)):
+    let maxIn = rba_Nds_asReal(rba_Nds_getMaxAppValue(appRepr),
+        txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let minIn = rba_Nds_asReal(rba_Nds_getMinAppValue(appRepr),
+        txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMinimumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let map = createMap():
+    netRepr != null ? (
+        netRepr.getNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(netRepr, txSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(txSigConv, "Out", map)
+    )->
+    appRepr != null ? (
+        appRepr.getNumeratorsAndDenominators(map, "In")->
+        setTypeTx(appRepr, txSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "In")->
+        setTypeTx(txSigConv, "In",  map)
+    )->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Application to Network.
+/*  This function is for the case that appRepr is null, otherwise there is an error.
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClassTx(rba_Nds_NetworkRepresentation netRepr,
+    rba_Nds_TransmitSignalConversion txSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(null)):
+    let maxIn = txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        ):
+    let minIn = txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        ):
+    let map = createMap():
+    netRepr != null ? (
+        netRepr.getNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(netRepr, txSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(txSigConv, "Out", map)
+    )->
+    setTypeTx(txSigConv, "In", map)->
+    getDefaultNumeratorsAndDenominators(map, "In")->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+private cached Object /* Map */ setTypeRx(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv, Object map):
+    let type = (appRepr != null ? (
+        appRepr.parent.rba_Nds_DataType.toLowerCase()
+    ): (
+        rxSigConv.parent.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_DataType.toLowerCase()
+    )):
+    // ReceiveSignalApplicationPort ==> Application is always Out
+    map.put("OutType", type)->
+    map
+;
+
+private cached Object /* Map */ setTypeRx(rba_Nds_ReceiveSignalConversion rxSigConv, String dir, Object map):
+    let type = (dir == "In" ? (
+        rxSigConv.parent.rba_Nds_getSignal().rba_Nds_getType()
+    ): (
+        rxSigConv.parent.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_DataType.toLowerCase()
+    )):
+    map.put(dir + "Type", type)->
+    map
+;
+
+private cached Object /* Map */ setTypeRx(rba_Nds_NetworkRepresentation netRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv, Object map):
+    let type = (netRepr != null ? (
+        netRepr.parent.rba_Nds_getType()
+    ): (
+        rxSigConv.parent.rba_Nds_getSignal().rba_Nds_getType()
+    )):
+    // NetworkRepresentation and ReceiveSignalConversion ==> this is always In
+    map.put("InType", type)->
+    map
+;
+
+private cached Object /* Map */ setTypeTx(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv, Object map):
+    let type = (appRepr != null ? (
+        appRepr.parent.rba_Nds_DataType.toLowerCase()
+    ): (
+        txSigConv.parent.rba_Nds_getReferencedTransmitApplicationPort().rba_Nds_DataType.toLowerCase()
+    )):
+    // TransmitSignalApplicationPort ==> this is always In
+    map.put("InType", type)->
+    map
+;
+
+private cached Object /* Map */ setTypeTx(rba_Nds_TransmitSignalConversion txSigConv, String dir, Object map):
+    let type = (dir == "In" ? (
+        txSigConv.parent.rba_Nds_getReferencedTransmitApplicationPort().rba_Nds_DataType.toLowerCase()
+    ): (
+        txSigConv.parent.rba_Nds_getSignal().rba_Nds_getType()
+    )):
+    map.put(dir + "Type", type)->
+    map
+;
+
+
+private cached Object /* Map */ setTypeTx(rba_Nds_NetworkRepresentation netRepr,
+    rba_Nds_TransmitSignalConversion txSigConv, Object map):
+    let type = (netRepr != null ? (
+        netRepr.parent.rba_Nds_getType()
+    ): (
+        txSigConv.parent.rba_Nds_getSignal().rba_Nds_getType()
+    )):
+    // NetworkRepresentation and TransmitSignalConversion ==> this is always Out
+    map.put("OutType", type)->
+    map
+;
+
+
+/** Set the default values for the Numerators and Denominators from a FunctionRepresentation in case they are not defined.
+/*  Denominator0 = 1, Denominator1 = 0, Numerator0 = 0, Numerator1 = 1.
+/*  map: Map object where the values <dir>D0, <dir>D1, <dir>N0, <dir>N1 shall be written.
+/*  dir: "In"/"Out" for the input/output FunctionRepresentation. If the information is read from the Network and
+/*       passed to the Application, Network is the input and Application is the output.
+*/
+private cached Object /* Map */ getDefaultNumeratorsAndDenominators(Object map, String dir):
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    map
+;
+
+
+/** Put following information from a NetworkRepresentation in the map Object and return it back.
+/*  - Network: Denominator0 (NetD0), Denominator1 (NetD1), Numerator0 (NetN0), Numerator1 (NetN0) (as Reals)
+/*             TextualValue (NetTextualValue) (if exist as String)
+/*             Unit (NetUnit) (if exists as String)
+*/
+private cached Object /* Map */ getNumeratorsAndDenominators(rba_Nds_NetworkRepresentation netRepr, Object map, String dir):
+    // Set the default values (for Direct and Textual representation)
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    // Get info from the Network Representation
+    netRepr != null ? (
+        let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+        ratFuncRepr != null ? (
+            // Rational function is defined
+            map.put(dir + "Unit", ratFuncRepr.rba_Nds_Unit)->
+            map.put(dir + "D1", ratFuncRepr.rba_Nds_Denominator1.rba_Nds_asReal(0.0))->
+            map.get(dir + "D1") == 0.0 ? (
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(1.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            ): (
+                // Still to be checked: which should be the default values when D1 != 0
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            )
+        ): (
+            let textRepr = netRepr.rba_Nds_TextualRepresentation:
+            textRepr != null ? (
+                map.put(dir + "Unit", textRepr.rba_Nds_Unit)->
+                // Textual representation is defined
+                map.put(dir + "TextualValue", textRepr.rba_Nds_TextualValue)
+            ): (
+                let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+                dirRepr != null ? (
+                    // Direct representation is defined
+                    map.put(dir + "Unit", dirRepr.rba_Nds_Unit)
+                ): (
+                    null // do nothing
+                )
+            )
+        )
+    ): (
+        null // do nothing
+    )->
+    map
+;
+
+/* Puts following information from an ApplicationRepresentation in the returned map
+/*  - Application: Denominator0 (D0), Denominator1 (D1), Numerator0 (N0), Numerator1 (N1) (as Reals)
+/*                 TextualValue (TextualValue) (if exist as String)
+/*                 Unit (Unit) (if exists as String)
+/*  - dir: indicates if the Representation corresponds to "In" Input or "Out" Output. This string is added to the D0...
+*/
+private cached Object /* Map */ getNumeratorsAndDenominators(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr, Object map, String dir):
+    // Set the default values (for Direct and Textual representation)
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    // Get info from the Network Representation
+    appRepr != null ? (
+        let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+        ratFuncRepr != null ? (
+            // Rational function is defined
+            map.put(dir + "Unit", ratFuncRepr.rba_Nds_Unit)->
+            map.put(dir + "D1", ratFuncRepr.rba_Nds_Denominator1.rba_Nds_asReal(0.0))->
+            map.get(dir + "D1") == 0.0 ? (
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(1.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            ): (
+                // Still to be checked: which should be the default values when D1 != 0
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            )
+        ): (
+            let textRepr = appRepr.rba_Nds_TextualRepresentation:
+            textRepr != null ? (
+                map.put(dir + "Unit", textRepr.rba_Nds_Unit)->
+                // Textual representation is defined
+                map.put(dir + "TextualValue", textRepr.rba_Nds_TextualValue)
+            ): (
+                let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+                dirRepr != null ? (
+                    // Direct representation is defined
+                    map.put(dir + "Unit", dirRepr.rba_Nds_Unit)
+                ): (
+                    null // do nothing
+                )
+            )
+        )
+    ): (
+        null // do nothing
+    )->
+    map
+;
+
+/* Puts following information from an ApplicationRepresentation in the returned map
+/*  - Application: Denominator0 (D0), Denominator1 (D1), Numerator0 (N0), Numerator1 (N1) (as Reals)
+/*                 TextualValue (TextualValue) (if exist as String)
+/*                 Unit (Unit) (if exists as String)
+/*  - dir: indicates if the Representation corresponds to "In" Input or "Out" Output. This string is added to the D0...
+*/
+private cached Object /* Map */ getNumeratorsAndDenominators(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr, Object map, String dir):
+    // Set the default values (for Direct and Textual representation)
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    // Get info from the Network Representation
+    appRepr != null ? (
+        let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+        ratFuncRepr != null ? (
+            // Rational function is defined
+            map.put(dir + "Unit", ratFuncRepr.rba_Nds_Unit)->
+            map.put(dir + "D1", ratFuncRepr.rba_Nds_Denominator1.rba_Nds_asReal(0.0))->
+            map.get(dir + "D1") == 0.0 ? (
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(1.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            ): (
+                // Still to be checked: which should be the default values when D1 != 0
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            )
+        ): (
+            let textRepr = appRepr.rba_Nds_TextualRepresentation:
+            textRepr != null ? (
+                map.put(dir + "Unit", textRepr.rba_Nds_Unit)->
+                // Textual representation is defined
+                map.put(dir + "TextualValue", textRepr.rba_Nds_TextualValue)
+            ): (
+                let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+                dirRepr != null ? (
+                    // Direct representation is defined
+                    map.put(dir + "Unit", dirRepr.rba_Nds_Unit)
+                ): (
+                    null // do nothing
+                )
+            )
+        )
+    ): (
+        null // do nothing
+    )->
+    map
+;
+
+
+
+private cached Object /* Map */ getABCDReal(Object map, rba_Nds root):
+    let InN0 = (Real)map.get("InN0"):
+    let InN1 = (Real)map.get("InN1"):
+    let InD0 = (Real)map.get("InD0"):
+    let InD1 = (Real)map.get("InD1"):
+    let OutN0 = (Real)map.get("OutN0"):
+    let OutN1 = (Real)map.get("OutN1"):
+    let OutD0 = (Real)map.get("OutD0"):
+    let OutD1 = (Real)map.get("OutD1"):
+    let unitProc = root.rba_Nds_UnitProcessing:
+    let offset_dir = rba_Nds_getOffsetFromUnits(unitProc, (String)map.get("InUnit"), (String)map.get("OutUnit")):
+    let factor_dir = rba_Nds_getFactorFromUnits(unitProc, (String)map.get("InUnit"), (String)map.get("OutUnit")):
+    let offset_inv = rba_Nds_getOffsetFromUnits(unitProc, (String)map.get("OutUnit"), (String)map.get("InUnit")):
+    let factor_inv = rba_Nds_getFactorFromUnits(unitProc, (String)map.get("OutUnit"), (String)map.get("InUnit")):
+    //info("InUnit --> " + map.get("InUnit") + "   OutUnit --> " + map.get("OutUnit"))->
+    factor_dir != null || offset_dir != null ? (
+        // A factor or offset is defined Inwork --> Outlication
+        let factor = factor_dir == null ? ( 1 ) : (factor_dir):
+        let offset = offset_dir == null ? ( 0 ) : (offset_dir):
+        let A = (Real)(offset * InD0 * OutD0 + factor * InN0 * OutD0 - InD0 * OutN0):
+        let B = (Real)(offset * InD1 * OutD0 + factor * InN1 * OutD0 - InD1 * OutN0):
+        let C = (Real)(-offset * InD0 * OutD1 - factor * InN0 * OutD1 + InD0 * OutN1):
+        let D = (Real)(-offset * InD1 * OutD1 - factor * InN1 * OutD1 + InD1 * OutN1):
+        //info("Offset " + offset + "   Factor " + factor)->
+        map.put("A_r", A.rba_Nds_getAccurateReal())->
+        map.put("B_r", B.rba_Nds_getAccurateReal())->
+        map.put("C_r", C.rba_Nds_getAccurateReal())->
+        map.put("D_r", D.rba_Nds_getAccurateReal())
+    ): (
+        factor_inv != null || offset_inv != null ? (
+            // A factor or offset is defined Outlication --> Inwork
+            let factor = factor_inv == null ? ( 1 ) : (factor_inv):
+            let offset = offset_inv == null ? ( 0 ) : (offset_inv):
+            let A = (Real)(InN0 * OutD0 - offset * InD0 * OutD0 - factor * InD0 * OutN0):
+            let B = (Real)(InN1 * OutD0 - offset * InD1 * OutD0 - factor * InD1 * OutN0):
+            let C = (Real)(offset * InD0 * OutD1 + factor * InD0 * OutN1 - InN0 * OutD1):
+            let D = (Real)(offset * InD1 * OutD1 + factor * InD1 * OutN1 - InN1 * OutD1):
+            //info("Offset " + offset + "   Factor " + factor)->
+            map.put("A_r", rba_Nds_getAccurateReal(A))->
+            map.put("B_r", rba_Nds_getAccurateReal(B))->
+            map.put("C_r", rba_Nds_getAccurateReal(C))->
+            map.put("D_r", rba_Nds_getAccurateReal(D))
+        ): (
+            // No factor or offset are defined for the units
+            let A = (Real)(InN0 * OutD0 - InD0 * OutN0):
+            let B = (Real)(InN1 * OutD0 - InD1 * OutN0):
+            let C = (Real)(InD0 * OutN1 - InN0 * OutD1):
+            let D = (Real)(InD1 * OutN1 - InN1 * OutD1):
+            A != 2147483648 ? (
+                map.put("A_r", rba_Nds_getAccurateReal(A))->
+                map.put("B_r", rba_Nds_getAccurateReal(B))->
+                map.put("C_r", rba_Nds_getAccurateReal(C))->
+                map.put("D_r", rba_Nds_getAccurateReal(D))
+            ): (
+                // Workaround to handle a special case (Msg00Sig16Bit):
+                // A_r = 2147483648; B_r = -65537; C_r = -1 ==> when the Convert macro is applied the following calculation
+                // is performed
+                // ((uint32)2147483648 + in_value*(-65537)) / (-1) ==> if the in_value == 0
+                //  (uint32)2147483648 / -1  = 0 ==> WRONG
+                // To avoid this situation, all factors are multiplied by -1 to have A_r = -2147483648 (sint32)
+                //info("all multiplied by -1* to avoid A_r being UINT32")->
+                map.put("A_r", -rba_Nds_getAccurateReal(A))->
+                map.put("B_r", -rba_Nds_getAccurateReal(B))->
+                map.put("C_r", -rba_Nds_getAccurateReal(C))->
+                map.put("D_r", -rba_Nds_getAccurateReal(D))
+            )
+        )
+    )->
+    map
+;
+
+
+
+/** Put following information from a InworkRepresentation and an OutlicationRepresentation in the returned map
+/*  - A_r, B_r, C_r, D_r
+/*  - MaxInternValue: maximum internal value that is calculated by performing the operation OutVal = f(InVal)
+/*    OutVal = (A_r + B_r * InVal) / (C_r + D_r * InVal)
+*/
+private cached Object /* Map */ getFactorsABCD(Real minIn, Real maxIn, Object map):
+    let InN0 = (Real)map.get("InN0"):
+    let InN1 = (Real)map.get("InN1"):
+    let InD0 = (Real)map.get("InD0"):
+    let InD1 = (Real)map.get("InD1"):
+    let OutN0 = (Real)map.get("OutN0"):
+    let OutN1 = (Real)map.get("OutN1"):
+    let OutD0 = (Real)map.get("OutD0"):
+    let OutD1 = (Real)map.get("OutD1"):
+    let A_r = (Real)map.get("A_r"):
+    let B_r = (Real)map.get("B_r"):
+    let C_r = (Real)map.get("C_r"):
+    let D_r = (Real)map.get("D_r"):
+    //info("In N0 " + InN0 + " N1 " + InN1 + " D0 " + InD0 + " D1 " + InD1)->
+    //info("Out N0 " + OutN0 + " N1 " + OutN1 + " D0 " + OutD0 + " D1 " + OutD1)->
+    ((OutD1 == null) && (InD1 == null)) || (D_r == 0) ? (
+        /* OutVal = (A + B * InVal) / C */
+        //info("OutVal = (A + B * InVal) / C")->
+        map.put("MaxInternValue", getMaxInternValue_ABC(A_r, B_r, C_r, minIn, maxIn))
+    ): (
+        B_r == 0.0 ? (
+            /* OutVAl = A / (C + D * InVal) */
+            //info("OutVal = A / (C + D * InVal)")->
+            map.put("MaxInternValue", getMaxInternValue_ACD(A_r, C_r, D_r, minIn, maxIn))
+        ): (
+            /* OutVAl = (A + B * InVal) / (C + D * InVal) */
+            //info("OutVal = (A + B * InVal) / (C + D * InVal)")->
+            map.put("MaxInternValue", getMaxInternValue_ABCD(A_r, B_r, C_r, D_r, minIn, maxIn))
+        )
+    )->
+    //info("MaxInternValue " + map.get("MaxInternValue"))->
+    map
+;
+
+
+/**
+/*  OutVal = (InD0*OutN0-InN0*OutD0 + (InD1*OutN0-OutD0*InN1) * InVal) / (InN0*OutD1-InD0*OutN1 + (InN1*OutD1-InD1*OutN1) * InVal)
+/*  OutVal = (A + B * InVal) / (C + D * InVal)
+*/
+private cached Object /* Map */ calculateShiftFactor(Object map):
+    let maxInternValue = (Integer)map.get("MaxInternValue"):
+    let A_r = (Real)map.get("A_r"):
+    let B_r = (Real)map.get("B_r"):
+    let C_r = (Real)map.get("C_r"):
+    let D_r = (Real)map.get("D_r"):
+    let maxInternVariable = getMaxInternVariable(maxInternValue):
+    let shiftFactor = getShiftFactorABCD(A_r, B_r, C_r, D_r, maxInternVariable, maxInternValue):
+    let shiftFactor_toMultiply = powerOf(2, shiftFactor):
+    let A_l = rba_Nds_convertToIntOrReal(A_r*shiftFactor_toMultiply):
+    let B_l = rba_Nds_convertToIntOrReal(B_r*shiftFactor_toMultiply):
+    let C_l = rba_Nds_convertToIntOrReal(C_r*shiftFactor_toMultiply):
+    let D_l = rba_Nds_convertToIntOrReal(D_r*shiftFactor_toMultiply):
+    // Check which values are relevant
+    let relevantFactors = (A_l/shiftFactor_toMultiply != 0 ? (
+        "A"
+    ): (
+        ""
+    )) + (B_l != shiftFactor_toMultiply ||
+          (B_l<shiftFactor_toMultiply && (C_l/shiftFactor_toMultiply != 1 || D_l/shiftFactor_toMultiply != 0)) ? (
+        // if C or D are defined the shift factor has to be applied to the input_value
+        "B"
+    ): (
+        ""
+    )) + (C_l != shiftFactor_toMultiply ||
+          (C_l == shiftFactor_toMultiply && rba_Nds_abs(B_l) < shiftFactor_toMultiply) ? (
+        "C"
+    ): (
+        ""
+    )) + (D_l/shiftFactor_toMultiply != 0 ? (
+        "D"
+    ): (
+        ""
+    )):
+    //info("shift_factor to multiply " + shiftFactor_toMultiply)->
+    map.put("RelevantFactors", relevantFactors)->
+    //info("RELEVANT_FACTORS " + relevantFactors)->
+    map.put("ShiftFactor", shiftFactor)->
+    map.put("ShiftFactorToMultiply", powerOf(2, shiftFactor))->
+    //info("A_r " + A_r + " B_r " + B_r + " C_r " + C_r + " D_r " + D_r)->
+    //info("A_l " + A_l + " B_l " + B_l + " C_l " + C_l + " D_l " + D_l)->
+    map.put("A_l", A_l.rba_Nds_convertToIntOrString())->
+    map.put("B_l", B_l.rba_Nds_convertToIntOrString())->
+    map.put("C_l", C_l.rba_Nds_convertToIntOrString())->
+    map.put("D_l", D_l.rba_Nds_convertToIntOrString())->
+    map
+;
+
+
+
+private cached Object /* Map */ calculateSignalClass(Object map):
+    let inTextValue = map.get("InTextualValue"):
+    let signalClass = (inTextValue != null) ? (
+        // In TEXTUAL
+        let outTextValue = map.get("OutTextualValue"):
+        (outTextValue != null) ? (
+            // Out TEXTUAL
+            "IN_TEXTUAL_OUT_TEXTUAL"
+        ): (
+            // no Application TEXTUAL
+            let A_l = (Integer)map.get("A_l"):
+            let B_l = (Integer)map.get("B_l"):
+            let C_l = (Integer)map.get("C_l"):
+            let D_l = (Integer)map.get("D_l"):
+            ((A_l == 0) && (D_l == 0) && (B_l/C_l == 1)) ? (
+                "IN_TEXTUAL_OUT_DIRECT"
+            ): (
+                "IN_TEXTUAL_OUT_CALCULATED"
+            )
+        )
+    ): (
+        // no In Textual
+        let A_l = (Integer)map.get("A_l"):
+        let B_l = (Integer)map.get("B_l"):
+        let C_l = (Integer)map.get("C_l"):
+        let D_l = (Integer)map.get("D_l"):
+        ((A_l == 0) && (D_l == 0) && (B_l != 0) && (C_l != 0) && ((B_l*1.0)/C_l == 1)) ? (
+            // Direct
+            let outTextValue = map.get("OutTextualValue"):
+            (outTextValue != null) ? (
+                // Out TEXTUAL
+                "IN_DIRECT_OUT_TEXTUAL"
+            ): (
+                // no Out TEXTUAL
+                "IN_DIRECT_OUT_DIRECT"
+            )
+        ): (
+            let outTextValue = map.get("OutTextualValue"):
+            (outTextValue != null) ? (
+                // Out TEXTUAL
+                "IN_CALCULATED_OUT_TEXTUAL"
+            ): (
+                // no Out TEXTUAL
+                "CALCULATED"
+            )
+        )
+    ):
+    map.put("SignalClass", signalClass)->
+    map
+;
+
+
+
+/******** Shift factors ********/
+
+private cached Integer getShiftFactorABCD(Real A_r, Real B_r, Real C_r, Real D_r,
+    Integer maxInternVariable, Integer maxInternValue):
+    (maxInternValue * 2) >= maxInternVariable ? (
+        // not possible to use a shift factor without losing accuracy
+        info("Warning: not possible to use a shift factor without losing accuracy")->
+        0
+    ): (
+        D_r == 0.0 ? (
+            (C_r != 0.0) && (rba_Nds_abs_r(C_r) < 1.0) ? (
+                /* OutVal = (A + B * InVal) / C */
+                /* Special situation: B_r = 1.0 and C_r = 0.5 ==> no shift was perform and the 0.5 was lost*/
+                let shiftFactorABMinExact = getShiftFactorMinExact(B_r, A_r, maxInternVariable, maxInternValue):
+                let shiftFactorABCMinExact = getShiftFactorMinExact(B_r/C_r, A_r/C_r, maxInternVariable, maxInternValue):
+                let shiftFactorCMinExact = getShiftFactorMinExact(C_r, 0.0, maxInternVariable, maxInternValue):
+                let shiftFactorABMaxValid = getShiftFactorMaxValid(B_r, A_r, maxInternVariable, maxInternValue):
+                let shiftFactorABCMaxValid = getShiftFactorMaxValid(B_r/C_r, A_r/C_r, maxInternVariable, maxInternValue):
+                let shiftFactorCMaxValid = getShiftFactorMaxValid(C_r, 0.0, maxInternVariable, maxInternValue):
+                let minExact = (shiftFactorABMinExact == null) || (shiftFactorABCMinExact == null) || (shiftFactorCMinExact == null)? (
+                    null
+                ): (
+                    rba_Nds_max_i(shiftFactorCMinExact, rba_Nds_max_i(shiftFactorABMinExact, shiftFactorABCMinExact))
+                ):
+                //info("C_r != 0 C_r < 1")->
+                minExact != null ? (
+                    // If the MaxValid are > than minExact ==> the minExact is used because that is enough to achieve the exact value
+                    // If the MaxValid are < than minExact ==> the MaxValid is used because using something bigger might cause overflow
+                    rba_Nds_min_i(rba_Nds_min_i(shiftFactorABMaxValid, rba_Nds_min_i(shiftFactorABCMaxValid, shiftFactorCMaxValid)), minExact)
+                ): (
+                    rba_Nds_min_i(shiftFactorABMaxValid, rba_Nds_min_i(shiftFactorABCMaxValid, shiftFactorCMaxValid))
+                )
+            ):(
+                /* OutVal = (A + B * InVal) / C */
+                let shiftFactorABMinExact = getShiftFactorMinExact(B_r, A_r, maxInternVariable, maxInternValue):
+                let shiftFactorABCMinExact = getShiftFactorMinExact(B_r/C_r, A_r/C_r, maxInternVariable, maxInternValue):
+                let shiftFactorABMaxValid = getShiftFactorMaxValid(B_r, A_r, maxInternVariable, maxInternValue):
+                let shiftFactorABCMaxValid = getShiftFactorMaxValid(B_r/C_r, A_r/C_r, maxInternVariable, maxInternValue):
+                let minExact = (shiftFactorABMinExact == null) || (shiftFactorABCMinExact == null) ? (
+                    null
+                ): (
+                    rba_Nds_max_i(shiftFactorABMinExact, shiftFactorABCMinExact)
+                ):
+                minExact != null ? (
+                    // If the MaxValid are > than minExact ==> the minExact is used because that is enough to achieve the exact value
+                    // If the MaxValid are < than minExact ==> the MaxValid is used because using something bigger might cause overflow
+                    rba_Nds_min_i(rba_Nds_min_i(shiftFactorABMaxValid, shiftFactorABCMaxValid), minExact)
+                ): (
+                    rba_Nds_min_i(shiftFactorABMaxValid, shiftFactorABCMaxValid)
+                )
+            )
+        ): (
+            B_r == 0.0 ? (
+                /* OutVal = A / (C + D * InVal) */
+                // The denominator is variable ==> the maximum shift factor possible will be use
+                getMaxShiftFactor(maxInternVariable, maxInternValue)
+            ): (
+                /* OutVal = (A + B * InVal) / (C + D * InVal) */
+                // The denominator is variable ==> the maximum shift factor possible will be use
+                getMaxShiftFactor(maxInternVariable, maxInternValue)
+            )
+        )
+    )
+;
+
+private cached Real rba_Nds_powerOf(Integer exp, Integer base):
+    powerOf(base, exp)
+;
+
+private cached Integer rba_Nds_logOf(Real value, Integer base):
+    value < 2 ? (
+        0
+    ): (
+        rba_Nds_logOf(value/2, base)+1
+    )
+;
+
+
+private cached Integer getShiftFactorMinExact(Real target_factor, Real target_offset,
+    Integer maxInternVariable, Integer maxInternValue):
+    let shiftList = (0).upTo(31, 1):
+    let shift_valid = (rba_Nds_abs_r(target_factor) < 1) ? (
+        shiftList.select(e |
+        (rba_Nds_abs_r((powerOf(2,e)*target_offset) + (powerOf(2,e)*maxInternValue*target_factor)) <= maxInternVariable) &&
+        ((rba_Nds_abs_r(powerOf(2,e)*target_offset) + rba_Nds_abs_r(powerOf(2,e)*maxInternValue*1)) <= maxInternVariable))
+    ): (
+        shiftList.select(e |
+        (rba_Nds_abs_r((powerOf(2,e)*target_offset) + (powerOf(2,e)*maxInternValue*target_factor)) <= maxInternVariable))
+    ):
+    let shift_enough = shift_valid.select(e | (1.0*((target_factor + target_offset) * powerOf(2,e)).rba_Nds_roundToNearest()) / powerOf(2,e) == target_factor + target_offset):
+    // when the target_factor has not decimal part, and the target_offset has decimal part ==> a non productive shifting is performed (to be improved)
+    //info("target_factor " + target_factor + "  target_offset " + target_offset)->
+    //shift_valid.info()->
+    //shift_enough.info()->
+    shift_enough.size == 0 ? (
+        null
+    ): (
+        // the whole accuracy can be achieved ==> use the first that achieves it
+        shift_enough.first()
+    )
+;
+
+private cached Integer getShiftFactorMaxValid(Real target_factor, Real target_offset,
+    Integer maxInternVariable, Integer maxInternValue):
+    let shiftList = (0).upTo(31, 1):
+    let shift_valid = (rba_Nds_abs_r(target_factor) < 1) ? (
+        shiftList.select(e |
+        (rba_Nds_abs_r((powerOf(2,e)*target_offset) + (powerOf(2,e)*maxInternValue*target_factor)) <= maxInternVariable) &&
+        ((rba_Nds_abs_r(powerOf(2,e)*target_offset) + rba_Nds_abs_r(powerOf(2,e)*maxInternValue*1)) <= maxInternVariable))
+    ): (
+        shiftList.select(e |
+        (rba_Nds_abs_r((powerOf(2,e)*target_offset) + (powerOf(2,e)*maxInternValue*target_factor)) <= maxInternVariable))
+    ):
+    shift_valid.size == 0 ? (
+        error("ERROR: It is NOT possible to perform the calculation without risk of overflow")->
+        0
+    ): (
+        // the whole accuracy cannot be achieved ==> use the max possible accuracy
+        shift_valid.last()
+    )
+;
+
+private cached Integer getMaxShiftFactor(Integer maxInternVariable, Integer maxInternValue):
+    let shiftList = (0).upTo(31, 1):
+    let shift_valid = shiftList.select(e | (powerOf(2, e)*maxInternValue <= maxInternVariable)):
+    //shift_valid.info()->
+    // use the max possible accuracy
+    shift_valid.last()
+;
+
+/******** Min/Max intern values **********/
+private cached Integer getMaxInternVariable(Integer maxInternValue):
+    maxInternValue <= 2147483647 ? ( // 0x7fffffff
+        2147483647
+    ): (
+        4294967295 // 0xFFFFFFFF
+    )
+;
+
+private cached Integer getMaxInternValue_ABC(Real A_r, Real B_r, Real C_r, Real minIn, Real maxIn):
+    // D1 is 0 in both Inwork and Outlication
+    // OutVal = (A + B * InVal) / C
+    // maximum input network value
+    let max_pos_step_1 = maxIn*B_r:
+    let min_neg_step_1 = minIn*B_r:
+    let max_val_step_1 = rba_Nds_max_r(max_pos_step_1, maxIn):
+    let min_val_step_1 = rba_Nds_min_r(min_neg_step_1, minIn):
+    let max_pos_step_2 = max_pos_step_1 + A_r:
+    let min_neg_step_2 = min_neg_step_1 + A_r:
+    let max_val_step_2 = rba_Nds_max_r(max_pos_step_2, max_val_step_1):
+    let min_val_step_2 = rba_Nds_min_r(min_neg_step_2, min_val_step_1):
+    let max_pos_step_3 = (max_pos_step_2/C_r):
+    let min_neg_step_3 = (min_neg_step_2/C_r):
+    let max_val_step_3 = rba_Nds_max_r(max_pos_step_3, max_val_step_2):
+    let min_val_step_3 = rba_Nds_min_r(min_neg_step_3, min_val_step_2):
+    //info("A_r " + A_r + " B_r " + B_r + " C_r " + C_r + " minIn " + minIn + " maxIn " + maxIn)->
+    //info("max " + max_val_step_1 + " min " + min_val_step_1)->
+    //info("max " + max_val_step_2 + " min " + min_val_step_2)->
+    //info("max " + max_val_step_3 + " min " + min_val_step_3)->
+    //info("minIn " + minIn + " min_neg_step_1 " + min_neg_step_1 + " min_val_step_3 " + min_val_step_3)->
+    rba_Nds_max_r(rba_Nds_abs_r(max_val_step_3), rba_Nds_abs_r(min_val_step_3)).rba_Nds_roundUp()
+;
+
+cached Integer getMaxInternValue_ACD(Real A_r, Real C_r, Real D_r, Real minIn, Real maxIn):
+    // Calculate:
+    //      min (C + D * input) ==>
+    //      max (C + D * input) ==> minimum of (A / (C+D*input))
+    //      closer value to 0 from (C + D * input)
+    //    ==> minimum and maximum of A / (C + D * input)
+    let max_pos_step_1 = maxIn*D_r:
+    let min_neg_step_1 = minIn*D_r:
+    // max and min from D*input
+    let max_val_step_1 = rba_Nds_max_r(max_pos_step_1, maxIn):
+    let min_val_step_1 = rba_Nds_min_r(min_neg_step_1, minIn):
+
+    let max_pos_step_2 = max_pos_step_1 + C_r:
+    let min_neg_step_2 = min_neg_step_1 + C_r:
+    // max and min from C+D*input
+    let max_val_step_2 = rba_Nds_max_r(max_pos_step_2, max_val_step_1):
+    let min_val_step_2 = rba_Nds_min_r(min_neg_step_2, min_val_step_1):
+
+    let min_pos_step_3 = (A_r / max_pos_step_2):
+    let max_neg_step_3 = (A_r / min_neg_step_2):
+    // max and min from A/(C+D*input)
+    let max_val_step_3 = rba_Nds_max_r(max_neg_step_3, max_val_step_2):
+    let min_val_step_3 = rba_Nds_min_r(min_pos_step_3, min_val_step_2):
+
+    // Calculate the input that can cause the smallest absolute denominator (0 division)
+    let close_zero = (-C_r/D_r).rba_Nds_roundToNearest():
+    let max_close_zero = (close_zero >= minIn && close_zero <= maxIn) ? (
+        (close_zero * D_r + C_r).rba_Nds_getAccurateReal() == 0 ? (
+            // it depends on the type uint32/sint32 ==> the uint32 cannot be used because then it has to be a Real, not an Integer
+            2147483647
+        ): (
+            rba_Nds_max_r(rba_Nds_abs_r(A_r/(close_zero*D_r+C_r)), rba_Nds_abs_r(A_r/((close_zero+1)*D_r+C_r)))
+        )
+    ): (
+        // the closer point to 0 denominator cannot be reached ==> the general min and max already covers the limits of the function
+        0
+    ):
+    //info("minIn " + minIn + " maxIn " + maxIn + " close_zero "+ close_zero + " --> max_close_zero " + max_close_zero + "  min_val_step_3 " + min_val_step_3 + " max_val_step_3 " + max_val_step_3)->
+    rba_Nds_max_r(max_close_zero, rba_Nds_max_r(rba_Nds_abs_r(max_val_step_3), rba_Nds_abs_r(min_val_step_3))).rba_Nds_roundUp()
+;
+
+private cached Integer getMaxInternValue_ABCD(Real A_r, Real B_r, Real C_r, Real D_r, Real minIn, Real maxIn):
+    // (A+B*input) / (C+D*input)
+    let max_pos_step_1 = maxIn*B_r:
+    let min_neg_step_1 = minIn*B_r:
+    let max_val_step_1 = rba_Nds_max_r(max_pos_step_1, maxIn):
+    let min_val_step_1 = rba_Nds_min_r(min_neg_step_1, minIn):
+    let max_pos_step_2 = max_pos_step_1 + A_r:
+    let min_neg_step_2 = min_neg_step_1 + A_r:
+    let max_val_step_2 = rba_Nds_max_r(max_pos_step_2, max_val_step_1):
+    let min_val_step_2 = rba_Nds_min_r(min_neg_step_2, min_val_step_1):
+    let max_pos_step_3 = (max_pos_step_2/(C_r+D_r*maxIn)):
+    let min_neg_step_3 = (min_neg_step_2/(C_r+D_r*minIn)):
+    let max_val_step_3 = rba_Nds_max_r(max_pos_step_3, max_val_step_2):
+    let min_val_step_3 = rba_Nds_min_r(min_neg_step_3, min_val_step_2):
+
+    // Calculate the input that can cause the smallest absolute denominator (0 division)
+    // no need to evaluate what happens when the numerator (A+B*InVal)= 0, since that causes the output to be 0
+    let close_zero = (-C_r/D_r).rba_Nds_roundToNearest():
+    let max_close_zero = (close_zero >= minIn && close_zero <= maxIn) ? (
+        (close_zero * D_r + C_r).rba_Nds_getAccurateReal() == 0 ? (
+            2147483647// it depends on the type uint32/sint32 ==> the uint32 cannot be used because then it has to be a Real, not an Integer
+        ): (
+            rba_Nds_max_r(rba_Nds_abs_r((A_r+B_r*close_zero)/(close_zero*D_r+C_r)), rba_Nds_abs_r((A_r+B_r*close_zero)/((close_zero+1)*D_r+C_r)))
+        )
+    ): (
+        // the closer point to 0 denominator cannot be reached ==> the general min and max already covers the limits of the function
+        0
+    ):
+
+    //info("minIn " + minIn + " maxIn " + maxIn + " close_zero "+ close_zero + " --> max_close_zero " + max_close_zero + "  min_val_step_3 " + min_val_step_3 + " max_val_step_3 " + max_val_step_3)->
+    rba_Nds_max_r(max_close_zero, rba_Nds_max_r(rba_Nds_abs_r(max_val_step_3), rba_Nds_abs_r(min_val_step_3))).rba_Nds_roundUp()
+;
+
+
+
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Network to Application
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClass(rba_Nds_NetworkRepresentation netRepr, bsw::rba_Nds::rba_Nds_Ecu::
+    rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(appRepr)):
+    let maxIn = rba_Nds_asReal(rba_Nds_getMaxNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let minIn = rba_Nds_asReal(rba_Nds_getMinNetValue(netRepr),
+        rxSigConv != null ? (
+            rxSigConv.rba_Nds_InputType.rba_Nds_getMinimumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let map = createMap():
+    //info("-----------------------------------------------------------------------------------------")->
+    netRepr != null ? (
+        //info("netRepr " + netRepr.shortName)->
+        netRepr.getNumeratorsAndDenominators(map, "In")->
+        setTypeRx(netRepr, rxSigConv, map)
+    ): (
+        //info("sig conv " + rxSigConv.shortName)->
+        getDefaultNumeratorsAndDenominators(map, "In")->
+        setTypeRx(rxSigConv, "In", map)
+    )->
+    appRepr != null ? (
+        //info("appRepr " + appRepr.shortName)->
+        appRepr.getNumeratorsAndDenominators(map, "Out")->
+        setTypeRx(appRepr, rxSigConv, map)
+    ): (
+        //info("netRepr " + netRepr.shortName)->
+        getDefaultNumeratorsAndDenominators(map, "Out")->
+        setTypeRx(rxSigConv, "Out", map)
+    )->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+
+/** Main function to calculate all the factors/offsets needed to perform a conversion from Application to Network
+*/
+cached Object /* Map */ rba_Nds_Prv_calculateSignalClass(rba_Nds_NetworkRepresentation netRepr,
+    bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr, rba_Nds_TransmitSignalConversion txSigConv):
+    let root = (netRepr != null ? rba_Nds_getNdsRoot(netRepr) : rba_Nds_getNdsRoot(appRepr)):
+    let maxIn = rba_Nds_asReal(rba_Nds_getMaxAppValue(appRepr),
+        txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMaximumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let minIn = rba_Nds_asReal(rba_Nds_getMinAppValue(appRepr),
+        txSigConv != null ? (
+            txSigConv.rba_Nds_InputType.rba_Nds_getMinimumValue().rba_Nds_asReal(0.0)
+        ): (
+            0.0
+        )):
+    let map = createMap():
+    netRepr != null ? (
+        netRepr.getNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(netRepr, txSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "Out")->
+        setTypeTx(txSigConv, "Out", map)
+    )->
+    appRepr != null ? (
+        appRepr.getNumeratorsAndDenominators(map, "In")->
+        setTypeTx(appRepr, txSigConv, map)
+    ): (
+        getDefaultNumeratorsAndDenominators(map, "In")->
+        setTypeTx(txSigConv, "In",  map)
+    )->
+    getABCDReal(map, root)->
+    getFactorsABCD(minIn, maxIn, map)->
+    calculateShiftFactor(map)->
+    calculateSignalClass(map)->
+
+    map
+;
+
+private cached Object /* Map */ setTypeRx(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv, Object map):
+    let type = (appRepr != null ? (
+        appRepr.parent.rba_Nds_DataType.toLowerCase()
+    ): (
+        rxSigConv.parent.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_DataType.toLowerCase()
+    )):
+    // ReceiveSignalApplicationPort ==> Application is always Out
+    map.put("OutType", type)->
+    map
+;
+
+private cached Object /* Map */ setTypeTx(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_TransmitSignalConversion txSigConv, Object map):
+    let type = (appRepr != null ? (
+        appRepr.parent.rba_Nds_DataType.toLowerCase()
+    ): (
+        txSigConv.parent.rba_Nds_getReferencedTransmitApplicationPort().rba_Nds_DataType.toLowerCase()
+    )):
+    // TransmitSignalApplicationPort ==> this is always In
+    map.put("InType", type)->
+    map
+;
+
+
+/* Puts following information from an ApplicationRepresentation in the returned map
+/*  - Application: Denominator0 (D0), Denominator1 (D1), Numerator0 (N0), Numerator1 (N1) (as Reals)
+/*                 TextualValue (TextualValue) (if exist as String)
+/*                 Unit (Unit) (if exists as String)
+/*  - dir: indicates if the Representation corresponds to "In" Input or "Out" Output. This string is added to the D0...
+*/
+private cached Object /* Map */ getNumeratorsAndDenominators(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_ReceiveSignalGroupApplicationPort::rba_Nds_ReceiveGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr, Object map, String dir):
+    // Set the default values (for Direct and Textual representation)
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    // Get info from the Network Representation
+    appRepr != null ? (
+        let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+        ratFuncRepr != null ? (
+            // Rational function is defined
+            map.put(dir + "Unit", ratFuncRepr.rba_Nds_Unit)->
+            map.put(dir + "D1", ratFuncRepr.rba_Nds_Denominator1.rba_Nds_asReal(0.0))->
+            map.get(dir + "D1") == 0.0 ? (
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(1.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            ): (
+                // Still to be checked: which should be the default values when D1 != 0
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            )
+        ): (
+            let textRepr = appRepr.rba_Nds_TextualRepresentation:
+            textRepr != null ? (
+                map.put(dir + "Unit", textRepr.rba_Nds_Unit)->
+                // Textual representation is defined
+                map.put(dir + "TextualValue", textRepr.rba_Nds_TextualValue)
+            ): (
+                let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+                dirRepr != null ? (
+                    // Direct representation is defined
+                    map.put(dir + "Unit", dirRepr.rba_Nds_Unit)
+                ): (
+                    null // do nothing
+                )
+            )
+        )
+    ): (
+        null // do nothing
+    )->
+    map
+;
+
+/* Puts following information from an ApplicationRepresentation in the returned map
+/*  - Application: Denominator0 (D0), Denominator1 (D1), Numerator0 (N0), Numerator1 (N1) (as Reals)
+/*                 TextualValue (TextualValue) (if exist as String)
+/*                 Unit (Unit) (if exists as String)
+/*  - dir: indicates if the Representation corresponds to "In" Input or "Out" Output. This string is added to the D0...
+*/
+private cached Object /* Map */ getNumeratorsAndDenominators(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+    rba_Nds_TransmitSignalGroupApplicationPort::rba_Nds_TransmitGroupSignalApplicationPort::
+    rba_Nds_ApplicationRepresentation appRepr, Object map, String dir):
+    // Set the default values (for Direct and Textual representation)
+    map.put(dir + "D0", 1)->
+    map.put(dir + "D1", 0)->
+    map.put(dir + "N0", 0)->
+    map.put(dir + "N1", 1)->
+    // Get info from the Network Representation
+    appRepr != null ? (
+        let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+        ratFuncRepr != null ? (
+            // Rational function is defined
+            map.put(dir + "Unit", ratFuncRepr.rba_Nds_Unit)->
+            map.put(dir + "D1", ratFuncRepr.rba_Nds_Denominator1.rba_Nds_asReal(0.0))->
+            map.get(dir + "D1") == 0.0 ? (
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(1.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            ): (
+                // Still to be checked: which should be the default values when D1 != 0
+                map.put(dir + "D0", ratFuncRepr.rba_Nds_Denominator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N0", ratFuncRepr.rba_Nds_Numerator0.rba_Nds_asReal(0.0))->
+                map.put(dir + "N1", ratFuncRepr.rba_Nds_Numerator1.rba_Nds_asReal(1.0))
+            )
+        ): (
+            let textRepr = appRepr.rba_Nds_TextualRepresentation:
+            textRepr != null ? (
+                map.put(dir + "Unit", textRepr.rba_Nds_Unit)->
+                // Textual representation is defined
+                map.put(dir + "TextualValue", textRepr.rba_Nds_TextualValue)
+            ): (
+                let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+                dirRepr != null ? (
+                    // Direct representation is defined
+                    map.put(dir + "Unit", dirRepr.rba_Nds_Unit)
+                ): (
+                    null // do nothing
+                )
+            )
+        )
+    ): (
+        null // do nothing
+    )->
+    map
+;
+
+
+
+
+
+
+
+
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:$
+**********************************************************************************************************************
+</BASDKey>*/

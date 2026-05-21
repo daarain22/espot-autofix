@@ -1,0 +1,186 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:XPT$
+* $Name______:Com_GroupSignals_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«REM»Import of Com module«ENDREM»
+«IMPORT bsw::ComModule»
+«REM»Inclusion of other files«ENDREM»
+«EXTENSION templates::Com::common::Com_GenUtils»
+«EXTENSION templates::Com::common::Com_ModelUtils»
+«EXTENSION templates::Com::common::Com_ModelConstants»
+«EXTENSION templates::Com::common::Com_GenerateCodeFileConstants»
+«EXTENSION templates::Com::common::Com_Validate_ValUtils»
+«EXTENSION templates::mathlib»
+«REM»Configured values for Tx Group Signals«ENDREM»
+«DEFINE detailsTx(ComSignalGroup comsignalgroup) FOR ComGroupSignal»
+      {/*Group Signal: «shortName»*/
+        #ifdef COM_TxGrpSigInvalid
+«REM»Configured invalid value«ENDREM»
+«IF Com_isGroupSignalTypeFloat()-»
+       «Com_getFloatVal4GrpSig(comSignalDataInvalidValue,Com_CODEFILE_INVALID())»u,             /* DataInvalid Value */
+«ELSE-»
+       «Com_PrintComSignalDataInvalidValue()»«IF Com_CheckIfSignedSignal()»l«ELSE»ul«ENDIF»,             /* DataInvalid Value */
+«ENDIF-»
+       #endif /* #ifdef COM_TxGrpSigInvalid */
+«REM»Configured init value«ENDREM»
+«IF Com_isGroupSignalTypeFloat()-»
+       «Com_getFloatVal4GrpSig(comSignalInitValue,Com_CODEFILE_INIT())»u,             /* Initial Value */
+«ELSE-»
+       «Com_PrintComSignalInitValue()»«IF Com_CheckIfSignedSignal()»l«ELSE»ul«ENDIF»,/* Initial Value */
+«ENDIF-»
+        «Com_calculateLsb(comBitPosition,Com_CalculateBitSize(this), comSignalEndianness.toString())»,                       /* Bit Position of the signal in Ipdu buffer */
+«REM»Buffer index for group signal«ENDREM»
+        «Com_getTxGrpSignalBufferIndex(this)»,                /* Group Signal Buffer Index */
+        (Com_TxIntSignalGroupIdType)ComSignalGroup_«comsignalgroup.shortName»,                        /*Signal Group Id*/
+
+        «this.Com_GetBitSize()»,«IF Com_isGroupSignalArrayType(this)»/*BitSize = Length*/«ELSE»/*BitSize of the signal*/«ENDIF»
+
+
+        #ifdef COM_TxFilters
+«REM»Index to the Filter Array depending on Filter Algorithm«ENDREM»
+        «IF (comFilter.Com_CheckGroupSignalFilterConfigured() && comFilter.comFilterAlgorithm.toString() != Com_MODEL_ALWAYS())-»
+            «LET Com_getFilterIndex() AS value-»
+            «IF value != -1-»
+            0x«hexString(value.toString())-»,                  /*Filter_Index*/
+            «ELSE-»
+            «Com_getMaxValueOfFilter(((ComConfig)((ComSignalGroup)parent).parent))-»,                  /*Filter_Index*/
+            «ENDIF-»
+            «ENDLET-»
+        «ELSE-»
+            «Com_getMaxValueOfFilter(((ComConfig)((ComSignalGroup)parent).parent))-»,                  /*Filter_Index*/
+        «ENDIF-»
+
+        (uint8)COM_«Com_defaultFilterAlgo()»,            /*Filter_Algorithm*/
+        #endif
+
+«REM»Index to the array where old value of the signal is stored«ENDREM»
+        #ifdef COM_SigGrpTriggeredOnChange
+        «IF Com_getEffectiveTransferPropery()-»
+        «IF Com_getOldValIndex4TrigOnChngGrpSig() != -1-»
+        0x«hexString(Com_getOldValIndex4TrigOnChngGrpSig().toString())-»,                      /*OldVal_Index*/
+        «ELSE-»
+        «Com_getMaxValueOfTrigOnChngIndex(Com_getComConfigFromAnyLevel())-»,                      /*OldVal_Index*/
+        «ENDIF-»
+        «ELSE-»
+        «Com_getMaxValueOfTrigOnChngIndex(Com_getComConfigFromAnyLevel())-»,                      /*OldVal_Index*/
+        «ENDIF-»
+       #endif
+«REM»Configured Endianess type of the signal«ENDREM»
+«LET Com_getEffectiveTransferPropery() AS GrpSigTransProp-»
+«LET Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue) AS InvValidConf-»
+/*
+{
+   Type:4;            = «comSignalType.toUpperCase()»
+   Endianess:1;        = «comSignalEndianness.toUpperCase()»
+   TransProp : 1;    = «IF Com_getEffectiveTransferPropery()»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+   GrpSigInvalid:1;  = «IF InvValidConf»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+   Not_Used:1;
+}Com_TxGrpSigPropertyType;
+*/
+        «Com_PackTxGrpSigPropValue(GrpSigTransProp,InvValidConf)»                          /*General*/
+«ENDLET»«ENDLET-»
+    }«
+ENDDEFINE»
+«REM»Configured values for Rx Group Signals«ENDREM»
+«DEFINE detailsRx(ComSignalGroup comsignalgroup) FOR ComGroupSignal»
+      {/*Group Signal: «shortName»*/
+«REM»Configured invalid value for the signal«ENDREM»
+        #ifdef COM_RxSigGrpInvalid
+«IF Com_isGroupSignalTypeFloat()-»
+       «Com_getFloatVal4GrpSig(comSignalDataInvalidValue,Com_CODEFILE_INVALID())»u,             /* DataInvalid Value */
+«ELSE-»
+       «Com_PrintComSignalDataInvalidValue()»«IF Com_CheckIfSignedSignal()»l«ELSE»ul«ENDIF»,             /* DataInvalid Value */
+«ENDIF-»
+       #endif /* #ifdef COM_RxSigGrpInvalid */
+«REM»Configured init value for the signal«ENDREM»
+«IF Com_isGroupSignalTypeFloat()-»
+        «Com_getFloatVal4GrpSig(comSignalInitValue,Com_CODEFILE_INIT())»u,             /* Initial Value */
+«ELSE-»
+       «Com_PrintComSignalInitValue()»«IF Com_CheckIfSignedSignal()»l«ELSE»ul«ENDIF»,/* Initial Value */
+«ENDIF-»
+«REM»Configured bit position of the signal in the ipdu«ENDREM»
+        «Com_calculateLsb(comBitPosition,Com_CalculateBitSize(this), comSignalEndianness.toString())»,       /* Bit Position of the signal in Ipdu buffer */
+
+«REM»Index to the buffer where the signal is stored«ENDREM»
+       «Com_getRxGrpSignalBufferIndex(this)»,                /* Group Signal Buffer Index */
+«REM»Id of the Signal Group«ENDREM»
+        (Com_RxIntSignalGroupIdType)ComSignalGroup_«comsignalgroup.shortName»,                        /*Signal Group Id*/
+«REM»Get the size of the configured signal«ENDREM»
+        «this.Com_GetBitSize()»,«IF Com_isGroupSignalArrayType(this)»/*BitSize = Length*/«ELSE»/*BitSize of the signal*/«ENDIF»
+«REM»Configured Endianess type of the signal«ENDREM»
+«LET Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue) AS InvValidConf»
+/*
+{
+    Type:4;             = «comSignalType.toUpperCase()»
+    Endianess:1;       = «comSignalEndianness.toUpperCase()»
+    GrpSigInvalid:1;   = «IF InvValidConf»COM_TRUE«ELSE»COM_FALSE«ENDIF-»
+    Not_Used:2;
+}Com_RxGrpSigPropertyType;
+*/
+          «Com_PackRxGrpSigPropValue(InvValidConf)»                /*General*/
+«ENDLET-»
+    }«
+ENDDEFINE»
+
+
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

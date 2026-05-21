@@ -1,0 +1,310 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:EXT$
+* $Name______:ComM_Validate_Functions$
+* $Variant___:AR40.17.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/* Import the bsw module */
+import bsw;
+import emf;
+/* Import the comMModule */
+import bsw::ComMModule;
+
+/* Include ComM_GenUtils file*/
+extension templates::ComM::common::ComM_Validate_Utils;
+extension templates::ComM::common::ComM_GenUtils;
+
+extension templates::ComM::common::aspects::ComM_AspectStubs;
+
+/* Extend template which contains codefile constants */
+extension templates::ComM::common::ComM_GenerateCodeFile_Constants;
+
+/* To print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+
+
+boolean ComM_Error_01(ComMChannel this):
+    (ComM_getComMNmVariant() == "LIGHT" || ComM_getComMNmVariant() == "NONE") ?
+    ComM_isDivisible(ComM_getComM().ComM_getMTMinFullComModeDurationInMS(),ComM_getMainFunctionPeriodInMs()) :
+    true
+;
+
+boolean ComM_Error_02(ComMChannel this):
+    ComM_getComMNmVariant() == "LIGHT" ?
+    ComM_isDivisible(ComM_getNmLightTimeoutInMs(),ComM_getMainFunctionPeriodInMs()) :
+    true
+;
+
+boolean ComM_Error_03(ComMPnc this):
+    ComM_isPncEnabled() ?
+    ComM_isDivisible(ComM_getComM().ComM_getPncPrepareSleepTimerInMs(),ComM_getMainFunctionPeriodInMs()):
+    true
+;
+
+boolean ComM_Error_13(ComMChannel this):
+    ComM_getComMNmVariant() == "PASSIVE" ?
+    comMUserPerChannel.size == 0 :
+    true
+;
+
+boolean ComM_Error_14(ComMChannel this):
+    ComM_getBusType() == ComM_BUS_TYPE_LIN() ?
+    (ComM_getComMNmVariant() == "LIGHT" || ComM_getComMNmVariant() == "NONE") :
+    true
+;
+
+boolean ComM_Error_15(ComMChannel this):
+    let noOfReferredBusNm = ComM_getReferredNmBusTypes().size:
+    (ComM_getComMNmVariant() == "FULL" || ComM_getComMNmVariant() == "PASSIVE") ? (noOfReferredBusNm == 1) : (noOfReferredBusNm == 0)
+;
+
+boolean ComM_Error_36(ComMChannel this):
+    let referredNmBusTypes = ComM_getReferredNmBusTypes() :
+    let referredNmBusType = ((referredNmBusTypes.size == 0) ? ComM_UNDEFINED() : referredNmBusTypes.get(0)):
+    setProperty("ErrorInfo_36",referredNmBusType) ->
+    ComM_getComMNmVariant() == "FULL" || ComM_getComMNmVariant() == "PASSIVE" ?
+    (ComM_getBusType() == referredNmBusType):
+    true
+;
+
+boolean ComM_Error_16(ComM this):
+    let nmVariants = ComM_getComM().ComM_getAllChannels().ComM_getComMNmVariant().toSet() :
+    !((nmVariants.contains("FULL")) && (nmVariants.contains("PASSIVE")))
+;
+
+boolean ComM_Error_17(ComMChannel this):
+    ComM_getBusType() == ComM_BUS_TYPE_INT() ?
+    ComM_getComMNmVariant() == "NONE" :
+    true
+;
+
+boolean ComM_Error_18(ComMChannel this):
+    let totalSize = comMUserPerChannel.comMUserChannel.size :
+    let sortedSize = comMUserPerChannel.comMUserChannel.toSet().size :
+    totalSize == sortedSize
+;
+
+boolean ComM_Error_19(ComMChannel this):
+    let noOfReferredSm = ComM_getReferredSmBusTypes().size:
+// For INTERNAL bus type , no BusSm can refer. For other bus types , only one BusSm can refer the channel
+    ComM_getBusType() == ComM_BUS_TYPE_INT() ?    (noOfReferredSm == 0 ) : (noOfReferredSm == 1)
+;
+
+// Channel should be referred by correct BusSm
+// ComM_getReferredSmBusTypes() returns Bus Types only ..
+boolean ComM_Error_34(ComMChannel this):
+    let referredSmBusTypes = ComM_getReferredSmBusTypes():
+    let referredSmBusType = (referredSmBusTypes.size == 0) ? ComM_BUS_TYPE_INT() : referredSmBusTypes.get(0):
+    // Se the ErrorInfo only in case of Error
+    (ComM_getBusType() == referredSmBusType) ? true : (setProperty("ErrorInfo_34",referredSmBusType) -> false)
+;
+
+boolean ComM_Error_20(ComMGeneral this):
+    ComM_isPncGatewayEnabled() ?
+    ComM_isPncEnabled() :
+    true
+;
+
+boolean ComM_Error_21(ComMGeneral this):
+    ComM_isPncEnabled() ?
+    comMPncPrepareSleepTimer != null :
+    true
+;
+
+boolean ComM_Error_23(ComMPnc this):
+    ComM_isPncEnabled() ?
+    (ComM_getLinkedChannels().comMBusType.toSet().
+        select(e|(e != ComM_BUS_TYPE_CAN()) && (e != ComM_BUS_TYPE_FR()) && (e != ComM_BUS_TYPE_ETH()))).size == 0 :
+    true
+;
+
+boolean ComM_Error_24(ComM this):
+    ComM_isPncEnabled() ?
+    comMPnc.size != 0 :
+    true
+;
+
+/***************************************************************************************************************/
+boolean ComM_Error_25(ComMPncComSignal this):
+    ComM_isPncEnabled() ?
+    ComM_isComSignalUnique() :
+    true
+;
+
+private boolean ComM_isComSignalUnique(ComMPncComSignal this):
+    ComM_getComM().comMPnc.comMPncComSignal.comMPncComSignalRef.select(e|e == this.comMPncComSignalRef).size == 1
+;
+
+/***************************************************************************************************************/
+
+boolean ComM_Error_26(ComMPncComSignal this):
+    ComM_isPncEnabled() ?
+    comMPncComSignalRef.comSignalType == "BOOLEAN" :
+    true
+;
+
+boolean ComM_Error_27(ComMPncComSignal this):
+    ComM_isPncGatewayEnabled() && comMPncComSignalKind == "ERA" ?
+    comMPncComSignalChannelRef != null :
+    true
+;
+
+boolean ComM_Error_28(ComMPncComSignal this):
+    ComM_isPncEnabled() && comMPncComSignalDirection == "Tx"  ?
+    comMPncComSignalChannelRef != null :
+    true
+;
+
+boolean ComM_Error_29(ComMPncComSignal this):
+    (ComM_isPncEnabled()) && (comMPncComSignalChannelRef != null) ?
+    this.parent.ComM_getLinkedChannels().contains(comMPncComSignalChannelRef):
+    true
+;
+
+boolean ComM_Error_30(ComMPnc this):
+    ComM_isPncEnabled() ?
+    (let dupBusTypes = (ComM_isUnique(ComM_getRxEIRASignals().Com_Aspect_getBusType())):
+    setProperty("ErrorInfo_30",dupBusTypes) ->
+    dupBusTypes.size == 0) :
+    true
+;
+
+boolean ComM_Error_31(ComMPnc this):
+    ComM_isPncEnabled() ?
+    (let dupBusTypes = (ComM_isUnique(ComM_getTxSignals().comMPncComSignalChannelRef)):
+    setProperty("ErrorInfo_31",dupBusTypes) ->
+    dupBusTypes.size == 0):
+    true
+;
+
+boolean ComM_Error_32(ComMPnc this):
+    ComM_isPncGatewayEnabled()?
+    (let dupChannels = (ComM_isUnique(ComM_getRxERASignals().comMPncComSignalChannelRef)):
+    setProperty("ErrorInfo_32",dupChannels) ->
+    dupChannels.size == 0):
+    true
+;
+
+boolean ComM_Error_33(ComMGeneral this):
+    ComM_isPncEnabled() ?
+    true:
+    (comMPncPrepareSleepTimer == null || comMPncPrepareSleepTimer == 0)
+;
+
+boolean ComM_Error_35(ComMChannel this):
+    (ComM_getComMNmVariant() == "LIGHT" || ComM_getComMNmVariant() == "NONE") ?
+    !(Nm_Aspect_isNmChannelConfigured()) :
+    true
+;
+
+boolean ComM_Error_37(ComM this):
+    (ComM_getEcuNmVariant() == "PASSIVE") ?
+    !(ComM_isPncGatewayEnabled()) :
+    true
+;
+
+boolean ComM_Error_38(ComMChannel this):
+    ComM_isPncEnabled() ?
+    (let directUsers = comMUserPerChannel.comMUserChannel:
+    let pncUsers = ComM_getLinkedPncs().comMUserPerPnc :
+    let dupUsers = directUsers.select(e|pncUsers.contains(e)):
+    setProperty("ErrorInfo_38",dupUsers.shortName) ->
+    (dupUsers.size) == 0 ):
+    true
+;
+
+boolean ComM_Error_39(ComMPnc this):
+    ComM_isPncEnabled() ?
+    (let totalSize = comMChannelPerPnc.size :
+    let sortedSize = comMChannelPerPnc.toSet().size :
+    totalSize == sortedSize) :
+    true
+;
+
+boolean ComM_Error_40(ComMPnc this):
+    ComM_isPncEnabled() ?
+    (let totalSize = comMUserPerPnc.size :
+    let sortedSize = comMUserPerPnc.toSet().size :
+    totalSize == sortedSize) :
+    true
+;
+
+/**********************************************************************************************************************/
+
+// This function returns true -> No Error , false -> Error
+boolean ComM_Error_41(ComMPncComSignal this):
+    // If there is no need to check Com Signal Notification for the given Pnc signal -> No Error (returns true)
+    ComM_comSignalNotoficationCheckRequired() ?
+    (
+        // If Com Notification is null for the corresponding ComSignal , then No Error
+        comMPncComSignalRef.comNotification == null ? true :
+        // ERROR : update information in ComM for later use
+        (parent.parent.setProperty(ComM_updateModelProperty(), true) -> false)
+    ) : true
+;
+
+private boolean ComM_comSignalNotoficationCheckRequired(ComMPncComSignal this):
+    // For TX signals , no validation required -> check for only RX signals
+    this.comMPncComSignalDirection == "RX" ?
+    (
+        let callback = this.comMPncComSignalRef.comNotification:
+        // If callback is not configured then no need to validate the pncSignal
+        // If configured -> if the name has the same pattern as forwared by ComM then no validation required
+        callback == null ? false : !(callback.startsWith("ComM_ERACallBack_") || callback.startsWith("ComM_EIRACallBack_"))
+    ) : false
+;
+
+/*********************************************************************************************************************/
+
+// This function returns true -> No Error , false -> Error
+boolean ComM_Error_42(ComMPncComSignal this):
+    // For TX signals , no validation required -> check for only RX signals. Return true (No Error) for TX signals
+    this.comMPncComSignalDirection == "RX" ?
+    (
+        let filter = comMPncComSignalRef.comFilter:
+        // If ComFilter is not configured or configured as ALWAYS , then No Error
+        (filter == null || filter.comFilterAlgorithm == "ALWAYS") ? true :
+        // ERROR : update information in ComM for later use
+        (parent.parent.setProperty(ComM_updateModelProperty(), true) -> false)
+    ) : true
+;
+
+boolean ComM_Warning_05(ComMChannel this):
+    ComM_getComMNmVariant() == "LIGHT" ?
+    comMNetworkManagement.comMNmLightTimeout != null :
+    true
+;
+
+boolean ComM_Warning_06(ComMChannel this):
+    ComM_getBusType() != ComM_BUS_TYPE_INT()?
+    ComM_getComMNmVariant() != "NONE" :
+    true
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

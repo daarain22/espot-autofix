@@ -1,0 +1,496 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Can$
+* $Class_____:EXT$
+* $Name______:rba_Can_GenerateId$
+* $Variant___:AR40_TC27XX.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+import bsw::EcuCModule;
+import bsw::DemModule;
+
+extension Can::generateid::Can_GenerateId_Constants;
+extension templates::rba_Can::rba_Can_Generate_Model_Constants;
+extension templates::rba_Can::rba_Can_Generate_Utils;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+Void generate(Autosar this):
+	(ecu.can != null ?
+	(generateCan()->
+	 can_demforward(this))
+	 : null )
+;
+
+/*
+ * Root function to forward DEM information from Can driver to DEM
+ */
+Autosar can_demforward(Autosar this):
+    (Autosar.getProperty("dem") != null) && (this.can != null) && (this.dem != null) ? (
+        info("Starting DEM forwarding for Can module:") ->
+        this.can.canGeneral.canforwardDemParameters()
+    ) : info(">>> WARNING <<<: Can driver forwarding to DEM not executed because 'Can' or 'DEM' configuration is not available. Is this intended?") ->
+    this
+;
+
+/* Can network based execution of DEM parameter forwarding */
+private CanGeneral canforwardDemParameters(CanGeneral this):
+
+    (canDemEventParameterRefs != null)?
+    (
+            (canDemEventParameterRefs.canRbDynCreate_CAN_E_TIMEOUT.matches("Standard"))?
+            (
+                    /* Switch is set to "Standard" */
+                    this.canDemEventParameterRefs.cAN_E_TIMEOUT == null ? (
+
+                    /* Dynamic forwarding */
+                    /* Create a Dem event and push it to Dem */
+                    let demEvent = createDemEvent(this.parent.parent.dem):
+                    this.parent.parent.dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+                    /* Also push a reference to this newly created DemEvent to my DemEventRef */
+                    this.canDemEventParameterRefs.fwdCAN_E_TIMEOUT(demEvent) ->
+                    info("DEM forwarding finished.")
+                ) :
+                (
+                    info(">>> WARNING <<<: Forwarding not executed as Dem Event Reference has been configured manually even though CanRbDynCreate_CAN_E_TIMEOUT is set to Standard.")
+                )
+            ) :
+            (
+                /* Switch is set to "Disabled" */
+                info(">>> WARNING <<<: Forwarding not executed! CanRbDynCreate_CAN_E_TIMEOUT is either set to 'Disabled' or is not configured.")
+            )
+    )
+    : info("Container CanDemEventParameterRefs is not defined")->
+    this
+;
+
+private create DemEventParameter this createDemEvent(Dem dem):
+    fwdShortName("CAN_E_TIMEOUT")->
+    fwdDemEventDescription("CAN Hardware registers are not updated within the expected time")->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(createDemEventClass())->
+    fwdDemEventClassRB(createDemEventClassRB())->
+    fwdDemRbDoc(createDemRbDoc(dem))
+;
+
+private create DemEventClass this createDemEventClass():
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass())
+;
+
+private create DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass():
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceMonitorInternal(createDemDebounceMonitorInternal())
+;
+
+private create DemDebounceMonitorInternal this createDemDebounceMonitorInternal():
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(createDemCallbackGetFDC())
+;
+
+private create DemCallbackGetFDC this createDemCallbackGetFDC():
+    fwdShortName("DemCallbackGetFDC")->
+    fwdDemGeneralCallbackGetFDCFncUsed(true)
+;
+
+private create DemEventClassRB this createDemEventClassRB():
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("CanDrv")
+;
+
+private create DemRbDoc this createDemRbDoc(Dem dem):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">CAN controller does not clear hardware registers within a hardware specific timeout.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">CAN controller does clear hardware registers within a hardware specific timeout.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">Good condition of CAN controller is reported during initialization phase.DEM errors are also reported when few hardwre registers are not updated with expected value within specified time.</L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(createDemRbFDoc(dem))
+;
+
+private create DemRbFDoc this createDemRbFDoc(Dem dem):
+    fwdShortName("DemRbFDoc")->
+    fwdDemRbFDocApplObdLaw("none")->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">CAN controller does not clear hardware registers within a hardware specific timeout.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("multiple") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    fwdDemRbFDocMonitoringStrategyOther("CAN controller check") ->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">CAN controller does clear hardware registers within a hardware specific timeout.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Good condition of CAN controller is reported during initialization phase.DEM errors are also reported when few hardwre registers are not updated with expected value within specified time. </L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "CAN_Communication_Internal_Fault")) ->
+    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+;
+
+
+Void generateCan(Autosar this) :
+	let can = ecu.can.get(0) :
+	let cfgSet = can.canConfigSet:
+
+	(cfgSet!=null ?
+	(cfgSet.generateControllerId()->
+	 cfgSet.generateHwObjId()->
+	 cfgSet.generateBaudrateParam()->
+	 can.generateCanBufferID()->
+	 can.generateCanControllerBaudRateConfigID()
+	) : null)
+;
+
+/*Invokes functions for nominal and Fd Baudrate parameters calculation and forwarding the same*/
+Void generateBaudrateParam(CanConfigSet this):
+let Tq_Range_value = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}:
+let Nominal_Baudrate = this.canController.canControllerBaudrateConfig.select(e|e != null):
+let Fd_Baudrate      = this.canController.canControllerBaudrateConfig.canControllerFdBaudrateConfig.select(e|e != null):
+if(Nominal_Baudrate.size > 0) then Nominal_Baudrate.generateNominalBaudRateParams(Tq_Range_value, 1)->
+if(Fd_Baudrate.size > 0)      then Fd_Baudrate.generateFdBaudRateParams()
+;
+
+/*Generates the Nominal Baudrate parameters and forwards the same if Sampling frequency, optimization factor
+  & Can clock frequency is configured*/
+Void generateNominalBaudRateParams(CanControllerBaudrateConfig this, List[Integer] Tq_Range_value, Integer i):
+let Brp_List = {}:
+let Brp_Mod_List = {}:
+if((this.canClockFrequency != null) && (this.canSamplingPoint != null) && (this.canOptimization != null) && (this.parent.parent.parent.canGeneral.canCubecCompatibleSwitch == null))
+then
+(
+   Tq_Range_value.forAll(e|Brp_List.add(generateCalcNominalBaudRateParams(e,i))->true)->
+   Brp_List.forAll(e|Brp_Mod_List.add(generateModBrpValue(e))->true)->
+
+   if(this.canOptimization.toString() == Optimization_Type2())
+     then
+     (
+      let index_Brp               = Brp_List.indexOf(Brp_List.selectFirst(e|e == Brp_Mod_List.get(Brp_List.indexOf(e)))):
+      if(index_Brp != -1)
+      then
+      (
+        let Tq_Final                = Tq_Range_value.get(index_Brp):
+        let Brp_Final               = Brp_List.get(index_Brp).toInteger():
+        (
+          if((i==1) || (i == 2))
+           then
+           (
+            setCanBrp(Brp_Final)
+           )
+          else
+           (
+            this.canControllerFdBaudrateConfig.setCanBrp(Brp_Final)
+           )
+        )->
+      generateOtherBaudRateparams(Tq_Final, i)
+      )
+      else
+      (
+        if((i==1) || (i==2))
+        then
+        (
+          setCanControllerPropSeg(253)
+        )
+        else
+        (
+          this.canControllerFdBaudrateConfig.setCanControllerPropSeg(253)
+        )
+      )
+     )
+   else
+     (
+     let Tq_range_value_reverse  = Tq_Range_value.reverse():
+     let Brp_List_reverse        = Brp_List.reverse():
+     let Brp_Mod_List_reverse    = Brp_Mod_List.reverse():
+     let index_Brp               = Brp_List_reverse.indexOf(Brp_List_reverse.selectFirst(e|e == Brp_Mod_List_reverse.get(Brp_List_reverse.indexOf(e)))):
+     if(index_Brp != -1)
+     then
+      (
+        let Tq_Final                = Tq_range_value_reverse.get(index_Brp):
+        let Brp_Final               = Brp_List_reverse.get(index_Brp).toInteger():
+        (
+          if((i==1) || (i ==2))
+           then
+           (
+             setCanBrp(Brp_Final)
+           )
+           else
+           (
+             this.canControllerFdBaudrateConfig.setCanBrp(Brp_Final)
+           )
+        )->
+         generateOtherBaudRateparams(Tq_Final, i)
+       )
+      else
+      (
+        if((i==1) || (i==2))
+        then
+        (
+          setCanControllerPropSeg(253)
+        )
+        else
+        (
+          this.canControllerFdBaudrateConfig.setCanControllerPropSeg(253)
+        )
+       )
+     )
+)
+;
+
+/*Returns the calculated BRP range of values for allowed time quantum range*/
+Real generateCalcNominalBaudRateParams(CanControllerBaudrateConfig this, Integer e, Integer i):
+if((i==1) || (i ==2))
+  then
+  (
+    (this.canClockFrequency * 1000000).performFloatDivision(this.canControllerBaudRate * 1000 * e )
+  )
+else
+  (
+    (this.canClockFrequency * 1000000).performFloatDivision(this.canControllerFdBaudrateConfig.canControllerFdBaudRate * 1000 * e )
+  )
+;
+
+/*Return the ceil value of BRP list*/
+Integer generateModBrpValue(Real e):
+e.getCeilValue()
+;
+
+/*Calculates the Propseg2, Propseg1, Phaseseg, SJW*/
+Void generateOtherBaudRateparams(CanControllerBaudrateConfig this, Integer Tq_Finl, Integer i):
+let Phaseseg2      = (((100 - this.canSamplingPoint) * Tq_Finl * 1.0 )/100).getCeilValue().toInteger():
+if(i == 1)
+ then
+ (
+  let Propseg          = (Tq_Finl - 1 - (2 * Phaseseg2)):
+  let Propseg_Final    = ((Propseg < 0) ? 255 : ((Propseg <= 8) ? Propseg : 8)):
+  let Phaseseg1        = (Propseg_Final == 255) ? 255 : (Tq_Finl - 1 - Propseg_Final - Phaseseg2):
+  let Phaseseg1_Final  = ((Phaseseg1 < 0) ? 255 : ((Phaseseg1 <= 8) ? Phaseseg1 : 255)):
+  setCanControllerPropSeg(Propseg_Final)->
+  setCanControllerSeg1(Phaseseg1_Final)->
+  setCanControllerSeg2(Phaseseg2)->
+
+  if((Propseg_Final != 255) && (Phaseseg1_Final != 255))
+  then
+  (
+    let Sampling_Point_Calc = ((100 * (1 + Propseg_Final  + Phaseseg1_Final))/Tq_Finl):
+    if (((this.canSamplingPoint - Sampling_Point_Calc) > 5) || ((Sampling_Point_Calc - this.canSamplingPoint) > 5))
+     then
+     (
+     setCanControllerPropSeg(254)
+     )
+   )
+ )
+else if(i == 2)
+  then
+  (
+  let Propseg          = (Tq_Finl - 1 - (2 * Phaseseg2)):
+  let Propseg_Final    = ((Propseg < 0) ? 255 : ((Propseg <= 48) ? Propseg : 48)):
+  let Phaseseg1        = (Propseg_Final == 255) ? 255 :(Tq_Finl - 1 - Propseg_Final - Phaseseg2):
+  let Phaseseg1_Final  = ((Phaseseg1 < 0 ) ? 255 : ((Phaseseg1 <= 16) ? Phaseseg1 : 255)):
+  setCanControllerPropSeg(Propseg_Final)->
+  setCanControllerSeg1(Phaseseg1_Final)->
+  setCanControllerSeg2(Phaseseg2)->
+
+  if ((Propseg_Final != 255) && (Phaseseg1_Final != 255))
+  then
+   (
+    let Sampling_Point_Calc = ((100 * (1 + Propseg_Final  + Phaseseg1_Final))/Tq_Finl):
+    if (((this.canSamplingPoint - Sampling_Point_Calc) > 5) || ((Sampling_Point_Calc - this.canSamplingPoint) > 5))
+     then
+     (
+     setCanControllerPropSeg(254)
+     )
+   )
+  )
+else
+  (
+  let Phaseseg1          =  Tq_Finl - 1 - Phaseseg2:
+  let Phaseseg1_Final    =  ((Phaseseg1 < 0) ? 255 : ((Phaseseg1 <= 8) ? Phaseseg1 : 8)):
+  let Propseg            =  (Phaseseg1_Final < 0) ? 255 : (Tq_Finl - 1 - Phaseseg1_Final - Phaseseg2):
+  let Propseg_Final      =  ((Propseg < 0) ? 255 : ((Propseg <= 8) ? Propseg : 255)):
+  this.canControllerFdBaudrateConfig.setCanControllerPropSeg(Propseg_Final)->
+  this.canControllerFdBaudrateConfig.setCanControllerSeg1(Phaseseg1_Final)->
+  this.canControllerFdBaudrateConfig.setCanControllerSeg2(Phaseseg2)->
+
+  if ((Propseg_Final != 255) && (Phaseseg1_Final != 255))
+  then
+   (
+    let Sampling_Point_Calc = ((100 * (1 + Propseg_Final  + Phaseseg1_Final))/Tq_Finl):
+    if (((this.canSamplingPoint - Sampling_Point_Calc) > 5) || ((Sampling_Point_Calc - this.canSamplingPoint) > 5))
+     then
+     (
+      this.canControllerFdBaudrateConfig.setCanControllerPropSeg(254)
+     )
+   )
+  )
+;
+
+/*Generates the Fd Baudrate parameters and forwards the same if Sampling frequency, optimization factor
+  & Can clock frequency is configured*/
+Void generateFdBaudRateParams(CanControllerFdBaudrateConfig this):
+let Tq_Range_value = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+                      23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+                      38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
+                      53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67,
+                      68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80} :
+let Tq_Fd_Range_value = {5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}:
+this.parent.generateNominalBaudRateParams(Tq_Range_value, 2)->
+this.parent.generateNominalBaudRateParams(Tq_Fd_Range_value, 3)
+;
+
+
+/* Generate the CanBufferId */
+Void generateCanBufferID(Can this):
+let CpuType = getCpuType():
+((CpuType != null) && (CpuType.toString().length != 0)) ?
+switch(CpuType)
+{
+    case TC26XDEV2_A_STEP()         : canConfigSet.getHwObjsFromCntrlTricoreCase()
+    case TC26XDEV2_B_STEP()         : canConfigSet.getHwObjsFromCntrlTricoreCase()
+	case TC27XDEV3PRE()             : canConfigSet.getHwObjsFromCntrlTricoreCase()
+	case TC27XDEV3_A_OR_B_STEP()    : canConfigSet.getHwObjsFromCntrlTricoreCase()
+	case TC27XDEV3_C_OR_D_STEP()    : canConfigSet.getHwObjsFromCntrlTricoreCase()
+	case TC29XDEV4_A_STEP()         : canConfigSet.getHwObjsFromCntrlTricore_Dev4Case()
+    case TC29XDEV4_B_STEP()         : canConfigSet.getHwObjsFromCntrlTricore_Dev4Case()
+	default                         : canConfigSet.getHwObjsFromCntrlTricoreCase()
+} : null
+;
+
+Void getHwObjsFromCntrlTricoreCase(CanConfigSet this):
+	let txhwObjs = this.canHardwareObject.select(e|e.canObjectType.toString() == TRANSMIT()):
+	let rxhwObjs = this.canHardwareObject.select(e|e.canObjectType.toString() == RECEIVE()):
+	let txhwObjssize = this.canHardwareObject.select(e|e.canObjectType.toString() == TRANSMIT()).size:
+	txhwObjs.generateTxCanPriorityForNoneCase(txhwObjs) ->
+	rxhwObjs.generateRxCanPriorityForNoneCase(rxhwObjs,txhwObjssize)
+;
+
+Void getHwObjsFromCntrlTricore_Dev4Case(CanConfigSet this):
+    let txhwObjs_MCAN  = this.canHardwareObject.select(e|((e.canObjectType.toString() == TRANSMIT()) && (e.canControllerRef.canHardwareNodeId <= 3))):
+    let txhwObjs_MCANR = this.canHardwareObject.select(e|((e.canObjectType.toString() == TRANSMIT()) && (e.canControllerRef.canHardwareNodeId > 3))):
+    let rxhwObjs_MCAN  = this.canHardwareObject.select(e|((e.canObjectType.toString() == RECEIVE()) && (e.canControllerRef.canHardwareNodeId <= 3))):
+    let rxhwObjs_MCANR = this.canHardwareObject.select(e|((e.canObjectType.toString() == RECEIVE()) && (e.canControllerRef.canHardwareNodeId > 3))):
+    let txhwObjs_MCAN_size  = this.canHardwareObject.select(e|((e.canObjectType.toString() == TRANSMIT()) && (e.canControllerRef.canHardwareNodeId <= 3))).size:
+    let txhwObjs_MCANR_size = this.canHardwareObject.select(e|((e.canObjectType.toString() == TRANSMIT()) && (e.canControllerRef.canHardwareNodeId > 3))).size:
+    txhwObjs_MCAN.generateTxCanPriorityForNoneCase(txhwObjs_MCAN) ->
+    rxhwObjs_MCAN.generateRxCanPriorityForNoneCase(rxhwObjs_MCAN,txhwObjs_MCAN_size) ->
+    txhwObjs_MCANR.generateTxCanPriorityForNoneCase(txhwObjs_MCANR) ->
+    rxhwObjs_MCANR.generateRxCanPriorityForNoneCase(rxhwObjs_MCANR,txhwObjs_MCANR_size)
+;
+
+/* Generate CanControllerId */
+Void generateControllerId(CanConfigSet this) :
+ 	this.canController.generateid(this)
+;
+
+Void generateid(CanController this,CanConfigSet cfgSet):
+    this.setCanControllerId(idxOfCntrl(cfgSet))
+;
+
+cached Integer idxOfCntrl(CanController this,CanConfigSet cfgSet) :
+	cfgSet.canController.indexOf(this)
+;
+
+
+Void generateHwObjId(CanConfigSet this) :
+	this.canHardwareObject.generateidhw(this)
+;
+
+Void generateidhw(CanHardwareObject this,CanConfigSet cfgSet):
+   this.setCanObjectId(idxOfHwObjs(cfgSet))
+;
+
+Void generateTxCanPriorityForNoneCase(CanHardwareObject this,List[CanHardwareObject] hwObjs) :
+	setCanBufferId(idxOfHwObjFrmCntrl(hwObjs))
+;
+
+Void generateRxCanPriorityForNoneCase(CanHardwareObject this,List[CanHardwareObject] hwObjs, Integer txhwsize) :
+	setCanBufferId(idxOfHwObjFrmCntrl(hwObjs)+txhwsize)
+;
+
+cached Integer idxOfHwObjs(CanHardwareObject this,CanConfigSet cfgSet) :
+	cfgSet.canHardwareObject.indexOf(this)
+;
+
+cached Integer idxOfHwObjFrmCntrl(CanHardwareObject this,List[CanHardwareObject] hwObjs) :
+	hwObjs.indexOf(this)
+;
+
+/*Forward unique CanControllerBaudRateConfigID values to CanControllerBaudRateConfig containers */
+Void generateCanControllerBaudRateConfigID(Can this):
+this.canConfigSet.generateCanControllerBaudRateConfigIDCfgSet()
+;
+
+Void generateCanControllerBaudRateConfigIDCfgSet(CanConfigSet this):
+this.canController.generateCanControllerBaudRateConfigIDController()
+;
+
+Void generateCanControllerBaudRateConfigIDController(CanController this):
+ if(this.canControllerBaudrateConfig.forAll(e|e.canControllerBaudRateConfigID == null ))
+ then
+ this.canControllerBaudrateConfig.select(e|e.setCanControllerBaudRateConfigID(e.idxOfcanControllerBaudrateConfig(this)))
+;
+
+cached Integer idxOfcanControllerBaudrateConfig(CanControllerBaudrateConfig this,CanController canCtrl) :
+    canCtrl.canControllerBaudrateConfig.indexOf(this)
+;
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_TC27XX.18.0.1; 0     26.08.2015 ROP6KOR
+*   CSCRM00955900 : Solve the new set of MISRA warnings generated from cchecker 
+*   tool version 1.4.1
+* 
+* AR40_TC27XX.17.10.0; 1     29.05.2015 ROP6KOR
+*   Updated the CanControllerBaudrateConfigId generation logic.
+* 
+* AR40_TC27XX.17.10.0; 0     26.05.2015 ROP6KOR
+*   CSCRM00835354:Forward unique CanControllerBaudRateConfigID values to 
+*   CanControllerBaudRateConfig containers
+* 
+* AR40_TC27XX.16.0.1; 1     27.02.2015 SMD5KOR
+*   Updated the file.
+* 
+* AR40_TC27XX.16.0.1; 0     27.02.2015 SMD5KOR
+*   CSCRM00774208: Backward compatibility is provided for Autobaudrate parameter
+*    calculation feature
+*   CSCRM00754382: Dynamic creation plus FXD information for DGS-EC MDG1
+* 
+* AR40_TC27XX.16.0.0; 0     05.01.2015 SMD5KOR
+*   CSCRM00713406: Driver improvement points
+* 
+* AR40_TC27XX.15.0.0; 0     03.11.2014 SMD5KOR
+*   CSCRM00710503: Software Support for IFX Dev3 D step
+*   CSCRM00615756: CAN-FD support 64 Bytes IFX
+*   CSCRM00547509: Software support of CAN Driver for for IFX2 Device(A and B 
+*   step)
+* 
+* AR40_TC27XX.14.1.0; 0     29.09.2014 SMD5KOR
+*   CSCRM00713123: remove XX_Enter_Can_Tx_NoNest() from 
+*   rba_Can_PolingProcessing_Tx()
+* 
+* AR40_TC27XX.14.0.0; 2     02.07.2014 SMD5KOR
+*   Updated the file with validation checks for auto baudrate parameter 
+*   calculation
+* 
+* AR40_TC27XX.14.0.0; 1     30.06.2014 SMD5KOR
+*   CSCRM00612097: Provide TSEG Param calculation in BCT
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

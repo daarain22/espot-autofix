@@ -1,0 +1,184 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Can$
+* $Class_____:EXT$
+* $Name______:Can_Validator_Genutils$
+* $Variant___:AR40_COMMON.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+extension templates::Can_Generate_Model_Constants;
+extension templates::rba_Can::rba_Can_Generate_Utils;
+extension templates::mathlib;
+
+CanGeneral getGeneralFromController(CanController this) :
+((Can)parent.parent).canGeneral
+;
+
+String getCpuType(CanGeneral this) :
+this.parent.getRbaCanCpuType()
+;
+
+boolean isNone(CanGeneral this) :
+(getCpuType()!= null && getCpuType() == "OTHERS" )? true : false
+;
+
+boolean validateCanhardwareObjectsControllerRef(CanHardwareObject this) :
+(this.canControllerRef == null)? false : true
+;
+
+// Not more than 4 controllers can be configure
+/* Changed the context from Can to CanController for Error Navigation*/
+boolean validateNrOfCntrlsForCtrlTypeNone(CanController this) :
+(getGeneralFromController().isNone() && ((Can)(this.parent.parent)).canConfigSet.canController.size > 4)? false : true
+;
+
+/* */
+boolean validateControllerParameters(CanController this) :
+  ((this.canControllerBaudrateConfig.canBrp == 0) && (this.canControllerBaudrateConfig.canControllerPropSeg == 0) && (this.canControllerBaudrateConfig.canControllerSeg1 == 0)
+    && (this.canControllerBaudrateConfig.canControllerSeg2 == 0) && (this.canControllerBaudrateConfig.canControllerSyncJumpWidth == 0)) ? false : true
+;
+
+boolean validateHth(CanHardwareObject this):
+    (((Ecu)(this.parent.parent.parent)).canIf!=null )?(let hth = (((Ecu)this.parent.parent.parent).canIf.canIfInitCfg.get(this.parent.parent.canConfigSet.indexOf(this.parent)).canIfInitHohCfg.canIfHthCfg):
+    hth.exists(e|e.canIfHthIdSymRef.shortName == this.shortName)? true:false):false
+;
+
+boolean validateHrh(CanHardwareObject this):
+    (((Ecu)(this.parent.parent.parent)).canIf!=null )?(let hrh = (((Ecu)this.parent.parent.parent).canIf.canIfInitCfg.get(this.parent.parent.canConfigSet.indexOf(this.parent)).canIfInitHohCfg.canIfHrhCfg):
+    hrh.exists(e|e.canIfHrhIdSymRef.shortName == this.shortName)? true:false):false
+;
+
+boolean isReceive(CanHardwareObject this):
+    canObjectType.toString() == "RECEIVE"
+;
+
+boolean isTransmit(CanHardwareObject this):
+    canObjectType.toString() == "TRANSMIT"
+;
+
+boolean validateWakeUp(CanController this) :
+    (this.canWakeupProcessing.toString() == "Interrupt" || this.canWakeupProcessing.toString() == "POLLING")? false : true
+;
+
+boolean checkNumMultiBaudRateCfg (Can this) :
+(this.canConfigSet.canController.exists(e|!e.canControllerBaudrateConfig.isEmpty))? true : false
+;
+
+boolean validatehwobjid(CanHardwareObject this) :
+(((CanConfigSet)this.eContainer).canHardwareObject.exists(e1|(e1 != this) && (e1.canObjectId == this.canObjectId)))?
+false : true
+;
+
+boolean validatePropSeg(CanController this) :
+    ( (this.canControllerBaudrateConfig.exists(e|e.canControllerPropSeg == 0)) || (this.canControllerBaudrateConfig.exists(e|e.canControllerPropSeg > 8)) )? false : true
+;
+
+boolean validatePSeg1(CanController this) :
+    ( (this.canControllerBaudrateConfig.exists(e|e.canControllerSeg1 == 0)) || (this.canControllerBaudrateConfig.exists(e|e.canControllerSeg1 > 8)) )? false : true
+;
+
+boolean validatePSeg2(CanController this) :
+    ( (this.canControllerBaudrateConfig.exists(e|e.canControllerSeg2 == 0)) || (this.canControllerBaudrateConfig.exists(e|e.canControllerSeg2 > 8)) )? false : true
+;
+
+boolean validateRxId(CanController this):
+(		let FullRxList = this.parent.canHardwareObject.select(e|(e.canControllerRef==this) && (e.canObjectType == RX()) && (e.canHandleType.toString() == FULL_CAN())):
+		(FullRxList.canIdValue.size != FullRxList.canIdValue.toSet().size)? false : true
+)
+;
+
+boolean validateRxTxId(CanController this):
+(
+		let TxObjectList = this.parent.canHardwareObject.select(e|(e.canControllerRef==this) && (e.canObjectType == TX())):
+		let validateList = TxObjectList.validateRxTxCanId() :
+		validateList.exists(e|e == true ) ? false : true
+)
+;
+
+boolean validateRxTxCanId(CanHardwareObject this):
+(
+		let FullRxList = this.parent.canHardwareObject.select(e|(e.canControllerRef==this.canControllerRef) && (e.canObjectType == RX()) && (e.canHandleType.toString() == FULL_CAN() )):
+		FullRxList.exists(e|e.canIdValue == this.canIdValue) ? true : false
+)
+;
+
+boolean validateHwNodeId(CanConfigSet this):
+( 
+   (this.canController.size == this.canController.canHardwareNodeId.toSet().size) ? true : false
+)
+;
+
+boolean TxMsgsNotInMixedMode(Can this):
+let Int_Tx_False = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "TRANSMIT") && e.canInterrupt == false)).size:
+let Int_Tx_True  = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "TRANSMIT") && e.canInterrupt == true)).size:
+let Max_Tx_Size  = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "TRANSMIT"))).size:
+((Max_Tx_Size == Int_Tx_False) || (Max_Tx_Size == Int_Tx_True))? true : false
+
+;
+
+boolean RxMsgsNotInMixedMode(Can this):
+let Int_Rx_False = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "RECEIVE") && e.canInterrupt == false)).size:
+let Int_Rx_True  = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "RECEIVE") && e.canInterrupt == true)).size:
+let Max_Rx_Size  = this.canConfigSet.canHardwareObject.select(e|((e.canObjectType.toString() == "RECEIVE") )).size:
+((Max_Rx_Size == Int_Rx_False) || (Max_Rx_Size == Int_Rx_True))? true : false
+;
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_COMMON.18.0.1; 0     28.08.2015 ROP6KOR
+*   CSCRM00882710 : Remove the parameter "CanCpuType" from Can module and access
+*    CpuType information from rba_ComDrv.
+* 
+* AR40_COMMON.17.10.0; 0     28.05.2015 ROP6KOR
+*   CSCRM00832418: CAN Lite needs to support interrupts. Validation check added 
+*   for prevent Mixed-mode configuratoin.
+* 
+* AR40_COMMON.14.0.0; 2     25.06.2014 VNU5KOR
+*   validateHwNodeId update
+* 
+* AR40_COMMON.14.0.0; 1     20.06.2014 VNU5KOR
+*   Validation check for same HardwareNodeId
+* 
+* AR40_COMMON.14.0.0; 0     16.06.2014 VNU5KOR
+*   Revision Update
+* 
+* AR40_COMMON.9.0.0; 0     03.06.2014 VNU5KOR
+*   CSCRM00629613  : [CAN_COMMON] Optimisation of oAW performance
+* 
+* AR40_COMMON.8.1.0; 3     30.04.2014 UAK1COB
+*   CSCRM00626751 :- [CUBAS_CAN_COMMON] Disable COMP_CalloutFunc_acst() support 
+*   - Before Review.
+* 
+* AR40_COMMON.8.1.0; 2     29.04.2014 SEG6KOR
+*   CSCRM00634974 : Validation error for same CanId configuration
+*   CSCRM00643263 : MemMap Template for CAN COMMON
+* 
+* AR40_COMMON.8.1.0; 1     28.04.2014 SEG6KOR
+*   CSCRM00634974 : Validation error for same CanId configuration
+*   CSCRM00643263 : MemMap Template for CAN COMMON
+* 
+* AR40_COMMON.8.1.0; 0     28.04.2014 SEG6KOR
+*   CSCRM00634974 : Validation error for same CanId configuration
+*   CSCRM00643263 : MemMap Template in for CAN COMMON
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

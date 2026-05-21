@@ -1,0 +1,166 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanIf$
+* $Class_____:XPT$
+* $Name______:CanIf_ContrlCfg_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM» /**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.canif.codegen
+ *    Package/Class Name                    :    templates/canif/canif_cfgc_contrlcfg.xpt
+ *    Current Version                    :    1.3
+ *    Author(s)                           :    Ananda Babu, nir4kor (RBIN/EMT2)
+ *    Date Created                    :    1-june-2007
+ *
+ *    Description: This Template is to generate CanIfControllerConfig container information into canif_cfg.c file.
+ *
+  *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     canif_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *       |_ canif_cfg_c.xpt
+ *           |
+ *             |
+ *             |_ canif\common\copyright-DEFINE(copyrightDefine)
+ *             |
+ *              |_ canif\canif_cfgc_includes\DEFINE(getHeaders)
+ *            |
+ *              |_ canif\canif_cfgc_callbackfunvalue\DEFINE(expandCallback)
+ *              |
+ *             |_ canif\canif_cfgc_txrx_buffer_array\DEFINE(expandCanIfControllerConfig)
+ *              |
+ *             |_ canif\canif_cfgc_contrlcfg\DEFINE(expandCIfControllerConfig3)     (Current Template)
+ *             |
+ *             |_ canif\canif_cfgc_networkcfg\DEFINE(expandCanIfNetworkConfig)
+ *             |
+ *             |_ canif\canif_cfgc_txpducfg\DEFINE(expandInitConfig)
+ *           |
+ *           |_ canif\canif_cfgc_rxpducfg\DEFINE(expandInitConfig)
+ *           |
+ *             |_ canif\canif_cfgc_driverconfig\DEFINE(expandCanIfDriverConfig)
+ *             |
+ *             |_ canif\canif_cfgc_dispatchcfg\DEFINE(expandCanIfDispatch)
+ *
+ *
+ *
+ *
+ */
+«ENDREM»
+
+«REM»IMPORT BLOCK,Define the model  «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CanIfModule»
+«EXTENSION templates::CanIf::common::CanIf_GenUtils»
+«EXTENSION templates::CanIf::aspects::CanIf_Aspectstubs»
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«REM»
+ This returns CanIfCntroller Config Table which consists of the
+     *            following fields Cont_RefId, Driver_Name and NW_RefName
+«ENDREM»
+«DEFINE expandCIfControllerConfig3 FOR CanIf»
+«IF canIfCtrlDrvCfg.size > 0»
+/* Controller Configuration */
+CONST(CanIf_ControllerConfigType, CANIF_CONST) CanIf_ControllerConfig[] =
+{
+    /* Driver_Name    */
+«FOREACH canIfCtrlDrvCfg.canIfCtrlCfg AS object SEPARATOR ","»
+{   «object.parent.canIfCtrlDrvNameRef.shortName-» }«
+ENDFOREACH»
+};
+«ENDIF»
+«ENDDEFINE»
+
+«REM»This wakeup LUT shall be generated when Wakeup or Validation or both, are enabled. The index shall be controller based«ENDREM»
+«DEFINE expand_WakeupLUT FOR CanIfInitCfg»
+«IF (this.parent.CanIf_IsCanIfTrcvCfgConfigd() && ((this.parent.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.exists(e|e.canIfTrcvWakeupSupport!=null && e.canIfTrcvWakeupSupport)) || (this.parent.canIfPublicCfg.canIfPublicWakeupCheckValidApi)))-»
+/*To store the wakeup events for «this.shortName»*/
+/* MISRA RULE 8.5 VIOLATION: This is variable is required for testing / debugging */
+#define CANIF_START_SEC_CONST_UNSPECIFIED
+#include "CanIf_MemMap.h"
+CONST (CanIf_WakeupLUT_Type, CANIF_CONST) CanIf_Wakeup_LUT_«this.CanIf_GetIndexofCfgSet()»[CANIF_NUM_CONTROLLERS_«this.CanIf_GetIndexofCfgSet()»] =
+{
+/*WakeupSourceId        TransceiverId  */
+«LET (this.parent.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.select(e|this.canIfInitHohCfg.get(0).canIfInitRefCfgSet.canController.contains(e.canIfCtrlCanCtrlIdRef)).sortBy(e|e.canIfCtrlCanCtrlIdRef.canControllerId)) AS WkpList-»
+«FOREACH WkpList AS obj SEPARATOR ",\n"-»    {«
+    IF obj.CanIf_getcanIfCtrlTrcvRef_at_canIfCtrlCfg() && obj.canIfCtrlTrcvRef.CanTrcv_Aspect_getcanTrcvWakeupSourceRef_Status()-»
+    EcuMConf_EcuMWakeupSource_«obj.canIfCtrlTrcvRef.CanTrcv_Aspect_getcanTrcvWakeupSourceName()-»«ELSE-»      -1«ENDIF-», «
+    this.CanIf_GetTrcvIdFromCtrl(obj)-» }«
+    ENDFOREACH-»
+«ENDLET»
+};
+#define CANIF_STOP_SEC_CONST_UNSPECIFIED
+#include "CanIf_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00699825;CSCRM00850625;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00778731	[CanIf] Add validation check for PduLength
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00732313	[CUBAS] Optimisation of oAW performance. Also, migrate to AEEE
+*    and modify oAW scripts to support generators for Enum values.
+*   CSCRM00614662	[CanIf Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code. Also, migrate to AEEE and modify oAW scripts to support generators 
+*   for Enum values.
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00670223	[ComStd][CanIf][AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration ans measurement data in A2L
+*   CSCRM00669664	[CUBAS][CanIf] CDG-SMT identification in BAMF
+*   CSCRM00671602	[CanIf AR40]Updating J1939Tp_CanIf_Aspects.ext file
+*   CSCRM00686084	[ComStd][CanIf]Ignore the CanFD bit in CanIf
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

@@ -1,0 +1,44 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Cc$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+extension templates::mathlib;
+
+/*Communication control  */
+
+/* Validation to check that dcmDsp.dcmDspComControl.dcmDspComControlAllChannel is not configured by the user when communication control service is configured*/
+context	DcmDsdService  if ((this.dcmDsdSidTabServiceId == 40) && (GetServiceHandler().contains("Dcm_DcmCommunicationControl"))) ERROR "Communication control service is configured .Please configure  dcmDsp.dcmDspComControl.dcmDspComControlAllChannel" :((this.parent.parent.parent.dcmDsp.dcmDspComControl==null)||(this.parent.parent.parent.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.size == 0))?false:true;
+
+/* Validation to check that dcmDsp.dcmDspComControl.dcmDspComControlAllChannel is not configured with all the ComMchannels configured in DCM*/
+context DcmDsp if (( this.dcmDspComControl != null ) &&(this.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef!=null))
+  ERROR "Please configure all the channels configured as dcmDslProtocolComMChannelRef of various protocols under DcmDspComControlAllChannel.Channels configured but not referred as DcmDslProtocolComMChannelRef of protocols should not be configured under DcmDspComControlAllChannels":
+  ((this.dcmDspComControl!=null)&&(!this.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)&&
+  (this.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.toSet().toList().size == this.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().toList().size)&&
+  (this.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.toSet().toList().containsAll(this.parent.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().toList())))? true:false;
+
+/*Validation to check unique subnet ids are configured for DcmDspComControlSpecificChannel*/
+context DcmDsp if(this.dcmDspComControl !=null && !this.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty) ERROR "Please make sure that the subnet IDs configured are unique :- dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSubnetNumber" :(this.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSubnetNumber.toList().size !=(this.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSubnetNumber.toSet().toList().size)) ? false:true;
+
+/* If Dcm_DcmCommunicationControl is not one of the service configured, then there should be nothing configured for dcmDspComControl */
+context DcmDsp if ( this.dcmDspComControl != null ) ERROR "Please delete the container DcmDspComControl as Communciation Control is not one of the service which is configured within DcmDsdServiceTable" : this.parent.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl")).size == 0 ? false : true;

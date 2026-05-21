@@ -1,0 +1,394 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Misc\rba_WdgDeadline$
+ * $Class_____:XPT$
+ * $Name______:rba_WdgDeadline_Cfg_c$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::rba_WdgDeadlineModule»
+«EXTENSION rba_WdgDeadline_Genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION templates::mathlib»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+
+«DEFINE Root FOR Autosar»
+
+«FILE "rba_WdgDeadline_Cfg.c"-»
+«Copyright_getComment()-»
+
+
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+#include "rba_WdgTaskMonitor.h"
+#if((RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR) == (STD_ON))
+#include "rba_SyC.h"
+#if (!defined(RBA_SYC_AR_RELEASE_MAJOR_VERSION) || (RBA_SYC_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(RBA_SYC_AR_RELEASE_MINOR_VERSION) || (RBA_SYC_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+#endif /*(RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR == STD_ON)*/
+#include "WdgM.h"
+#if (!defined(WDGM_AR_RELEASE_MAJOR_VERSION) || (WDGM_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(WDGM_AR_RELEASE_MINOR_VERSION) || (WDGM_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+
+#if ((RBA_WDGDEADLINE_CFG_DEV_ERROR_DETECT)	==	(STD_ON))
+#include "Det.h"
+#if (!defined(DET_AR_RELEASE_MAJOR_VERSION) || (DET_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(DET_AR_RELEASE_MINOR_VERSION) || (DET_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+#endif /*RBA_WDGDEADLINE_CFG_DEV_ERROR_DETECT*/
+
+«setProperty("rba_WdgDeadlineSeId", "")»«
+FOREACH this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.reject(
+e|e.rba_WdgDeadlineSEIdRef.wdgMOsApplicationRef == null).sortBy(e|e.rba_WdgDeadlineSEIdRef.wdgMSupervisedEntityId) AS obj»«
+   		setProperty("rba_WdgDeadlineSeId", getProperty("rba_WdgDeadlineSeId").toString() + "," + obj.rba_WdgDeadlineSEIdRef.wdgMSupervisedEntityId.toString())»«
+ENDFOREACH-»«
+setProperty("rba_WdgDeadlineSeId", getProperty("rba_WdgDeadlineSeId").toString().replaceFirst(",", "").trim().toString())»«
+setProperty("rba_WdgDeadlineModeWithSeId", "")»«
+FOREACH this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.reject(e|e.shortName.toString() == "null") AS obj ITERATOR i»«
+setProperty("rba_WdgDeadlineModeWithSeId", getProperty("rba_WdgDeadlineModeWithSeId").toString() + "#" + obj.shortName.toString() + ":" +
+obj.wdgMLocalStatusParams.wdgMLocalStatusSupervisedEntityRef.wdgMSupervisedEntityId.removeAll(
+this.wdgM.wdgMGeneral.wdgMSupervisedEntity.wdgMSupervisedEntityId.removeAll(
+this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.rba_WdgDeadlineSEIdRef.wdgMSupervisedEntityId)).sortBy(e|e).toString(","))»«
+ENDFOREACH»«
+setProperty("rba_WdgDeadlineModeWithSeId", getProperty("rba_WdgDeadlineModeWithSeId").toString().replaceFirst("#", "").trim().toString())»«
+setProperty("rba_WdgDeadlineModeWithModeIdx", "")»«
+FOREACH getProperty("rba_WdgDeadlineModeWithSeId").toString().split("#") AS obj»«
+setProperty("rba_WdgDeadlineModeWithModeIdx", getProperty("rba_WdgDeadlineModeWithModeIdx").toString() + "#" + obj.split(":").first())»«
+setProperty("rba_WdgDeadlineModeIdx", "0")»«
+FOREACH obj.split(":").last().split(",") AS objSeId»«
+setProperty("rba_WdgDeadlineModeIdx", rba_WdgDeadline_Prv_Add(getProperty("rba_WdgDeadlineModeIdx").toString().asInteger(), rba_WdgDeadline_Prv_2Pow(getProperty(
+"rba_WdgDeadlineSeId").toString().split(",").indexOf(objSeId.toString()).toString().asInteger())).toString())»«
+ENDFOREACH»«
+setProperty("rba_WdgDeadlineModeWithModeIdx", getProperty("rba_WdgDeadlineModeWithModeIdx").toString() + ":" + getProperty("rba_WdgDeadlineModeIdx").toString())»«
+ENDFOREACH»«
+setProperty("rba_WdgDeadlineModeWithModeIdx", getProperty("rba_WdgDeadlineModeWithModeIdx").toString().replaceFirst("#", "").trim().toString())»
+
+«IF rba_WdgDeadline_Prv_2Pow(this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.reject(e|(e.rba_WdgDeadlineSEIdRef.wdgMOsApplicationRef == null)).size) == this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.size &&
+this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size > 0»
+#define RBA_WDGDEADLINE_START_SEC_CONFIG_DATA_UNSPECIFIED
+#include "rba_WdgDeadline_MemMap.h"
+
+/* Required Application configuration: */
+
+CONST(ApplicationType, RBA_WDGDEADLINE_CONST_UNSPECIFIED) rba_WdgDeadline_Application[«this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.
+size»] =
+{«FOREACH this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.reject(e|e.rba_WdgDeadlineSEIdRef.wdgMOsApplicationRef == null) AS obj SEPARATOR ","»
+  «obj.rba_WdgDeadlineSEIdRef.wdgMOsApplicationRef.shortName.toString()-»
+«ENDFOREACH»
+};
+
+#define RBA_WDGDEADLINE_STOP_SEC_CONFIG_DATA_UNSPECIFIED
+#include "rba_WdgDeadline_MemMap.h"
+
+#define RBA_WDGDEADLINE_START_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "rba_WdgDeadline_MemMap.h"
+
+/* Required Mode configuration: */
+
+CONST(WdgM_ModeType, RBA_WDGDEADLINE_CONST_FAST_UNSPECIFIED) rba_WdgDeadline_Mode[«this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.reject(e|e.shortName.toString() == "null").size»] =
+{«FOREACH getProperty("rba_WdgDeadlineModeWithModeIdx").toString().split("#").sortBy(e|e.split(":").last()) AS obj SEPARATOR ","»
+    WdgMConf_WdgMMode_«obj.split(":").first().toString()-»
+«ENDFOREACH»
+};
+
+#define RBA_WDGDEADLINE_STOP_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "rba_WdgDeadline_MemMap.h"
+«ELSE»/* Please check the configuration....!! No valid  Application and Mode configured....!! Hence rba_WdgDeadline_Application[] and rba_WdgDeadline_Mode[] not generated...!! */
+«ENDIF»
+
+
+/*
+ ***************************************************************************************************
+ * Function Definition
+ ***************************************************************************************************
+ */
+
+«IF rba_WdgDeadline_Prv_GetSwitchVal(this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineVersionInfoApi) != "STD_OFF"»
+#define RBA_WDGDEADLINE_START_SEC_CODE_SLOW
+#include "rba_WdgDeadline_MemMap.h"
+
+/************************************************************************************************************************
+* Name              :	rba_WdgDeadline_GetVersionInfo
+* Description       :   Returns the version information of the rba_WdgDeadline module
+* Parameters[in]	:	None
+* Limitations       :   None
+* Return Value   	:	Pointer to where to store the version information of rba_WdgDeadline module
+************************************************************************************************************************/
+FUNC(void, RBA_WDGDEADLINE_CODE_SLOW) rba_WdgDeadline_GetVersionInfo(P2VAR(Std_VersionInfoType, AUTOMATIC, RBA_WDGDEADLINE_APPL_DATA)VersionInfoPtr)
+{   «IF this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineDevErrorDetect == true»
+    if (VersionInfoPtr == NULL_PTR)
+    {
+        /* As per AUTOSAR spec of DET, the function 'Det_ReportError' always returns E_OK. So the return value can be ignored, and hence it is type casted to type void.*/
+        (void)Det_ReportError(RBA_WDGDEADLINE_MODULE_ID, RBA_WDGDEADLINE_INSTANCE_ID, RBA_WDGDEADLINE_GETVERSIONINFO_APIID, RBA_WDGDEADLINE_E_INV_POINTER);
+        return;
+    }
+	«ENDIF»
+    VersionInfoPtr->vendorID = RBA_WDGDEADLINE_VENDOR_ID;
+    VersionInfoPtr->moduleID = RBA_WDGDEADLINE_MODULE_ID;
+    VersionInfoPtr->sw_major_version = RBA_WDGDEADLINE_SW_MAJOR_VERSION;
+    VersionInfoPtr->sw_minor_version = RBA_WDGDEADLINE_SW_MINOR_VERSION;
+    VersionInfoPtr->sw_patch_version = RBA_WDGDEADLINE_SW_PATCH_VERSION;
+
+    return;
+}
+
+#define RBA_WDGDEADLINE_STOP_SEC_CODE_SLOW
+#include "rba_WdgDeadline_MemMap.h"
+«ENDIF»
+
+#define RBA_WDGDEADLINE_START_SEC_CODE
+#include "rba_WdgDeadline_MemMap.h"
+«IF this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.size == 0»
+/* No Task configured for BSW Partition so No code is generated for Monitoring of BSW Partition....!!!! */
+«ELSE»
+«FOREACH this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask AS Obj ITERATOR TaskItr-»
+/**************************************************************************************************
+ * Name         :   rba_WdgDeadline_«
+IF Obj.parent.rba_WdgDeadlineMainTaskRef != null &&
+Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName»MainFunction«
+ELSE»Application0_Task«TaskItr.counter0.toString()»_Proc«
+ENDIF»
+ * Description  :   This provides the Api for the Deadline monitoring. It is to
+ *                  monitor Base Software partition
+ *                  "«Obj.parent.shortName.toString()»" and Task container "«Obj.shortName.toString()»"
+ *                  «IF (Obj.parent.rba_WdgDeadlineBgTaskRef.collect(e|(e.shortName== Obj.shortName)? e.shortName:null).reject(e|e== null).size!=0 )»for background task monitoring.
+ *                  «ELSE»with timing «rba_WdgDeadline_Prv_GetProduct(Obj.rba_WdgDeadlineTaskPeriod, 1000).toString()» [ms].«ENDIF»
+ *                  «IF (Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName)»It also does the Mode setting of WdgM as per rba_WdgDeadline Mode requirements.«ENDIF»
+ * Parameters   :   None
+ * Return Value :   None
+ * Limitations  :   None
+ ***************************************************************************************************/
+FUNC(void, RBA_WDGDEADLINE_CODE) rba_WdgDeadline_«
+IF Obj.parent.rba_WdgDeadlineMainTaskRef != null &&
+Obj.shortName.toString() != "null" &&
+Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName»MainFunction«
+ELSE»Application0_Task«TaskItr.counter0.toString()»_Proc«
+ENDIF» (void)
+{«IF Obj.parent.rba_WdgDeadlineSEIdRef != null &&
+	Obj.parent.rba_WdgDeadlineSEIdRef.wdgMSupervisedEntityId.toInteger().toString() != "null" &&
+	Obj.rba_WdgDeadlineCpRef != null &&
+	Obj.parent.rba_WdgDeadlineBgTaskRef.rba_WdgDeadlineCpRef != null &&
+	Obj.parent.rba_WdgDeadlineMainTaskRef.rba_WdgDeadlineCpRef != null»
+    VAR(WdgM_LocalStatusType,AUTOMATIC) LocalStatus;
+    VAR(Std_ReturnType,AUTOMATIC) ReturnStatus;
+	«IF Obj.parent.rba_WdgDeadlineMainTaskRef != null && Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName»static boolean CalledFirstTime = TRUE;
+	VAR(WdgM_ModeType,AUTOMATIC) Mode;
+
+	«IF rba_WdgDeadline_Prv_2Pow(this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size) == this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.size &&
+	this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size > 0
+	»#if(RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH == STD_ON)
+	VAR(uint8,AUTOMATIC) ctr;
+	VAR(uint8,AUTOMATIC) ModeIdx;
+    VAR(ApplicationStateType,AUTOMATIC) ApplicationStatus[RBA_WDGDEADLINE_CFG_NUMBER_OF_ASW_PARTITION];
+    #endif /*(RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH == STD_ON)*/
+    «ENDIF»
+    «ENDIF»
+    «IF this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineDevErrorDetect == true
+    »VAR(WdgM_GlobalStatusType,AUTOMATIC) GlobalStatus;
+
+    ReturnStatus = WdgM_GetGlobalStatus(&GlobalStatus);
+    if (ReturnStatus != E_OK)
+    {
+        /* As per AUTOSAR spec of DET, the function 'Det_ReportError' always returns E_OK. So the return value can be ignored, and hence it is type casted to type void.*/
+        (void)Det_ReportError(RBA_WDGDEADLINE_MODULE_ID,
+        				RBA_WDGDEADLINE_INSTANCE_ID,
+        				RBA_WDGDEADLINE_«IF
+        				Obj.parent.rba_WdgDeadlineMainTaskRef != null && Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName»MAINFUNCTION«
+						ELSE»APPLICATION0_TASK«TaskItr.counter0.toString()»_PROC«ENDIF»_APIID,
+						RBA_WDGDEADLINE_E_WDGM_NOT_INIT);
+        return;
+    }«ENDIF»
+    «IF Obj.parent.rba_WdgDeadlineMainTaskRef != null &&
+    Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName &&
+    rba_WdgDeadline_Prv_2Pow(this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size) == this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.size»
+	/* MR12 RULE 17.7 VIOLATION: Function 'WdgM_GetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	WdgM_GetMode(&Mode);
+
+#if(RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR == STD_ON)
+	/* TODO: Remove this check when in shutdown mode also, OS will be active and so the cyclic execution of BSW tasks. */
+	if(rba_SyC_States_GetCurrentState() != RBA_SYC_STATES_SHUTDOWN)
+	{
+#if(RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH == STD_ON)
+	«IF this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size > 0»
+		ModeIdx = 0;
+		for(ctr = 0; ctr < RBA_WDGDEADLINE_CFG_NUMBER_OF_ASW_PARTITION; ctr++)
+		{
+			/* Function 'GetApplicationState' can return two values: E_OK (no error) & E_OS_ID (Application passed as input argument is not a valid OS-Application).
+			But it will always return E_OK, because only the Applications configured in Os can be configured in WdgM as WdgMOsApplicationRef,
+			and the same will be passed as input for this function. So the return value can be ignored, and hence it is type casted to type void */
+			(void)GetApplicationState(rba_WdgDeadline_Application[ctr], &ApplicationStatus[ctr]);
+
+			if(ApplicationStatus[ctr] == APPLICATION_ACCESSIBLE)
+			{
+				ModeIdx = ModeIdx |  ((uint8)( 1u << ctr ));
+			}
+		}
+
+	    if (Mode  != rba_WdgDeadline_Mode[ModeIdx])
+	    {   /* during cyclic execution activate the respective Deadline supervision */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_SetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_SetMode(rba_WdgDeadline_Mode[ModeIdx], RBA_WDGDEADLINE_MODULE_ID);
+	    }
+
+	«ELSE»
+	    if (Mode  != WdgMConf_WdgMMode_«this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.first().shortName»)
+	    {   /* during cyclic execution activate the respective Deadline supervision */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_SetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_SetMode(WdgMConf_WdgMMode_«this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.first().shortName», RBA_WDGDEADLINE_MODULE_ID);
+	    }
+	«ENDIF»
+#endif /* RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH */
+    }
+    /* TODO: Remove this patch code once BswM does the mode change of WdgM using EcuM States in ShutDown.  */
+    else
+    {
+	    if (Mode  != WdgMConf_WdgMMode_«this.wdgM.wdgMConfigSet.wdgMMode.reject(e|e.wdgMLocalStatusParams.size > 0).sortBy(e|e.wdgMSupervisionCycle).last().shortName.toString()»)
+	    {   /* during Shutdown execution activate the respective mode of WdgM */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_SetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_SetMode(WdgMConf_WdgMMode_«this.wdgM.wdgMConfigSet.wdgMMode.reject(e|e.wdgMLocalStatusParams.size > 0).sortBy(e|e.wdgMSupervisionCycle).last().shortName.toString()», RBA_WDGDEADLINE_MODULE_ID);
+	    }
+    }
+
+#else /*(RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR == STD_OFF)*/
+#if(RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH == STD_ON)                   /* RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR == STD_OFF */
+«IF this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size > 0»
+		ModeIdx = 0;
+		for(ctr = 0; ctr < RBA_WDGDEADLINE_CFG_NUMBER_OF_ASW_PARTITION; ctr++)
+		{
+			/* Function 'GetApplicationState' can return two values: E_OK (no error) & E_OS_ID (Application passed as input argument is not a valid OS-Application).
+			But it will always return E_OK, because only the Applications configured in Os can be configured in WdgM as WdgMOsApplicationRef,
+			and the same will be passed as input for this function. So the return value can be ignored, and hence it is type casted to type void */
+			(void)GetApplicationState(rba_WdgDeadline_Application[ctr], &ApplicationStatus[ctr]);
+
+			if(ApplicationStatus[ctr] == APPLICATION_ACCESSIBLE)
+			{
+				ModeIdx = ModeIdx |  ((uint8)( 1u << ctr ));
+			}
+		}
+
+	    if (Mode  != rba_WdgDeadline_Mode[ModeIdx])
+	    {   /* during cyclic execution activate the respective Deadline supervision */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_SetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_SetMode(rba_WdgDeadline_Mode[ModeIdx], RBA_WDGDEADLINE_MODULE_ID);
+	    }
+	    «ELSE»
+	    if (Mode  != WdgMConf_WdgMMode_«this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.first().shortName»)
+	    {   /* during cyclic execution activate the respective Deadline supervision */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_SetMode' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_SetMode(WdgMConf_WdgMMode_«this.rba_WdgDeadline.rba_WdgDeadlineGeneral.rba_WdgDeadlineWdgMModeRef.first().shortName», RBA_WDGDEADLINE_MODULE_ID);
+	    }
+	    «ENDIF»
+#endif  /*  (RBA_WDGDEADLINE_CFG_ENABLE_MODE_SWITCH == STD_ON)   */
+#endif   /* (RBA_WDGDEADLINE_CFG_ENABLE_SHUTDOWN_BEHAVIOUR == STD_ON) */
+    «ENDIF»
+
+	/* MR12 RULE 17.7 VIOLATION: Function 'WdgM_GetLocalStatus' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	WdgM_GetLocalStatus(WdgMConf_WdgMSupervisedEntity_«Obj.parent.rba_WdgDeadlineSEIdRef.shortName.toString()», &LocalStatus);
+
+    if (LocalStatus  != WDGM_LOCAL_STATUS_DEACTIVATED)
+    {	«IF Obj.parent.rba_WdgDeadlineBgTaskRef.size != 0 && Obj.parent.rba_WdgDeadlineMainTaskRef.shortName == Obj.shortName»
+	    if (CalledFirstTime == TRUE)
+	    {
+	    	/* this is the first entry to «Obj.shortName.toString()» raster */
+	        CalledFirstTime = FALSE;
+
+	        /*
+	         * Background task/s has/have lower priority than «Obj.shortName.toString()».
+	         * Thus, it can take many «Obj.shortName.toString()»
+	         * until the bg task/s is/are activated for first time.
+	         * In order to avoid not detecting the errors, the first time stamp for bg is done here.
+	         */
+            «FOREACH this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineBgTaskRef AS Obj1»
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_CheckpointReached' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_CheckpointReached(WdgMConf_WdgMSupervisedEntity_«Obj1.parent.rba_WdgDeadlineSEIdRef.shortName.toString()», WdgMConf_WdgMCheckpoint_«Obj1.rba_WdgDeadlineCpRef.shortName.toString()»);
+	        «ENDFOREACH»
+	    }
+	    «ENDIF»
+	 	/* store new system timer value as stamped time for «Obj.shortName.toString()» raster */
+	    /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_CheckpointReached' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	    WdgM_CheckpointReached(WdgMConf_WdgMSupervisedEntity_«Obj.parent.rba_WdgDeadlineSEIdRef.shortName.toString()», WdgMConf_WdgMCheckpoint_«Obj.rba_WdgDeadlineCpRef.shortName.toString()»);
+	}
+	«ELSE»/* Empty function is generated because of wrong configuration for Some of the references in rba_WdgDeadlineBswPartition container............!!!! */«ENDIF»
+}
+
+«ENDFOREACH»
+«ENDIF»
+#define RBA_WDGDEADLINE_STOP_SEC_CODE
+#include "rba_WdgDeadline_MemMap.h"
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 MAL6KOR
+ *   CSCRM00881375 : Software version update & MISRA 2012 analysis
+ * 
+ * AR40.6.1.0; 0     30.04.2015 VDR8KOR
+ *   Updated for CSCRM00788008
+ * 
+ * AR40.6.0.0; 0     16.01.2015 JGU4KOR
+ *   CSCRM00725008: Modified for E01/2015 release
+ * 
+ * AR40.4.0.0; 2     06.12.2013 JGU4KOR
+ *   CSCRM00572711: Review changes for Compiler Abstraction
+ * 
+ * AR40.4.0.0; 1     31.10.2013 JGU4KOR
+ *   CSCRM00572711: Correction of Compiler Abstraction used in reference to BSW 
+ *   coding guidelines
+ * 
+ * AR40.4.0.0; 0     01.10.2013 MAL6KOR
+ *   CSCRM00523731 : Provide MemMap header for each COMP
+ * 
+ * AR40.3.0.1; 0     05.08.2013 MAL6KOR
+ *   CSCRM00560472: Fix compilation failure when no application core is 
+ *   configured
+ * 
+ * AR40.3.0.0; 4     16.07.2013 MAL6KOR
+ *   MISRA warnings removed
+ * 
+ * AR40.3.0.0; 3     28.06.2013 SKH8KOR
+ *   Switch to enable disbale mode and sysctrl dependency
+ * 
+ * AR40.3.0.0; 2     27.06.2013 MAL6KOR
+ *   - Provide Shutdown behaviour via rba_WdgDeadline
+ *   - Added a switch to enable or disable the mode change
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

@@ -1,0 +1,75 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dem$
+* $Class_____:CHK$
+* $Name______:Dem_Deb$
+* $Variant___:AR40.8.0.0$
+* $Revision__:3$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DemModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::scripts::utilities::Dem_Basic;
+extension templates::scripts::utilities::Dem_Debouncer;
+
+
+// AR-Timebase Parameter Check
+context Dem ERROR "Dem - debouncing parameter demTimeBase FailedThreshold to large (max according DemTaskTime:"
+				+ (32767*demGeneral.demTaskTime).toString() + ";"
+				+ Dem_getDemEventParameterListWithTimeBase().select(e|Dem_getDebArTimeFailedThreshold(e) > 32767).shortName + ")" :
+	Dem_getDemEventParameterListWithTimeBase().select(e|Dem_getDebArTimeFailedThreshold(e) > 32767).size == 0;
+
+context Dem ERROR "Dem - debouncing parameter demTimeBase PassedThreshold to large (max according DemTaskTime:"
+				+ (32768*demGeneral.demTaskTime).toString() + ";"
+				+ Dem_getDemEventParameterListWithTimeBase().select(e|Dem_getDebArTimePassedThreshold(e) > 32768).shortName + ")" :
+	Dem_getDemEventParameterListWithTimeBase().select(e|Dem_getDebArTimePassedThreshold(e) > 32768).size == 0;
+
+context Dem ERROR "Dem - debouncing user limit is  4095 ("
+				+ "DemDebounceCounterBasedClass:" + (Dem_getDebouncerParameterListWithDebCounterBasedClass().size).toString() + "; "
+				+ "DemDebounceCounterBased:" + (Dem_getDemEventParameterListWithDebCntr().size).toString() + "; "
+				+ "DemDebounceTimeBase:" + (Dem_getDemEventParameterListWithTimeBase().size).toString() + ")" :
+	(Dem_getDebouncerParameterListWithDebCounterBasedClass().size < 4096) &&
+	(Dem_getDemEventParameterListWithDebCntr().size < 4096) &&
+	(Dem_getDemEventParameterListWithTimeBase().size < 4096);
+	
+context DemEventParameter if ( ( this.demEventKind.toString().contains("DEM_EVENT_KIND_BSW")) && ( this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null ) ) ERROR this.shortName + " is a BSW event (demEventKind), but is configured to have a callback to RTE (demCallbackGetFDCFnc is not configured)" :
+    (this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc != null) || (this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demGeneralCallbackGetFDCFncUsed)
+;
+
+context DemEventParameter if ( ( this.demEventKind.toString().contains("DEM_EVENT_KIND_BSW")) && ( this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null ) ) ERROR this.shortName + " is configured for global getFaultDetectionCounter callback (demGeneralCallbackGetFDCFncUsed), but global callback is not configured (demGlobalCallbackGetFaultDetectionCounter)" :
+    (!this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demGeneralCallbackGetFDCFncUsed) || (this.parent.parent.demGeneral.demGeneralRB.demGlobalCallbackGetFaultDetectionCounter != null) 
+;
+
+context DemEventParameter if ( ( this.demEventKind.toString().contains("DEM_EVENT_KIND_BSW")) && ( this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null ) ) ERROR this.shortName + " has configured a getFaultDetectionCounter callback (demGeneralCallbackGetFDCFncUsed) and to use the global getFaultDetectionCounter callback (demGeneralCallbackGetFDCFncUsed)" :
+    !((this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc != null) && this.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demGeneralCallbackGetFDCFncUsed)
+;
+
+// Debounce CounterClassBased
+context Dem ERROR "DemDebounceCounterBasedClass container not refered by any monitoring: " + this.demGeneral.demGeneralRB.demDebounceCounterBasedClass.select(d|!Dem_isDebounceCounterClassRef(Dem_getDemConfigSet(this), d)).shortName:
+	this.demGeneral.demGeneralRB.demDebounceCounterBasedClass.select(d|!Dem_isDebounceCounterClassRef(Dem_getDemConfigSet(this), d)).size == 0;
+
+// Debounce CounterBased
+context Dem ERROR "If DemGeneral/DemDebounceCounterBasedSupport is set to TRUE but no monitoring is configured to use it (see DemEventParameter/DemEventClass/DemDebounceAlgorithmClass/DemDebounceCounterBased) : " + Dem_getDemEventParameterListWithDebCntr().shortName:
+	(!(this.demGeneral.demDebounceCounterBasedSupport == true && Dem_getDemEventParameterListWithDebCntr().size == 0));
+context Dem ERROR "If DemGeneral/DemDebounceCounterBasedSupport set to FALSE but monitoring is configured to use it(see DemEventParameter/DemEventClass/DemDebounceAlgorithmClass/DemDebounceCounterBased): " + Dem_getDemEventParameterListWithDebCntr().shortName:
+	(!(this.demGeneral.demDebounceCounterBasedSupport == false && Dem_getDemEventParameterListWithDebCntr().size > 0));
+
+// Debounce TimeBased
+context Dem ERROR "If DemGeneral/DemDebounceTimeBasedSupport set to TRUE but no monitoring is configured to use it(see DemEventParameter/DemEventClass/DemDebounceAlgorithmClass/DemDebounceTimeBase): " + Dem_getDemEventParameterListWithTimeBase().shortName:
+	(!(this.demGeneral.demDebounceTimeBasedSupport == true && Dem_getDemEventParameterListWithTimeBase().size == 0));
+context Dem ERROR "If DemGeneral/DemDebounceTimeBasedSupport set to FALSE but monitoring is configured to use it(see DemEventParameter/DemEventClass/DemDebounceAlgorithmClass/DemDebounceTimeBase): " + Dem_getDemEventParameterListWithTimeBase().shortName:
+	(!(this.demGeneral.demDebounceTimeBasedSupport == false && Dem_getDemEventParameterListWithTimeBase().size > 0));

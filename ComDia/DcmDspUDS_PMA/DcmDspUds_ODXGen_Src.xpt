@@ -1,0 +1,1848 @@
+
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+ *
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+**********************************************************************************************************************/
+ /* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspUds_ODXGen_Src$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«IMPORT bsw::PduRModule»
+«IMPORT bsw::CanTpModule»
+«IMPORT bsw::EcuCModule»
+«IMPORT bsw::CanModule»
+
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::emfUtils»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_pma::DcmDspUds_ODXGen_Utils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+
+«DEFINE Root FOR Autosar»
+«EXPAND PrintODXFile FOR ecu-»
+«ENDDEFINE»
+
+«DEFINE PrintODXFile FOR Ecu-»
+«REM»If PlantModeActivation service is configured in one of the service tables«ENDREM»
+«IF (dcm!= null && dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmPlantModeActivationService") && e.dcmDsdSidTabServiceId == 128).size !=0) »
+    «REM»Iterate on each protocol row«ENDREM»
+    «REM»Get the SID table row and check whether the specified PlantModeActivationService is present «ENDREM»
+    «LET dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable != null).select(i|i.dcmDslProtocolSIDTable.dcmDsdService.select(e1|e1.GetServiceHandler().contains("Dcm_DcmPlantModeActivationService")).size>0 ) AS protocolRow-»
+    «REM»
+    <!-- DEBUG: Service ID Table from DCM = Dcm_Dsld_sid_table«protocolRow.dcmDslProtocolSIDTable.dcmDsdSidTabId.toString()-»_acs -->
+    «ENDREM»
+    «REM»If any service table of the selected protocol has has session level references configured for PlantModeActivation Service«ENDREM»
+    «IF protocolRow.dcmDslProtocolSIDTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmPlantModeActivationService")).size >0-»
+        «IF protocolRow.dcmDslProtocolSIDTable.dcmDsdService.select(e|!e.dcmDsdSidTabSessionLevelRef.isEmpty && GetServiceHandler(e).contains("Dcm_DcmPlantModeActivationService")).size>0»
+            «LET protocolRow.dcmDslProtocolSIDTable.dcmDsdService.selectFirst(e|!e.dcmDsdSidTabSessionLevelRef.isEmpty && GetServiceHandler(e).contains("Dcm_DcmPlantModeActivationService")).dcmDsdSidTabSessionLevelRef.sortBy(e|e.dcmDspSessionLevel).first().dcmDspSessionLevel AS DcmSessionLevel-»
+            «REM»<!-- Response Timeout from DCM = «dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel.first()).dcmDspSessionP2ServerMax.first() * 1000 -»  -->«ENDREM»
+            «setProperty("ResponseTimeout",(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel).first().dcmDspSessionP2ServerMax * 1000).toInt())»
+            «REM»<!-- Timeout for ECU response in case of $78ResponsePending response code from DCM = «(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel.first()).dcmDspSessionP2StarServerMax.first() * 1000) -»  -->«ENDREM»
+            «setProperty("TimeoutRespPend",(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel).first().dcmDspSessionP2StarServerMax * 1000).toInt())»
+            «ENDLET»
+        «ELSE-»
+            «REM»<!-- Response Timeout from DCM = «dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel.first()).dcmDspSessionP2ServerMax.first() * 1000 -»  -->«ENDREM»
+        «setProperty("ResponseTimeout",(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.sortBy(e|e.dcmDspSessionLevel).first().dcmDspSessionP2ServerMax * 1000).toInt())»
+        «REM»<!-- Timeout for ECU response in case of $78ResponsePending response code from DCM = «(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.select(e|e.dcmDspSessionLevel == DcmSessionLevel.first()).dcmDspSessionP2StarServerMax.first() * 1000) -»  -->«ENDREM»
+        «setProperty("TimeoutRespPend",(dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.sortBy(e|e.dcmDspSessionLevel).first().dcmDspSessionP2StarServerMax * 1000).toInt())»
+        «ENDIF-»
+        «REM»<!-- Time b/w tester present messages from DCM = 5000 ms«ENDREM»
+        «setProperty("TesterPresentTime",5000)»
+        «REM»<!-- Allowed number of responses with response code $78 (ResponsePending) = «(dcm.dcmConfigSet.dcmDsl.dcmDslDiagRespMaxNumRespPend) -»  -->«ENDREM»
+        «IF dcm.dcmConfigSet.dcmDsl.dcmDslDiagResp != null-»
+            «setProperty("ResponsePending",(dcm.dcmConfigSet.dcmDsl.dcmDslDiagResp.dcmDslDiagRespMaxNumRespPend))»
+        «ELSE-»
+            «setProperty("ResponsePending",0)»
+        «ENDIF-»
+    «ENDIF-»
+
+
+	«LET protocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef AS TxPduRef-»
+	«IF TxPduRef.size>0 -»
+    «REM»
+    <!-- DEBUG: TX Source Path from DCM = «TxPduRef.first().shortName-» -->
+    «ENDREM»
+		«LET pduR.getAllSortedDcmOwnedSrcPdus(dcm).select(e|e.pduRSrcPdu.pduRSrcPduRef.shortName == TxPduRef.first().shortName) AS PdurSrc-»
+		«IF PdurSrc.size>0»
+			«LET canTp.canTpConfig.canTpChannel.canTpTxNSdu.selectFirst(e|(e.canTpTxNSduRef.shortName == PdurSrc.pduRDestPdu.pduRDestPduRef.shortName.first())) AS CantpRef-»
+			«IF CantpRef!=null -»
+				«IF CantpRef.canTpTxNPdu!=null -»
+«REM»<!-- TX CanTp Destination Path from CANTP = «CantpRef.canTpTxNPdu.canTpTxNPduRef.shortName-» -->«ENDREM»
+«REM»<!-- Addressing Scheme from CANTP = «CantpRef.canTpAddressingFormat.toString()-»  -->«ENDREM»
+«setProperty("AddressingScheme",CantpRef.canTpTxAddressingFormat.toString() == "CANTP_EXTENDED" ? "extended" : "normal")»
+					«REM»<!-- ECU Address in case of Extended from CANTP = «CantpRef.canTpNSa.canTpNSa.Hex()-»  -->«ENDREM»
+					«IF CantpRef.canTpNSa!=null-»
+					   «setProperty("DiagnosticAddress",CantpRef.canTpNSa.canTpNSa.Hex().toString().replaceFirst("0x",""))»
+					«ELSE-»
+					   «setProperty("DiagnosticAddress",0)»
+					«ENDIF-»
+					«REM»<!-- TX CanTp Bs Value from CANTP = «CantpRef.canTpNbs-» -->comment«ENDREM»
+					«IF CantpRef.canTpNbs!=null-»
+					   «setProperty("Bs",(CantpRef.canTpNbs * 1000).toInt())»
+					«ELSE-»
+					   «setProperty("Bs",0)»
+					«ENDIF-»
+					«REM»<!-- TX CanTp Cs Value from CANTP = «CantpRef.canTpNcs-» -->comment«ENDREM»
+					«IF CantpRef.canTpNcs!=null-»
+					   «setProperty("Cs",(CantpRef.canTpNcs * 1000).toInt())»
+					«ELSE-»
+					   «setProperty("Cs",0)»
+					«ENDIF-»
+					«REM»<!-- TX CanTp Tx padding Value from CANTP = «CantpRef.canTpTxPaddingValue-» -->comment«ENDREM»
+					«IF CantpRef.canTpTxPaddingValue!=null-»
+					   «setProperty("Padding",(CantpRef.canTpTxPaddingValue.toInt()))-»
+					«ELSE-»
+					   «setProperty("Padding",0)»
+					«ENDIF-»
+				«ENDIF-»
+
+				«LET canIf.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduRef.shortName == CantpRef.canTpTxNPdu.canTpTxNPduRef.shortName) AS CanIfPdu-»
+				«IF (CanIfPdu.size>0) -»
+                    «REM»
+                    <!-- DEBUG: CanIf Pdu Id Ref from CANIF = «CanIfPdu.first().shortName-» -->
+                    «ENDREM»
+                    «REM»<!-- ECU Response Id from CANIF = «CanIfPdu.first().canIfCanTxPduIdCanId.Hex()-» -->«ENDREM»
+					«IF CanIfPdu.sortBy(e|e.canIfTxPduCanId).first().canIfTxPduCanIdType.compareTo("STANDARD_CAN")==0-»
+					«setProperty("PhysicalResponseCANID",CanIfPdu.sortBy(e|e.canIfTxPduCanId).first().canIfTxPduCanId.Hex().toString().replaceFirst("0x","00000"))»
+					«ELSE-»
+					«setProperty("PhysicalResponseCANID",bitWiseOr((CanIfPdu.sortBy(e|e.canIfTxPduCanId).first().canIfTxPduCanId.convertDecimalToHex().toString().replaceFirst("0x","")),"80000000"))»
+					«ENDIF-»
+					«REM»<!-- ECU Response Port from CANIF = «CanIfPdu.first().canIfControllerRef.shortName-» -->«ENDREM»
+					«setProperty("Port",CanIfPdu.sortBy(e|e.canIfTxPduCanId).first().canIfTxPduControllerRef.shortName == "CanIfControllerConfig_0" ? "CAN1" : "CAN2")»
+					«setProperty("Temp",CanIfPdu.sortBy(e|e.canIfTxPduCanId).first().canIfTxPduControllerRef.shortName == "CanIfControllerConfig_0" ? "CAN_NODE0" : "CAN_NODE1")»
+					«FOREACH can.canConfigSet.canController AS canControllerObj -»
+					   «IF canControllerObj.shortName == getProperty("Temp")-»
+							«REM»<!-- ECU Response Baudrate from CAN = «CanPdu.first().canControllerBaudRate.toInteger() * 1000-» -->«ENDREM»
+							«setProperty("BaudRate",canControllerObj.canControllerBaudrateConfig.canControllerBaudRate.first().toInteger() * 1000)»
+							«REM»<!-- ECU Response Brp from CAN = «CanPdu.first().canControllerBaudrateConfig.canBrp.toInteger()-» -->«ENDREM»
+							«setProperty("Brp",canControllerObj.canControllerBaudrateConfig.canBrp.first().toInteger())»
+							«REM»<!-- ECU Response Sjw from CAN = «CanPdu.first().canControllerBaudrateConfig.canControllerSyncJumpWidth.toInteger()-» -->«ENDREM»
+							«setProperty("Sjw",canControllerObj.canControllerBaudrateConfig.canControllerSyncJumpWidth.first().toInteger())»
+							«REM»<!-- ECU Response Seg1 from CAN = «CanPdu.first().canControllerBaudrateConfig.canControllerBaudrateConfig.canControllerSeg1.toInteger()-» -->«ENDREM»
+							«setProperty("Segment1",canControllerObj.canControllerBaudrateConfig.canControllerSeg1.first().toInteger())»
+							«REM»<!-- ECU Response Seg2 from CAN = «CanPdu.first().canControllerBaudrateConfig.canControllerSeg2.toInteger()-» -->«ENDREM»
+							«setProperty("Segment2",canControllerObj.canControllerBaudrateConfig.canControllerSeg2.first().toInteger())»
+							«REM»<!-- ECU Response Brp from CAN = «(((1 + CanPdu.first().canControllerBaudrateConfig.canControllerPropSeg.toInteger() + CanPdu.first().canControllerBaudrateConfig.canControllerSeg1.toInteger()) * 100) / (1 + CanPdu.first().canControllerBaudrateConfig.canControllerPropSeg.toInteger() + CanPdu.first().canControllerBaudrateConfig.canControllerSeg1.toInteger() + CanPdu.first().canControllerBaudrateConfig.canControllerSeg2.toInteger())) * 100)-» -->«ENDREM»
+							«setProperty("BrpPercent",(((1 + canControllerObj.canControllerBaudrateConfig.first().canControllerPropSeg.toInteger() + canControllerObj.canControllerBaudrateConfig.first().canControllerSeg1.toInteger()) * 100) / (1 + canControllerObj.canControllerBaudrateConfig.first().canControllerPropSeg.toInteger() + canControllerObj.canControllerBaudrateConfig.first().canControllerSeg1.toInteger() + canControllerObj.canControllerBaudrateConfig.first().canControllerSeg2.toInteger())) * 100)»
+							«REM»<!-- ECU Response Sjw from CAN = «(((CanPdu.first().canControllerBaudrateConfig.canControllerSyncJumpWidth.toInteger() * 100) / (1 + CanPdu.first().canControllerBaudrateConfig.canControllerPropSeg.toInteger() + CanPdu.first().canControllerBaudrateConfig.canControllerSeg1.toInteger() + CanPdu.first().canControllerBaudrateConfig.canControllerSeg2.toInteger())) * 100)-» -->«ENDREM»
+							«setProperty("SjwPercent",(((canControllerObj.canControllerBaudrateConfig.first().canControllerSyncJumpWidth.toInteger() * 100) / (1 + canControllerObj.canControllerBaudrateConfig.first().canControllerPropSeg.toInteger() + canControllerObj.canControllerBaudrateConfig.first().canControllerSeg1.toInteger() + canControllerObj.canControllerBaudrateConfig.first().canControllerSeg2.toInteger())) * 100))»
+						«ENDIF-»
+					«ENDFOREACH»
+				«ENDIF-»
+			    «ENDLET-»
+			«ENDIF-»
+			«ENDLET-»
+	    «ENDIF-»
+		«ENDLET-»
+	«ENDIF-»
+	«ENDLET-»
+
+«LET protocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType == "DCM_PHYSICAL_TYPE").dcmDslProtocolRxPduRef AS RxPduRef-»
+	«IF RxPduRef.size>0 -»
+	   «REM»
+	   <!-- DEBUG: RX Destination Path from DCM = «RxPduRef.first().shortName-» -->
+	   «ENDREM»
+		«LET pduR.getAllSortedCanTpOwnedSrcPdus(canTp).select(e|e.pduRDestPdu.pduRDestPduRef.first().shortName == RxPduRef.first().shortName) AS PdurDest-»
+		«IF PdurDest.size>0-»
+		  «IF canTp!= null && canTp.canTpConfig.canTpChannel.canTpRxNSdu.size>0-»
+		      «LET canTp.canTpConfig.canTpChannel.canTpRxNSdu.selectFirst(e|e.canTpRxNSduRef.shortName == PdurDest.pduRSrcPdu.pduRSrcPduRef.first().shortName) AS CantpSrcRef-»
+			  «IF CantpSrcRef != null-»
+			      «REM»
+				  <!-- DEBUG: RX CanTp Source Path from CANTP = «CantpSrcRef.canTpRxNSduRef.shortName-» -->
+				  «ENDREM»
+				  «REM»<!-- RX CanTp Br Value from CANTP = «CantpSrcRef.canTpNbr-» -->«ENDREM»
+				  «setProperty("Br",(CantpSrcRef.canTpNbr * 1000).toInt())»
+				  «REM»<!-- RX CanTp Cr Value from CANTP = «CantpSrcRef.canTpNcr-» -->«ENDREM»
+				  «IF CantpSrcRef.canTpNcr!=null-»
+				    «setProperty("Cr",(CantpSrcRef.canTpNcr * 1000).toInt())»
+				  «ELSE-»
+				    «setProperty("Cr",0)»
+				  «ENDIF-»
+				  «REM»<!-- RX CanTp STMin Value from CANTP = «CantpSrcRef.canTpSTmin-» -->«ENDREM»
+				  «IF CantpSrcRef.canTpSTmin!=null-»
+				    «setProperty("STMin",(CantpSrcRef.canTpSTmin).toInt())»
+				  «ELSE-»
+				    «setProperty("STMin",0)»
+				  «ENDIF-»
+			  «ENDIF-»
+
+			  «IF canIf != null && canIf.canIfInitCfg.canIfRxPduCfg.size>0»
+			    «LET canIf.canIfInitCfg.canIfRxPduCfg.select(e|(e.canIfRxPduRef != null) && (e.canIfRxPduRef.shortName == CantpSrcRef.canTpRxNPdu.canTpRxNPduRef.shortName)) AS CanIfReqPdu-»
+			    «IF CanIfReqPdu.size>0 -»
+			        «IF CanIfReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanIdType.toString().compareTo("STANDARD_CAN")==0-»
+			          «setProperty("PhysicalRequestCANID",CanIfReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanId.Hex().toString().replaceFirst("0x","00000"))»
+			        «ELSE-»
+			          «setProperty("PhysicalRequestCANID",bitWiseOr((CanIfReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanId.convertDecimalToHex().toString().replaceFirst("0x","")),"80000000"))»
+			        «ENDIF-»
+			    «ENDIF-»
+			    «ENDLET-»
+			  «ENDIF-»
+			  «ENDLET-»
+		  «ENDIF-»
+		«ENDIF-»
+	    «ENDLET»
+	«ENDIF-»
+	«ENDLET-»
+
+«LET protocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType == "DCM_FUNCTIONAL_TYPE").dcmDslProtocolRxPduRef AS RxFuncPduRef-»
+	«IF RxFuncPduRef.size>0-»
+      «REM»
+      <!-- DEBUG: Functional RX Destination Path from DCM = «RxFuncPduRef.first().shortName-» -->
+      «ENDREM»
+	  «LET pduR.getAllSortedCanTpOwnedSrcPdus(canTp).select(e|e.pduRDestPdu.pduRDestPduRef.first().shortName == RxFuncPduRef.first().shortName) AS PdurFuncDest-»
+	    «IF PdurFuncDest.size>0»
+
+		  «LET canTp.canTpConfig.canTpChannel.canTpRxNSdu.selectFirst(e|e.canTpRxNSduRef.shortName == PdurFuncDest.pduRSrcPdu.pduRSrcPduRef.first().shortName) AS CantpSrcFuncRef-»
+		  «IF CantpSrcFuncRef!=null»
+
+			«IF canIf != null && canIf.canIfInitCfg.canIfRxPduCfg != null && CantpSrcFuncRef != null && canIf.canIfInitCfg.canIfRxPduCfg.size>0 -»
+			  «LET canIf.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduRef != null && (e.canIfRxPduRef.shortName == CantpSrcFuncRef.canTpRxNPdu.canTpRxNPduRef.shortName)) AS CanIfFuncReqPdu-»
+			  «IF CanIfFuncReqPdu.size>0-»
+			    «IF CanIfFuncReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanIdType.toString().compareTo("STANDARD_CAN")==0-»
+			      «setProperty("FunctionalRequestCANID", CanIfFuncReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanId.Hex().toString().replaceFirst("0x","00000"))»
+			    «ELSE-»
+			      «setProperty("FunctionalRequestCANID", bitWiseOr((CanIfFuncReqPdu.sortBy(e|e.canIfRxPduCanId).first().canIfRxPduCanId.convertDecimalToHex().toString().replaceFirst("0x","")),"80000000"))»
+			    «ENDIF-»
+			  «ENDIF-»
+			  «ENDLET-»
+			«ENDIF-»
+		«ENDIF-»
+		«ENDLET-»
+	«ENDIF-»
+	«ENDLET»
+«ENDIF-»
+«ENDLET-»
+«ENDLET-»
+
+«FILE "RBDiagComparamSpec_"+dcm.dcmConfigSet.dcmDsp.dcmDspPlantModeActivation.shortName+".odx"-»
+«REM» Port					=>		«getProperty("Port")»
+Baudrate				=>		«getProperty("BaudRate")»
+PhysicalRequestCANID	=>		«getProperty("PhysicalRequestCANID")»
+FunctionalRequestCANID	=>		«getProperty("FunctionalRequestCANID")»
+PhysicalResponseCANID	=>		«getProperty("PhysicalResponseCANID")»
+AddressingScheme		=>		«getProperty("AddressingScheme")»
+DiagnosticAddress		=>		«getProperty("DiagnosticAddress")»
+Bs						=>		«getProperty("Bs")»
+Cs						=>		«getProperty("Cs")»
+Br						=>		«getProperty("Br")»
+Cr						=>		«getProperty("Cr")»
+Brp						=>		«getProperty("Brp")»
+Sjw						=>		«getProperty("Sjw")»
+Segment1			=>		«getProperty("Segment1")»
+Segment2			=>		«getProperty("Segment2")»
+BrpPercent	  =>		«getProperty("BrpPercent")»
+SjwPercent	  =>		«getProperty("SjwPercent")»
+Padding	      =>		«getProperty("Padding")»
+STMin         =>		«getProperty("STMin")»
+TimeoutRespPend     =>    «getProperty("TimeoutRespPend")»
+ResponsePending	    =>		«getProperty("ResponsePending")»
+TesterPresentTime	  =>		«getProperty("TesterPresentTime")»
+ResponseTimeout			=>		«getProperty("ResponseTimeout")» comment«ENDREM»<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<!-- generated by DTS-Venice authoring tool (Softing AG, www.odx-diagnostics.com, 2007) -->
+<ODX MODEL-VERSION="2.0.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="odx.xsd">
+
+  <COMPARAM-SPEC ID="COMPARAM-SPEC.DiagCanComparamSpec">
+    <SHORT-NAME>DiagCanComparamSpec</SHORT-NAME>
+    <LONG-NAME>DIAGCAN</LONG-NAME>
+    <COMPARAMS>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.FunctionalCANIDTable" PARAM-CLASS="COM">
+        <SHORT-NAME>FunctionalCANIDTable</SHORT-NAME>
+        <LONG-NAME>FunctionalCANIDTable</LONG-NAME>
+        <DESC>
+          <p> Touples of PhysicalRequest and -ResponseCANIDs in case of functional addressing (MSB = 1 to force identifier to 29bit)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>000007E0000007E8000007E1000007E9</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FunctionalCANIDTable"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Prescaler" PARAM-CLASS="INIT">
+        <SHORT-NAME>Prescaler</SHORT-NAME>
+        <LONG-NAME>Prescaler</LONG-NAME>
+        <DESC>
+          <p> CAN prescaler value (1..32)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Brp")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Prescaler"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SynchronisationJumpWidth" PARAM-CLASS="INIT">
+        <SHORT-NAME>SynchronisationJumpWidth</SHORT-NAME>
+        <LONG-NAME>SynchronisationJumpWidth</LONG-NAME>
+        <DESC>
+          <p> CAN synchronisation jump width (1..4)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Sjw")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SynchronisationJumpWidth"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TimeSegment1" PARAM-CLASS="INIT">
+        <SHORT-NAME>TimeSegment1</SHORT-NAME>
+        <LONG-NAME>Time Segment 1</LONG-NAME>
+        <DESC>
+          <p> Time segment 1 value (1..16)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Segment1")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeSegment1"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TimeSegment2" PARAM-CLASS="INIT">
+        <SHORT-NAME>TimeSegment2</SHORT-NAME>
+        <LONG-NAME>Time Segment 2</LONG-NAME>
+        <DESC>
+          <p> Time segment 2 value (1..8)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Segment2")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeSegment2"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.BitSampleRate" PARAM-CLASS="INIT">
+        <SHORT-NAME>BitSampleRate</SHORT-NAME>
+        <LONG-NAME>BitSampleRate</LONG-NAME>
+        <DESC>
+          <p> Number of Samples per Bit on CAN Bus</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>1-Sample</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BitSampleRate"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.PhysicalInterface" PARAM-CLASS="INIT">
+        <SHORT-NAME>PhysicalInterface</SHORT-NAME>
+        <LONG-NAME>Physical Interface</LONG-NAME>
+        <DESC>
+          <p> Configuration of physical layer</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>Highspeed Interface</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalInterface"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.BaudrateHandling" PARAM-CLASS="INIT">
+        <SHORT-NAME>BaudrateHandling</SHORT-NAME>
+        <LONG-NAME>BaudrateHandling</LONG-NAME>
+        <DESC>
+          <p> Use of Bus Parameters or Baudrate Settings</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>use Baudrate Settings</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BaudrateHandling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Baudrate" PARAM-CLASS="INIT">
+        <SHORT-NAME>Baudrate</SHORT-NAME>
+        <LONG-NAME>Baudrate</LONG-NAME>
+        <DESC>
+          <p> Baudrate of CAN Channel in bit/s</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("BaudRate")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Baudrate"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SamplePoint" PARAM-CLASS="INIT">
+        <SHORT-NAME>SamplePoint</SHORT-NAME>
+        <LONG-NAME>SamplePoint</LONG-NAME>
+        <DESC>
+          <p> Bit Sample Point in hundredth of percent</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("BrpPercent")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SamplePoint"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SJWPercent" PARAM-CLASS="INIT">
+        <SHORT-NAME>SJWPercent</SHORT-NAME>
+        <LONG-NAME>SJWPercent</LONG-NAME>
+        <DESC>
+          <p> SynchronisationJumpWidth in hundredth of percent</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("SjwPercent")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SJWPercent"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TesterPresentMessage" PARAM-CLASS="COM">
+        <SHORT-NAME>TesterPresentMessage</SHORT-NAME>
+        <LONG-NAME>TesterPresentMessage</LONG-NAME>
+        <DESC>
+          <p> Tester present message</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>3E02</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentMessage"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TesterPresentRespReq" PARAM-CLASS="COM">
+        <SHORT-NAME>TesterPresentRespReq</SHORT-NAME>
+        <LONG-NAME>TesterPresentRespReq</LONG-NAME>
+        <DESC>
+          <p> Response necessary for tester present request</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>not required</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentRespReq"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TimeTesterPresent" PARAM-CLASS="TIMING">
+        <SHORT-NAME>TimeTesterPresent</SHORT-NAME>
+        <LONG-NAME>TimeTesterPresent</LONG-NAME>
+        <DESC>
+          <p> Time between TesterPresentMessages</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("TesterPresentTime")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeTesterPresent"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.TesterPresentHandling" PARAM-CLASS="COM">
+        <SHORT-NAME>TesterPresentHandling</SHORT-NAME>
+        <LONG-NAME>TesterPresentHandling</LONG-NAME>
+        <DESC>
+          <p> Automatic transmission of TesterPresentMessages</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>Transmit TesterPresentMessage</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentHandling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.StopCommRequest" PARAM-CLASS="COM">
+        <SHORT-NAME>StopCommRequest</SHORT-NAME>
+        <LONG-NAME>StopCommRequest</LONG-NAME>
+        <DESC>
+          <p> Service to stop the diagnostic communication</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>20</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.StopCommRequest"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.DiagnosticAddress" PARAM-CLASS="COM">
+        <SHORT-NAME>DiagnosticAddress</SHORT-NAME>
+        <LONG-NAME>DiagnosticAddress</LONG-NAME>
+        <DESC>
+          <p> Diagnostic address of target (ECU), used for extended addressing</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("DiagnosticAddress")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.DiagnosticAddress"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.AddressingScheme" PARAM-CLASS="COM">
+        <SHORT-NAME>AddressingScheme</SHORT-NAME>
+        <LONG-NAME>AddressingScheme</LONG-NAME>
+        <DESC>
+          <p> Type of addressing (normal, extended, normal send - extended receive, extended send - normal receive)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("AddressingScheme")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.AddressingScheme"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.InitializationMode" PARAM-CLASS="COM">
+        <SHORT-NAME>InitializationMode</SHORT-NAME>
+        <LONG-NAME>InitializationMode</LONG-NAME>
+        <DESC>
+          <p> Addressing method used for initialization (physical, functional)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>Physical Initialization</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitializationMode"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.ResponseRequired" PARAM-CLASS="COM">
+        <SHORT-NAME>ResponseRequired</SHORT-NAME>
+        <LONG-NAME>ResponseRequired</LONG-NAME>
+        <DESC>
+          <p> Response necessary for service (except TesterPresentMessage)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>required</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ResponseRequired"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.BlocksizeRequest" PARAM-CLASS="COM">
+        <SHORT-NAME>BlocksizeRequest</SHORT-NAME>
+        <LONG-NAME>BlocksizeRequest</LONG-NAME>
+        <DESC>
+          <p> Consecutive frames of tester request sent before waiting for FlowControl</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>3</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeRequest"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.BlocksizeResponse" PARAM-CLASS="COM">
+        <SHORT-NAME>BlocksizeResponse</SHORT-NAME>
+        <LONG-NAME>BlocksizeResponse</LONG-NAME>
+        <DESC>
+          <p> Consecutive frames of ECU response before sending a FlowControl</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>3</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeResponse"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.BlocksizeHandling" PARAM-CLASS="COM">
+        <SHORT-NAME>BlocksizeHandling</SHORT-NAME>
+        <LONG-NAME>BlocksizeHandling</LONG-NAME>
+        <DESC>
+          <p> Handling of blocksize sent by the ECU</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>use ECU Blocksize</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeHandling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.DataSegmentation" PARAM-CLASS="INIT">
+        <SHORT-NAME>DataSegmentation</SHORT-NAME>
+        <LONG-NAME>DataSegmentation</LONG-NAME>
+        <DESC>
+          <p> Collect ECU responses until P2 timeout</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>disabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.EnableDisable"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.PDUReassembling" PARAM-CLASS="INIT">
+        <SHORT-NAME>PDUReassembling</SHORT-NAME>
+        <LONG-NAME>PDUReassembling</LONG-NAME>
+        <DESC>
+          <p> Assembles segmented messages for correct interpretation</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>disabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.EnableDisable"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RC78Repetitions" PARAM-CLASS="COM">
+        <SHORT-NAME>RC78Repetitions</SHORT-NAME>
+        <LONG-NAME>$78Repetitions</LONG-NAME>
+        <DESC>
+          <p> Allowed number of responses with response code $78ResponsePending (0..65500)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("ResponsePending")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78Repetitions"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RC78Handling" PARAM-CLASS="COM">
+        <SHORT-NAME>RC78Handling</SHORT-NAME>
+        <LONG-NAME>$78Handling</LONG-NAME>
+        <DESC>
+          <p> Handling of $78ResponseTimeout and $78Repetitions</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>enabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78Handling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RC21Repetitions" PARAM-CLASS="COM">
+        <SHORT-NAME>RC21Repetitions</SHORT-NAME>
+        <LONG-NAME>$21Repetitions</LONG-NAME>
+        <DESC>
+          <p> Allowed number of request repetitions in case of response code $21 busy - repeat request (0..65500)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>255</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC21Repetitions"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RC21Handling" PARAM-CLASS="COM">
+        <SHORT-NAME>RC21Handling</SHORT-NAME>
+        <LONG-NAME>$21Handling</LONG-NAME>
+        <DESC>
+          <p> Handling of $21Repetitions</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>enabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC21Handling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.NumberOfWaitFrames" PARAM-CLASS="COM">
+        <SHORT-NAME>NumberOfWaitFrames</SHORT-NAME>
+        <LONG-NAME>NumberOfWaitFrames</LONG-NAME>
+        <DESC>
+          <p> Maximum number of wait frames accepted from ECU (0..65500)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>255</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.NumberOfWaitFrames"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.NumberOfErrorRepetitions" PARAM-CLASS="ERRHDL">
+        <SHORT-NAME>NumberOfErrorRepetitions</SHORT-NAME>
+        <LONG-NAME>NumberOfErrorRepetitions</LONG-NAME>
+        <DESC>
+          <p> Number of repetitions in case of communication errors (0..255)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>0</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.NumberOfErrorRepetitions"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.CANFrameFillerByte" PARAM-CLASS="COM">
+        <SHORT-NAME>CANFrameFillerByte</SHORT-NAME>
+        <LONG-NAME>CANFrameFillerByte</LONG-NAME>
+        <DESC>
+          <p> Value inserted into CAN frame to fill up data bytes</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Padding")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.CANFrameFillerByte"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.FillerByteHandling" PARAM-CLASS="COM">
+        <SHORT-NAME>FillerByteHandling</SHORT-NAME>
+        <LONG-NAME>FillerByteHandling</LONG-NAME>
+        <DESC>
+          <p> Fill up CAN frames with CANFrameFillerByte for DLC=8</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>enabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FillerByteHandling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.ForceNotAckToComError" PARAM-CLASS="COM">
+        <SHORT-NAME>ForceNotAckToComError</SHORT-NAME>
+        <LONG-NAME>ForceNotAckToComError</LONG-NAME>
+        <DESC>
+          <p> Force to Communication Error if a not acknowledged response was received</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>disabled</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ForceNotAckToComError"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.StartSequenceNumber" PARAM-CLASS="COM">
+        <SHORT-NAME>StartSequenceNumber</SHORT-NAME>
+        <LONG-NAME>StartSequenceNumber</LONG-NAME>
+        <DESC>
+          <p> Start sequence number for the first consecutive frame (0 or 1)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>1</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.StartSequenceNumber"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.PhysicalRequestCANID" PARAM-CLASS="COM">
+        <SHORT-NAME>PhysicalRequestCANID</SHORT-NAME>
+        <LONG-NAME>PhysicalRequestCANID</LONG-NAME>
+        <DESC>
+          <p> Request identifier for physical addressing (MSB = 1 to force identifier to 29bit)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("PhysicalRequestCANID")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalRequestCANID"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.PhysicalResponseCANID" PARAM-CLASS="COM">
+        <SHORT-NAME>PhysicalResponseCANID</SHORT-NAME>
+        <LONG-NAME>PhysicalResponseCANID</LONG-NAME>
+        <DESC>
+          <p> Response identifier for physical addressing (MSB = 1 to force identifier to 29bit)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("PhysicalResponseCANID")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalResponseCANID"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.FunctionalRequestCANID" PARAM-CLASS="COM">
+        <SHORT-NAME>FunctionalRequestCANID</SHORT-NAME>
+        <LONG-NAME>FunctionalRequestCANID</LONG-NAME>
+        <DESC>
+          <p> Request identifier for functional addressing (MSB = 1 to force identifier to 29bit)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("FunctionalRequestCANID")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FunctionalRequestCANID"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SeparationTimeRequest" PARAM-CLASS="TIMING">
+        <SHORT-NAME>SeparationTimeRequest</SHORT-NAME>
+        <LONG-NAME>SeparationTimeRequest</LONG-NAME>
+        <DESC>
+          <p> Minimum time between consecutive frames in tester request (0..1000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("STMin")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeRequest"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SeparationTimeResponse" PARAM-CLASS="TIMING">
+        <SHORT-NAME>SeparationTimeResponse</SHORT-NAME>
+        <LONG-NAME>SeparationTimeResponse</LONG-NAME>
+        <DESC>
+          <p> SeparationTime inserted in FlowControl for ECU response (0..255ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>0</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeResponse"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.SeparationTimeHandling" PARAM-CLASS="COM">
+        <SHORT-NAME>SeparationTimeHandling</SHORT-NAME>
+        <LONG-NAME>SeparationTimeHandling</LONG-NAME>
+        <DESC>
+          <p> Use SeparationTime sent by ECU within FlowControl</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>use ECU value</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeHandling"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RC78ResponseTimeout" PARAM-CLASS="TIMING">
+        <SHORT-NAME>RC78ResponseTimeout</SHORT-NAME>
+        <LONG-NAME>$78ResponseTimeout</LONG-NAME>
+        <DESC>
+          <p> Timeout for ECU response in case of $78ResponsePending response code (1..65500ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("TimeoutRespPend")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78ResponseTimeout"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Bs" PARAM-CLASS="TIMING">
+        <SHORT-NAME>Bs</SHORT-NAME>
+        <LONG-NAME>Bs</LONG-NAME>
+        <DESC>
+          <p> Timeout until reception of the next FlowControl (1..10000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Bs")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Bs"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Br" PARAM-CLASS="TIMING">
+        <SHORT-NAME>Br</SHORT-NAME>
+        <LONG-NAME>Br</LONG-NAME>
+        <DESC>
+          <p> Time until transmission of the next FlowControl (0..10000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Br")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Br"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Cs" PARAM-CLASS="TIMING">
+        <SHORT-NAME>Cs</SHORT-NAME>
+        <LONG-NAME>Cs</LONG-NAME>
+        <DESC>
+          <p> Time until transmission of the next consecutive frame (0..10000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>10</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Cs"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Cr" PARAM-CLASS="TIMING">
+        <SHORT-NAME>Cr</SHORT-NAME>
+        <LONG-NAME>Cr</LONG-NAME>
+        <DESC>
+          <p> Timeout for transmission of the next ConsecutiveFrame (1..10000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Cr")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Cr"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.RequestTime" PARAM-CLASS="TIMING">
+        <SHORT-NAME>RequestTime</SHORT-NAME>
+        <LONG-NAME>RequestTime</LONG-NAME>
+        <DESC>
+          <p> Time between ECU response and following tester request (0..10000ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>10</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RequestTime"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="STANDARD" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.ResponseTimeout" PARAM-CLASS="TIMING">
+        <SHORT-NAME>ResponseTimeout</SHORT-NAME>
+        <LONG-NAME>ResponseTimeout</LONG-NAME>
+        <DESC>
+          <p> Timeout between tester request and first frame of ECU response (1..65500ms)</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("ResponseTimeout")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ResponseTimeout"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="OEM-SPECIFIC" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.Port" PARAM-CLASS="INIT">
+        <SHORT-NAME>Port</SHORT-NAME>
+        <LONG-NAME>Port</LONG-NAME>
+        <DESC>
+          <p>Hardware port to be used for CAN communication</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«getProperty("Port")»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Port"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="OEM-SPECIFIC" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.InitRequest1" PARAM-CLASS="COM">
+        <SHORT-NAME>InitRequest1</SHORT-NAME>
+        <LONG-NAME>InitRequest1</LONG-NAME>
+        <DESC>
+          <p>Initialisation request #1 for Bosch TSI initialisation</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«dcm.dcmConfigSet.dcmDsp.dcmDspPlantModeActivation.initRequest1»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitMessage"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="OEM-SPECIFIC" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.InitRequest2" PARAM-CLASS="COM">
+        <SHORT-NAME>InitRequest2</SHORT-NAME>
+        <LONG-NAME>InitRequest2</LONG-NAME>
+        <DESC>
+          <p>Initialisation request #1 for Bosch TSI initialisation</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«dcm.dcmConfigSet.dcmDsp.dcmDspPlantModeActivation.initRequest2»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitMessage"/>
+      </COMPARAM>
+      <COMPARAM CPTYPE="OEM-SPECIFIC" DISPLAY-LEVEL="1" ID="COMPARAM-SPEC.DiagCanComparamSpec.COMPARAM.InitResponse2" PARAM-CLASS="COM">
+        <SHORT-NAME>InitResponse2</SHORT-NAME>
+        <LONG-NAME>InitResponse2</LONG-NAME>
+        <DESC>
+          <p>Expected response to initialisation request #2 after successful initialistion of Bosch TSI</p>
+        </DESC>
+        <PHYSICAL-DEFAULT-VALUE>«dcm.dcmConfigSet.dcmDsp.dcmDspPlantModeActivation.initResponse2»</PHYSICAL-DEFAULT-VALUE>
+        <DATA-OBJECT-PROP-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitMessage"/>
+      </COMPARAM>
+    </COMPARAMS>
+    <DATA-OBJECT-PROPS>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Prescaler">
+        <SHORT-NAME>Prescaler</SHORT-NAME>
+        <LONG-NAME>Prescaler</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT INTERVAL-TYPE="INFINITE"/>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SynchronisationJumpWidth">
+        <SHORT-NAME>SynchronisationJumpWidth</SHORT-NAME>
+        <LONG-NAME>SynchronisationJumpWidth</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>4</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeSegment1">
+        <SHORT-NAME>TimeSegment1</SHORT-NAME>
+        <LONG-NAME>Time Segment1</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>16</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeSegment2">
+        <SHORT-NAME>TimeSegment2</SHORT-NAME>
+        <LONG-NAME>Source Time Segment2</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>7</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>8</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BitSampleRate">
+        <SHORT-NAME>BitSampleRate</SHORT-NAME>
+        <LONG-NAME>BitSampleRate</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">1-Sample</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">3-Sample</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BaudrateHandling">
+        <SHORT-NAME>BaudrateHandling</SHORT-NAME>
+        <LONG-NAME>BaudrateHandling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">use Bus Parameters</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">use Baudrate Settings</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalInterface">
+        <SHORT-NAME>PhysicalInterface</SHORT-NAME>
+        <LONG-NAME>Physical Interface</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">Highspeed Interface</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">Lowspeed Interface</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Baudrate">
+        <SHORT-NAME>Baudrate</SHORT-NAME>
+        <LONG-NAME>Baudrate</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>1200000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SamplePoint">
+        <SHORT-NAME>SamplePoint</SHORT-NAME>
+        <LONG-NAME>SamplePoint</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>16</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SJWPercent">
+        <SHORT-NAME>SJWPercent</SHORT-NAME>
+        <LONG-NAME>SJWPercent</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>16</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentMessage">
+        <SHORT-NAME>TesterPresentMessage</SHORT-NAME>
+        <LONG-NAME>TesterPresentMessage</LONG-NAME>
+        <DESC>
+          <p> Tester present message</p>
+        </DESC>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>7</MAX-LENGTH>
+          <MIN-LENGTH>1</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentRespReq">
+        <SHORT-NAME>TesterPresentRespReq</SHORT-NAME>
+        <LONG-NAME>TesterPresentRespReq</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">not required</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">required</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TimeTesterPresent">
+        <SHORT-NAME>TimeTesterPresent</SHORT-NAME>
+        <LONG-NAME>TimeTesterPresent</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.TesterPresentHandling">
+        <SHORT-NAME>TesterPresentHandling</SHORT-NAME>
+        <LONG-NAME>TesterPresentHandling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">no TesterPresentMessage</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">Transmit TesterPresentMessage</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.StopCommRequest">
+        <SHORT-NAME>StopCommRequest</SHORT-NAME>
+        <LONG-NAME>StopCommRequest</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>7</MAX-LENGTH>
+          <MIN-LENGTH>1</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.DiagnosticAddress">
+        <SHORT-NAME>DiagnosticAddress</SHORT-NAME>
+        <LONG-NAME>DiagnosticAddress</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="HEX"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.AddressingScheme">
+        <SHORT-NAME>AddressingScheme</SHORT-NAME>
+        <LONG-NAME>AddressingScheme</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">normal</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">extended</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="2">normal send - extended receive</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>3</LOWER-LIMIT>
+                <UPPER-LIMIT>3</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="3">extended send - normal receive</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitializationMode">
+        <SHORT-NAME>InitializationMode</SHORT-NAME>
+        <LONG-NAME>InitializationMode</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">Physical Initialization</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">Functional Initialization</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ResponseRequired">
+        <SHORT-NAME>ResponseRequired</SHORT-NAME>
+        <LONG-NAME>ResponseRequired</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">not required</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">required</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="2">not required for Start/Stop</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeRequest">
+        <SHORT-NAME>BlocksizeRequest</SHORT-NAME>
+        <LONG-NAME>BlocksizeRequest</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeResponse">
+        <SHORT-NAME>BlocksizeResponse</SHORT-NAME>
+        <LONG-NAME>BlocksizeResponse</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.BlocksizeHandling">
+        <SHORT-NAME>BlocksizeHandling</SHORT-NAME>
+        <LONG-NAME>BlocksizeHandling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">use ECU Blocksize</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">use BlocksizeRequest</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.EnableDisable">
+        <SHORT-NAME>EnableDisable</SHORT-NAME>
+        <LONG-NAME>EnableDisable</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">disabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">enabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78Repetitions">
+        <SHORT-NAME>RC78Repetitions</SHORT-NAME>
+        <LONG-NAME>$78Repetitions</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>65500</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78Handling">
+        <SHORT-NAME>RC78Handling</SHORT-NAME>
+        <LONG-NAME>$78Handling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">enabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">disabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC21Repetitions">
+        <SHORT-NAME>RC21Repetitions</SHORT-NAME>
+        <LONG-NAME>$21Repetitions</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>65500</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC21Handling">
+        <SHORT-NAME>RC21Handling</SHORT-NAME>
+        <LONG-NAME>$21Handling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">enabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">disabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.NumberOfWaitFrames">
+        <SHORT-NAME>NumberOfWaitFrames</SHORT-NAME>
+        <LONG-NAME>NumberOfWaitFrames</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>65500</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.NumberOfErrorRepetitions">
+        <SHORT-NAME>NumberOfErrorRepetitions</SHORT-NAME>
+        <LONG-NAME>NumberOfErrorRepetitions</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.CANFrameFillerByte">
+        <SHORT-NAME>CANFrameFillerByte</SHORT-NAME>
+        <LONG-NAME>CANFrameFillerByte</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="HEX"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FillerByteHandling">
+        <SHORT-NAME>FillerByteHandling</SHORT-NAME>
+        <LONG-NAME>FillerByteHandling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">disabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">enabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ForceNotAckToComError">
+        <SHORT-NAME>ForceNotAckToComError</SHORT-NAME>
+        <LONG-NAME>ForceNotAckToComError</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">disabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">enabled</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalRequestCANID">
+        <SHORT-NAME>PhysicalRequestCANID</SHORT-NAME>
+        <LONG-NAME>PhysicalRequestCANID</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>4</MAX-LENGTH>
+          <MIN-LENGTH>4</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.PhysicalResponseCANID">
+        <SHORT-NAME>PhysicalResponseCANID</SHORT-NAME>
+        <LONG-NAME>PhysicalResponseCANID</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>4</MAX-LENGTH>
+          <MIN-LENGTH>4</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FunctionalRequestCANID">
+        <SHORT-NAME>FunctionalRequestCANID</SHORT-NAME>
+        <LONG-NAME>FunctionalRequestCANID</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>4</MAX-LENGTH>
+          <MIN-LENGTH>4</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.FunctionalCANIDTable">
+        <SHORT-NAME>FunctionalCANIDTable</SHORT-NAME>
+        <LONG-NAME>FunctionalCANIDTable</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>800</MAX-LENGTH>
+          <MIN-LENGTH>8</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.UUDTCANIDTable">
+        <SHORT-NAME>UUDTCANIDTable</SHORT-NAME>
+        <LONG-NAME>UUDTCANIDTable</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>400</MAX-LENGTH>
+          <MIN-LENGTH>4</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeRequest">
+        <SHORT-NAME>SeparationTimeRequest</SHORT-NAME>
+        <LONG-NAME>SeparationTimeRequest</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>1000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeResponse">
+        <SHORT-NAME>SeparationTimeResponse</SHORT-NAME>
+        <LONG-NAME>SeparationTimeResponse</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>255</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.SeparationTimeHandling">
+        <SHORT-NAME>SeparationTimeHandling</SHORT-NAME>
+        <LONG-NAME>SeparationTimeHandling</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">use ECU value</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">use SeparationTimeRequest</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RC78ResponseTimeout">
+        <SHORT-NAME>RC78ResponseTimeout</SHORT-NAME>
+        <LONG-NAME>$78ResponseTimeout</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>65500</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Bs">
+        <SHORT-NAME>Bs</SHORT-NAME>
+        <LONG-NAME>Bs</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Br">
+        <SHORT-NAME>Br</SHORT-NAME>
+        <LONG-NAME>Br</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Cs">
+        <SHORT-NAME>Cs</SHORT-NAME>
+        <LONG-NAME>Cs</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Cr">
+        <SHORT-NAME>Cr</SHORT-NAME>
+        <LONG-NAME>Cr</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.RequestTime">
+        <SHORT-NAME>RequestTime</SHORT-NAME>
+        <LONG-NAME>RequestTime</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>0</LOWER-LIMIT>
+          <UPPER-LIMIT>10000</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.ResponseTimeout">
+        <SHORT-NAME>ResponseTimeout</SHORT-NAME>
+        <LONG-NAME>ResponseTimeout</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UINT32" DISPLAY-RADIX="DEC"/>
+        <INTERNAL-CONSTR>
+          <LOWER-LIMIT>1</LOWER-LIMIT>
+          <UPPER-LIMIT>65500</UPPER-LIMIT>
+        </INTERNAL-CONSTR>
+        <UNIT-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.StartSequenceNumber">
+        <SHORT-NAME>StartSequenceNumber</SHORT-NAME>
+        <LONG-NAME>StartSequenceNumber</LONG-NAME>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>0</LOWER-LIMIT>
+                <UPPER-LIMIT>0</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="0">0</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">1</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>32</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.Port">
+        <SHORT-NAME>Port</SHORT-NAME>
+        <LONG-NAME>Port</LONG-NAME>
+        <DESC>
+          <p>Hardware port to be used for CAN communication</p>
+        </DESC>
+        <COMPU-METHOD>
+          <CATEGORY>TEXTTABLE</CATEGORY>
+          <COMPU-INTERNAL-TO-PHYS>
+            <COMPU-SCALES>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>1</LOWER-LIMIT>
+                <UPPER-LIMIT>1</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="1">CAN1</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>2</LOWER-LIMIT>
+                <UPPER-LIMIT>2</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="2">CAN2</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+              <COMPU-SCALE>
+                <LOWER-LIMIT>3</LOWER-LIMIT>
+                <UPPER-LIMIT>3</UPPER-LIMIT>
+                <COMPU-CONST>
+                  <VT TI="3">CAN3</VT>
+                </COMPU-CONST>
+              </COMPU-SCALE>
+            </COMPU-SCALES>
+          </COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_UINT32" BASE-TYPE-ENCODING="NONE" xsi:type="STANDARD-LENGTH-TYPE">
+          <BIT-LENGTH>8</BIT-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_UNICODE2STRING"/>
+      </DATA-OBJECT-PROP>
+      <DATA-OBJECT-PROP ID="COMPARAM-SPEC.DiagCanComparamSpec.DATA-OBJECT-PROP.InitMessage">
+        <SHORT-NAME>InitMessage</SHORT-NAME>
+        <LONG-NAME>InitMessage</LONG-NAME>
+        <DESC>
+          <p>Initialisation message</p>
+        </DESC>
+        <COMPU-METHOD>
+          <CATEGORY>IDENTICAL</CATEGORY>
+        </COMPU-METHOD>
+        <DIAG-CODED-TYPE BASE-DATA-TYPE="A_BYTEFIELD" BASE-TYPE-ENCODING="NONE" TERMINATION="END-OF-PDU" xsi:type="MIN-MAX-LENGTH-TYPE">
+          <MAX-LENGTH>7</MAX-LENGTH>
+          <MIN-LENGTH>1</MIN-LENGTH>
+        </DIAG-CODED-TYPE>
+        <PHYSICAL-TYPE BASE-DATA-TYPE="A_BYTEFIELD"/>
+      </DATA-OBJECT-PROP>
+    </DATA-OBJECT-PROPS>
+    <UNIT-SPEC>
+      <UNITS>
+        <UNIT ID="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.s">
+          <SHORT-NAME>s</SHORT-NAME>
+          <LONG-NAME>second</LONG-NAME>
+          <DISPLAY-NAME>s</DISPLAY-NAME>
+          <FACTOR-SI-TO-UNIT>1</FACTOR-SI-TO-UNIT>
+          <OFFSET-SI-TO-UNIT>0</OFFSET-SI-TO-UNIT>
+          <PHYSICAL-DIMENSION-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.s"/>
+        </UNIT>
+        <UNIT ID="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.baud">
+          <SHORT-NAME>baud</SHORT-NAME>
+          <LONG-NAME>baud</LONG-NAME>
+          <DISPLAY-NAME>baud</DISPLAY-NAME>
+          <FACTOR-SI-TO-UNIT>1</FACTOR-SI-TO-UNIT>
+          <OFFSET-SI-TO-UNIT>0</OFFSET-SI-TO-UNIT>
+          <PHYSICAL-DIMENSION-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.baud"/>
+        </UNIT>
+        <UNIT ID="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.ms">
+          <SHORT-NAME>ms</SHORT-NAME>
+          <LONG-NAME>millisecond</LONG-NAME>
+          <DISPLAY-NAME>ms</DISPLAY-NAME>
+          <FACTOR-SI-TO-UNIT>0.001</FACTOR-SI-TO-UNIT>
+          <OFFSET-SI-TO-UNIT>0</OFFSET-SI-TO-UNIT>
+          <PHYSICAL-DIMENSION-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.s"/>
+        </UNIT>
+        <UNIT ID="COMPARAM-SPEC.DiagCanComparamSpec.UNIT.100us">
+          <SHORT-NAME>100us</SHORT-NAME>
+          <LONG-NAME>100 microseconds</LONG-NAME>
+          <DISPLAY-NAME>100 us</DISPLAY-NAME>
+          <FACTOR-SI-TO-UNIT>0.0001</FACTOR-SI-TO-UNIT>
+          <OFFSET-SI-TO-UNIT>0</OFFSET-SI-TO-UNIT>
+          <PHYSICAL-DIMENSION-REF ID-REF="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.s"/>
+        </UNIT>
+      </UNITS>
+      <PHYSICAL-DIMENSIONS>
+        <PHYSICAL-DIMENSION ID="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.s">
+          <SHORT-NAME>s</SHORT-NAME>
+          <LONG-NAME>second</LONG-NAME>
+          <TIME-EXP>1</TIME-EXP>
+        </PHYSICAL-DIMENSION>
+        <PHYSICAL-DIMENSION ID="COMPARAM-SPEC.DiagCanComparamSpec.PHYSICAL-DIMENSION.baud">
+          <SHORT-NAME>baud</SHORT-NAME>
+          <LONG-NAME>baud</LONG-NAME>
+          <TIME-EXP>-1</TIME-EXP>
+        </PHYSICAL-DIMENSION>
+      </PHYSICAL-DIMENSIONS>
+    </UNIT-SPEC>
+  </COMPARAM-SPEC>
+
+</ODX>
+«ENDFILE»
+«ENDIF»
+«ENDDEFINE»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 1     19.12.2014 GET1COB
+*   CSCRM00741465
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.8.0.0; 4     13.06.2014 GET1COB
+*   CSCRM00665050
+* 
+* AR40.8.0.0; 3     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 2     03.04.2014 CRA4KOR
+*   CSCRM00636799
+* 
+* AR40.8.0.0; 1     13.03.2014 CRA4KOR
+*   CSCRM00626780
+* 
+* AR40.8.0.0; 0     07.03.2014 GET1COB
+*   CSCRM00626948
+* 
+* AR40.7.0.0; 2     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 1     10.10.2013 GET1COB
+*   CSCRM00568763: [Dcm]: Bugfix for Errata 3632 - Symbolic names for RxPdus are
+*    defined with incorrect RxPduId values leading to inconsistent Protocol 
+*   handling
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+
+
+
+

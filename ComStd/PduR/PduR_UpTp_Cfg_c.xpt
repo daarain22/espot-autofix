@@ -1,0 +1,411 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_UpTp_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«IMPORT bsw»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::PduR::common::PduR_GenerateCdd_CodeFile_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+«DEFINE xPandUpTpPduRUserModuleSrcGen FOR Autosar»
+«FILE "PduR_UpTp.c"»
+«EXPAND templates::PduR::common::PduR_CopyRight::copyright("PduR_UpTp.c") FOR this»
+
+#include "PduR_Cfg.h"
+#include "IPduR.h"
+/* Appropriate header files are included to declare the prototypes
+ */
+#include "PduR_UpTp.h"
+«IF pduR.pduRGeneral.pduRZeroCostOperation -»
+«FOREACH this.pduR.PduR_getLoTpBswModulesName() AS Module -»«LET Module.shortName AS ModuleName -»
+#include "PduR_LoTp.h"
+«ENDLET-»«ENDFOREACH -»
+«ENDIF -»
+
+#if defined(PDUR_CANTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_CANTP_CHANGE_PARAMETER_SUPPORT != 0)
+#include "PduR_CanTp.h"
+#endif
+#if defined(PDUR_FRTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_FRTP_CHANGE_PARAMETER_SUPPORT != 0)
+#include "PduR_FrTp.h"
+#endif
+
+«FOREACH this.pduR.PduR_getUpTpBswModulesName().reject(e|e.shortName.PduR_checkCddUpTpConfig(this.ecu) || e.shortName.toUpperCase() == "COM") AS UpTpMod»«
+LET UpTpMod.shortName AS ModuleName -»«LET ModuleName.toUpperCase() AS ModNameUpCase -»
+#include "PduR_«ModuleName».h"
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_«ModuleName»Transmit
+ *      This function is called by the «ModNameUpCase» to request a transmission.
+ *
+ * \param           PduIdType id: ID of «ModNameUpCase» I-PDU to be transmitted.
+ *                  PduR_TxPduInfoPtr ptr: Pointer to a structure with I-PDU related data that shall be transmitted:
+ *                                         data length and pointer to I-SDU buffer
+ *
+ * \retval          E_OK Transmit request has been accepted
+ *                  E_NOT_OK Transmit request has not been accepted
+ *
+ * \seealso         PDUR202, PDUR206
+ * \usedresources
+ **************************************************************************************************
+ */
+
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»Transmit( VAR(PduIdType, AUTOMATIC) id, PduR_TxPduInfoPtr ptr)
+{
+    return (PduR_r«ModuleName»Transmit( (id) , (ptr)));
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+«IF UpTpMod.pduRCancelReceive»
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ *  PduR_«ModuleName»CancelReceive  \n
+ *  This function is called by AUTOSAR COM to request a receive cancellation. \n
+ *
+ *  @param  In:      id - ID of AUTOSAR COM I-PDU to be transmitted. \n
+ *\n
+ *  @return          E_OK: Cancellation request has been accepted.\n
+ *                   E_NOT_OK: Cancellation request has not been accepted.\n
+ ***************************************************************************************************
+ */
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»CancelReceive( VAR(PduIdType, AUTOMATIC) id )
+{
+/* DET Checks if DET is enabled */
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+    /* Returns the state */
+    PDUR_CHECK_STATE_RET(PDUR_SID_«ModNameUpCase»CNCLRX, E_NOT_OK)
+
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»_CANCELRX_IDS ) || ( PduR_i«ModuleName»CancelReceiveFunc(id) == NULL_PTR ) )
+        {
+            PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»CNCLRX, PDUR_E_PDU_ID_INVALID);
+            return E_NOT_OK;
+        }
+#endif  /* #if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0) */
+
+«REM»/* PDUR0726 is rejected as we did not find any use case for Routing path being disabled only for Cancel Reception.
+ * If PDUR0726 is requested by any customer, then uncomment the following code block to support it. */
+#if defined(PDUR_MODE_DEPENDENT_ROUTING) && (PDUR_MODE_DEPENDENT_ROUTING != 0)
+    if (PDUR_RPG_ENROUTING_INFO[PDUR_«ModNameUpCase»_CANCELRX_BASE[(id)].RpgIdx] == FALSE )
+        {
+            return E_NOT_OK;
+        }
+#endif  /* #if defined(PDUR_MODE_DEPENDENT_ROUTING) && (PDUR_MODE_DEPENDENT_ROUTING != 0) */«ENDREM-»
+    return PduR_i«ModuleName»CancelReceiveFunc(id)(PduR_i«ModuleName»CancelReceiveID(id));
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+«ENDIF»
+
+«IF UpTpMod.pduRCancelTransmit»
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_«ModuleName»CancelTransmit
+ *      This function is called by the «ModNameUpCase» to request a transmission cancellation
+ *
+ * \param           PduIdType id: ID of «ModNameUpCase» I-PDU to be cancelled the transmission.
+ *
+ * \retval          E_OK Cancellation request has been accepted
+ *                  E_NOT_OK Cancellation request has not been accepted
+ *
+ **************************************************************************************************
+ */
+
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»CancelTransmit( VAR(PduIdType,AUTOMATIC) id)
+{
+    VAR( Std_ReturnType, AUTOMATIC) r;
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+    /* DET Checks if DET is enabled */
+    PDUR_CHECK_STATE_RET(PDUR_SID_«ModNameUpCase»CNCLTX, E_NOT_OK)
+
+    if ( ( id >= PDUR_NR_VALID_«ModNameUpCase»_IDS ) || ( PduR_i«ModuleName»CancelTransmitFunc(id) == NULL_PTR ) )
+    {
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»CNCLTX, PDUR_E_PDU_ID_INVALID);
+        return  E_NOT_OK;
+    }
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+    r = PduR_i«ModuleName»CancelTransmitFunc(id)( PduR_i«ModuleName»CancelTransmitID(id) );
+
+    return r;
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+
+«IF this.pduR.pduRGeneral.pduRMulticastToTpSupport && this.pduR.PduR_getUpTpMCRoutes().exists(e|e != null)»
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+/**
+ **************************************************************************************************
+ * PduR_MF_«ModuleName»_CancelTransmit_Func
+ *      Support function to handle multicast from PduR_CancelTransmit
+ *
+ * \param           PduIdType id            :multicast ID whose transmission is to be cancelled.
+ *
+ * \retval          E_NOT_OK - cancellation of Multi-cast transmission is not supported
+ * \seealso
+ * \usedresources
+ **************************************************************************************************
+ */
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_MF_«ModuleName»_CancelTransmit_Func(VAR(PduIdType, AUTOMATIC) id)
+{
+    return PduR_MF_CancelTransmit_UpToLo(PDUR_«ModNameUpCase»_MC_TX_BASE, id);
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+«ENDIF»«ENDIF»
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+
+#if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0)
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_«ModuleName»ChangeParameter
+ *      This service primitive is used to request the change of the value of the PDUR_STMIN parameter.
+ *
+ * \param           parameter: Specify the parameter to which the value has to be changed (BS or STmin).
+ *                  PduId: Gives the ID of the connection (message) for whose channel the change shall be done.
+ *                  value: The new value of the parameter
+ *
+ * \retval          None
+ *
+ **************************************************************************************************
+ */
+
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»ChangeParameter(VAR(PduIdType, AUTOMATIC) id,
+                                                    VAR(TPParameterType, AUTOMATIC) parameter,
+                                                    VAR(uint16, AUTOMATIC) value)
+{
+
+#if defined(PDUR_ZERO_COST_OPERATION) && (PDUR_ZERO_COST_OPERATION!=0)
+
+    PDUR_CONFIG_SINGLE_TPTX_LO(ChangeParameter)(id,parameter,value);
+
+#else
+    Std_ReturnType          retval;
+    PduR_LowerTpModuleName  lowerModule;
+    PduIdType               lowerId;
+
+    retval = E_NOT_OK;
+    /*Checks the validity of id : if valid, calls the lower Tp module(CANTP/FRTP) change parameter function */
+    if ( id < PDUR_NR_VALID_«ModNameUpCase»_IDS  )
+    {
+        /*Gets the lower Tp module name */
+        lowerModule = PDUR_CHANGEPARAM_SUPPORT[id].loTp;
+        /*Gets the id of I_PDU,corresponding to the lower module */
+        lowerId     = PDUR_CHANGEPARAM_SUPPORT[id].loId;
+
+        if(lowerModule == (PduR_LowerTpModuleName)PDUR_CANTP)
+        {
+            #if defined(PDUR_CANTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_CANTP_CHANGE_PARAMETER_SUPPORT != 0)
+
+                retval = CanTp_ChangeParameter(lowerId,parameter,value);
+
+            #endif
+
+        }
+        else if(lowerModule == (PduR_LowerTpModuleName)PDUR_FRTP)
+        {
+            #if defined(PDUR_FRTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_FRTP_CHANGE_PARAMETER_SUPPORT != 0)
+
+                retval = FrTp_ChangeParameter(lowerId,parameter,value);
+
+            #endif
+
+        }
+        else
+        {
+            /*To remove Misra Warning*/
+        }
+    }
+    else
+    {
+        /*Report error in case of invalid Id  */
+        /* If the PDU identifier is not within the specified range then PDUR_E_PDU_ID_INVALID is reported via DET.*/
+        PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»CHANGEPARAMETER, PDUR_E_PDU_ID_INVALID);
+    }
+
+    return retval;
+#endif /*PDUR_ZERO_COST_OPERATION*/
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+#endif  /* #if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0) */
+
+
+/* ------------------------------------------------------------------------ */
+/* Begin section for code */
+#if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0)
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/**
+ **************************************************************************************************
+ * PduR_«ModuleName»ReadParameter
+ *      This service primitive is used to request the change of the value of the PDUR_STMIN parameter.
+ *
+ * \param           parameter: Specify the parameter to which the value has to be read (BS or STmin).
+ *                  id: Gives the ID of the connection (message).
+ *                  value: Pointer where the parameter value is stored
+ *
+ * \retval          E_OK    : The STmin value is updated in the buffer provided.
+                    E_NOT_OK: Invalid request / NULL_PTR passed etc
+ *
+ **************************************************************************************************
+ */
+
+FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»ReadParameter( VAR(PduIdType, AUTOMATIC) id,
+                                                          VAR(TPParameterType, AUTOMATIC) parameter,
+                                                          P2VAR(uint16, AUTOMATIC, PDUR_APPL_DATA) value)
+{
+#if defined(PDUR_ZERO_COST_OPERATION) && (PDUR_ZERO_COST_OPERATION!=0)
+
+    return (PDUR_CONFIG_SINGLE_TPTX_LO(ReadParameter)(id,parameter,value));
+
+#else
+    Std_ReturnType          retval;
+    PduR_LowerTpModuleName  lowerModule;
+    PduIdType               lowerId;
+
+    retval      = E_NOT_OK;
+    /*Checks the validity of id And value is not null  */
+    if ( (id < PDUR_NR_VALID_«ModNameUpCase»_IDS ) && (value != NULL_PTR))
+    {
+        /* Gets the low layer name(cantp/frtp) and Id,then calls the lower Tp layer read parameter function */
+        lowerModule = PDUR_CHANGEPARAM_SUPPORT[id].loTp;
+        lowerId     = PDUR_CHANGEPARAM_SUPPORT[id].loId;
+
+
+        if(lowerModule == (PduR_LowerTpModuleName)PDUR_CANTP)
+        {
+            #if defined(PDUR_CANTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_CANTP_CHANGE_PARAMETER_SUPPORT != 0)
+
+                retval = CanTp_ReadParameter(lowerId,parameter,value);
+
+            #endif
+
+        }
+        else if(lowerModule == (PduR_LowerTpModuleName)PDUR_FRTP)
+        {
+            #if defined(PDUR_FRTP_CHANGE_PARAMETER_SUPPORT) && (PDUR_FRTP_CHANGE_PARAMETER_SUPPORT != 0)
+
+                retval = FrTp_ReadParameter(lowerId,parameter,value);
+
+            #endif
+
+        }
+        else
+        {
+            /*To remove Misra Warning*/
+        }
+    }
+    else
+    {
+        /*Report error in case of invalid Id and value is a null pointer */
+        /* If the PDU identifier is not within the specified range then PDUR_E_PDU_ID_INVALID is reported via DET.*/
+        #if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+        if(id >= PDUR_NR_VALID_«ModNameUpCase»_IDS)
+        {
+            PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»READPARAMETER, PDUR_E_PDU_ID_INVALID);
+        }
+        if(value == NULL_PTR)
+        {
+            PDUR_REPORT_ERROR(PDUR_SID_«ModNameUpCase»READPARAMETER, PDUR_E_NULL_POINTER);
+        }
+        #endif
+
+    }
+    return retval;
+#endif /*PDUR_ZERO_COST_OPERATION*/
+
+
+
+}
+
+/* ------------------------------------------------------------------------ */
+/* End section for code */
+
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+#endif  /* #if defined(PDUR_CHANGE_PARAMETER_SUPPORT) && (PDUR_CHANGE_PARAMETER_SUPPORT != 0) */
+
+«ENDLET»«ENDLET -»«ENDFOREACH -»
+«ENDFILE»
+«ENDDEFINE»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

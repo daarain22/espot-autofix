@@ -1,0 +1,364 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:Dcm_Id$
+* $Variant___:AR40.10.0.0$
+* $Revision__:5$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+import bsw::DemModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValGen_Utils;
+
+Void generate(Autosar this):
+	(ecu.dcm != null ? generateDcm() : null )
+;
+
+Void generateDcm(Autosar this):
+   let sids = ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable :
+   let rxpduid = ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxPduRef!=null):
+   let conftxpduids = ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolTx.select(e|e.dcmDslProtocolTxPduRef!=null):
+   let roeconftxpduids = ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")).dcmDslConnection.select(e|e.dcmDslResponseOnEvent!=null).dcmDslResponseOnEvent.select(e|e.dcmDslRoeTxPduRef!=null):
+   let prdcconftxpduids = ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null).dcmDslPeriodicTransmission.dcmDslPeriodicConnection.select(e|e.dcmDslPeriodicTxPduRef!=null):
+   if (rxpduid!=null) then rxpduid.generateRxShortName()->
+   (isDcmPrtcl() ?
+   ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.generateRxPduIdCntn() : null )->
+/* FC_VariationPoint_START */
+   (isDcmPrtcl() ?
+   ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.generateOBDRxPduIdCntnSharing() : null )->
+/* FC_VariationPoint_END */
+   sids.generateServiceIdTab(sids)->
+   if !(conftxpduids.isEmpty)     then conftxpduids.generateDcmDslTxConfirmationPduId(ListOfTxPdu(dcm.dcmConfigSet.dcmDsl.dcmDslProtocol))->
+   if !(conftxpduids.isEmpty)     then conftxpduids.generateDcmDslTxConfirmationPduIdShortName()->
+   if !(roeconftxpduids.isEmpty)  then roeconftxpduids.generateDcmDslRoeTxConfirmationPduId(ListOfTxPdu(dcm.dcmConfigSet.dcmDsl.dcmDslProtocol))->
+   if !(prdcconftxpduids.isEmpty) then prdcconftxpduids.generateDcmDslPeriodicTxConfirmationPduId(ListOfTxPdu(dcm.dcmConfigSet.dcmDsl.dcmDslProtocol))->
+   this.dcm.dcmConfigSet.dcmDsp.dcmDspData.generateDcmDspDataSize()->
+   this.dcm.dcmConfigSet.dcmDsp.dcmDspData.generateDcmDspDataSizeForNvm()->
+   if this.dcm.dcmConfigSet.dcmGeneral.dcmDslP2maxthresholdtime != null then this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.generateTimStrP2Adjust()->
+   if this.dcm.dcmConfigSet.dcmGeneral.dcmDslP2maxthresholdtime != null then this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.generateTimStrP2StrAdjust()->
+   if this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.size>0  then this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolMaximumResponseSize!=null).generateMaximumResponse()->
+/* FC_VariationPoint_START */
+   if !this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.isEmpty && this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.dcmDspPidData.select(e|e.dcmDspPidService01 != null).size >0 then this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.dcmDspPidData.select(e|e.dcmDspPidService01 != null).dcmDspPidService01.generateDcmDspPidService01() ->
+   if ( ( !this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.isEmpty ) && ( this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).size > 0 ) && ( this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null).size > 0 ) ) then this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_01")!=0 && e.dcmDspPidUsed==true).dcmDspPidData.select(e|e.dcmDspPidService02!=null && e.dcmDspPidService02.dcmDspPidDemDataElementClassRef!=null).generateDcmDspPidDemData() ->
+   if (!this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.isEmpty) then this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.dcmDspPidData.generateDcmDspPidDataSize()->
+/* FC_VariationPoint_END */
+   this.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.generateDspSessionNames()->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!= null && !this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.isEmpty then this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.generateDcmDspMemoryReadHigh() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!= null && !this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.isEmpty then this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspReadMemoryRangeInfo.generateDcmDspMemoryReadLow() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!= null && !this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.isEmpty then this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.generateDcmDspMemoryWriteHigh() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory!= null && !this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.isEmpty then this.dcm.dcmConfigSet.dcmDsp.dcmDspMemory.dcmDspMemoryIdInfo.dcmDspWriteMemoryRangeInfo.generateDcmDspMemoryWriteLow() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent != null then this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.generateRoeMaxNumberRetry()->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent != null then this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.generateRoeQueueEnabled() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent != null then this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.generateRoeQueueLength() ->
+   if this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent != null then this.dcm.dcmConfigSet.dcmDsp.dcmDspResponseOnEvent.generateRoeInterMessageTime() ->
+   if this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).size >0 then this.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.generateRXtesterAddress()->
+   if this.dcm.dcmConfigSet.dcmDsp != null && this.dcm.dcmConfigSet.dcmDsp.dcmDspData.size > 0  && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") )then this.dcm.dcmConfigSet.dcmDsp.dcmDspData.select(e|e.dcmDspDataEndianness !=null && !e.dcmDspDataEndianness.contains("ENDIAN")).generateDcmDspDataDefaultEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.size > 0) && this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.dcmDspPidData.select(e|e.dcmDspPidService01 != null).size >0 && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN")) then this.dcm.dcmConfigSet.dcmDsp.dcmDspPid.dcmDspPidData.select(e|e.dcmDspPidService01!=null && e.dcmDspPidService01.dcmDspPidDataEndianness != null && !e.dcmDspPidService01.dcmDspPidDataEndianness.contains("ENDIAN")).generateDcmDspPidDataEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0) && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineRequestResOut!= null).dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0) && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") )then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineRequestResOut!= null).dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).generateDcmDspRequestResultsRoutineSignalEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0 ) && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineStopIn != null).dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0) && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") ) then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineStopIn!= null).dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).generateDcmDspRoutineStopInSignalEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0 ) && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineStopOut != null).dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0) && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") ) then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineStopOut != null).dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).generateDcmDspRoutineStopOutSignalEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0 ) && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspStartRoutineIn != null).dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0) && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") ) then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspStartRoutineIn!= null).dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null &&!e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).generateDcmDspRoutineStartInSignalEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0 ) && (this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspStartRoutineOut != null).dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0) && (this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness != null && this.dcm.dcmConfigSet.dcmGeneral.dcmDspDataDefaultEndianness.contains("ENDIAN") ) then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspStartRoutineOut != null).dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null &&!e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).generateDcmDspRoutineStartOutSignalEndianness() ->
+   if this.dcm.dcmConfigSet.dcmDsp != null && this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0  && this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineRequestResIn != null).dcmDspRoutineRequestResIn.dcmDspRoutineRequestResInSignal.select(e|(e.dcmDspRoutineSignalEndianness!=null && !e.dcmDspRoutineSignalEndianness.contains("ENDIAN"))).size>0 then this.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.select(e|e.dcmDspRoutineRequestResIn != null).dcmDspRoutineRequestResIn.dcmDspRoutineRequestResInSignal.select(e|!e.dcmDspRoutineSignalEndianness.contains("ENDIAN")).generateDcmDspRoutineInSignalEndianness()
+ ;
+
+
+Void generateRxShortName(DcmDslProtocolRx this):
+this.setShortName(this.dcmDslProtocolRxPduRef.shortName)
+;
+
+Void generateDcmDslTxConfirmationPduIdShortName(DcmDslProtocolTx this):
+this.setShortName(this.dcmDslProtocolTxPduRef.shortName)
+;
+
+Void generateServiceIdTab(DcmDsdServiceTable this,List[DcmDsdServiceTable] sids) :
+	setDcmDsdSidTabId(sids.indexOf(this))
+;
+
+Void generateDcmDslTxConfirmationPduId(DcmDslProtocolTx this,List[Pdu] listoftxpduref) :
+	setDcmDslTxConfirmationPduId(listoftxpduref.indexOf(this.dcmDslProtocolTxPduRef))
+;
+
+Void generateDcmDslRoeTxConfirmationPduId(DcmDslResponseOnEvent this,List[Pdu] listoftxpduref) :
+	setDcmDslRoeTxConfirmationPduId(listoftxpduref.indexOf(this.dcmDslRoeTxPduRef))
+;
+
+Void generateDcmDslPeriodicTxConfirmationPduId(DcmDslPeriodicConnection this,List[Pdu] listoftxpduref) :
+	setDcmDslPeriodicTxConfirmationPduId(listoftxpduref.indexOf(this.dcmDslPeriodicTxPduRef))
+;
+
+Void generateRxPduIdCntn(DcmDslProtocol this) :
+	let phyPdu = dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection != null).dcmDslMainConnection.grpAllDcmPhyTypepdus():
+	/* FC_VariationPoint_START */
+	/* Check if sharing is active */
+	if((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).size!=0) &&
+	   (this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).size!=0) &&
+	   ((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).
+	          dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size +
+	    this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).
+		     dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size) !=
+	    this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0 || e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).
+	         dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef.toSet().size)) then
+	(
+		/* Get the list of all functional Rx excluding OBD_ON_CAN */
+		let funcPdu = dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection != null && !((DcmDslProtocolRow)e.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslMainConnection.grpAllDcmFuncTypepdus():
+		/* Push the OBD Functional Rx to the end so that OBD Rx gets the last RxPduid */
+		funcPdu.addAll(dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection != null && ((DcmDslProtocolRow)e.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslMainConnection.grpAllDcmFuncTypepdus())->
+		setProperty(Integer, "counterRxPduId", 0)->
+		phyPdu.forAll(e|e.setId())->
+		funcPdu.forAll(e|e.setId())
+	)
+	else
+	(   /* Sharing is not active */
+	/* FC_VariationPoint_END */
+		let funcPdu = dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslMainConnection != null ).dcmDslMainConnection.grpAllDcmFuncTypepdus():
+		setProperty(Integer, "counterRxPduId", 0)->
+		phyPdu.forAll(e|e.setId())->
+		funcPdu.forAll(e|e.setId())
+	/* FC_VariationPoint_START */
+	)
+	/* FC_VariationPoint_END */
+;
+
+	/* FC_VariationPoint_START */
+Void generateOBDRxPduIdCntnSharing(DcmDslProtocol this) :
+	/* If UDS and OBD protocols are configured AND
+	   Size of UDS functional RX Ref + OBD Functional Rx ref != Unique list of UDS + OBD Rx Ref (Sharing is active?) */
+	if((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).size!=0) &&
+	   (this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).size!=0) &&
+	   ((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size +
+	     this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size) !=
+	     this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0 || e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef.toSet().size)) then
+	(
+		/* Get the functional Rx Pdu list for OBD_ON_CAN */
+		let funcPduRef = dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON_CAN")).dcmDslConnection.select(e|e.dcmDslMainConnection != null).dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef:
+		/* Get the functional Rx Pdu list for UDS_ON_CAN which contains the same Rx Pdu Ref as that of OBD_ON_CAN*/
+		let funcPduList= dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).dcmDslMainConnection.dcmDslProtocolRx.
+                  		  select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE") && e.dcmDslProtocolRxPduRef.toString().contains(funcPduRef.first().toString())).dcmDslProtocolRxPduId:
+	   /* Set the RxPduId of OBD_ON_CAN to that of the UDS_ON_CAN where there is a RXPduRef shared */
+	   this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslConnection.select(e|e.dcmDslMainConnection!=null).first().dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).first().setDcmDslProtocolRxPduId(funcPduList.first())
+	)
+;
+	/* FC_VariationPoint_END */
+Void generateDspSessionNames(DcmDspSessionRow this):
+	if ((this.dcmDspSessionLevel.toString().compareTo("1")==0)||(this.dcmDspSessionLevel.toString().compareTo("0x1")==0))
+	then(this.setShortName("DEFAULT_SESSION"))
+	else if ((this.dcmDspSessionLevel.toString().compareTo("2")==0)||(this.dcmDspSessionLevel.toString().compareTo("0x2")==0))
+	then(this.setShortName("PROGRAMMING_SESSION"))
+	else if ((this.dcmDspSessionLevel.toString().compareTo("3")==0)||(this.dcmDspSessionLevel.toString().compareTo("0x3")==0))
+	then(this.setShortName("EXTENDED_DIAGNOSTIC_SESSION"))
+	else if ((this.dcmDspSessionLevel.toString().compareTo("4")==0)||(this.dcmDspSessionLevel.toString().compareTo("0x4")==0))
+	then(this.setShortName("SAFETY_SYSTEM_DIAGNOSTIC_SESSION"))
+;
+
+private boolean isDcmPrtcl(Autosar this):
+	ecu!=null && ecu.dcm!=null && ecu.dcm.dcmConfigSet.dcmDsl!=null && ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol!=null &&
+	ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.size > 0
+;
+
+Void setId(DcmDslProtocolRx rx):
+if rx.dcmDslProtocolRxAddrType.matches("DCM_PHYSICAL_TYPE") ||
+ rx.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE") then (
+rx.setDcmDslProtocolRxPduId(getProperty(Integer,"counterRxPduId").toString().asInteger())->
+setProperty(Integer,"counterRxPduId",(getProperty(Integer, "counterRxPduId").toString().asInteger()+1)))->
+true
+;
+
+Void generateRxPduId(DcmDslProtocolRx this,List[DcmDslProtocolRx] dcmRxPdus) :
+	setDcmDslProtocolRxPduId(dcmRxPdus.indexOf(this))
+;
+
+Void generateRxFuncPduId(DcmDslProtocolRx this,List[DcmDslProtocolRx] dcmRxPdus,int len) :
+	setDcmDslProtocolRxPduId(dcmRxPdus.indexOf(this)+len-1)
+;
+
+List[DcmDslProtocolRx] grpAllDcmPhyTypepdus(DcmDslMainConnection this) :
+	dcmDslProtocolRx.select(e|e.isDcmPhy())
+;
+
+List[DcmDslProtocolRx] grpAllDcmFuncTypepdus(DcmDslMainConnection this) :
+	dcmDslProtocolRx.select(e|e.isDcmFunc())
+;
+
+
+private boolean isDcmPhy(DcmDslProtocolRx this) :
+	dcmDslProtocolRxAddrType.compareTo("DCM_PHYSICAL_TYPE")==0? true : false
+;
+
+private boolean isDcmFunc(DcmDslProtocolRx this) :
+	dcmDslProtocolRxAddrType.compareTo("DCM_FUNCTIONAL_TYPE")==0? true : false
+;
+
+/* Generate ID to generate the DcmDspDatSize for the Sender Receiver when the
+   size is not configured or entered as 0x0 */
+Void generateDcmDspDataSize(DcmDspData this ):
+if this.dcmDspDataType!=null && (this.dcmDspDataSize == null || this.dcmDspDataSize == 0) && this.dcmDspDataUsePort.matches("USE_DATA_SENDER_RECEIVER") then (
+     if this.dcmDspDataType.compareTo("UINT8")  ==0  then this.setDcmDspDataSize(8)
+else if this.dcmDspDataType.compareTo("UINT16") ==0  then this.setDcmDspDataSize(16)
+else if this.dcmDspDataType.compareTo("UINT32") ==0  then this.setDcmDspDataSize(32)
+else if this.dcmDspDataType.compareTo("SINT8")  ==0  then this.setDcmDspDataSize(8)
+else if this.dcmDspDataType.compareTo("SINT16") ==0  then this.setDcmDspDataSize(16)
+else if this.dcmDspDataType.compareTo("SINT32") ==0  then this.setDcmDspDataSize(32)
+else if this.dcmDspDataType.compareTo("BOOLEAN")==0  then this.setDcmDspDataSize(1))
+;
+Void generateDcmDspDataSizeForNvm(DcmDspData this ):
+if this.dcmDspDataUsePort.matches("USE_BLOCK_ID") then (
+this.setDcmDspDataSize((this.dcmDspDataBlockIdRef.nvMNvBlockLength*8)>65528?65535:(this.dcmDspDataBlockIdRef.nvMNvBlockLength*8)))
+;
+Void generateTimStrP2Adjust(DcmDslProtocolRow this):
+if this.dcmTimStrP2ServerAdjust==null then this.setDcmTimStrP2ServerAdjust(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmDslP2maxthresholdtime)
+;
+Void generateTimStrP2StrAdjust(DcmDslProtocolRow this):
+if this.dcmTimStrP2StarServerAdjust==null then this.setDcmTimStrP2StarServerAdjust(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmDslP2maxthresholdtime)
+;
+
+Void generateMaximumResponse(DcmDslProtocolRow this):
+if (((this.dcmDslProtocolID=="DCM_UDS_ON_CAN")||
+/* FC_VariationPoint_START */
+(this.dcmDslProtocolID=="DCM_OBD_ON_CAN")||
+/* FC_VariationPoint_END */
+(this.dcmDslProtocolID=="DCM_KWP_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ACEA_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ROE_ON_CAN")||(this.dcmDslProtocolID=="DCM_PERIODIC_ON_CAN"))&&((((Autosar)this.eRootContainer).ecu.getChildByName("cantp") != null) && (((Autosar)eRootContainer).canTp != null) && (((Autosar)eRootContainer).canTp.canTpConfig != null) && ((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==null)||((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport!=null)&&(((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==false)))))
+then (this.setDcmDslProtocolMaximumResponseSize(4095))
+else if (((this.dcmDslProtocolID=="DCM_UDS_ON_CAN")||
+/* FC_VariationPoint_START */
+(this.dcmDslProtocolID=="DCM_OBD_ON_CAN")||
+/* FC_VariationPoint_END */
+(this.dcmDslProtocolID=="DCM_KWP_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ACEA_ON_CAN")|| (this.dcmDslProtocolID=="DCM_ROE_ON_CAN")||(this.dcmDslProtocolID=="DCM_PERIODIC_ON_CAN"))&&(this.dcmDslProtocolTxBufferID==null || this.dcmDslProtocolTxBufferID.dcmDslBufferSize<=4095) &&((((Autosar)this.eRootContainer).ecu.getChildByName("cantp") != null) && (((Autosar)eRootContainer).canTp != null) && (((Autosar)eRootContainer).canTp.canTpConfig != null) && (((((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport!=null)&&(((Autosar)eRootContainer).canTp.canTpConfig.canTpGeneral.canTpFlexibleDataRateSupport==true)))))
+then (this.setDcmDslProtocolMaximumResponseSize(4095))
+else if (
+/* FC_VariationPoint_START */
+(this.dcmDslProtocolID=="DCM_OBD_ON_KLINE")||
+/* FC_VariationPoint_END */
+(this.dcmDslProtocolID=="DCM_KWP_ON_KLINE")|| (this.dcmDslProtocolID=="DCM_CARB_ON_KLINE")) then (this.setDcmDslProtocolMaximumResponseSize(255))
+else (this.setDcmDslProtocolMaximumResponseSize(65535))
+;
+
+
+/* FC_VariationPoint_START */
+Void generateDcmDspPidDemData(DcmDspPidData this ):
+if ((Autosar)this.eRootContainer).ecu.dem.demConfigSet.demPidClass.demPidDataElement.select(e|e.demPidDataElementClassRef != null && (e.demPidDataElementClassRef.shortName==this.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName)) != null
+then this.dcmDspPidService02.setDcmDspPidDataDemRef(((Autosar)this.eRootContainer).ecu.dem.demConfigSet.demPidClass.demPidDataElement.select(e|e.demPidDataElementClassRef != null && (e.demPidDataElementClassRef.shortName==this.dcmDspPidService02.dcmDspPidDemDataElementClassRef.shortName)).first())
+;
+
+/* Generate DcmDspPidDataSize's if the paameter is not configured or configured as 0 */
+Void generateDcmDspPidDataSize(DcmDspPidData this ):
+if ((DcmDspPid)this.parent).dcmDspPidUsed!=false &&
+   ((DcmDspPid)this.parent).dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 &&
+               this.dcmDspPidService01!=null     &&
+               this.dcmDspPidService01.dcmDspPidDataUsePortRB.matches("USE_DATA_SENDER_RECEIVER") &&
+              (this.dcmDspPidDataSize == null || this.dcmDspPidDataSize == 0) then (
+     if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("UINT8")  ==0)  then this.setDcmDspPidDataSize(8)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("UINT16") ==0)  then this.setDcmDspPidDataSize(16)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("UINT32") ==0)  then this.setDcmDspPidDataSize(32)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("SINT8")  ==0) then this.setDcmDspPidDataSize(8)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("SINT16") ==0) then this.setDcmDspPidDataSize(16)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("SINT32") ==0)  then this.setDcmDspPidDataSize(32)
+else if (this.dcmDspPidService01.dcmDspPidDataType != null && this.dcmDspPidService01.dcmDspPidDataType.compareTo("BOOLEAN")==0)  then this.setDcmDspPidDataSize(1))
+;
+/* FC_VariationPoint_END */
+
+Void generateDcmDspMemoryReadHigh(DcmDspReadMemoryRangeInfo this):
+if this.dcmDspReadMemoryRangeHighRB.compareTo(null)==0 && this.dcmDspReadMemoryRangeHigh.compareTo(null) !=0 then
+this.setDcmDspReadMemoryRangeHighRB(this.dcmDspReadMemoryRangeHigh)
+;
+
+Void generateDcmDspMemoryReadLow(DcmDspReadMemoryRangeInfo this):
+if this.dcmDspReadMemoryRangeLowRB.compareTo(null)==0 && this.dcmDspReadMemoryRangeLow.compareTo(null)!=0 then
+this.setDcmDspReadMemoryRangeLowRB(this.dcmDspReadMemoryRangeLow)
+;
+
+Void generateDcmDspMemoryWriteHigh(DcmDspWriteMemoryRangeInfo this):
+if this.dcmDspWriteMemoryRangeHighRB.compareTo(null)==0 && this.dcmDspWriteMemoryRangeHigh.compareTo(null)!=0 then
+this.setDcmDspWriteMemoryRangeHighRB(this.dcmDspWriteMemoryRangeHigh)
+;
+
+Void generateDcmDspMemoryWriteLow(DcmDspWriteMemoryRangeInfo this):
+if this.dcmDspWriteMemoryRangeLowRB.compareTo(null)==0 && this.dcmDspWriteMemoryRangeLow.compareTo(null)!=0 then
+this.setDcmDspWriteMemoryRangeLowRB(this.dcmDspWriteMemoryRangeLow)
+;
+
+Void generateDcmDspPidService01(DcmDspPidService01 this):
+if this.dcmDspPidDataUsePortRB != null && !this.dcmDspPidDataUsePortRB.contains("USE_") &&  this.dcmDspPidDataUsePort.compareTo(null)!=0 then
+this.setDcmDspPidDataUsePortRB(this.dcmDspPidDataUsePort)
+;
+
+
+Void generateRoeMaxNumberRetry(DcmDspResponseOnEvent this):
+if this.dcmDspRoeMaxNumberOfRetryRB == null then(
+if this.dcmDspRoeMaxNumberOfRetry != null then
+this.setDcmDspRoeMaxNumberOfRetryRB(this.dcmDspRoeMaxNumberOfRetry)
+else this.setDcmDspRoeMaxNumberOfRetryRB(0))
+;
+
+Void generateRoeQueueEnabled(DcmDspResponseOnEvent this):
+if this.dcmDspRoeQueueEnabledRB == null then(
+if this.dcmDspRoeQueueEnabled != null then
+this.setDcmDspRoeQueueEnabledRB(this.dcmDspRoeQueueEnabled)
+else this.setDcmDspRoeQueueEnabledRB(false))
+;
+
+Void generateRoeQueueLength(DcmDspResponseOnEvent this):
+if this.dcmDspRoeMaxQueueLengthRB == null then
+( if this.dcmDspRoeMaxQueueLength != null then
+this.setDcmDspRoeMaxQueueLengthRB(this.dcmDspRoeMaxQueueLength)
+else this.setDcmDspRoeMaxQueueLengthRB(0))
+;
+
+Void generateRoeInterMessageTime(DcmDspResponseOnEvent this):
+if this.dcmDspRoeInterMessageTimeRB == null && this.dcmDspRoeInterMessageTime != null then
+this.setDcmDspRoeInterMessageTimeRB(this.dcmDspRoeInterMessageTime)
+;
+
+Void generateRXtesterAddress(DcmDslMainConnection this):
+if this.dcmDslProtocolRxTesterSourceAddrRB == null && this.dcmDslProtocolRxTesterSourceAddr != null then
+this.setDcmDslProtocolRxTesterSourceAddrRB(this.dcmDslProtocolRxTesterSourceAddr)
+;
+/*Generate DID signal endianness based on the Default data endianness*/
+Void generateDcmDspDataDefaultEndianness(DcmDspData this):
+this.setDcmDspDataEndianness(((DcmConfigSet)this.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate PID signal endianness based on the Default data endianness*/
+Void generateDcmDspPidDataEndianness(DcmDspPidData this):
+this.dcmDspPidService01.setDcmDspPidDataEndianness(((DcmConfigSet)this.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request routine out signal endianness based on the Default data endianness*/
+Void generateDcmDspRequestResultsRoutineSignalEndianness(DcmDspRoutineRequestResOutSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request routine in signal endianness based on the Default data endianness*/
+Void generateDcmDspRoutineInSignalEndianness(DcmDspRoutineRequestResInSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request STOP IN signal endianness based on the Default data endianness*/
+Void generateDcmDspRoutineStopInSignalEndianness(DcmDspRoutineStopInSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request STOP out signal endianness based on the Default data endianness*/
+Void generateDcmDspRoutineStopOutSignalEndianness(DcmDspRoutineStopOutSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request START IN signal endianness based on the Default data endianness*/
+Void generateDcmDspRoutineStartInSignalEndianness(DcmDspStartRoutineInSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;
+/*Generate RID request START OUT signal endianness based on the Default data endianness*/
+Void generateDcmDspRoutineStartOutSignalEndianness(DcmDspStartRoutineOutSignal this):
+this.setDcmDspRoutineSignalEndianness(((DcmConfigSet)this.parent.parent.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness)
+;

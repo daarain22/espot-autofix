@@ -1,0 +1,302 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Nds$
+* $Class_____:EXT$
+* $Name______:rba_Nds_MathUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw::rba_NdsModule;
+
+
+extension templates::maputil;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/** Convert a String with formats:
+/*      1) 5    456
+/*      2) 2.4    4.567
+/*      3) 4.1234E3  -2.789E3   1.6777215249999985E7
+/*      4) 5.6f
+/*  into a Real
+/*  If the conversion is not succesfull, the def real value is returned.
+*/
+cached Real rba_Nds_asReal(String value, Real def):
+    value == null || value == "" ? (
+        def
+    ): (
+        let no_comment = value.split(" \\/\\*").first():
+        let ifHex = no_comment.startsWith("0x") ? (
+            no_comment == "0x80000000" ? (
+                "-" + no_comment.convertHexToDecimal() // special handling for 0x80000000 ==> -2147483648
+            ): (
+                no_comment.convertHexToDecimal()
+            )
+        ): (
+            no_comment
+        ):
+        let split_real = ifHex.replaceAll("f","").split('\\.'):
+        let int_number = split_real.first().asInteger():
+        let sign = split_real.first().startsWith("-") ? -1 : 1:
+        let result = ((split_real.size == 0) || (int_number == null)) ? (
+            def
+        ): (
+            let integer_part = int_number + 0.0:
+            (split_real.size == 1) ? (
+                // if the number is an integer 4, 456, etc
+                integer_part
+            ): (
+                let real_part = split_real.get(1):
+                let split_real_part = real_part.split('E'):
+                (split_real_part.size == 1) ? (
+                    // if the number is a real of the form 4.5, 4.5678, etc
+                    integer_part + sign * performFloatDivision(real_part.asInteger(),powerOf(10, real_part.length))
+                ): (
+                    // if the number is a real of the form 4.294967294E9
+                    let exponent = split_real_part.get(1).asInteger():
+                    let real_part2 = split_real_part.first():
+                    exponent >= real_part2.length ? (
+                        integer_part * powerOf(10, exponent) + sign * real_part2.asInteger() * powerOf(10, exponent-real_part2.length)
+                    ): (
+                        integer_part * powerOf(10, exponent) + sign * real_part2.asInteger() * 1/powerOf(10, real_part2.length-exponent)
+                    )
+                )
+           )
+        ):
+        result == null ? def : result
+    )
+;
+
+/** Verifies if a String corresponds to a Integer or Real and returns it in a format valid to write it in the code
+/*  Following formats are supported:
+/*      1) 5--> 5     456 --> 456   -2147483648 --> 0x80000000 (special case)
+/*      2) 2.4 --> 2.4f     4.567 --> 4.567f    4.0 --> 4
+/*      3) 4.1234E3 --> 4.1234f     -2.789f
+/*  If the String is not a valid number, 0 will be returned.
+*/
+cached String rba_Nds_getRealOrIntegerForCode(String value):
+    let val_real = rba_Nds_asReal(value, null):
+    let result = val_real != null ? (
+        val_real.toInteger() != val_real ? (
+            val_real.toString().contains(value) ? (
+                value+"f"
+            ): (
+                val_real.toString() + "f"
+            )
+        ): (
+            let int_val = val_real.toInteger():
+            // The compiler understands 2147483648 as an unsigned value
+            // by setting a - before it, the compiler error C4146 is generated
+            // using the hexa value no problem happens
+            int_val == -2147483648 ? (
+                "(sint32)0x80000000 /* using directly the value -2147483648 causes a compiler error*/" // value.getHexValueFromIntegerString()
+            ): (
+                int_val.toString()
+            )
+        )
+    ): (
+        val_real
+    ):
+    result != null ? (
+        result
+    ): (
+        "0"
+    )
+;
+
+/** Round a Real value to the nearest Integer. Ties away from zero.
+/*  0   -->     0
+/*  1.4 -->     1
+/*  1.5 -->     2
+/*  1.6 -->     2
+/*  -1.4 -->    -1
+/*  -1.5 -->    -2
+/*  -1.6 -->    -2
+/*  Note: If the Real value is bigger than 2147483648 (maximal oaw Integer value) ==> the Real value is returned.
+*/
+cached Integer rba_Nds_roundToNearest(Real value):
+    value == null ? (
+        value
+    ): (
+	    let int_part = value.toInt():
+	    let result = value - int_part:
+	    (value > 2147483647) || (value < -2147483648) ? (
+	        value
+	    ): (
+	        result >= 0 ? (
+		        result >= 0.5 ? (
+		            int_part + 1
+		        ): (
+		            int_part
+		        )
+		    ): (
+		        result <= -0.5 ? (
+		            int_part - 1
+		        ):(
+		            int_part
+		        )
+		    )
+		)
+    )
+;
+
+
+/** Round a Real value up to the next Integer away from zero.
+/*  1   -->     1
+/*  1.4 -->     2
+/*  1.5 -->     2
+/*  1.6 -->     2
+/*  -1.4 -->    -2
+/*  -1.5 -->    -2
+/*  -1.6 -->    -2
+*/
+cached Integer rba_Nds_roundUp(Real value):
+    let int_part = value.toInt():
+    let result = value - int_part:
+    int_part >= 0 ? (
+        rba_Nds_abs_r(result) >= 0 ? (
+            int_part + 1
+        ): (
+            int_part
+        )
+    ): (
+        rba_Nds_abs_r(result) >= 0 ? (
+            int_part - 1
+        ): (
+            int_part
+        )
+    )
+;
+
+/** Absolute value from an Integer
+*/
+cached Integer rba_Nds_abs(Integer value):
+    value > 0 ? value : -value
+;
+
+/** Absolute value from a Real.
+*/
+cached Real rba_Nds_abs_r(Real value):
+    value > 0.0 ? value : -value
+;
+
+/** Maximum value of 2 Reals.
+*/
+cached Real rba_Nds_max_r(Real val1, Real val2):
+    val1 > val2 ? val1 : val2
+;
+
+/** Minimum value of 2 Reals.
+*/
+cached Real rba_Nds_min_r(Real val1, Real val2):
+    val1 < val2 ? val1 : val2
+;
+
+/** Minimum value of 2 Integers.
+*/
+cached Integer rba_Nds_min_i(Integer val1, Integer val2):
+    val1 < val2 ? val1 : val2
+;
+
+/** Maximum value of 2 Integers.
+*/
+cached Integer rba_Nds_max_i(Integer val1, Integer val2):
+    val1 > val2 ? val1 : val2
+;
+
+/** Discard remaining innacuracy in Real numbers after making calculations.
+/*  i.e.: when the final result is 1, 1.0000000149011612 is written instead. The result of this function is 1.0
+*/
+cached Real rba_Nds_getAccurateReal(Real value):
+    let value_i = (value*1000000).toInt():
+    rba_Nds_abs_r(value*1000000 - value_i) < 0.1 ? (value_i*1.0/1000000) : value
+;
+
+/** Concatenate the first @length elements from @charList.
+*/
+private String getFirst(List[String] charList, Real length):
+    length <= 0 ? (
+        ""
+    ): (
+        charList.exists(e|e!=null) ? (
+            let char = charList.get(0):
+            let newCharList = charList.remove(char):
+            char + getFirst(newCharList.toList(), length-1)
+        ): (
+            "0" + getFirst(charList, length-1)
+        )
+    )
+;
+
+/** Convert the @value (Real) to
+/*  - Integer if @value within [-2147483648, 2147483647] rounding to the nearest integer
+/*  - Real removing the decimal part, no rounding is performed
+*/
+cached Integer rba_Nds_convertToIntOrReal(Real value):
+    (value > 2147483647) || (value < -2147483648) ? (
+        let parts = (value.toString()).split("\\.").split("E"):
+        parts.size == 3 ? (
+            (parts.get(0) + getFirst(parts.get(1).toCharList(), parts.get(2).rba_Nds_asReal(0))).rba_Nds_asReal(0.0)
+        ): (
+            value
+        )
+    ): (
+        value.rba_Nds_roundToNearest()
+    )
+;
+
+
+/** Convert the @value (Real) to
+/*  - Integer if @value within [-2147483648, 2147483647]
+/*  - String removing the decimal part, no rounding is performed
+*/
+cached Integer rba_Nds_convertToIntOrString(Real value):
+    (value > 2147483647) || (value < -2147483648) ? (
+        let parts = (value.toString()).split("\\.").split("E"):
+        parts.size == 3 ? (
+            (parts.get(0) + getFirst(parts.get(1).toCharList(), parts.get(2).rba_Nds_asReal(0)))
+        ): (
+            value
+        )
+    ): (
+        value == -2147483648 ? (
+            "(sint32)0x80000000 /* using directly the value -2147483648 causes a compiler error*/"
+        ): (
+            value.rba_Nds_roundToNearest()
+        )
+    )
+;
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.2.0.2; 0     07.10.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

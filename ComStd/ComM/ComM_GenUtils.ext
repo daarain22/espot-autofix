@@ -1,0 +1,424 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:EXT$
+* $Name______:ComM_GenUtils$
+* $Variant___:AR40.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/*Import the bsw model */
+import emf;
+import bsw;
+
+import bsw::ComMModule;
+
+
+/* Extend template which contains setProperty and getProperty methods */
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::ComM::common::aspects::ComM_AspectStubs;
+
+/* Extend template which contains codefile constants */
+extension templates::ComM::common::ComM_GenerateCodeFile_Constants;
+extension org::eclipse::xtend::util::stdlib::io; /* to print debug info */
+
+/* Extend template which contains math utils */
+extension templates::mathlib;
+
+// -----------------------  APIs for User ----------------------------//
+////////////////////////////////////////////////////////////////////////
+
+String ComM_getSymbolicName(ComMUser this):
+    "ComMConf_ComMUser_" + this.shortName
+;
+/////////////////////////////////////////////////////////////////////////
+cached List[ComMChannel] ComM_getDirectlyLinkedChannels(ComMUser this):
+    ComM_getAllChannels().select(e|e.ComM_hasLinkedUser(this))
+;
+
+private boolean ComM_hasLinkedUser(ComMChannel this, ComMUser user):
+    ComM_getLinkedUsers().contains(user)
+;
+
+private List[ComMUser] ComM_getLinkedUsers(ComMChannel this):
+    this.comMUserPerChannel.comMUserChannel
+;
+/////////////////////////////////////////////////////////////////////////
+
+List[ComMPnc] ComM_getLinkedPncs(ComMUser this):
+    ComM_getAllPncs().select(e|e.ComM_hasLinkedUser(this))
+;
+
+private boolean ComM_hasLinkedUser(ComMPnc this,ComMUser user):
+    ComM_getLinkedUsers().contains(user)
+;
+
+private List[ComMUser] ComM_getLinkedUsers(ComMPnc this):
+    this.comMUserPerPnc
+;
+
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+
+
+// -----------------------  APIs for Channel--------------------------//
+////////////////////////////////////////////////////////////////////////
+String ComM_getSymbolicName(ComMChannel this):
+    "ComMConf_ComMChannel_" + this.shortName
+;
+
+String ComM_getBusType(ComMChannel this):
+    comMBusType.toString()
+;
+
+String ComM_getComMNmVariant(ComMChannel this):
+    comMNetworkManagement.comMNmVariant.toString()
+;
+
+String ComM_getPncgatewayType(ComMChannel this):
+    (comMPncGatewayType != null && comMPncGatewayType.length != 0) ? comMPncGatewayType : ComM_Default_GatewayType()
+;
+
+Integer ComM_getMainFunctionPeriodInMs(ComMChannel this):
+    ComM_convertSecondsToMs(comMMainFunctionPeriod)
+;
+
+Integer ComM_getNmLightTimeoutInMs(ComMChannel this):
+    let timeOut = comMNetworkManagement.comMNmLightTimeout != null ?  comMNetworkManagement.comMNmLightTimeout : 10.0 :
+    ComM_convertSecondsToMs(timeOut)
+;
+
+Integer ComM_getInhibitionInitValue(ComMChannel this):
+    let nowakeup = (this.comMNoWakeup ? 1 : 0):
+    let limitnocom = (this.comMNoCom ? 1: 0):
+    (nowakeup.shiftLeftOperand(0)+limitnocom.shiftLeftOperand(1)).Hex()
+;
+
+Integer ComM_getBusSmChannelId(ComMChannel this):
+    switch(ComM_getBusType())
+    {
+	    case ComM_BUS_TYPE_CAN() : CanSM_Aspect_getCanSMChannel()
+	    case ComM_BUS_TYPE_LIN() : LinSM_Aspect_getLinSMChannel()
+	    case ComM_BUS_TYPE_FR()  : FrSM_Aspect_getFrSMChannel()
+	    case ComM_BUS_TYPE_ETH() : EthSM_Aspect_getEthSMChannel()
+	    default : comMChannelId
+    }
+;
+
+cached List[ComMUser] ComM_getAllUsers(ComMChannel this):
+    let allUsers = ComM_getLinkedUsers(this) :
+    if (ComM_getComM().ComM_getPncSupport()) then
+    allUsers.addAll(ComM_getLinkedPncs(this).comMUserPerPnc) ->
+    allUsers.toSet()
+;
+
+/////////////////////////////////////////////////////////////////////////
+cached List[ComMPnc] ComM_getLinkedPncs(ComMChannel this):
+    ComM_getAllPncs().select(e|e.ComM_hasLinkedChannel(this))
+;
+
+private boolean ComM_hasLinkedChannel(ComMPnc this, ComMChannel channel):
+    ComM_getLinkedChannels().contains(channel)
+;
+/////////////////////////////////////////////////////////////////////////
+
+// Returns the list of ERA signals for a given channel
+List[ComMPncComSignal] ComM_getERASignals(ComMChannel this):
+    // Function ComM_getRxERASignal(ComMPnc this, ComMChannel channel) may return NULL if the PNC has no ERA signal configured.
+    // Hence filter out the nulls
+    this.ComM_getLinkedPncs().ComM_getRxERASignal(this).reject (e | e == null)
+;
+
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+
+// -----------------------  APIs for PNC -----------------------------//
+////////////////////////////////////////////////////////////////////////
+String ComM_getSymbolicName(ComMPnc this):
+    "ComMConf_ComMPnc_" + this.shortName
+;
+
+List[ComMChannel] ComM_getLinkedChannels(ComMPnc this):
+    this.comMChannelPerPnc
+;
+
+/////////////////////////////////////////////////////////////////////////
+//Get all the TX signal containers for a given Pnc
+cached List[ComMPncComSignal] ComM_getTxSignals(ComMPnc this):
+    this.comMPncComSignal.select(e|e.comMPncComSignalDirection == "TX")
+;
+
+ComMPncComSignal ComM_getTxSignal(ComMPnc this, ComMChannel channel):
+    ComM_filterPncSignal(this.ComM_getTxSignals(),channel)
+;
+
+//Get all the RX ERA signal containers for a given Pnc
+cached List[ComMPncComSignal] ComM_getRxERASignals(ComMPnc this):
+    this.comMPncComSignal.select(e|e.comMPncComSignalDirection == "RX" && e.comMPncComSignalKind == "ERA")
+;
+
+ComMPncComSignal ComM_getRxERASignal(ComMPnc this, ComMChannel channel):
+    ComM_filterPncSignal(this.ComM_getRxERASignals(),channel)
+;
+
+
+private ComMPncComSignal ComM_filterPncSignal(List[ComMPncComSignal] pncSignals,  ComMChannel channel):
+    pncSignals.selectFirst(e | e.comMPncComSignalChannelRef == channel)
+;
+/////////////////////////////////////////////////////////////////////////
+
+//Get all the RX EIRA signal containers for a given Pnc
+cached List[ComMPncComSignal] ComM_getRxEIRASignals(ComMPnc this):
+    this.comMPncComSignal.select(e|e.comMPncComSignalDirection == "RX" && e.comMPncComSignalKind == "EIRA")
+;
+
+ComMPncComSignal ComM_getRxEIRASignal(ComMPnc this, String busType):
+    this.ComM_getRxEIRASignals().selectFirst(e | e.Com_Aspect_getBusType() == busType)
+;
+
+Integer ComM_getMainFunctionPeriodInMs(ComMPnc this):
+    ComM_convertSecondsToMs(this.comMPncMainFunctionPeriod)
+;
+
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+
+// -----------------------  APIs  for ComM ---------------------------//
+////////////////////////////////////////////////////////////////////////
+boolean ComM_getPncSupport(ComM this):
+    comMGeneral.comMPncSupport
+;
+
+boolean ComM_getModelimitationSupport(ComM this):
+    comMGeneral.comMModeLimitationEnabled
+;
+
+boolean ComM_getWakeUpInhibitionSupport(ComM this):
+    comMGeneral.comMWakeupInhibitionEnabled
+;
+
+boolean ComM_getRTESupport(ComM this):
+    comMGeneral.comMRteEnabled
+;
+
+boolean ComM_getPncGatewaySupport(ComM this):
+    ComM_getComM().comMGeneral.comMPncGatewayEnabled
+;
+
+Integer ComM_getMTMinFullComModeDurationInMS(ComM this):
+    ComM_convertSecondsToMs(this.comMGeneral.comMTMinFullComModeDuration)
+;
+
+Integer ComM_getPncPrepareSleepTimerInMs(ComM this):
+    let timer = (this.comMGeneral.comMPncPrepareSleepTimer != null) ? this.comMGeneral.comMPncPrepareSleepTimer : 0:
+    ComM_convertSecondsToMs(timer)
+;
+
+cached List[String] ComM_GetconfiguredBusTypes(ComM this):
+    ComM_getBusTypes(ComM_getAllChannels())
+;
+
+// Get all the channels that contain PNCs mapped to it
+cached List[ComMChannel] ComM_getChannelsWithPnc(ComM this):
+// When toSet() is used, order is not guaranteed ..Hence convert back to list and sort by the ID to guarantee the order.
+// Since this function might be called frequently and expensive, cache the return value
+    ComM_getAllPncs().ComM_getLinkedChannels().toSet().toList().sortBy(e | e.comMChannelId)
+;
+
+// Get the unique bus types that contains PNCs
+cached List[String] ComM_getPncBusTypes(ComM this):
+    ComM_getBusTypes(ComM_getChannelsWithPnc())
+
+;
+
+private List[String] ComM_getBusTypes(List[ComMChannel] channels):
+    // get all the unique bus types sorted (in ENUM)
+    let busTypes = channels.comMBusType.toSet().sortBy(e|e):
+    ComM_getStringList(busTypes)
+;
+
+List[ComMPncComSignal] ComM_getEIRASignals(ComM this, String busType):
+    // Function ComM_getRxEIRASignal(ComMPnc this, String busType) may return NULL if the PNC has no EIRA signal configured.
+    // Hence filter out the nulls
+    ComM_getAllPncs().ComM_getRxEIRASignal(busType).reject ( e | e == null)
+;
+
+
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+
+// -----------------------  General APIs for EObject -----------------//
+////////////////////////////////////////////////////////////////////////
+ComM ComM_getComM(EObject this):
+    ((Autosar)eRootContainer).comM
+;
+
+List[ComMPnc] ComM_getAllPncs(EObject this):
+    ComM_getComM().ComM_getAllPncs()
+;
+
+List[ComMChannel] ComM_getAllChannels(EObject this):
+    ComM_getComM().comMChannel.sortBy(e | e.comMChannelId)
+;
+
+List[ComMUser] ComM_getAllUsers(EObject this):
+    ComM_getComM().comMUser.sortBy (e | e.comMUserIdentifier)
+;
+
+private cached List[ComMPnc] ComM_getAllPncs(ComM this):
+    comMPnc.sortBy(e | e.comMPncId)
+;
+
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+
+
+// -----------------------  General purpose APIs ---------------------//
+////////////////////////////////////////////////////////////////////////
+
+// These set of APIs are not defined for any class
+
+Integer ComM_convertSecondsToMs(Real time):
+    (time * 1000.0).toInteger()
+;
+
+List[String] ComM_GetAllBusTypes():
+	let list = {ComM_BUS_TYPE_CAN(),ComM_BUS_TYPE_ETH(),ComM_BUS_TYPE_FR(),ComM_BUS_TYPE_INT(),ComM_BUS_TYPE_LIN()} :
+	list
+;
+
+String ComM_getBusSMPrefix(String ComMBusType):
+	switch (ComMBusType) {
+	case ComM_BUS_TYPE_CAN() : "CanSM"
+	case ComM_BUS_TYPE_ETH() : "EthSM"
+	case ComM_BUS_TYPE_FR() :  "FrSM"
+	case ComM_BUS_TYPE_LIN() : "LinSM"
+	default : "ComM_Dummy"
+	}
+;
+
+List[String] ComM_getStringList(List[EObject] collection):
+	let list = {}:
+	collection.forAll(e| list.add(e.toString()) -> true) ->
+	list
+;
+
+String ComM_getSwitchValue(boolean this):
+    this ? ComM_SwitchOn() : ComM_SwitchOff()
+;
+
+// Returns the signal ID as string, for printing the signal IDs in the generated code
+String ComM_getTxSignalId(ComMPncComSignal pncSignal):
+// Since this API needs to access Com Signal , call the aspect function
+    Com_Aspect_getTxSignalId(pncSignal)
+;
+
+boolean ComM_moduleConfigured(Autosar this, String moduleName):
+    Autosar.getProperty(moduleName) != null && this.getChildByName(moduleName) != null
+;
+
+String ComM_getModuleNameFromFqn(String fqn):
+    let parts = fqn.split("/"):
+    let secondElement = parts.get(2):
+    // Verify the pattern /<package>/EcucModuleDefs/<module>/ Ex :  /AUTOSAR_Nm/EcucModuleDefs/Nm/
+    secondElement == "EcucModuleDefs" ? parts.get(3) : null
+;
+
+Integer ComM_getMaxUserPerChannel(EObject this):
+    let channels = ComM_getAllChannels():
+    let list = {}:
+    channels.forAll(e|list.add(e.ComM_getAllUsers().size) -> true) ->
+    list.sortBy(e|e).last()
+;
+
+boolean ComM_IsModuleBuild():
+    false
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.1; 0     11.09.2015 BSH4KOR
+*   CSCRM00707993	[ComM 40] :Bus wake up inhibition
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00783223;CSCRM00878615;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00824220;CSCRM00788949;CSCRM00835835;CSCRM00797954;CSCRM00823949;CSCRM0
+*   0774569;CSCRM00797886;CSCRM00813329;CSCRM00793370
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00707991	[ComM 4.0] Pnc issue
+*   CSCRM00754309	[ComM 4.0] PN Statemachine redesign
+*   CSCRM00788987	[ComStd] [ComM] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00782942	[COM - COMM 40] serialization after preperae action
+* 
+* AR40.15.2.0; 0     02.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00668774	[ComM AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration and measurement data in A2L
+*   CSCRM00670185	[ComM AR40] Api ComM_LimitChannelToNoComMode never returns 
+*   E_OK
+*   CSCRM00682238	[ComStd][ComM] EIRA call back to be made optional
+*   CSCRM00687761	[ComM 40]: Static BSWMD file should be provided in tools 
+*   folder instead of as template
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* AR40.11.0.0; 0     05.03.2014 BSH4KOR
+*   CSCRM00625229	[ComM 4.0]:If CommunicationAllowed is TRUE, the ComM state 
+*   machine should immediately switch to state COMM_FULL_COMM_NETWORK_REQUESTED
+*   CSCRM00628705	[ComM 4.0]:MemMap Related changes for ComM
+*   CSCRM00627906	[ComM_SWCD] Regarding category atribute ModeDeclarationGroup
+*   CSCRM00625032	[ComM4.0]:Compilation Error in ComM due to updation of RTE 
+*   version
+* 
+* AR40.8.0.0; 0     02.07.2013 KHS4KOR
+*   CSCRM00537025	[comm] - Provide bugfixed comm component to DGS M05.
+*   CSCRM00528679	[ComM] Synchronise Pnc & channel state machine
+*   CSCRM00538244	[ComStd]Add importer scripts to CUBAS moduls
+*   CSCRM00544805	[ComM] Dcm is unable to get the Channel names which are 
+*   defined in ComM_Cfg.h so Include ComM_Cfg.h file in ComM_Dcm.h
+*   CSCRM00519573	[ComM 4.0] Integration testing to check PNC functionality for 
+*   Can and FlexRey Stack together
+*   CSCRM00541778	[CUBAS] CLF-Update for every CUBAS COMP, AR4.0
+*   CSCRM00526913	[ComStd-AR40] Remove EcucDefinitionCollection from 
+*   *_EcucParamDef.arxml
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

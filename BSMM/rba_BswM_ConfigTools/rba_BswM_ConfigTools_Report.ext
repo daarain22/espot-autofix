@@ -1,0 +1,444 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\rba_BswM_ConfigTools$
+ * $Class_____:EXT$
+ * $Name______:rba_BswM_ConfigTools_Report$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+/*
+ *	Description: BswM oAW utilities
+ *
+ */
+
+import bsw;
+import bsw::BswMModule;
+import emf;
+
+
+// include the I/O stdlib in order to define the method "info" - see below
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+
+/*
+ * Counter utility functions
+ */
+
+Void rba_BswM_ConfigTools_Report_ResetCounters():
+//    "Resetting error and warning counters".info()->
+    rba_BswM_ConfigTools_Report_ResetCounter("Warnings")->
+    rba_BswM_ConfigTools_Report_ResetCounter("Errors")
+;
+
+Integer rba_BswM_ConfigTools_Report_ResetCounter(String counterName):
+  counterReset(counterName)
+;
+
+Integer rba_BswM_ConfigTools_Report_GetCounter(String counterName):
+  counterGet(counterName)
+;
+
+Integer rba_BswM_ConfigTools_Report_IncCounter(String counterName):
+  counterInc(counterName)
+;
+
+/* HTML utility methods */
+
+String rba_BswM_ConfigTools_Report_Grey(String text):
+  "<font color='#888888'>" + text + "</font>"
+;
+
+String rba_BswM_ConfigTools_Report_Green(String text):
+  "<font color='#00FF00'><b>" + text + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Orange(String text):
+  "<font color='#FFAA00'><b>" + text + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Red(String text):
+  "<font color='#FF0000'><b>" + text + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Blue(String text):
+  "<font color='#0000FF'><b>" + text + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Black(String text):
+  "<font color='#000000'><b>" + text + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Warning(String warningText):
+  rba_BswM_ConfigTools_Report_IncCounter("Warnings")->
+  "<font color='#FFAA00'><b>WARNING: " + warningText + "</b></font>"
+;
+
+String rba_BswM_ConfigTools_Report_Error(String errorText):
+  rba_BswM_ConfigTools_Report_IncCounter("Errors")->
+  "<font color='#FF0000'><b>ERROR: " + errorText + "</b></font>"
+;
+
+/*
+ * Return the corresponding Logical operator in the expression
+ * Only two operands are allowed incase the LogicalOperator is "BSWM_NAND"
+ */
+
+String rba_BswM_ConfigTools_Report_GetLogicalOp(BswMLogicalExpression opr):
+  switch(opr.bswMLogicalOperator)
+  {
+     case "BSWM_AND" : " AND "
+     case "BSWM_OR"  : " OR "
+     case "BSWM_XOR" : " XOR "
+     case "BSWM_NAND": " NAND " /* As there is no direct operator for NAND in C, it is implemented as " !(op1 && op2) " */
+     default: "(Logical operator not configured)"
+  }
+;
+
+/*
+ * Return the corresponding operator in the Mode Condition
+ */
+
+String rba_BswM_ConfigTools_Report_GetConditionOp(BswMModeCondition mc):
+  switch(mc.bswMConditionType)
+  {
+     case "BSWM_EQUALS"      : "=="
+     case "BSWM_EQUALS_NOT"  : " != "
+     default: "[Operator not configured!]"
+  }
+;
+
+/*
+ * Checks for recursions in Logical Expressions
+ * Arguments:
+ *  listLE: list of all logical expressions
+ *  logicalExp: logical expression to be checked for recursion
+ * Return value:
+ */
+
+Integer rba_BswM_ConfigTools_Report_BrowseLogicalExpressions(List[BswMLogicalExpression] listLE, BswMLogicalExpression logicalExp):
+  if (logicalExp != null) && (listLE != null) && (listLE.bswMArgumentRef != null) && (listLE.bswMArgumentRef.size > 0) then
+  {
+      // Logical expression has arguments
+    if (listLE.bswMArgumentRef.contains(logicalExp)) then
+    {
+      // recursion: argument is logical expression itself
+      counterReset("LENEST")->
+      counterGet("LE")
+    }
+    else
+    {
+      // other logical expressions
+      if (listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression).size > 0) then
+      {
+        if  (listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression).containsAll(listLE)) then
+        {
+          // recursive call detected
+            counterGet("LE")
+        }
+        else
+        {
+          // call function recursively to check Argument References of type Logical Expression
+          rba_BswM_ConfigTools_Report_BrowseLogicalExpressions(listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression), logicalExp)
+        }
+      }
+      else
+      {
+        // no logical expressions
+        counterReset("LENEST")
+      }
+    }
+  }
+  else
+  {
+    // no arguments
+    counterReset("LENEST")
+  }
+;
+
+/*
+ * Checks for recursions in Argument References of Logical Expressions
+ * Function call arguments:
+ *  listLE: list of all configured logical expressions
+ *  logicalExp: logical expression to be checked for recursion
+ * Return value: true if logical expression is used, false if not
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckRecursiveLogicalExpressions(List[BswMLogicalExpression] listLE, BswMLogicalExpression logicalExp):
+  // Check if Logical expression has arguments
+  if ((listLE != null) && (listLE.bswMArgumentRef != null) && (listLE.bswMArgumentRef.size > 0)) then
+  {
+    // check if there is recursion: argument shall not be logical expression itself
+    if (listLE.bswMArgumentRef.contains(logicalExp)) then
+    {
+      counterReset("LENEST")->
+      true
+    }
+    else
+    {
+      // other logical expressions
+      if (listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression).size > 0) then
+      {
+        // prevent exceeding of nesting
+        if (counterGet("LENEST") > 255) then
+        {
+          counterReset("LENEST")->
+          false
+        }
+        // check if other logical expressions have recursive calls to prevent endless loop
+        else if (listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression).intersect(listLE).size > 0) then
+        {
+          counterReset("LENEST")->
+          false
+        }
+        else
+        {
+          // call function recursively to check Argument References of type Logical Expression
+          rba_BswM_ConfigTools_Report_CheckRecursiveLogicalExpressions(listLE.bswMArgumentRef.typeSelect(BswMLogicalExpression), logicalExp)
+        }
+      }
+      else
+      {
+        // no logical expressions
+        counterReset("LENEST")->
+        false
+      }
+    }
+  }
+  else
+  {
+    // no arguments
+    counterReset("LENEST")->
+    false
+  }
+;
+
+/*
+ * Returns true if the indicated logical expression is used recursively
+ * for this, find all logical expressions which use the given logical expression as argument
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckRecurringLogicalExpressions(BswMLogicalExpression logicalExp, Collection[BswMLogicalExpression] listLE):
+  counterReset("LE")->
+    rba_BswM_ConfigTools_Report_CheckRecursiveLogicalExpressions( listLE.select(e|e.shortName == logicalExp.shortName), logicalExp)->
+    (counterGet("LE") > 0)
+;
+
+
+
+List[BswMLogicalExpression] rba_BswM_ConfigTools_Report_CountNestedLogicalExpressions(BswMLogicalExpression logicalExp, List[BswMLogicalExpression] listLE, BswMLogicalExpression parentLE):
+  if (listLE.bswMArgumentRef.size > 0) then
+  {
+    if (listLE.bswMArgumentRef.exists(e|e.metaType == BswMLogicalExpression)) then
+    {
+      if (listLE.bswMArgumentRef.exists(e|(e.metaType == BswMLogicalExpression) && (e == logicalExp))) then
+      {
+        // self here
+        if (listLE.metaType == BswMLogicalExpression) && (listLE == logicalExp) then
+        {
+          // calling itself
+          listLE.bswMArgumentRef.select(e|e.metaType == BswMLogicalExpression && e == logicalExp)
+        }
+        else
+        {
+          listLE.bswMArgumentRef.select(e|e.metaType == BswMLogicalExpression && e == logicalExp)
+        }
+      }
+      else
+      {
+        rba_BswM_ConfigTools_Report_CountNestedLogicalExpressions(listLE.bswMArgumentRef.select(e|e.metaType == BswMLogicalExpression), logicalExp)
+      }
+    }
+    else
+    {
+      // no further nesting of logical expression here, aborting search here
+    }
+  }
+  else
+  {
+    //	empty list passed, aborting search here
+  }
+;
+
+/*
+ * Returns true if logical expression is used by any of the given arbitration rules
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckUsedLogicalExpressions(BswMLogicalExpression logicalExp, Collection[BswMRule] listAR):
+  listAR.select(e|e.bswMRuleExpressionRef == logicalExp).size > 0
+;
+
+/*
+ * Returns true if mode condition is used by any of the given logical expressions
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckUsedModeConditions(Collection[BswMLogicalExpression] listLE, BswMModeCondition modeCond):
+  rba_BswM_ConfigTools_Report_CheckUsedModeConditionInArgumentRef(listLE.bswMArgumentRef, modeCond)
+;
+
+Boolean rba_BswM_ConfigTools_Report_CheckUsedModeConditionInArgumentRef(Collection[BswMArgumentRef] listArgRef, BswMModeCondition modeCond):
+  listArgRef.select(e|e.shortName == modeCond.shortName).size > 0
+;
+
+/*
+ * Returns true if mode request port is used by any of the given mode conditions
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckUsedModeRequestPorts(Collection[BswMModeCondition] listMC, BswMModeRequestPort modeReqPort):
+  listMC.select(e|e.bswMConditionMode == modeReqPort).size > 0
+;
+
+/*
+ * Returns a list of Mode Conditions in which the given ModeRequestPort is used
+ */
+List[BswMModeCondition] rba_BswM_ConfigTools_Report_GetModeConditions(Collection[BswMModeCondition] listMC, BswMModeRequestPort modeReqPort):
+  listMC.select(e|e.bswMConditionMode == modeReqPort)
+;
+
+/*
+ * Returns a list of Logical Expressions in which the given Mode Condition is used
+ */
+List[BswMLogicalExpression] rba_BswM_ConfigTools_Report_GetLogicalExpressions(Collection[BswMLogicalExpression] listLE, BswMModeCondition modeCond):
+  listLE.select(e|rba_BswM_ConfigTools_Report_ContainsArgumentRef(e.bswMArgumentRef, modeCond))
+;
+
+Boolean rba_BswM_ConfigTools_Report_ContainsArgumentRef(List[BswMArgumentRef] listArgRef, BswMModeCondition modeCond):
+  listArgRef.contains(modeCond)
+;
+
+
+/*
+ * Returns a list of Arbitration Rules in which the given Logical Expression is used
+ */
+ List[BswMRule] rba_BswM_ConfigTools_Report_GetArbitrationRules(Collection[BswMRule] listAr, BswMLogicalExpression logExp):
+	listAr.select(e|e.bswMRuleExpressionRef != null).select(e|e.bswMRuleExpressionRef == logExp)
+;
+
+/*
+ * Strips a string by removing a start string and a end string.
+ */
+String rba_BswM_ConfigTools_Report_StripName(String name, String StripStart, String StripEnd):
+  name.replaceAll(StripStart, "").replaceAll(StripEnd, "")
+;
+
+/*
+ * Returns true if Action List is used by any of the given arbitration rules
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckUsedActionLists(Collection[BswMRule] listAR, BswMActionList aL):
+  (listAR.select(e|e.bswMRuleTrueActionList == aL).size + listAR.select(e|e.bswMRuleFalseActionList == aL).size) > 0
+;
+
+/*
+ * Returns true if Action Item is used by any of the given Action Lists
+ */
+Boolean rba_BswM_ConfigTools_Report_CheckUsedActionItems(Collection[BswMActionList] listAL, BswMAction aItem):
+  listAL.bswMActionListItem.exists(e|e.bswMActionListItemRef == aItem)
+;
+
+
+/*
+ * Set of functions returning the list of ModeRequestSources belonging to the type "BswMGenericRequest"
+ */
+    // returns list of ModeRequester ids of the configured GenericRequests
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredIdsFromList(List[BswMGenericRequest] list):
+    list.bswMModeRequesterId.toList()
+;
+
+    // returns number of configured items in request sources from list of ModeRequestSources
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredRequesterIdsFormSourceList(List[BswMModeRequestSource] list):
+    list.eContents.select(e|e.name.contains("BswMGenericRequest"))
+;
+
+    // returns number of configured request sources, from list of ModeRequestPorts
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredRequesterIdsFromPortList(List[BswMModeRequestPort] list):
+    rba_BswM_ConfigTools_Report_GetListOfConfiguredRequesterIdsFormSourceList(list.eContents)
+;
+
+    // returns list of ModeRequesterIds from configured mode request sources of type, BswMGenericRequest
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredRequesters(BswMConfig this):
+    rba_BswM_ConfigTools_Report_GetListOfConfiguredRequesterIdsFromPortList(this.bswMArbitration.bswMModeRequestPort)
+;
+
+
+
+    // returns list of Requested Modes for the configured GenericRequests
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIdsFromList(List[BswMModeCondition] list):
+  list.bswMConditionValue.select(e|e.bswMBswMode != null).bswMBswMode.select(e|e.bswMBswRequestedMode != null).bswMBswRequestedMode.toList()
+;
+
+    // returns number of configured request sources, from list of ModeConditions, that match the ModeRequestPort
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIdsFromPortList(List[BswMModeCondition] listMC, BswMModeRequestPort mRP):
+    listMC.select(e|e.bswMConditionMode != null).select(e|e.bswMConditionMode.bswMModeRequestSource != null).
+      select(e|e.bswMConditionMode.bswMModeRequestSource.bswMGenericRequest != null).
+      select(e|e.bswMConditionMode == mRP).
+      rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIdsFromList()
+;
+
+    // returns list of requested modes from configured mode request sources of type BswMGenericRequest
+List[EObject] rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIds(BswMConfig bswMCfg, BswMModeRequestPort mRP):
+    rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIdsFromPortList(bswMCfg.bswMArbitration.bswMModeCondition, mRP).sortBy(e|e)
+;
+
+    // returns count of requested modes from configured mode request sources of type BswMGenericRequest
+Integer rba_BswM_ConfigTools_Report_GetCountOfConfiguredModeIds(BswMConfig bswMCfg, BswMModeRequestPort mRP):
+    rba_BswM_ConfigTools_Report_GetListOfConfiguredModeIdsFromPortList(bswMCfg.bswMArbitration.bswMModeCondition, mRP).size
+;
+
+
+/* Set of functions related to generic requests */
+Boolean rba_BswM_ConfigTools_Report_GetCountOfCfgGenReqWithUser(List[BswMGenericRequest] GenericRequests, Integer UserId):
+  GenericRequests.select(e|e.bswMModeRequesterId == UserId).size
+;
+
+/*
+ * Returns a list of all Module names available in the global tree
+ */
+List[EObject] rba_BswM_ConfigTools_Report_GetAllModulesNames(Collection[EObject] list):
+    list.sortBy(e|e.name.toString().toLowerCase())
+;
+
+/*
+ * Set of functions returning true/false, if the specified module name is present and configured in the global tree.
+ */
+
+/*
+ * returns true if the specified module name is present in the given list of objects, used by bswM_IsModuleUsed and IsModuleExistent
+ */
+Boolean rba_BswM_ConfigTools_Report_IsModulePresentInList(List[EObject] list, String moduleName):
+    if (list != null) then
+        list.exists(e|e.name == moduleName)
+;
+
+/*
+ * returns true if the specified module name is present in the given list of objects
+ */
+Boolean rba_BswM_ConfigTools_Report_IsModuleUsed(Autosar this, String moduleName):
+    rba_BswM_ConfigTools_Report_IsModulePresentInList(this.getAllModules().toList(), moduleName)
+;
+
+/*
+ * returns true if the specified module name is present in the given list of objects, used by bswM_IsModuleUsed
+ */
+Boolean rba_BswM_ConfigTools_Report_IsModuleExistent(Autosar this, String moduleName):
+    rba_BswM_ConfigTools_Report_IsModulePresentInList(this.getAllModules().toList(), moduleName)
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.8.0.0; 0     18.07.2015 PMR1KOR
+ *   
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

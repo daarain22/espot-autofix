@@ -1,0 +1,391 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Nm$
+* $Class_____:EXT$
+* $Name______:Nm_ValGen_Utils$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/**
+ * <copyright>
+ *
+ * Copyright (c) 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartool.bsw.codegen.nm
+ *    Package/Class Name                 :    templates/common/nm_valgen_utils.ext
+ *    Current Version                    :    1.1
+ *    Author(s)                          :    Niranjan S.K. (RBIN/EMT2)
+ *    Date Created                       :    5-feb-2008
+ *
+ *    Description: This Template contains common extensions used in codegen and validation
+ *    
+ *       
+ *
+ */
+import emf;
+import bsw;
+import bsw::NmModule;
+
+extension templates::Nm::common::Nm_GenerateCodeFile_Constants;
+extension templates::Nm::common::Nm_ValGen_Utils;
+extension templates::Nm::common::Nm_Validate_ValUtils;
+extension templates::Nm::common::aspects::Nm_AspectStubs;
+extension templates::mathlib;
+
+/*Utilities used for Codegen*/
+
+Boolean Nm_isCanNmRefered(Nm this):
+    Nm_getNmChannels().exists(e|e.Nm_getNmBusType() == Nm_getNmBusTypeCAN())
+;
+
+Boolean Nm_isFrNmRefered(Nm this):
+    Nm_getNmChannels().exists(e|e.Nm_getNmBusType() == Nm_getNmBusTypeFR())
+;
+
+
+Boolean Nm_isUdpNmRefered(Nm this):
+    Nm_getNmChannels().exists(e|e.Nm_getNmBusType() == Nm_getNmBusTypeUDP())
+;
+
+ 
+Boolean Nm_isDETEnabled(Nm this):
+    nmGlobalConfig.nmGlobalProperties.nmDevErrorDetect 
+;
+
+cached String Nm_getNmBusType(NmChannelConfig this):
+    (nmBusType != null && nmBusType.nmStandardBusNmConfig != null && nmBusType.nmStandardBusNmConfig.nmStandardBusType
+     != null && nmBusType.nmStandardBusNmConfig.nmStandardBusType.toString().length != 0) ? nmBusType
+     .nmStandardBusNmConfig.nmStandardBusType.Nm_getNmBusTypeString() : Nm_getNmBusTypeInvalid() 
+;
+
+private String Nm_getNmBusTypeString(NmStandardBusType this):
+    switch(this.toString()){
+    case Nm_BUSNM_CANNM(): Nm_getNmBusTypeCAN()
+    case Nm_BUSNM_FRNM(): Nm_getNmBusTypeFR()
+    case Nm_BUSNM_LINNM(): Nm_getNmBusTypeLIN()
+ 
+    case Nm_BUSNM_UDPNM(): Nm_getNmBusTypeUDP()
+
+    default: Nm_getNmBusTypeInvalid()
+    }
+;
+
+cached List[NmChannelConfig] Nm_getNmChannels(Nm this):
+    nmChannelConfig.reject(e|e == null).sortBy(e|e.nmChannelId)
+;
+
+//
+Integer Nm_getShutdownDelay(NmChannelConfig this):
+    /* If nmCoordClusterIndex is not configured, then this network doesnt belong to any Coordination cluster */
+    ( parent.nmGlobalConfig.nmGlobalFeatures.nmCoordinatorSupportEnabled && Nm_getCoordClusterIndex() != -1 ?
+    ((nmShutdownDelayTimer != null)?(extractMantissaFrmFloatValue((nmShutdownDelayTimer)*1000000)):0):0)
+;
+
+Integer Nm_getComMChannelId(NmChannelConfig this):
+        ComM_Aspect_GetChannelId(this) 
+;
+
+private Boolean Nm_isBusTypeCAN(NmChannelConfig this):
+    (Nm_getNmBusType() == Nm_getNmBusTypeCAN()) 
+;
+
+Boolean Nm_isBusTypeFR(NmChannelConfig this):
+    (Nm_getNmBusType() == Nm_getNmBusTypeFR())
+;
+
+private Boolean Nm_isBusTypeLIN(NmChannelConfig this):
+    (Nm_getNmBusType() == Nm_getNmBusTypeLIN()) 
+;
+ 
+
+private Boolean Nm_isBusTypeUDP(NmChannelConfig this):
+    (Nm_getNmBusType() == Nm_getNmBusTypeUDP())
+;
+
+
+
+
+private String Nm_getBusNmEnum(NmChannelConfig this):
+    Nm_isBusTypeCAN()?Nm_BUSNM_CANNM():(Nm_isBusTypeFR()?Nm_BUSNM_FRNM():(Nm_isBusTypeUDP()?Nm_BUSNM_UDPNM():-1))
+;
+
+
+
+String Nm_getApiNetworkRelease(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): "CanNm_NetworkRelease"
+    case Nm_getNmBusTypeFR(): ( FrNm_Aspect_chkforfrNmPassiveModeDisabled()? "FrNm_NetworkRelease" :
+     Nm_get_Nm_DummyNetworkRelease())
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforfrNmPassiveModeDisabled() ? "UdpNm_NetworkRelease" : Nm_get_Nm_DummyNetworkRelease())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiNetworkRequest(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): "CanNm_NetworkRequest"
+    case Nm_getNmBusTypeFR(): ( FrNm_Aspect_chkforfrNmPassiveModeDisabled()? "FrNm_NetworkRequest" : 
+     Nm_get_Nm_DummyNetworkRequest())
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforfrNmPassiveModeDisabled() ? "UdpNm_NetworkRequest" : Nm_get_Nm_DummyNetworkRequest())
+
+    default: "NULL_PTR"
+    }
+;
+
+String  Nm_getApiPassiveStartUp(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): "CanNm_PassiveStartUp"
+    case Nm_getNmBusTypeFR(): "FrNm_PassiveStartUp"
+
+    case Nm_getNmBusTypeUDP(): "UdpNm_PassiveStartUp"
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiRequestBusSync(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmBusSynchronizationEnabled() &&
+     !CanNm_Aspect_chkforcanNmPassiveModeEnabled() ? "CanNm_RequestBusSynchronization" :
+      Nm_get_Nm_DummyRequestBusSync())
+    case Nm_getNmBusTypeFR(): (FrNm_Aspect_chkforfrNmBusSynchronizationEnabled()? "FrNm_RequestBusSynchronization" :
+     Nm_get_Nm_DummyRequestBusSync())
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmBusSynchronizationEnabled() && 
+!UdpNm_Aspect_chkforudpNmPassiveModeEnabled() ? "UdpNm_RequestBusSynchronization" : Nm_get_Nm_DummyRequestBusSync())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiCheckRemoteSleepInd(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmRemoteSleepIndEnabled()? "CanNm_CheckRemoteSleepIndication" :
+     Nm_get_Nm_DummyCheckRemoteSleepInd())
+    case Nm_getNmBusTypeFR(): (FrNm_Aspect_chkforfrNmRemoteSleepIndicationEnabled()? "FrNm_CheckRemoteSleepIndication":
+
+     Nm_get_Nm_DummyCheckRemoteSleepInd())
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmRemoteSleepIndEnabled()? "UdpNm_CheckRemoteSleepIndication" :
+
+     Nm_get_Nm_DummyCheckRemoteSleepInd())
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiDisableComm(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): ( CanNm_Aspect_chkforcanNmComControlEnabled() ? "CanNm_DisableCommunication" : 
+    Nm_get_Nm_DummyDisableComm())
+    case Nm_getNmBusTypeFR(): ( FrNm_Aspect_chkforfrNmComControlEnabled() ? "FrNm_DisableCommunication" :
+    Nm_get_Nm_DummyDisableComm())
+
+    case Nm_getNmBusTypeUDP(): ( UdpNm_Aspect_chkforudpNmComControlEnabled() ? "UdpNm_DisableCommunication" :
+     Nm_get_Nm_DummyDisableComm())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiEnableComm(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): ( CanNm_Aspect_chkforcanNmComControlEnabled() ? "CanNm_EnableCommunication" : 
+      Nm_get_Nm_DummyEnableComm())
+    case Nm_getNmBusTypeFR(): (FrNm_Aspect_chkforfrNmComControlEnabled() ? "FrNm_EnableCommunication" :  
+
+     Nm_get_Nm_DummyEnableComm())
+    case Nm_getNmBusTypeUDP(): ( UdpNm_Aspect_chkforudpNmComControlEnabled() ? "UdpNm_EnableCommunication" :
+
+       Nm_get_Nm_DummyEnableComm())
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiGetLocalNodeId(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmNodeDetectionEnabled()? "CanNm_GetLocalNodeIdentifier" : 
+    Nm_get_Nm_DummyGetLocalNodeIdentifier())
+    case Nm_getNmBusTypeFR(): ((FrNm_Aspect_chkforfrNmNodeDetectionEnabled()||
+    (FrNm_Aspect_chkforfrNmSourceNodeIdEnabled())) ? "FrNm_GetLocalNodeIdentifier" :
+     Nm_get_Nm_DummyGetLocalNodeIdentifier())
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmNodeDetectionEnabled()? "UdpNm_GetLocalNodeIdentifier" : 
+    Nm_get_Nm_DummyGetLocalNodeIdentifier())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiGetNodeId(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmNodeDetectionEnabled()?"CanNm_GetNodeIdentifier" :
+     Nm_get_Nm_DummyGetNodeIdentifier())
+    case Nm_getNmBusTypeFR(): ((FrNm_Aspect_chkforfrNmNodeDetectionEnabled()||
+    (FrNm_Aspect_chkforfrNmSourceNodeIdEnabled()))? "FrNm_GetNodeIdentifier" : Nm_get_Nm_DummyGetNodeIdentifier()) 
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmNodeDetectionEnabled()?"UdpNm_GetNodeIdentifier" :
+     Nm_get_Nm_DummyGetNodeIdentifier())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiGetPduData(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): ((CanNm_Aspect_chkforcanNmNodeDetectionEnabled() || 
+    CanNm_Aspect_chkforcanNmUserDataEnabled()) ? "CanNm_GetPduData" : Nm_get_Nm_DummyGetPduData())
+    case Nm_getNmBusTypeFR(): ((FrNm_Aspect_chkforfrNmUserDataEnabled() ||
+     (FrNm_Aspect_chkforfrNmControlbitVectorEnabled())||(FrNm_Aspect_chkforfrNmSourceNodeIdEnabled()))?
+      "FrNm_GetPduData" : Nm_get_Nm_DummyGetPduData())
+
+    case Nm_getNmBusTypeUDP(): ((UdpNm_Aspect_chkforudpNmNodeDetectionEnabled() ||
+     UdpNm_Aspect_chkforudpNmUserDataEnabled()) ? "UdpNm_GetPduData" : Nm_get_Nm_DummyGetPduData())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiGetState(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): "CanNm_GetState"
+    case Nm_getNmBusTypeFR(): "FrNm_GetState"
+
+    case Nm_getNmBusTypeUDP(): "UdpNm_GetState"
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiGetUserData(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmUserDataEnabled() ? "CanNm_GetUserData" :
+     Nm_get_Nm_DummyGetUserData())
+    case Nm_getNmBusTypeFR(): (FrNm_Aspect_chkforfrNmUserDataEnabled()? "FrNm_GetUserData" : 
+
+    Nm_get_Nm_DummyGetUserData())
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmUserDataEnabled() ? "UdpNm_GetUserData" :
+
+     Nm_get_Nm_DummyGetUserData())
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiRepeatMessageReq(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): (CanNm_Aspect_chkforcanNmNodeDetectionEnabled()? "CanNm_RepeatMessageRequest" :
+     Nm_get_Nm_DummyRepeatMessageReq())
+    case Nm_getNmBusTypeFR(): (FrNm_Aspect_chkforfrNmNodeDetectionEnabled()? "FrNm_RepeatMessageRequest" : 
+    Nm_get_Nm_DummyRepeatMessageReq())
+
+    case Nm_getNmBusTypeUDP(): (UdpNm_Aspect_chkforudpNmNodeDetectionEnabled()? "UdpNm_RepeatMessageRequest" :
+     Nm_get_Nm_DummyRepeatMessageReq())
+
+    default: "NULL_PTR"
+    }
+;
+
+String Nm_getApiSetUserData(Nm this,String BusNmType):
+    switch(BusNmType){
+    case Nm_getNmBusTypeCAN(): ((CanNm_Aspect_chkforcanNmUserDataEnabled() &&
+     ! CanNm_Aspect_chkforcanNmPassiveModeEnabled() && !CanNm_Aspect_chkforcanNmComUserDataSupport() ) ?
+      "CanNm_SetUserData" : Nm_get_Nm_DummySetUserData()) 
+    case Nm_getNmBusTypeFR(): ((FrNm_Aspect_chkforfrNmUserDataEnabled() && !FrNm_Aspect_chkforfrNmComUserDataSupport())?
+     "FrNm_SetUserData" : Nm_get_Nm_DummySetUserData())
+
+    case Nm_getNmBusTypeUDP(): ((UdpNm_Aspect_chkforudpNmUserDataEnabled() &&
+     ! UdpNm_Aspect_chkforudpNmPassiveModeEnabled() && !UdpNm_Aspect_chkforudpNmComUserDataSupport() ) ? 
+     "UdpNm_SetUserData" : Nm_get_Nm_DummySetUserData()) 
+
+    default: "NULL_PTR"
+    }
+;
+
+//
+cached List[String] Nm_getNmBusList(Nm this):
+    Nm_getNmChannels().Nm_getNmBusType().reject(e|(e == Nm_getNmBusTypeInvalid())).toSet().sortBy(e|e)
+    
+;
+
+/*Utilities used for Codegen: End*/ 
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782245;CSCRM00881943;CSCRM00882000;CSCRM00882018;CSCRM00893792;CSCRM0
+*   0893937;CSCRM00902183;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   CSCRM00719184	[ComStd][Nm] Adapt Nm to support UdpNm AR 4 0 2 version info
+*   CSCRM00721506	[CUBAS] ComSrv:EcucParamDef improvements regarding 
+*   PostBuildSelectable support, only AR4.0
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+* 
+* AR40.14.0.0; 0     02.07.2014 KHS4KOR
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+*   CSCRM00629084	[EthStd][Nm] Handle Version check fo UdpNm with AUTOSAR 
+*   Version 4.1.1
+*   CSCRM00677304	[Nm Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+* 
+* AR40.7.0.0; 1     25.03.2013 KHS4KOR
+*   CSCRM00503699 [ComStd 4.0] Doxygen based API documentation.
+*   CSCRM00489805 All SchM_xxx files should have a possibility to distinguish 
+*   between different resources
+*   CSCRM00512749 [ComStd] : provide comstd package for March baseline.
+* 
+* AR40.7.0.0; 0     30.01.2013 KHS4KOR
+*   CSCRM00485418 [NmStack 40] Null evaluation for all the parameters with lower
+*    multiplicity zero - 1
+* 
+* AR40.6.0.0; 1     29.12.2012 VHE4KOR
+*   CSCRM00483189:Misc changes in Nm stack
+*   CSCRM00468142:Passive mode should be supported by Nm module for Ethernet 
+*   stack.Nm module supports passive mode only for UdpNm module.
+* 
+* AR40.6.0.0; 0     26.12.2012 KNA1COB
+*   Variant name changed to 
+*   AR40.6.0.0.
+*   for AWB 1.6.0 templates are updated.
+*   CSCRM00476593 : Integration of freeCUBAS changes(Hex Neutral) into CUBAS 
+*   development line.
+* 
+* AR40.6_2012-11; 0     04.12.2012 VHE4KOR
+*   CSCRM00471559 : Oaw renaming as per cdg guidelines
+* 
+* AR40.5.0.0; 0     20.09.2012 PBT2KOR
+*   CSCRM00425071 : [UdpNm 4.0.2] UdpNm shall be supported by NM and the UdpNm 
+*   module shall be implemented
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

@@ -1,0 +1,155 @@
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_WarningReport_txt$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+
+«EXTENSION templates::mathlib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION ESM::EcuM::scripts::util::EcuM_Misc»
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_WarningReport.txt"
+»============================================================================
+EcuM - Ecu State Manager - Warning Report
+============================================================================
+
+-> All the Boolean Parameters if not configured is assumed to be false.
+   If the parameter has to have the value "true", then that particular
+   parameter must be explictly configured as true.
+
+-> Communication Channel if configured will be ignored for all the Basic
+   WakeupSource and it will be assumed as 255.
+
+«IF this.os == null || this.os.osOS == null || this.os.osOS.osNumberOfCores == null
+»-> The Parameter "osNumberOfCores" is not configured and it is assumed as one.«ELSEIF this.os.osOS.osNumberOfCores == 0
+»-> The Parameter "osNumberOfCores" is configured as «this.os.osOS.osNumberOfCores» which is invalid
+   and it is assumed as one«
+   ENDIF»
+«IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration != null &&
+		this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMSleepMode != null»«
+		IF ((this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMSleepMode.select
+	  	(e|e.ecuMSleepModeMcuModeRef !=null).size) == (this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+	  		ecuMCommonConfiguration.ecuMSleepMode.size)) == false»
+->SleepModeMcuModeRef configuration is missing in"«this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+	ecuMCommonConfiguration.ecuMSleepMode.select(e|e.ecuMSleepModeMcuModeRef ==null).shortName»This will affect the
+	sleep mode array generartion«
+	ENDIF»
+«IF this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMFlexConfiguration.ecuMNormalMcuModeRef == null»
+->ecuMNormalMcuModeRef should be configured.Otherwise sleep Phase polling mode is disabled.«
+ENDIF»«
+ENDIF»
+
+	«FOREACH this.ecuM.ecuMConfiguration.ecuMCommonConfiguration.ecuMWakeupSource AS WakeupSource»«
+	IF WakeupSource.ecuMComMChannelRef == null»
+-> For the Wakeup Source "«WakeupSource.shortName»" EcuMComMChannel parameter
+   is not configured. So, It is assumed as 255.«
+   ENDIF»«
+   ENDFOREACH»
+	«FOREACH this.ecuM.ecuMConfiguration.ecuMCommonConfiguration.ecuMWakeupSource AS WakeupSource»«
+	IF WakeupSource.ecuMResetReasonRef == null»
+-> For the Wakeup Source "«WakeupSource.shortName»" EcuMResetReasonRef parameter
+   is not configured. So, It is assumed as "MCU_RESET_UNDEFINED".«
+	ENDIF»«
+	ENDFOREACH»
+«IF this.ecuM.ecuMGeneral.eContents.select(e|e.name == "EcuMRbShutdownInfoStackSize").isEmpty-»
+-> EcuMRbShutdownInfoStackSize is not Configured. Hence this value is assumed as Zero and no data will be forwarded to NvM.«
+   ENDIF»
+
+-> EcuMValidationTimeout value for the Following wakeupsources are rounded off to the nearest integer as a count of
+   EcuMMainFunctionPeriod «this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+       ecuMWakeupSource.reject(e|(e.ecuMValidationTimeout ==null)||(e.ecuMValidationTimeout ==0)).select(e|e.
+           ecuMValidationTimeout >= this.ecuM.ecuMGeneral.ecuMMainFunctionPeriod).select(e|(e.ecuMValidationTimeout/
+               this.ecuM.ecuMGeneral.ecuMMainFunctionPeriod).extractMantissaFrmFloatValue()>0).shortName »
+
+«IF ((!EcuM_isPostBuildVariationCriterionUsed(this)) && (this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+        ecuMCommonConfiguration.ecuMDriverInitListOne != null) && EcuM_ModuleServiceDifCore_a(this.ecuM.eContents.
+         typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne ," Mcc").size != 0)»
+-> EcuMDriverInitItem for EcuMDriverInitListOne is supporting core specific initialization. But if same init has to be
+   called for different core id's then integrator has to take care of the re-entrancy of these functions.
+   The below list of init items are configured in different cores.
+    «EcuM_ModuleServiceDifCore_a(this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne ,"Mcc")»
+«ENDIF»
+
+«IF (EcuM_isPostBuildVariationCriterionUsed(this) && (this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+    ecuMCommonConfiguration.ecuMDriverInitListOne != null) && EcuM_ModuleServiceDifCore_a(this.ecuM.eContents.
+        typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne ," Pbvc").size != 0)»
+-> EcuMDriverInitItem for EcuMDriverInitListOne is supporting core specific initialization. But if same init has to be
+   called for different core id's then integrator has to take care of the re-entrancy of these functions.
+   The below list of init items are configured in different cores.
+    «EcuM_ModuleServiceDifCore_a(this.ecuM.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne ,"Pbvc")»
+«ENDIF»
+
+«IF((!EcuM_isPostBuildVariationCriterionUsed(this)) && (this.ecuM.eContents.typeSelect(EcuMConfiguration).first().
+    ecuMCommonConfiguration.ecuMDriverInitListOne != null) && (this.ecuM.eContents.typeSelect(EcuMConfiguration).EcuM_getListOfWrongFlexConfiguredModule().size) != 0)»
+-> For the following Modules "«this.ecuM.eContents.typeSelect(EcuMConfiguration).EcuM_getListOfWrongFlexConfiguredModule().toSet()»"
+ more than one Flex configurations are configured. But only the first configured flex configurtion is considered"
+
+«ENDIF»
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 KEL1COB
+ *   PBVC enhancements and reworks
+ * 
+ * AR40.6.0.0; 2     09.01.2015 RRJ2COB
+ *   CSCRM00614749 : Pbvc_Implementation
+ * 
+ * AR40.6.0.0; 1     01.12.2014 KEL1COB
+ *   CSCRM00722315 : Initialization with Different Cores
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.4.1.0; 0     05.05.2014 JNA5COB
+ *   CSCRM00620964:Split bsw implementation
+ * 
+ * AR40.4.0.0; 4     10.01.2014 KEL1COB
+ *   Bsw Split up - merged from AR40.4.0.0_CSCRM00594498
+ * 
+ * AR40.4.0.0; 3     30.12.2013 RRJ2COB
+ *   CSCRM00536533:Sleep phase_Review Findings From Kelna_Corrected
+ * 
+ * AR40.4.0.0; 2     18.11.2013 RRJ2COB
+ *   CSCRM00562300_ Forwarding of ECUM_CFG_NVM_BLOCK_Warning Report Summary 
+ *    Updated
+ * 
+ * AR40.4.0.0; 1     24.10.2013 RMU9COB
+ *   CSCRM00562180:Rework of code generators.
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+

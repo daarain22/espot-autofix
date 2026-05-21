@@ -1,0 +1,92 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\Ifx$
+ * $Class_____:C$
+ * $Name______:Ifx_LkUpBaseMap_s8$
+ * $Variant___:AR40.9.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+ </BASDKey>*/
+
+
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+ */
+
+#define __SRVLIBS__
+
+#include "Ifx.h"
+
+
+/*
+ **********************************************************************************************************************
+ * Implementation
+ **********************************************************************************************************************
+ */
+
+/*** IFX_CFG_LKUPBASEMAP_S8_LOCATION ***/
+#if (IFX_CFG_LKUPBASEMAP_S8_LOCATION != IFX_CFG_LOCATION_INLINE)
+    #if (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+        #define IFX_START_SEC_CODE
+    #elif (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_SLOW)
+        #define IFX_START_SEC_CODE_SLOW
+    #elif (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_FAST)
+        #define IFX_START_SEC_CODE_FAST
+    #else
+        #define IFX_START_SEC_CODE
+    #endif
+    #include "Ifx_MemMap.h"
+
+    sint8 Ifx_LkUpBaseMap_s8(const Ifx_DPResultU16_Type* const dpResultX, 
+                             const Ifx_DPResultU16_Type* const dpResultY, 
+                             uint16 num_value, const sint8* Val_array)
+    {
+        return (Ifx_Prv_LkUpBaseMap_s8_Inl(dpResultX, dpResultY, num_value, Val_array));
+    }
+
+    #if (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+        #define IFX_STOP_SEC_CODE
+    #elif (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_SLOW)
+        #define IFX_STOP_SEC_CODE_SLOW
+    #elif (IFX_CFG_LKUPBASEMAP_S8_LOCATION == IFX_CFG_LOCATION_FAST)
+        #define IFX_STOP_SEC_CODE_FAST
+    #else
+        #define IFX_STOP_SEC_CODE
+    #endif
+    #include "Ifx_MemMap.h"
+/*** IFX_CFG_LKUPBASEMAP_S8_LOCATION ***/
+#endif
+
+/*********************************************************************************************************************/
+
+/*<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.9.1.0; 0     02.04.2015 MRE1COB
+ *   Patch for CChecker run
+ * 
+ * AR40.6.0.0; 0     16.07.2013 MRE1COB
+ *   checkin
+ * 
+ * AR40.5.0.0; 1     08.01.2013 VKA2FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * AR40.5.0.0; 0     14.12.2012 VKA2FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>*/
+

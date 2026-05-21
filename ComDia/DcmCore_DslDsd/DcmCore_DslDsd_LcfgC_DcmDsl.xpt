@@ -1,0 +1,537 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmCore_DslDsd_LcfgC_DcmDsl$
+* $Variant___:AR40.10.0.0$
+* $Revision__:6$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_GenUtils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValGen_Utils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Model_Constants»
+
+«DEFINE genDsldProtocolTable FOR DcmDsl»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«LET isProtocolKwpPresent() AS isKwpProtocol»
+/* configuration of protocol table */
+static CONST(Dcm_Dsld_protocol_tableType, DCM_CONST) Dcm_DsldProtocol_cast[]=
+{«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab) AS protocolRow SEPARATOR ",\r\n"»
+    {
+    «IF ((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled!=null) && (((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled==true))-»
+	  &Dcm_DsldDiagResponseBuffer_au8[0],     /* Tx buffer address */
+	  &Dcm_DsldDiagRequestBuffer_au8[0],     /* Rx buffer address */
+	 «ELSE-»
+	  &Dcm_DsldDiagBuffer_au8[0],     /* Tx buffer address */
+	  &Dcm_DsldDiagBuffer_au8[0],     /* Rx buffer address */
+	 «ENDIF-»
+«IF getROEconfigured(this.dcmDslProtocol.dcmDslProtocolRow.select(e|(!e.dcmDslProtocolID.contains("DCM_ROE")) || (!e.dcmDslProtocolID.contains("DCM_PERIODIC"))))-»
+	  «IF protocolRow.dcmDslConnection.dcmDslMainConnection.select(e|e.dcmDslROEConnectionRef != null ).size>0-»
+	  &Dcm_DsldRoeRdpiInfo_cast[«getIndexOfConnReferred(protocolRow.dcmDslConnection)»],			/* ROE  protocol structure reference */
+	  «ELSE-»
+	  NULL_PTR,							/* ROE  protocol structure reference */
+	  «ENDIF-»
+«ENDIF-»
+«IF getRDPIconfigured(this.dcmDslProtocol.dcmDslProtocolRow.select(e|(!e.dcmDslProtocolID.contains("DCM_ROE")) || (!e.dcmDslProtocolID.contains("DCM_PERIODIC"))))-»
+	«IF protocolRow.dcmDslConnection.dcmDslMainConnection.select(e|e.dcmDslPeriodicTranmissionConRef != null).size>0-»
+	  &Dcm_DsldRoeRdpiInfo_cast[«getIndexOfRDPIConnReferred(protocolRow.dcmDslConnection)»],			/*  RDPI protocol structure reference */
+	  «ELSE-»
+	  NULL_PTR,							/*  RDPI protocol structure reference */
+	  «ENDIF-»
+«ENDIF-»
+	  «(protocolRow.dcmDslProtocolTxBufferID.dcmDslBufferSize.toInteger())»,							/* Tx buffer size          */
+	  «appendSpace(protocolRow.dcmDslProtocolRxBufferID.dcmDslBufferSize.
+	  toString()+",","30")»/* Rx buffer size          */
+«IF (((DcmConfigSet)this.parent).dcmPageBufferCfg!=null) && (((DcmConfigSet)this.parent).dcmPageBufferCfg.dcmPagedBufferEnabled)-»
+      «protocolRow.dcmDslProtocolMaximumResponseSize»,     /* Maximum response length if paged buffer is enabled */
+«ENDIF»
+	  «extractMantissaFrmFloatValue(protocolRow.dcmTimStrP2ServerAdjust * 1000000)»u,   /* P2 server time adjust*/
+	  «extractMantissaFrmFloatValue(protocolRow.dcmTimStrP2StarServerAdjust * 1000000)»u,   /* P2 star server time adjust*/
+	  «appendSpace(protocolRow.dcmDslProtocolID+",","30")»/* Protocol id             */
+	  «IF protocolRow.dcmDslProtocolSIDTable == null-»«
+	  appendSpace("0,","30")»«
+	  ELSE»«
+	  appendSpace(protocolRow.dcmDslProtocolSIDTable.dcmDsdSidTabId.
+	  toString()+",","30")»«
+	  ENDIF-»/* Id of Sid table         */
+	  «protocolRow.dcmDslProtocolPriority-»,                    /* Preemption Level      */
+
+  	  «getPreempIndex(protocolRow)-»,  	       /* Index to the Temporary Pdu Info Structure */
+	  «IF protocolRow.dcmDslProtocolID.contains("KWP")-»
+	  «appendSpace(ConvertToHexDecimal(getIndexKwpLimitTimeIndex(getUniqueKwpLimitTiming(((DcmDslProtocol)protocolRow.parent).dcmDslProtocolRow.dcmDslKWPTimings),protocolRow.dcmDslKWPTimings).toString())+",","30")-»/* Index to KWP limit  timing structure      */
+	  «ELSEIF isKwpProtocol-»
+	  «appendSpace("0x0,","30")-»/* Index to KWP limit  timing structure      */
+	  «ENDIF-»
+	  «IF protocolRow.dcmDslProtocolID.contains("KWP")-»
+	  «appendSpace(ConvertToHexDecimal(getIndex(getUniqueKwpTiming(((DcmDslProtocol)protocolRow.parent).dcmDslProtocolRow.dcmDslKWPTimings),protocolRow.dcmDslKWPTimings).toString())+",","30")-»/* Index to KWP timing structure      */
+	  «ELSEIF isKwpProtocol-»
+	  «appendSpace("0x00,","30")»/* Index to KWP timing structure      */
+	  «ENDIF-»
+#if (DCM_CFG_POSTBUILD_SUPPORT != DCM_CFG_OFF)
+	  ((DCM_CFG_CONFIGSET1)|(DCM_CFG_CONFIGSET2)|(DCM_CFG_CONFIGSET3)|(DCM_CFG_CONFIGSET4)|
+	   (DCM_CFG_CONFIGSET5)|(DCM_CFG_CONFIGSET6)|(DCM_CFG_CONFIGSET7)|(DCM_CFG_CONFIGSET8)), /* Configuration mask which indicates the availability of protocol in different configsets*/
+#endif
+	  «IF protocolRow.dcmDslProtocolNRC21OnPriorityAssessmentReject!=null-»
+	  	«IF protocolRow.dcmDslProtocolNRC21OnPriorityAssessmentReject!=false-»
+	  TRUE,				/* React with NRC-21 if this protocol is received and rejected during pre-emption assertion */
+	  	«ELSE-»
+	  FALSE,			/* Silently ignore new request on this protocol if received and rejected during pre-emption assertion */
+	  	«ENDIF-»
+	  «ELSE-»
+	  FALSE,			/* Silently ignore new request on this protocol if received and rejected during pre-emption assertion */
+	  «ENDIF-»
+	  «IF protocolRow.dcmSendRespPendOnTransToBoot-»
+	  TRUE              /* WaitPend sent on transit to Boot */
+	  «ELSE-»
+	  FALSE	            /* No WaitPend sent on transit to Boot */
+	  «ENDIF-»
+
+   }«
+
+ENDFOREACH»
+
+};
+«ENDLET»
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE genDsldRxTable FOR DcmDsl»
+#define DCM_START_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* This array of structure gives info about received rxpduid belongs to which CONNECTION                        */
+/* In Dcm_providRxbuffer() function DCM will get the Rx pduid.Now this rxpduid act as index,                    */
+/* go to this array get the info of this rxpduid belongs to which connection                                    */
+/* First physical rx pduids CONNECTION info is configured and then functional ids CONNECTION info is configured.*/
+/* One index is generated in dcm_Lcfg.h file (DCM_INDEX_FUNC_RX_PDUID). If rxpduid is less than this index      */
+/* means this request is physical request.*/
+static CONST(uint8, DCM_CONST) Dcm_Dsld_rx_table_acu8[DCM_CFG_NUM_RX_PDUID]={
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«IF CheckSharingUDSOBDFunc(this.dcmDslProtocol)-»
+«FOREACH  dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|!(e.dcmDslProtocolRxAddrType.toUpperCase().matches("DCM_FUNCTIONAL_TYPE")&& ((DcmDslProtocolRow)e.parent.parent.parent).dcmDslProtocolID.matches("DCM_OBD_ON_CAN"))).sortBy(e|e.dcmDslProtocolRxPduId) AS rxPdu -»
+«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.indexOf(rxPdu.parent).toString().asInteger())-», /*Rxpduid «rxPdu.dcmDslProtocolRxPduId.toInteger()-» belonging to the connection «((DcmDslConnection)(rxPdu.parent.parent)).shortName.toString()-»*/
+«ENDFOREACH-»«
+FOREACH  dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.matches("DCM_OBD_ON_CAN")).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.toUpperCase().matches("DCM_FUNCTIONAL_TYPE")).sortBy(e|e.dcmDslProtocolRxPduId) AS rxPdu -»
+«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.indexOf(rxPdu.parent).toString().asInteger()) -», /*Rxpduid «rxPdu.dcmDslProtocolRxPduId.toInteger()-» belonging to the connection «((DcmDslConnection)(rxPdu.parent.parent)).shortName.toString()-»*/
+«ENDFOREACH-»
+«ELSE-»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+«FOREACH  dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.sortBy(e|e.dcmDslProtocolRxPduId) AS rxPdu -»
+«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.indexOf(rxPdu.parent).toString().asInteger()) -», /*Rxpduid «rxPdu.dcmDslProtocolRxPduId.toInteger()-» belonging to the connection «((DcmDslConnection)(rxPdu.parent.parent)).shortName.toString()-»*/
+«ENDFOREACH-»
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«ENDIF-»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+};
+#define DCM_STOP_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE genDsldTxTable FOR DcmDsl»
+#define DCM_START_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+static CONST(PduIdType, DCM_CONST) Dcm_DsldTxTable_cast[DCM_NUM_TX_PDUID] =
+{
+«FOREACH ListOfTxPdu(dcmDslProtocol) AS txPdu SEPARATOR  ","»
+	PduRConf_PduRSrcPdu_«GetPduConfiguredInPdur(txPdu)-»
+«ENDFOREACH»
+
+};
+#define DCM_STOP_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE genRDPIType2TxPool FOR  DcmDsl»
+«IF  dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType != null && e.dcmDslProtocolTransType.matches("TYPE2")).size>0-»
+#define DCM_START_SEC_VAR_INIT_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+VAR(Dcm_RdpiTxInfo_type, DCM_VAR) Dcm_Dsld_RDPIType2tx_table[«dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType != null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.size»] =
+{
+«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType != null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection AS PeriodicConn SEPARATOR ",\r\n"-»
+		{PduRConf_PduRSrcPdu_«GetPduConfiguredInPdur(PeriodicConn.dcmDslPeriodicTxPduRef)»,&Dcm_Dsld_buffer_«PeriodicConn.dcmDslPeriodicTxPduRef.shortName»_au8[0],FALSE,(uint8)DCM_CFG_RDPITYPE2FREETXPDUCOUNTER}
+«ENDFOREACH-»
+};
+#define DCM_STOP_SEC_VAR_INIT_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE genDsldConnTable FOR  DcmDsl»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Connection number acts as the index to get the channel and TxPdu information for a particular connetion */
+/* Each connection will be associated with single TxPduId                                           */
+static CONST(Dcm_Dsld_connType, DCM_CONST) Dcm_DsldConnTable_cast[DCM_CFG_NUM_CONN]=
+{
+«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection AS protocol SEPARATOR ",\r\n"-»
+«IF (isPduConfigured(protocol.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef) || isPduConfigured(protocol.dcmDslMainConnection.dcmDslROEConnectionRef.dcmDslRoeTxPduRef) || (protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.dcmDslPeriodicConnection.select(e|isPduConfigured(e.dcmDslPeriodicTxPduRef)==true).size>0))-»
+«IF ((Autosar)eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable != null -»
+«FOREACH ((Autosar)eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.select(e|e.pduRSrcPduRef!=null) AS pduRSrcPdus-»
+    «IF ((protocol.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.shortName == pduRSrcPdus.pduRSrcPduRef.shortName)&&(protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null) && (protocol.dcmDslMainConnection.dcmDslROEConnectionRef != null)&& (protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef !=null ))-»
+				    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,«IF protocol.dcmDslMainConnection.dcmDslROEConnectionRef.dcmDslRoeTxPduRef!=null»PduRConf_PduRSrcPdu_«GetPduConfiguredInPdur(protocol.dcmDslMainConnection.dcmDslROEConnectionRef.dcmDslRoeTxPduRef)»«ELSE»PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»«ENDIF»,«IF  protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.parent.parent.dcmDslProtocolTransType != null && protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.parent.parent.dcmDslProtocolTransType.matches("TYPE1")»PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»«ELSE»0xFF«ENDIF»,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+	«ELSEIF ((protocol.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.shortName == pduRSrcPdus.pduRSrcPduRef.shortName) && ((protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null) || (protocol.dcmDslMainConnection.dcmDslROEConnectionRef != null))&& (protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef !=null ))-»
+		    «IF (protocol.dcmDslMainConnection.dcmDslROEConnectionRef != null) && (protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef == null) -»
+					«IF protocol.dcmDslMainConnection.dcmDslROEConnectionRef.dcmDslRoeTxPduRef != null-»
+				    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,PduRConf_PduRSrcPdu_«GetPduConfiguredInPdur(protocol.dcmDslMainConnection.dcmDslROEConnectionRef.dcmDslRoeTxPduRef)»,0xFF,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+    				«ELSE-»
+				    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,0xFF,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+					«ENDIF-»
+			«ELSEIF (protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null)&&(protocol.dcmDslMainConnection.dcmDslROEConnectionRef == null)  -»
+					«IF !protocol.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef.dcmDslPeriodicConnection.isEmpty-»
+				    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,0xFF,0xFF,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+    				«ELSE-»
+				    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,0xFF,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+				    «ENDIF-»
+    		«ENDIF-»
+	«ELSEIF  (protocol.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.shortName == pduRSrcPdus.pduRSrcPduRef.shortName)-»
+			 	    {«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).indexOf(protocol.parent).toString().asInteger())»,PduRConf_PduRSrcPdu_«pduRSrcPdus.shortName»,0xFF,0xFF,«protocol.dcmDslMainConnection. dcmDslProtocolRxTesterSourceAddrRB.Hex()»,«Hex(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet().shortName.indexOf(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName.toSet().toList().select(e|e==protocol.dcmDslMainConnection.dcmDslProtocolComMChannelRef.shortName).first()))»}
+	«ENDIF-»
+«ENDFOREACH-»
+«ENDIF-»
+«ENDIF-»«
+ENDFOREACH-»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE genDsldComMTable FOR  DcmDsl»
+#define DCM_START_SEC_VAR_INIT_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Array for storing ComM channels configured in DCM  and their states*/
+VAR(Dcm_Dsld_ComMChannel, DCM_VAR) Dcm_active_commode_e[DCM_NUM_COMM_CHANNEL]=
+{
+«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet() AS ChannRef SEPARATOR ",\r\n"-»
+«IF(ChannRef!=null)-»
+«IF ChannRef.comMBusType.toString() == "COMM_BUS_TYPE_CAN"»
+{ComMConf_ComMChannel_«ChannRef.shortName»,DCM_DSLD_NO_COM_MODE«IF this.parent.dcmGeneral.dcmDiagAdaptSupport-»,DCM_CAN«ENDIF-»}
+«ELSEIF ChannRef.comMBusType.toString() == "COMM_BUS_TYPE_FR"»
+{ComMConf_ComMChannel_«ChannRef.shortName»,DCM_DSLD_NO_COM_MODE«IF this.parent.dcmGeneral.dcmDiagAdaptSupport»,DCM_FLEX«ENDIF-»}
+«ELSEIF ChannRef.comMBusType.toString() == "COMM_BUS_TYPE_LIN"»
+{ComMConf_ComMChannel_«ChannRef.shortName»,DCM_DSLD_NO_COM_MODE«IF this.parent.dcmGeneral.dcmDiagAdaptSupport»,DCM_LIN«ENDIF-»}
+«ELSEIF ChannRef.comMBusType.toString() == "COMM_BUS_TYPE_ETH"»
+{ComMConf_ComMChannel_«ChannRef.shortName»,DCM_DSLD_NO_COM_MODE«IF this.parent.dcmGeneral.dcmDiagAdaptSupport»,DCM_IP«ENDIF-»}
+«ELSE»
+{ComMConf_ComMChannel_«ChannRef.shortName»,DCM_DSLD_NO_COM_MODE«IF this.parent.dcmGeneral.dcmDiagAdaptSupport»,DCM_INTERNAL«ENDIF-»}
+«ENDIF»
+«ENDIF-»
+«ENDFOREACH-»
+};
+#define DCM_STOP_SEC_VAR_INIT_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+
+#define DCM_START_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Const Array for storing ComM channels configured in DCM.The same will be used for initialising  Dcm_active_commode_e[]*/
+CONST(uint8, DCM_CONST) Dcm_Dsld_ComMChannelId_acu8[DCM_NUM_COMM_CHANNEL]={
+«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolComMChannelRef.toSet() AS ChannRef -»
+«IF(ChannRef!=null)-»
+ComMConf_ComMChannel_«ChannRef.shortName»,
+«ENDIF-»
+«ENDFOREACH-»
+};
+#define DCM_STOP_SEC_CONST_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+«DEFINE genRoeType2 FOR DcmDsl»
+«IF ((dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")||e.dcmDslProtocolID.contains("DCM_PERIODIC")).size>0)&&(dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.select(e|e.dcmDslMainConnection.dcmDslPeriodicTranmissionConRef != null ||e.dcmDslMainConnection.dcmDslROEConnectionRef != null).size>0))-»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Structure for ROE Protocols                                         */
+static CONST(Dcm_RoeRdpiInfo_type,DCM_CONST) Dcm_DsldRoeRdpiInfo_cast[] =
+{
+	«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.contains("DCM_ROE"))  AS protRow SEPARATOR ",\r\n"-»
+	«IF protRow.dcmDslProtocolID.contains("DCM_ROE") && protRow.dcmDslProtocolTransType!=null &&  protRow.dcmDslProtocolTransType.matches("TYPE1")-»
+			{
+			«IF ((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled!=null) && (((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled==true))-»
+					    &Dcm_DsldDiagResponseBuffer_au8[0],       /* ROE Tx buffer address                   */
+			«ELSE-»
+					    &Dcm_DsldDiagBuffer_au8[0],               /* ROE Tx buffer address                   */
+			«ENDIF-»
+					    «getBufferSizeRoe(protRow.dcmDslConnection)»,             /* Size of buffer                                */
+						«protRow.dcmDslProtocolSIDTable.dcmDsdSidTabId»,               							/* Service Table ID */
+						DCM_PRV_DSLD_«protRow.dcmDslProtocolTransType.toUpperCase()»              					 /* Type of ROE */
+		 	}
+ 	«ELSEIF protRow.dcmDslProtocolID.contains("DCM_ROE")  && protRow.dcmDslProtocolTransType!=null && protRow.dcmDslProtocolTransType.matches("TYPE2")-»
+			{
+					    &Dcm_Dsld_buffer_«protRow.dcmDslProtocolTxBufferID.shortName.toString()»_au8[0],               /* ROE Tx buffer address  */
+					    «protRow.dcmDslProtocolTxBufferID.dcmDslBufferSize»,             					  /* Size of buffer */
+						«protRow.dcmDslProtocolSIDTable.dcmDsdSidTabId»,               							/* Service Table ID */
+						DCM_PRV_DSLD_«protRow.dcmDslProtocolTransType.toUpperCase()»              					 /* Type of ROE */
+		 	}
+	«ENDIF-»
+	«ENDFOREACH-»
+	«IF dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")).size>0-»
+	«IF dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).size>0-»
+	,
+	«ELSE-»
+	«ENDIF-»
+	«ENDIF-»
+	«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab && e.dcmDslProtocolID.contains("DCM_PERIODIC"))  AS protRow SEPARATOR ",\r\n"-»
+	«IF protRow.dcmDslProtocolID.contains("DCM_PERIODIC") && protRow.dcmDslProtocolTransType!=null && protRow.dcmDslProtocolTransType.matches("TYPE1")-»
+			{
+			«IF ((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled!=null) && (((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled==true))-»
+					    &Dcm_DsldDiagResponseBuffer_au8[0],       /* RDPI Tx buffer address                   */
+			«ELSE-»
+					    &Dcm_DsldDiagBuffer_au8[0],               /* RDPI Tx buffer address                   */
+			«ENDIF-»
+					    «getBufferSizeRdpi(protRow.dcmDslConnection)»,             /* Size of buffer                                */
+						0xFF,               /* Service Table ID */
+						DCM_PRV_DSLD_«protRow.dcmDslProtocolTransType.toUpperCase()»               /* Type of RDPI */
+
+		 	}
+ 	«ELSEIF protRow.dcmDslProtocolID.contains("DCM_PERIODIC") && protRow.dcmDslProtocolTransType!=null && protRow.dcmDslProtocolTransType.matches("TYPE2")-»
+			{
+					    NULL_PTR,               /* RDPI Tx buffer address                   */
+					    «IF protRow.dcmDslProtocolID=="DCM_PERIODIC_ON_CAN"-»
+					    0x8,               /* Size of buffer  RDPI Type2 over CAN                              */
+					    «ELSEIF protRow.dcmDslProtocolID=="DCM_PERIODIC_ON_FLEXRAY"-»
+					    0x249,               /* Size of buffer RDPI Type2 over flexray                                */
+					    «ELSE-»
+					    «protRow.dcmDslProtocolTxBufferID.dcmDslBufferSize-»,               /* Size of buffer configured */
+					    «ENDIF-»
+						0xFF,               /* Service Table ID */
+						DCM_PRV_DSLD_«protRow.dcmDslProtocolTransType.toUpperCase()»               /* Type of RDPI */
+		 	}
+	«ENDIF-»
+
+ 	«ENDFOREACH-»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE genDsldBufferTable FOR DcmDsl-»
+#define DCM_START_SEC_VAR_CLEARED_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«IF ((((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled!=null) && (((DcmConfigSet)this.parent).dcmGeneral.dcmSingleBufferConceptDisabled==true))-»
+/* Generation of Diagnosis Rx buffer */
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagRequestBuffer_au8[«this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolRxBufferID.toSet().toList().dcmDslBufferSize.sortBy(e|e).last()»+2];
+/* Generation of Diagnosis Tx buffer */
+«IF (((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled!=null && ((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled==false) || (((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled==null)-»
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagResponseBuffer_au8[«this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.toSet().toList().dcmDslBufferSize.sortBy(e|e).last()»+2];
+«ELSE-»
+«IF this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.toSet().sortBy(e|e.dcmDslBufferSize).last().dcmDslBufferSize > 65528-»
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagResponseBuffer_au8[65535+2];
+«ELSE»
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagResponseBuffer_au8[«this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.toSet().toList().dcmDslBufferSize.sortBy(e|e).last()»+8];
+«ENDIF»
+«ENDIF-»
+«ELSE-»
+«IF (((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled!=null && ((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled==false) || (((DcmConfigSet)this.parent).dcmDsp.dcmDspRdbiPagedBufferEnabled==null)-»
+/* Generation of Diagnosis Buffers for Rx/Tx, one single buffer */
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagBuffer_au8[«this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolRxBufferID.dcmDslBufferSize.addAll(this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.dcmDslBufferSize).toSet().sortBy(e|e).last()»+2];
+«ELSE-»
+«IF this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolRxBufferID.dcmDslBufferSize.addAll(this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.dcmDslBufferSize).toSet().sortBy(e|e).last() > 65528-»
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagBuffer_au8[65535+2];
+«ELSE»
+static VAR(uint8, DCM_VAR) Dcm_DsldDiagBuffer_au8[«this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolRxBufferID.dcmDslBufferSize.addAll(this.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolIsParallelExecutab==false).dcmDslProtocolTxBufferID.dcmDslBufferSize).toSet().sortBy(e|e).last()»+8];
+«ENDIF»
+«ENDIF-»
+«ENDIF-»
+«IF this.dcmDslProtocol.dcmDslProtocolRow.select(e|(e.dcmDslProtocolIsParallelExecutab==true)&&(e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.compareTo("TYPE2")==0)).size > 0-»
+/* Additional Buffers for ROE and RDPI - Type 2 - Start */
+«FOREACH this.dcmDslProtocol.dcmDslProtocolRow.select(e|(e.dcmDslProtocolIsParallelExecutab==true)&&(e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.compareTo("TYPE2")==0)&& (e.dcmDslProtocolID.contains("DCM_ROE"))).dcmDslProtocolTxBufferID.toSet() AS TxBuffer-»
+static VAR(uint8, DCM_VAR) Dcm_Dsld_buffer_«TxBuffer.shortName.toString()»_au8[«TxBuffer.dcmDslBufferSize»+2];
+«ENDFOREACH-»
+«FOREACH this.dcmDslProtocol.dcmDslProtocolRow.select(e|(e.dcmDslProtocolIsParallelExecutab==true)&&(e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.compareTo("TYPE2")==0) && e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslProtocolTxBufferID.toSet() AS TxBuffer-»
+«FOREACH dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC") && e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.matches("TYPE2")).dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection AS PeriodicConn-»
+«IF PeriodicConn.parent.parent.parent.dcmDslProtocolID.contains("DCM_PERIODIC_ON_CAN")-»
+static VAR(uint8, DCM_VAR) Dcm_Dsld_buffer_«PeriodicConn.dcmDslPeriodicTxPduRef.shortName»_au8[8];      /*RDPI TYPE2 buffer for messages over CAN*/
+«ELSEIF PeriodicConn.parent.parent.parent.dcmDslProtocolID.contains("DCM_PERIODIC_ON_FLEXRAY")-»
+static VAR(uint8, DCM_VAR) Dcm_Dsld_buffer_«PeriodicConn.dcmDslPeriodicTxPduRef.shortName»_au8[249];    /*RDPI TYPE2 buffer for messages over flexray*/
+«ELSE-»
+static VAR(uint8, DCM_VAR) Dcm_Dsld_buffer_«PeriodicConn.dcmDslPeriodicTxPduRef.shortName»_au8[«TxBuffer.dcmDslBufferSize»+2];
+«ENDIF-»
+«ENDFOREACH-»
+«ENDFOREACH-»
+/* Additional Buffers for ROE and RDPI - Type 2 - End */
+«ENDIF-»
+#define DCM_STOP_SEC_VAR_CLEARED_8 /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE genSupplierIndnports FOR DcmDsl»
+«IF (((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")!=0)&&(((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")!=0) »
+«IF !dcmDslServiceRequestSupplierNotification.isEmpty && ((DcmConfigSet)this.parent).dcmGeneral.dcmRequestSupplierNotificationEnabled == true && ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport-»
+«IF ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_4_0_2_HYBRID")!=0»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Initialisation of RTE Ports for Supplier Notification */
+CONST (Dcm_SupplierNotification_ptr,DCM_CONST) Dcm_Rte_SupplierNotification_a[DCM_CFG_SUPPNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestSupplierNotification AS SuppIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestSupplierIndication_«SuppIndn.shortName»_SupplierIndication«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ELSE»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Initialisation of RTE Ports for Supplier Notification */
+CONST (Dcm_Notification403_ptr,DCM_CONST) Dcm_Rte_SupplierNotification_a[DCM_CFG_SUPPNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestSupplierNotification AS SuppIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestSupplierNotification_«SuppIndn.shortName»_Indication«
+ENDFOREACH»
+};
+/*Initialisation of RTE Ports for Supplier Confirmation */
+CONST (Dcm_Confirmation403_ptr,DCM_CONST) Dcm_Rte_SupplierConfirmation_a[DCM_CFG_SUPPNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestSupplierNotification AS SuppIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestSupplierNotification_«SuppIndn.shortName»_Confirmation«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDIF-»
+«ELSE»
+«IF !dcmDslServiceRequestIndication.isEmpty && ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport-»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Initialisation of RTE Ports for Service Request Indication */
+CONST (Dcm_Indication_ptr,DCM_CONST) Dcm_Rte_RequestIndication_a[DCM_CFG_SUPPNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestIndication AS SRI ITERATOR iter SEPARATOR ",\r\n"»
+		&Rte_Call_ServiceRequestIndication_«SRI.shortName»_Indication 	/* RTE Port for Request Indication  */«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDIF»
+«ENDDEFINE»
+
+«DEFINE genManufacturerIndnports FOR DcmDsl»
+«IF !dcmDslServiceRequestManufacturerNotification.isEmpty && ((DcmConfigSet)this.parent).dcmGeneral.dcmRequestManufacturerNotificationEnabled && ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEsupport-»
+«IF ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_4_0_2_HYBRID")!=0 &&
+ 	((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_2_1")!=0 &&
+ 	((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_3_1_4")!=0»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Initialisation of RTE Ports for Manufacturer Notification */
+CONST (Dcm_ManufacturerNotification_ptr,DCM_CONST) Dcm_Rte_ManufacturerNotification_a[DCM_CFG_MANUNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestManufacturerNotification AS ManuIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestManufacturerIndication_«ManuIndn.shortName»_ManufacturerIndication«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ELSEIF  ((DcmConfigSet)this.parent).dcmGeneral.dcmRTEInterface.toUpperCase().compareTo("RTE_AR_4_0_2_HYBRID")==0»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Initialisation of RTE Ports for Manufacturer Notification */
+CONST (Dcm_Notification403_ptr,DCM_CONST) Dcm_Rte_ManufacturerNotification_a[DCM_CFG_MANUNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestManufacturerNotification AS ManuIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestManufacturerNotification_«ManuIndn.shortName»_Indication«
+ENDFOREACH»
+};
+/*Initialisation of RTE Ports for Manufacturer Confirmation */
+CONST (Dcm_Confirmation403_ptr,DCM_CONST) Dcm_Rte_ManufacturerConfirmation_a[DCM_CFG_MANUNOT_NUM_PORTS] =
+{
+«FOREACH dcmDslServiceRequestManufacturerNotification AS ManuIndn ITERATOR iter SEPARATOR ",\r\n"-»
+		&Rte_Call_ServiceRequestManufacturerNotification_«ManuIndn.shortName»_Confirmation«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE genDsldKWP FOR DcmDsl»
+«IF isKwpEnabled(dcmDslProtocol.dcmDslProtocolRow)»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+CONST(Dcm_Dsld_KwpTimerServerType, DCM_CONST) Dcm_Dsld_default_timings_acs[] =
+{«
+FOREACH getUniqueKwpTiming(dcmDslProtocol.dcmDslProtocolRow.dcmDslKWPTimings) AS kwptimings SEPARATOR ",\r\n"»
+   {
+          «extractMantissaFrmFloatValue(kwptimings.p2MaxDefaultTime * 1000000)»,  /* P2 max in micro sec */
+          «extractMantissaFrmFloatValue(kwptimings.p3MaxDefaultTime * 1000000)»   /* P3 max in micro sec */
+   }«
+   ENDFOREACH»
+};
+
+/* Limit of timing structure */
+CONST(Dcm_Dsld_KwpTimerServerType, DCM_CONST) Dcm_Dsld_Limit_timings_acs[] =
+{«
+FOREACH getUniqueKwpTimingForLimitParam(dcmDslProtocol.dcmDslProtocolRow.dcmDslKWPTimings) AS kwptimings SEPARATOR ",\r\n"»
+   {
+          «extractMantissaFrmFloatValue(kwptimings.p2MaxLimitTime * 1000000)»,  /* P2 max Limit timing in micro sec */
+          «extractMantissaFrmFloatValue(kwptimings.p3MaxLimitTime * 1000000)»   /* P3 max Limit timing in micro sec */
+   }«
+   ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF»
+
+«ENDDEFINE»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 6     02.07.2015 CRA4KOR
+*   CSCRM00911045
+* 
+* AR40.10.0.0; 5     01.07.2015 GET1COB
+*   CSCRM00791352
+* 
+* AR40.10.0.0; 4     01.07.2015 GET1COB
+*   CSCRM00788438
+* 
+* AR40.10.0.0; 3     17.06.2015 YPR5KOR
+*   CSCRM00877258
+* 
+* AR40.10.0.0; 2     19.04.2015 GET1COB
+*   CSCRM00783074
+* 
+* AR40.10.0.0; 1     18.03.2015 GET1COB
+*   CSCRM00783074
+* 
+* AR40.10.0.0; 0     17.03.2015 MER3KOR
+*   CSCRM00783074
+* 
+* AR40.9.0.0; 2     30.12.2014 GET1COB
+*   CSCRM00724044
+* 
+* AR40.9.0.0; 1     22.12.2014 GET1COB
+*   CSCRM00725165
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»

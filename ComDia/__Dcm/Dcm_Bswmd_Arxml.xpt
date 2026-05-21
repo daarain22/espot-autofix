@@ -1,0 +1,495 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:Dcm_Bswmd_Arxml$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«DEFINE expandEcu FOR Ecu»
+«IF this.dcm != null -»
+«EXPAND DCM_SWC FOR dcm»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE DCM_SWC FOR Dcm»
+«EXPAND DCM_ARXML FOR dcmConfigSet»
+«ENDDEFINE»
+
+«DEFINE DCM_ARXML FOR DcmConfigSet-»
+«IF ((this.dcmGeneral.dcmRTEsupport) && ((this.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0) && (this.dcmGeneral.dcmRTEsupport && this.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0)) &&
+((this.dcmProcessingConditions!=null &&  !this.dcmProcessingConditions.dcmModeCondition.isEmpty && (this.dcmProcessingConditions.dcmModeCondition.select(e|e.dcmModeDeclarationGroupOwner.toUpperCase().matches("BSWMD")||e.dcmModeDeclarationGroupOwner.toUpperCase().matches("SWCD")).size>0))||
+( (this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0)||
+ ( ((this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0) || (this.dcmGeneral.dcmStoringEnabled)))||
+  ( this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0)||
+ (this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0))))-»
+«FILE "Dcm_Cfg_BSWMD.arxml"-»
+«EXPAND scripts::templates::bswmd::Dcm_Bswmd_Package_Start::packageDefineStart FOR this-»
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>AUTOSAR_Dcm</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>ModeDeclarationGroups</SHORT-NAME>
+          <ELEMENTS>
+			«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0-»
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>DcmDiagnosticSessionControl</SHORT-NAME>
+			  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmDiagnosticSessionControl/DEFAULT_SESSION</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+				«FOREACH this.dcmDsp.dcmDspSession.dcmDspSessionRow.sortBy(e|e.dcmDspSessionLevel) AS Session-»
+               <MODE-DECLARATION>
+                  <SHORT-NAME>«Session.shortName»</SHORT-NAME>
+               </MODE-DECLARATION>
+				«ENDFOREACH-»
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+			«ENDIF-»
+			«IF ((this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0) || (this.dcmGeneral.dcmStoringEnabled))-»
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>DcmEcuReset</SHORT-NAME>
+			  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmEcuReset/NONE</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+                <MODE-DECLARATION>
+                 <SHORT-NAME>NONE</SHORT-NAME>
+                </MODE-DECLARATION>
+				«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId!=4 && e.dcmDsdSubServiceId!=5).size>0-»
+				«FOREACH this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId!=4 && e.dcmDsdSubServiceId!=5).sortBy(e|e.dcmDsdSubServiceId).shortName.toSet() AS Resettype-»
+                <MODE-DECLARATION>
+                  <SHORT-NAME>«Resettype»</SHORT-NAME>
+                </MODE-DECLARATION>
+				«ENDFOREACH-»
+				«ENDIF-»
+				«IF this.dcmGeneral.dcmStoringEnabled-»
+				<MODE-DECLARATION>
+				  <SHORT-NAME>JUMPTOBOOTLOADER</SHORT-NAME>
+				</MODE-DECLARATION>
+				<MODE-DECLARATION>
+				  <SHORT-NAME>JUMPTOSYSSUPPLIERBOOTLOADER</SHORT-NAME>
+				</MODE-DECLARATION>
+				«ENDIF-»
+                <MODE-DECLARATION>
+                  <SHORT-NAME>EXECUTE</SHORT-NAME>
+                </MODE-DECLARATION>
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+			«ENDIF-»
+			«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4||e.dcmDsdSubServiceId==5).size>0-»
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>DcmModeRapidPowerShutDown</SHORT-NAME>
+			  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmModeRapidPowerShutDown/ENABLE_RAPIDPOWERSHUTDOWN</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+				«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4).size==0-»
+			    <MODE-DECLARATION>
+				  <SHORT-NAME>ENABLE_RAPIDPOWERSHUTDOWN</SHORT-NAME>
+				</MODE-DECLARATION>
+				«ELSE-»
+				«FOREACH this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4||e.dcmDsdSubServiceId==5).sortBy(e|e.dcmDsdSubServiceId).shortName.toSet() AS Resettype-»
+                <MODE-DECLARATION>
+                  <SHORT-NAME>«Resettype»</SHORT-NAME>
+                </MODE-DECLARATION>
+				«ENDFOREACH-»
+				«ENDIF-»
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+			«ENDIF-»
+			«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0-»
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>DcmControlDTCSetting</SHORT-NAME>
+			  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmControlDTCSetting/ENABLEDTCSETTING</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>ENABLEDTCSETTING</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>DISABLEDTCSETTING</SHORT-NAME>
+                </MODE-DECLARATION>
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+			«ENDIF-»
+			«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+			«IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)-»
+			«FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>DcmCommunicationControl_«CommChannel.shortName»</SHORT-NAME>
+			  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmCommunicationControl_«CommChannel.shortName»/DCM_ENABLE_RX_TX_NORM</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_TX_NORM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_DISABLE_TX_NORM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_ENABLE_TX_NORM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_TX_NORM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_TX_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_DISABLE_TX_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_ENABLE_TX_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_TX_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_TX_NORM_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_ENABLE_RX_DISABLE_TX_NORM_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_ENABLE_TX_NORM_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                   <SHORT-NAME>DCM_DISABLE_RX_TX_NORM_NM</SHORT-NAME>
+                </MODE-DECLARATION>
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+			«ENDFOREACH-»
+			«ENDIF-»
+			«ENDIF-»
+          </ELEMENTS>
+        </AR-PACKAGE>
+        <AR-PACKAGE>
+          <SHORT-NAME>BswModuleEntrys</SHORT-NAME>
+          <ELEMENTS>
+            <BSW-MODULE-ENTRY>
+              <SHORT-NAME>Dcm_MainFunction</SHORT-NAME>
+              <IS-REENTRANT>false</IS-REENTRANT>
+              <IS-SYNCHRONOUS>true</IS-SYNCHRONOUS>
+              <CALL-TYPE>SCHEDULED</CALL-TYPE>
+              <EXECUTION-CONTEXT>TASK</EXECUTION-CONTEXT>
+              <SW-SERVICE-IMPL-POLICY>STANDARD</SW-SERVICE-IMPL-POLICY>
+            </BSW-MODULE-ENTRY>
+«IF this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size > 0-»
+            <BSW-MODULE-ENTRY>
+              <SHORT-NAME>Dcm_CoOpr_MainFunction</SHORT-NAME>
+              <IS-REENTRANT>false</IS-REENTRANT>
+              <IS-SYNCHRONOUS>true</IS-SYNCHRONOUS>
+              <CALL-TYPE>SCHEDULED</CALL-TYPE>
+              <EXECUTION-CONTEXT>TASK</EXECUTION-CONTEXT>
+              <SW-SERVICE-IMPL-POLICY>STANDARD</SW-SERVICE-IMPL-POLICY>
+            </BSW-MODULE-ENTRY>
+«ENDIF-»
+          </ELEMENTS>
+        </AR-PACKAGE>
+        <AR-PACKAGE>
+          <SHORT-NAME>BswModuleDescriptions</SHORT-NAME>
+          <ELEMENTS>
+            <BSW-MODULE-DESCRIPTION>
+              <SHORT-NAME>Dcm</SHORT-NAME>
+			  <CATEGORY>BSW_MODULE</CATEGORY>
+              <MODULE-ID>53</MODULE-ID>
+              <PROVIDED-MODE-GROUPS>
+              «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0-»
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>DcmDiagnosticSessionControl</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmDiagnosticSessionControl</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              «ENDIF-»
+              «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0 || this.dcmGeneral.dcmStoringEnabled-»
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>DcmEcuReset</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmEcuReset</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              «ENDIF-»
+              «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4|| e.dcmDsdSubServiceId==5).size>0-»
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>DcmModeRapidPowerShutDown</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmModeRapidPowerShutDown</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              «ENDIF-»
+              «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0-»
+ 				<MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>DcmControlDTCSetting</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmControlDTCSetting</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+			  «ENDIF-»
+			  «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+			  «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)  -»
+			  «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+			   	<MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>DcmCommunicationControl_«CommChannel.shortName»</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmCommunicationControl_«CommChannel.shortName»</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+		      «ENDFOREACH-»
+			  «ENDIF-»
+			  «ENDIF-»
+              </PROVIDED-MODE-GROUPS>
+              <REQUIRED-MODE-GROUPS>
+              «IF this.dcmProcessingConditions!=null-»
+              «FOREACH this.dcmProcessingConditions.dcmModeCondition.select(e|e.dcmModeDeclarationGroup != null && e.dcmModeDeclarationGroupPath !=null &&e.dcmModeDeclarationGroup.length>0 && e.dcmModeDeclarationGroupPath.length>0 && e.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0) AS BswRef-»
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>«BswRef.dcmModeDeclarationGroup»</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">«BswRef.dcmModeDeclarationGroupPath»</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              «ENDFOREACH-»
+              «ENDIF-»
+			  «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+			  «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty) -»
+			  «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+			   	<MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>R_DcmCommunicationControl_«CommChannel.shortName»</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/AUTOSAR_Dcm/ModeDeclarationGroups/DcmCommunicationControl_«CommChannel.shortName»</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+		      «ENDFOREACH-»
+			  «ENDIF-»
+			  «ENDIF-»
+              </REQUIRED-MODE-GROUPS>
+              <INTERNAL-BEHAVIORS>
+                <BSW-INTERNAL-BEHAVIOR>
+                  <SHORT-NAME>IB_Dcm</SHORT-NAME>
+                  <DATA-TYPE-MAPPING-REFS>
+                    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0-»
+                    <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_DcmDiagnosticSessionControl</DATA-TYPE-MAPPING-REF>
+                    «ENDIF-»
+                    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0 || this.dcmGeneral.dcmStoringEnabled-»
+                    <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_DcmEcuReset</DATA-TYPE-MAPPING-REF>
+                    «ENDIF-»
+                    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4|| e.dcmDsdSubServiceId==5).size>0-»
+                    <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_DcmModeRapidPowerShutDown</DATA-TYPE-MAPPING-REF>
+                    «ENDIF-»
+                    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0-»
+                    <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_DcmControlDTCSetting</DATA-TYPE-MAPPING-REF>
+					«ENDIF-»
+				    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+				    «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)-»
+				    «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+				    <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_DcmCommunicationControl_«CommChannel.shortName»</DATA-TYPE-MAPPING-REF>
+				    «ENDFOREACH-»
+				    «ENDIF-»
+				    «ENDIF-»
+					«IF this.dcmProcessingConditions!=null -»
+              		«FOREACH this.dcmProcessingConditions.dcmModeCondition.select(e|e.dcmModeDeclarationGroup != null && e.dcmModeDeclarationGroupPath != null && e.dcmModeDeclarationGroup.length>0 && e.dcmModeDeclarationGroupPath.length>0 && e.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0) AS BswRef-»
+              		<DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">/AUTOSAR_Dcm/DataTypeMappingSets/DTS_«BswRef.dcmModeDeclarationGroup»</DATA-TYPE-MAPPING-REF>
+					«ENDFOREACH-»
+					«ENDIF-»
+                  </DATA-TYPE-MAPPING-REFS>
+                  <ENTITYS>
+«IF this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size > 0-»
+                    <BSW-SCHEDULABLE-ENTITY>
+                      <SHORT-NAME>BSWSE_Dcm_CoOpr_MainFunction</SHORT-NAME>
+                        <IMPLEMENTED-ENTRY-REF DEST="BSW-MODULE-ENTRY">/AUTOSAR_Dcm/BswModuleEntrys/Dcm_CoOpr_MainFunction</IMPLEMENTED-ENTRY-REF>
+                    </BSW-SCHEDULABLE-ENTITY>
+«ENDIF-»
+                    <BSW-SCHEDULABLE-ENTITY>
+                      <SHORT-NAME>BSWSE_DcmMainFunction</SHORT-NAME>
+                      <ACCESSED-MODE-GROUPS>
+					    «IF this.dcmProcessingConditions!=null-»
+		                «FOREACH this.dcmProcessingConditions.dcmModeCondition.select(e|e.dcmModeDeclarationGroup != null && e.dcmModeDeclarationGroupPath != null && e.dcmModeDeclarationGroup.length>0 && e.dcmModeDeclarationGroupPath.length>0 && e.dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0) AS BswRef-»
+                        <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                            <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/«BswRef.dcmModeDeclarationGroup»</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+					    «ENDFOREACH-»
+					    «ENDIF-»
+		        	    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+				       «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty) -»
+				        «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+                        <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                          <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/R_DcmCommunicationControl_«CommChannel.shortName»</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+			            «ENDFOREACH-»
+				        «ENDIF-»
+				        «ENDIF-»
+                      </ACCESSED-MODE-GROUPS>
+                                            <IMPLEMENTED-ENTRY-REF DEST="BSW-MODULE-ENTRY">/AUTOSAR_Dcm/BswModuleEntrys/Dcm_MainFunction</IMPLEMENTED-ENTRY-REF>
+                      <MANAGED-MODE-GROUPS>
+                        «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0-»
+                        <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                          <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmDiagnosticSessionControl</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                        «ENDIF-»
+                        «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0 || this.dcmGeneral.dcmStoringEnabled-»
+                        <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                         <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmEcuReset</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                        «ENDIF-»
+                        «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4|| e.dcmDsdSubServiceId==5).size>0-»
+                        <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                         <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmModeRapidPowerShutDown</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                        «ENDIF-»
+                        «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0-»
+						<MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                         <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmControlDTCSetting</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+						«ENDIF-»
+					    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+					    «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)-»
+					    «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+						 <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+                         <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmCommunicationControl_«CommChannel.shortName»</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                        </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+				        «ENDFOREACH-»
+					    «ENDIF-»
+					    «ENDIF-»
+                      </MANAGED-MODE-GROUPS>
+                    </BSW-SCHEDULABLE-ENTITY>
+                  </ENTITYS>
+                  <EVENTS>
+                    <BSW-TIMING-EVENT>
+                      <SHORT-NAME>EV_Dcm_MainFunction</SHORT-NAME>
+                      <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/IB_Dcm/BSWSE_DcmMainFunction</STARTS-ON-EVENT-REF>
+                      <PERIOD>«(dcmGeneral.dcmTaskTime)»</PERIOD>
+                    </BSW-TIMING-EVENT>
+«IF this.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|!e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslProtocolSIDTable.dcmDsdService.select(e|e.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")).size > 0-»
+                    <BSW-TIMING-EVENT>
+                      <SHORT-NAME>EV_Dcm_CoOpr_MainFunction</SHORT-NAME>
+                      <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/IB_Dcm/BSWSE_Dcm_CoOpr_MainFunction</STARTS-ON-EVENT-REF>
+                      «IF this.dcmGeneral.dcmCooperativeSchedulerTaskTime!= null»
+                      <PERIOD>«this.dcmGeneral.dcmCooperativeSchedulerTaskTime»</PERIOD>
+                      «ENDIF»
+                    </BSW-TIMING-EVENT>
+«ENDIF-»
+                  </EVENTS>
+                  <MODE-SENDER-POLICYS>
+		            «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0-»
+		            <BSW-MODE-SENDER-POLICY>
+	                  <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmDiagnosticSessionControl</PROVIDED-MODE-GROUP-REF>
+	                  <QUEUE-LENGTH>1</QUEUE-LENGTH>
+		            </BSW-MODE-SENDER-POLICY>
+		            «ENDIF-»
+		            «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).size>0 || this.dcmGeneral.dcmStoringEnabled-»
+		            <BSW-MODE-SENDER-POLICY>
+	                 <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmEcuReset</PROVIDED-MODE-GROUP-REF>
+	                 <QUEUE-LENGTH>1</QUEUE-LENGTH>
+		            </BSW-MODE-SENDER-POLICY>
+		            «ENDIF-»
+		            «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset") && e.dcmDsdSidTabServiceId==17).dcmDsdSubService.select(e|e.dcmDsdSubServiceId==4|| e.dcmDsdSubServiceId==5).size>0-»
+		            <BSW-MODE-SENDER-POLICY>
+                     <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmModeRapidPowerShutDown</PROVIDED-MODE-GROUP-REF>
+                     <QUEUE-LENGTH>1</QUEUE-LENGTH>
+		            </BSW-MODE-SENDER-POLICY>
+		            «ENDIF-»
+                    «IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting") && e.dcmDsdSidTabServiceId==133).size>0-»
+		            <BSW-MODE-SENDER-POLICY>
+	                 <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmControlDTCSetting</PROVIDED-MODE-GROUP-REF>
+	                 <QUEUE-LENGTH>1</QUEUE-LENGTH>
+		            </BSW-MODE-SENDER-POLICY>
+			        «ENDIF-»
+		        	«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmCommunicationControl") && e.dcmDsdSidTabServiceId==40).size>0-»
+				    «IF this.dcmDsp.dcmDspComControl!=null && (!this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.isEmpty || !this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.isEmpty)-»
+				    «FOREACH this.dcmDsp.dcmDspComControl.dcmDspComControlAllChannel.dcmDspAllComMChannelRef.addAll(this.dcmDsp.dcmDspComControl.dcmDspComControlSpecificChannel.dcmDspSpecificComMChannelRef).toSet().toList() AS CommChannel-»
+				    <BSW-MODE-SENDER-POLICY>
+	                 <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/DcmCommunicationControl_«CommChannel.shortName»</PROVIDED-MODE-GROUP-REF>
+	                 <QUEUE-LENGTH>1</QUEUE-LENGTH>
+		            </BSW-MODE-SENDER-POLICY>
+			        «ENDFOREACH-»
+				    «ENDIF-»
+				    «ENDIF-»
+                  </MODE-SENDER-POLICYS>
+                </BSW-INTERNAL-BEHAVIOR>
+              </INTERNAL-BEHAVIORS>
+            </BSW-MODULE-DESCRIPTION>
+          </ELEMENTS>
+        </AR-PACKAGE>
+        <AR-PACKAGE>
+          <SHORT-NAME>BswImplementations</SHORT-NAME>
+          <ELEMENTS>
+            <BSW-IMPLEMENTATION>
+              <SHORT-NAME>BSWIMPL_Dcm</SHORT-NAME>
+              <CODE-DESCRIPTORS>
+                <CODE>
+                  <SHORT-NAME>CodeDescriptor</SHORT-NAME>
+                  <ARTIFACT-DESCRIPTORS>
+                    <AUTOSAR-ENGINEERING-OBJECT>
+                      <SHORT-LABEL>ArEngObject</SHORT-LABEL>
+                      <CATEGORY>SWSRC</CATEGORY>
+                    </AUTOSAR-ENGINEERING-OBJECT>
+                  </ARTIFACT-DESCRIPTORS>
+                </CODE>
+              </CODE-DESCRIPTORS>
+              <PROGRAMMING-LANGUAGE>C</PROGRAMMING-LANGUAGE>
+              <SWC-BSW-MAPPING-REF DEST="SWC-BSW-MAPPING">/AUTOSAR_Dcm/SwcBswMappings/SwcBswMappings</SWC-BSW-MAPPING-REF>
+              <AR-RELEASE-VERSION>4.0.3</AR-RELEASE-VERSION>
+              <BEHAVIOR-REF DEST="BSW-INTERNAL-BEHAVIOR">/AUTOSAR_Dcm/BswModuleDescriptions/Dcm/IB_Dcm</BEHAVIOR-REF>
+            </BSW-IMPLEMENTATION>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>
+«ENDFILE»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 2     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.9.0.0; 1     05.11.2014 HNH2ABT
+*   CSCRM00731429;CSCRM00731365
+* 
+* AR40.9.0.0; 0     16.09.2014 GET1COB
+*   CSCRM00718773
+* 
+* AR40.8.0.0; 3     15.07.2014 PJR4KOR
+*   CSCRM00675277
+* 
+* AR40.8.0.0; 2     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 1     15.04.2014 GET1COB
+*   CSCRM00656134
+* 
+* AR40.8.0.0; 0     13.02.2014 GET1COB
+*   CSCRM00600136
+* 
+* AR40.7.0.0; 3     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 2     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+

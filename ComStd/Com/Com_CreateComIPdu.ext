@@ -1,0 +1,421 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import system::fibexcore::corecommunication;
+import system::cancommunication;
+import system::cantopology;
+import fibexcore::coretopology;
+import fibexcore::corecommunication;
+import system::lintopology;
+import system::lincommunication;
+
+import AUTOSAR_Com::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs::Com;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu::ComTxIPdu;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse;
+import AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue;
+
+extension templates::EcuExtractor;
+extension Ecuc_CreateEcuc;
+extension Com_CreateComSignal;
+extension Com_CreateComsignalGroup;
+extension Com_CreateComIPduGroup;
+extension Com_CreateCom;
+extension Com_CreateDefault;
+
+/*
+creates the ComIPdu Container
+*/
+create ComIPdu this ComIpduCreation(ComConfig comConfig, Pdu pdu, String pduName, String pduDirection, String protocol, AUTOSAR_EcuC::EcucModuleDefs::EcuC::EcucPduCollection::Pdu referencePdu):
+    /*BCT-3509 This below method is used to get the ComIPduGroupRef for the pdu*/
+    let groupSignalList = (List[ISignal]){}:
+
+    if(pdu.shortName != null) then
+    (
+            let comIpduGroupObjList = (List)getMap(List, "Grp_"+pduName):
+	        if( comIpduGroupObjList != null && !comIpduGroupObjList.isEmpty)  then
+	        (
+			       	comIpduGroupObjList.fillReference(this)
+		    )
+	    	else if(pduDirection == ("SEND"))	then
+	    	(
+		    		let comipduGrp = getMap(ComIPduGroup,"ComIPduGroupTx"):
+		    		if(comipduGrp == null) then
+			    	(
+				    		let comIPduGroupTx = defaultComIPduGroupCreation("ComIPduGroup_Tx", comConfig):
+				    		setMap(ComIPduGroup, "ComIPduGroupTx", comIPduGroupTx)->
+				    		setContainerReference(this, "ComIPduGroupRef", comIPduGroupTx)
+			    	)
+		    		else
+			    	(
+			    			 setContainerReference(this, "ComIPduGroupRef", comipduGrp)
+			    	)
+	    	)
+	    	else if(pduDirection == ("RECEIVE")) then
+	    	(
+		    		let comipduGrp = getMap(ComIPduGroup,"ComIPduGroupRx"):
+		    		if(comipduGrp == null) then
+			    	(
+				    		let comIPduGroupRx = defaultComIPduGroupCreation("ComIPduGroup_Rx",comConfig):
+				    		setMap(ComIPduGroup, "ComIPduGroupRx", comIPduGroupRx)->
+				    		setContainerReference(this, "ComIPduGroupRef", comIPduGroupRx)
+			    	)
+		    		else
+			    	(
+			    			 setContainerReference(this, "ComIPduGroupRef", comipduGrp)
+		    		)
+	    	)
+
+     )->
+
+    (
+
+	    if(pdu != null && pduName != null)  then
+	    (
+	    	comConfig.ComIPdus.add(this)->
+	        setShortName(pduName)->
+	    	//setAttributeValue(this, "ComIPduSignalProcessing", "IMMEDIATE")->
+	    	//setAttributeValue(this, "ComIPduType", "NORMAL")->
+
+	    	updateComIpduDefaultValue(this)->
+
+
+	    	(
+		    	if(pduDirection == ("RECEIVE")) then
+		    	(
+
+			    		setContainerReference(this,"ComPduIdRef", referencePdu)->
+			    		/*
+						The below method is to add the ComIPduCallout as requested. B58-Requested by Roger.
+						*/
+			  			setAttributeValue(this,"ComIPduCallout", "Com_RxCbk_"+pduName)->
+			  			/* BCT-3509
+			  			The below method is to add the ComIPduErrorNotification as requested. B58-Requested by Roger. */
+			  			setAttributeValue(this, "ComIPduErrorNotification", "Com_TimeoutCbk_"+pduName)->
+			    		setAttributeValue(this, "ComIPduDirection", "RECEIVE")->
+			    		setAttributeValue(this, "ComIpduNotificationCallback", "Com_RxConfirmCbk_"+pduName)->
+			   	 		setAttributeValue(this,"ComIPduHandleId", comConfig.ComIPdus.select(comIPdu|comIPdu.ComIPduDirection.isRECEIVE()).size-1)
+		    	)
+		    	else if(pduDirection == ("SEND")) then
+		    	(
+
+			    		setContainerReference(this,"ComPduIdRef", referencePdu)->
+			    		/* The below method is to add the ComIPduCallout as requested. B58-Requested by Roger. */
+			  			setAttributeValue(this, "ComIPduCallout", "Com_TxCbk_"+pduName)->
+			  			/* The below method is to add the ComIPduErrorNotification as requested. B58-Requested by Roger. */
+			  			setAttributeValue(this, "ComIPduErrorNotification", "Com_TxTimeoutCbk_"+pduName)->
+			  			/* The below method is to add the ComIpduNotificationCallback as requested. B58-Requested by Roger. */
+			  			setAttributeValue(this, "ComIpduNotificationCallback", "Com_TxConfirmCbk_"+pduName)->
+			  		  	setAttributeValue(this, "ComIPduDirection", "SEND")->
+			    		setAttributeValue(this,"ComIPduHandleId", comConfig.ComIPdus.select(comIPdu|comIPdu.ComIPduDirection.isSEND()).size-1)
+
+		        )
+	        )->
+
+
+
+	    	if (ISignalIPdu.isInstance(pdu)) then (
+	           let iSignalIpdu = (ISignalIPdu) pdu:
+
+	    	   if (pduDirection=="SEND") then (
+	    	       updateTimeoutToComIpdu(createComTxIPdu(this, iSignalIpdu, pduDirection), this)
+	    	   )->
+
+	    	   iSignalIpdu.iSignalToPduMappings.getGroupSignalList(groupSignalList)->
+
+	    	   //The Signal which are belongs to this ComIpdu will be created using the below.
+	           getsignal(this,comConfig,iSignalIpdu,groupSignalList,pduDirection, protocol)->
+
+	    	   //The Signal Group which are belongs to this ComIpdu will be created using the below.
+	    	   getSignalGroup(this,comConfig, iSignalIpdu, pduDirection, protocol)
+	    	)
+
+	        else if (NmPdu.isInstance(pdu)) then (
+	           getsignalFromNmPdu(this,comConfig,pdu,groupSignalList,pduDirection, protocol)
+	        )
+
+	    )
+    )
+;
+
+
+  private Void getGroupSignalList(ISignalToIPduMapping iSignalToPduMapping,List[ISignal] groupSignalList):
+  (
+   if(iSignalToPduMapping.iSignalGroup!=null) then
+   (
+        groupSignalList.addAll(iSignalToPduMapping.iSignalGroup.iSignals)
+   )
+  )
+  ;
+
+
+    private Void updateTimeoutToComIpdu(ComTxIPdu comtxipdu, ComIPdu comipdu):
+
+        (
+            if(comtxipdu != null && comtxipdu.ComTxModeTrue != null && comtxipdu.ComTxModeTrue.ComTxMode != null && comtxipdu.ComTxModeTrue.ComTxMode.ComTxModeTimePeriod.isConfigured())
+                then (
+                         setAttributeValue(comipdu,"ComFirstTimeout",comtxipdu.ComTxModeTrue.ComTxMode.ComTxModeTimePeriod.value)
+                        // setAttributeValue(comipdu,"ComTimeout",comtxipdu.ComTxModeTrue.ComTxMode.ComTxModeTimePeriod.value)
+                )
+            else if(comtxipdu != null && comtxipdu.ComTxModeFalse != null && comtxipdu.ComTxModeFalse.ComTxMode != null && comtxipdu.ComTxModeFalse.ComTxMode.ComTxModeTimePeriod.isConfigured())
+                then(
+                        setAttributeValue(comipdu,"ComFirstTimeout",comtxipdu.ComTxModeFalse.ComTxMode.ComTxModeTimePeriod.value)
+                        //setAttributeValue(comipdu,"ComTimeout",comtxipdu.ComTxModeFalse.ComTxMode.ComTxModeTimePeriod.value)
+                )
+
+        )
+    ;
+
+	/*BCT-3509 This method is used to fill the ComIPduGroupRef for ComIPdu.
+	*/
+	boolean fillReference(ComIPduGroup comipduGrp, ComIPdu comIpdu):
+		setContainerReference(comIpdu, "ComIPduGroupRef", comipduGrp)->
+	true
+	;
+
+
+/*  creates the ComTxIPdu Container  */
+    //Com/ComConfig/ComIPdu/ComTxIPdu
+create ComTxIPdu this createComTxIPdu(ComIPdu comIPdu,ISignalIPdu isignalIpdu,String pduDirection):
+    let pduTimingList=isignalIpdu.iPduTimingSpecifications:
+    let comTxIPduUnusedAreasDefault=isignalIpdu.unusedBitPattern:
+    (
+    if(!(isignalIpdu.iPduTimingSpecifications.isEmpty))
+    then(
+	        if(isignalIpdu.iPduTimingSpecifications.first().isSetMinimumDelay())
+	        then(
+	    	       setAttributeValue(this,"ComMinimumDelayTime",isignalIpdu.iPduTimingSpecifications.minimumDelay.first())
+	    	     )
+	    	else
+	    	(
+	    	   returnErrorMessage("minimumDelay",IPdu.name,isignalIpdu.shortName,"ComMinimumDelayTime",ComTxIPdu.name,this.shortName)
+	    	)
+    	)
+    )->
+    comIPdu.setComTxIPdu(this)->
+    setAttributeValue(this,"ComTxIPduUnusedAreasDefault",255)->
+    //(if(comTxIPduUnusedAreasDefault!=null)then( setAttributeValue(this,"ComTxIPduUnusedAreasDefault",comTxIPduUnusedAreasDefault))else( setAttributeValue(this,"ComTxIPduUnusedAreasDefault",255)))->
+     (
+     if((pduDirection=="SEND")&& !(pduTimingList.isEmpty))
+     then
+     	(
+     	 pduTimingList.forAll(e|checkTxMode(this,e,pduDirection))
+      	)
+      )->
+this
+;
+
+boolean checkTxMode(ComTxIPdu comTxIPdu,IPduTiming iPduTiming,String pduDirection):
+    (if(iPduTiming.transmissionModeDeclaration.transmissionModeTrueTiming!=null)then(ComTxModeTrueCreation(comTxIPdu,iPduTiming,pduDirection)))->
+    (if(iPduTiming.transmissionModeDeclaration.transmissionModeFalseTiming!=null)then(ComTxModeFalseCreation(comTxIPdu,iPduTiming,pduDirection)))->
+ true
+;
+
+  /*
+        creates the ComTxModeFalse Container
+        */
+      //Com/ComConfig/ComIPdu/ComTxIPdu/ComTxModeFalse
+create ComTxModeFalse this ComTxModeFalseCreation(ComTxIPdu comTxIPdu,IPduTiming iPduTiming,String pduDirection):
+    setShortName("ComTxModeFalse")->
+    comTxIPdu.setComTxModeFalse(this)->
+    comFalseTxModeCreation(this,pduDirection,iPduTiming)
+;
+
+
+  /*
+        creates the ComTxModeTrue Container
+        */
+create ComTxModeTrue this ComTxModeTrueCreation(ComTxIPdu comTxIPdu,IPduTiming iPduTiming,String pduDirection):
+    setShortName("ComTxModeTrue")->
+    comTxIPdu.setComTxModeTrue(this)->
+    comTrueTxModeCreation(this,pduDirection,iPduTiming)
+;
+
+    /*
+        creates the ComTxMode Container
+        subcontainer of ComTxModeFalse
+        */
+
+create AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this comFalseTxModeCreation(ComTxModeFalse comTxModeFalse,String pduDirection,IPduTiming iPduTiming):
+    let cyclic=iPduTiming.transmissionModeDeclaration.transmissionModeFalseTiming.cyclicTiming:
+    let event=iPduTiming.transmissionModeDeclaration.transmissionModeFalseTiming.eventControlledTiming:
+    comTxModeFalse.setComTxMode(this)->
+    setShortName("ComTxMode")->
+    (
+        /* if((LinUnconditionalFrame.isInstance(frame))||(LinEventTriggeredFrame.isInstance(frame))||(LinSporadicFrame.isInstance(frame)))
+                then(
+                    setAttributeValue(this,"ComTxModeMode","NONE")->
+                    setAttributeValue(this,"ComTxModeTimePeriod",0)->
+                    setAttributeValue(this, "ComTxModeTimeOffset", 0)->
+                    setAttributeValue(this,"ComTxModeNumberOfRepetitions",0)->
+                    setAttributeValue(this,"ComTxModeRepetitionPeriod",0)
+                )
+        else(*/
+                (
+                    if(cyclic!=null)
+                    then(
+                        if(cyclic.timePeriod != null)
+                        then(
+	                            if( cyclic.timePeriod.isSetValue())
+	                            then(
+	                                setAttributeValue(this,"ComTxModeTimePeriod",cyclic.timePeriod.value)
+	                            )
+	                    	   else(
+	                                returnErrorMessage("value",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeTimePeriod",ComTxMode.name,this.shortName)
+	                       		)
+                       	    )
+                        )
+                 )->
+
+        (
+          if(cyclic!=null || event!=null)then
+            (
+                if(cyclic!=null && event!=null) then
+                (
+                     setAttributeValue(this,"ComTxModeMode","MIXED")
+                )
+                else if(cyclic!=null) then
+                (
+                     setAttributeValue(this,"ComTxModeMode","PERIODIC")
+                )
+                else
+                (
+                    setAttributeValue(this,"ComTxModeMode","DIRECT")
+                )
+            )
+            else
+            (
+                setAttributeValue(this,"ComTxModeMode","NONE")
+            )
+        )->
+
+      (
+        if(event!=null)
+            then(
+ 	    if(event.isSetNumberOfRepetitions())
+	    then(
+                    setAttributeValue(this,"ComTxModeNumberOfRepetitions",event.numberOfRepetitions)->
+                    setAttributeValue(this,"ComTxModeRepetitionPeriod",event.repetitionPeriod.value)
+                )
+        else(
+                  returnErrorMessage("numberOfRepetitions",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeNumberOfRepetitions",ComTxMode.name,this.shortName)            )
+          )
+
+       )->
+      (
+      if(cyclic != null && cyclic.timeOffset!=null) then (
+
+       setAttributeValue(this,"ComTxModeTimeOffset",cyclic.timeOffset.value)
+
+      )
+       else
+        (
+          returnErrorMessage("TimeOffset",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeTimeOffset",ComTxMode.name,this.shortName)
+        )
+      )
+     /*(
+        if(pduDirection.matches("RECEIVE"))
+            then(
+                    setAttributeValue(this, "ComTxModeTimeOffset", 0)
+                )
+        else(
+                setAttributeValue(this, "ComTxModeTimeOffset", 1)
+            )
+       )
+       )*/
+   )
+;
+
+
+  /*
+        creates the ComTxMode Container
+        subcontainer of ComTxModeTrue
+        */
+create AUTOSAR_Com::EcucModuleDefs::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this comTrueTxModeCreation(ComTxModeTrue comTxModeTrue,String pduDirection,IPduTiming iPduTiming):
+    let cyclic=iPduTiming.transmissionModeDeclaration.transmissionModeTrueTiming.cyclicTiming:
+    let event=iPduTiming.transmissionModeDeclaration.transmissionModeTrueTiming.eventControlledTiming:
+    comTxModeTrue.setComTxMode(this)->
+    setShortName("ComTxMode")->
+    (
+              /*  if((LinUnconditionalFrame.isInstance(frame))||(LinEventTriggeredFrame.isInstance(frame))||(LinSporadicFrame.isInstance(frame)))
+                then(
+                    setAttributeValue(this,"ComTxModeMode","NONE")->
+                    setAttributeValue(this,"ComTxModeTimePeriod",0)->
+                    setAttributeValue(this, "ComTxModeTimeOffset", 0)->
+                    setAttributeValue(this,"ComTxModeNumberOfRepetitions",0)->
+                    setAttributeValue(this,"ComTxModeRepetitionPeriod",0)
+                    )
+            else(
+            */
+                    (
+                        if(cyclic!=null)
+                        then(
+                            if(cyclic.timePeriod.isSetValue())
+                            then(
+                                setAttributeValue(this,"ComTxModeTimePeriod",cyclic.timePeriod.value)
+                                )
+                        else(
+                               returnErrorMessage("timePeriod",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeTimePeriod",ComTxMode.name,this.shortName)
+                            )
+
+			)
+                    )->
+
+        (
+            if(cyclic!=null || event!=null) then
+            (
+                if(cyclic!=null && event!=null) then
+                (
+                      setAttributeValue(this,"ComTxModeMode","MIXED")
+                )
+                else if(cyclic!=null) then
+                (
+                      setAttributeValue(this,"ComTxModeMode","PERIODIC")
+                )
+                else
+                (
+                      setAttributeValue(this,"ComTxModeMode","DIRECT")
+                )
+            )
+            else
+            (
+                setAttributeValue(this,"ComTxModeMode","NONE")
+            )
+        )->
+        (
+            if(event!=null)then(
+             if(event.isSetNumberOfRepetitions())
+                then(
+                        setAttributeValue(this,"ComTxModeNumberOfRepetitions",event.numberOfRepetitions)->
+                        setAttributeValue(this,"ComTxModeRepetitionPeriod", event.repetitionPeriod.value)
+                    )
+              else(
+                    returnErrorMessage("numberOfRepetitions",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeNumberOfRepetitions",ComTxMode.name,this.shortName)
+                ))
+        )->
+        (
+        if(cyclic != null && cyclic.timeOffset!=null) then
+        (
+
+          setAttributeValue(this,"ComTxModeTimeOffset",cyclic.timeOffset.value)
+        )
+        else
+        (
+          returnErrorMessage("TimeOffset",ISignalIPdu.name,iPduTiming.iSignalIPdu.shortName,"ComTxModeTimeOffset",ComTxMode.name,this.shortName)
+        )
+       )
+        /*(
+            if(pduDirection.matches("RECEIVE"))
+                then(
+                        setAttributeValue(this, "ComTxModeTimeOffset", 0)
+                    )
+            else(
+                    setAttributeValue(this, "ComTxModeTimeOffset", 1)
+                )
+        )*/
+        // )
+
+    )
+;

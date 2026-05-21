@@ -1,0 +1,115 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:EXT$
+* $Name______:CanTp_PduR_Aspects$
+* $Variant___:AR40.7.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::CanTpModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io; /* To print debug info */
+/*  Returns true if the Pdu in pduRSrcPdu is referred in canTpRxNSdu  */
+around *CanTp_Aspects_doesCanTpOwnSrcPdu( PduRRoutingPath this )  :
+let canTp = ((Ecu)(this.eRootContainer)).canTp:
+let canTprxnsduref = (List[CanTpRxNSdu])(canTp != null && (canTp.canTpConfig.canTpChannel.canTpRxNSdu.size > 0) ?  canTp.canTpConfig.canTpChannel.canTpRxNSdu : {} ):
+(canTp != null && canTprxnsduref.select(e|(e.canTpRxNSduRef != null && e.canTpRxNSduRef == pduRSrcPdu.pduRSrcPduRef)).size > 0) ? true : false
+;
+
+/* check if the CanTpTxNSdu which refers to the same Pdu as PduR dest exists  */
+around *CanTp_Aspects_doesCanTpDestInfoExists(Pdu this) :
+ let canTp = ((Ecu)(this.eRootContainer)).canTp :
+ let txNSduList = canTp != null ? (canTp.canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|(e.canTpTxNSduRef != null && e.canTpTxNSduRef == this))): {} :
+ 	txNSduList.size > 0 ? true : false
+;
+
+/* Get canTpTxNSduId if the CanTpTxNSdu which refers to the same Pdu as PduR dest exists   */
+around *CanTp_Aspects_getCanTpDestInfo(Pdu this) :
+ let canTp = ((Ecu)(this.eRootContainer)).canTp :
+ let txNSduList = canTp.canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|(e.canTpTxNSduRef != null && e.canTpTxNSduRef == this)) :
+ 	txNSduList.size > 0 ? txNSduList.get(0).canTpTxNSduId : null
+;
+
+/*  Get canTpTxNSdu Name if the CanTpTxNSdu which refers to the same Pdu as PduR dest exists   */
+around *CanTp_Aspects_getCanTpTxPduName(PduRDestPdu this) :
+ let canTp = ((Ecu)(this.eRootContainer)).canTp :
+ let txNSduList = (List[CanTpTxNSdu])(canTp != null ? canTp.canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|(e.canTpTxNSduRef != null && e.canTpTxNSduRef == this.pduRDestPduRef)) : {} ):
+ 	txNSduList.size > 0 ? "CanTpConf_CanTpTxNSdu_"+(txNSduList.get(0).shortName) : null
+;
+
+/* checks if canTpTc is enabled in atleast one tx connection */
+around *CanTp_Aspects_getCanTpTc(PduRGeneral this) :
+let cantp = ((Ecu)(this.eRootContainer)).canTp :
+((cantp != null) && (cantp.canTpConfig.canTpChannel.canTpTxNSdu.size > 0)) ? (cantp.canTpConfig.canTpChannel.canTpTxNSdu.select(e|e.canTpTc != false).size > 0 ? true : false ) : (false)
+;
+
+/* check if Change Parameter Support is enabled in CanTp   */
+around *CanTp_Aspects_checkChangeParameterSupportInCanTp(PduRGeneral this) :
+let canTp = ((Ecu)(this.eRootContainer)).canTp :
+	canTp.canTpConfig.canTpGeneral.canTpChangeParameterRequestApi ? true : false
+;
+
+/* Get CanTpTxNSduId for Routing Path Dest Pdu */
+around *CanTp_Aspects_getCanTpTxNSduIdforRPathDestPdu(Pdu this):
+let canTp = ((Ecu)(this.eRootContainer)).canTp :
+let txNSdu = (List[CanTpTxNSdu])((canTp.canTpConfig.canTpChannel.canTpTxNSdu.size > 0) ? (canTp.canTpConfig.canTpChannel.canTpTxNSdu.select(e|e.canTpTxNSduRef != null && e.canTpTxNSduRef == this)) : {}) :
+txNSdu.size > 0 ? txNSdu.get(0).canTpTxNSduId : 0
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.7.0.0; 1     20.10.2013 HNH2ABT
+*   CSCRM00583641
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* AR40.6.0.0; 5     08.07.2013 NAL2KOR
+*   CSCRM00550969_PduRAspectsIntegration
+* 
+* AR40.6.0.0; 4     07.06.2013 NAL2KOR
+*   CSCRM00535476_CanTpPduRAspectsFileUpdation
+* 
+* AR40.6.0.0; 3     27.05.2013 NAL2KOR
+*   CSCRM00358534_CanTpTxCancelPerConn : Updated for PduR compatibility with Tx 
+*   Cancel
+* 
+* AR40.6.0.0; 2     18.04.2013 NAL2KOR
+*   April Baseline Merge
+* 
+* AR40.6.0.0; 1     16.04.2013 NAL2KOR
+*   review_fixes
+*   
+* 
+* AR40.6.0.0; 0     21.03.2013 NAL2KOR
+*   CSCRM00509573_CanTpBAMFChanges
+* 
+* AR40.4.0.0; 0     04.07.2012 VEU2COB
+*   Release AR40.4.0.0
+* 
+* AR40.4_2012-06; 0     02.07.2012 VEU2COB
+*   CanTp ASPECTS file update, as requested by ComStd Team
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

@@ -1,0 +1,181 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Rpg_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.pdur
+ *  Package/Class Name              :   templates/pdur/pdur_pbcfg/pdur_rpg_Pbcfg_c.xpt
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Raman Bhardwaj(RBEI/EAR1)
+ *
+ *  Description: This Template is to generate code for pdur_pbcfg.c file
+ *  --------------------------------------------------------------------------------
+ *  pdur_generate.oaw
+ *     |
+ *     |__ pdur_mainxpand.xpt
+ *         |
+ *         |__ pdur_pbcfg_c.xpt
+ *                  |
+ *                  |__ pdur_rpg_Pbcfg_c.xpt (current template)
+ *
+ */
+«ENDREM»
+«REM» Import the bsw modules «ENDREM»
+«IMPORT bsw::PduRModule»
+
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+
+«REM»
+The main xPand in this template. Called in Pdur_PBcfg_c.xpt
+Structure for PduR RoutingPathGroup Configuration
+Involves routes ONLY with IF gateway and buffer configured«ENDREM»
+
+«DEFINE display_PduR_RPG FOR PduR -»
+
+«LET PduR_getListofAllRPG() AS RPGList -»«
+IF RPGList.exists(e|e != null) -»
+#if defined(PDUR_MODE_DEPENDENT_ROUTING) && (PDUR_MODE_DEPENDENT_ROUTING != 0)
+«
+EXPAND display_PduR_RPG_FIFODynIfPtr(RPGList) FOR this -»«
+EXPAND display_PduR_RPGInfo(RPGList) FOR this -»«
+EXPAND display_PduR_RPG_EnRouting(RPGList) FOR this -»
+
+#endif /* #if defined(PDUR_MODE_DEPENDENT_ROUTING) && (PDUR_MODE_DEPENDENT_ROUTING != 0) */
+
+«ENDIF»«ENDLET»
+«ENDDEFINE»
+
+«DEFINE display_PduR_RPG_FIFODynIfPtr(List[PduRRoutingPathGroup] RPGList) FOR PduR -»
+«FOREACH RPGList AS rpg ITERATOR iter -»
+«IF (rpg.PduR_isRPGHavingFIFOGwRP() || rpg.PduR_doesRPGHavingTpGwRP())»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+
+static CONST(PduR_TargetInfoType,PDUR_CONST) PduR_RPG_«rpg.shortName»[] = {
+    «FOREACH rpg.pduRDestPduRef AS dest ITERATOR iter -»
+    «REM» If Fifo is configured «ENDREM»
+    «IF dest.PduR_isFifo()»
+        {&PduR_gw_buf_dyn_«PduR_getModuleNameTxPduId(dest)»,PDUR_FIFO_IF}«
+        IF iter.lastIteration -»   /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ELSE -»,  /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ENDIF»
+        «REM» If the unicast single entry buffer is configured, collect all the destinations «ENDREM»
+    «ELSEIF dest.PduR_parentOfDestPath().PduR_doesExistInUCSEBGwTp(rpg.PduR_getPduRFromPduRRPG())»
+        {&PduR_bufferLocks[«PduR_gwTpIndex(dest.PduR_parentOfDestPath())»],PDUR_UCSEB_TP}«
+        IF iter.lastIteration -»   /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ELSE -»,  /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ENDIF»
+        «REM» If the multicast single entry buffer is configured, collect all the multiple destinations «ENDREM»
+    «ELSEIF dest.PduR_parentOfDestPath().PduR_doesExistInMCSEBGwTp(rpg.PduR_getPduRFromPduRRPG())»
+        {&PduR_bufferLocks[«PduR_gwTpIndex(dest.PduR_parentOfDestPath())»],PDUR_MCSEB_TP}«
+        IF iter.lastIteration -»   /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ELSE -»,  /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ENDIF»
+    «ELSEIF dest.PduR_parentOfDestPath().PduR_doesExistInUCFIFOGwTp(rpg.PduR_getPduRFromPduRRPG())»
+        {&PduR_gw_buf_«PduR_getModuleNameTxPduId(dest)»_dyn,PDUR_UCFIFO_TP}«
+        IF iter.lastIteration -»   /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ELSE -»,  /*Src:«dest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName» Dest: «dest.shortName» */«
+        ENDIF»
+    «ENDIF»
+    «ENDFOREACH»
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this »
+«ENDIF»
+«ENDFOREACH»
+«ENDDEFINE»
+
+«DEFINE display_PduR_RPGInfo(List[PduRRoutingPathGroup] RPGList) FOR PduR -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+
+static CONST (PduR_RPGInfoType, PDUR_CONST) PduR_RPGInfo[] = {
+
+    {
+     NULL_PTR,
+     PDUR_RPGID_NULL,
+     0
+    },   /* PDUR_RPGID_NULL */
+
+    «FOREACH RPGList AS rpg ITERATOR iter -»
+    {
+     «IF (rpg.PduR_isRPGHavingFIFOGwRP() || rpg.PduR_doesRPGHavingTpGwRP())»PduR_RPG_«rpg.shortName»«ELSE»NULL_PTR«ENDIF»,
+     PDUR_RPGID_«rpg.shortName»,
+     «rpg.PduR_getNumofcntDest()»
+    }«
+    IF iter.lastIteration -»
+     /*«rpg.shortName»*/«
+    ELSE -»
+    , /*«rpg.shortName»*/
+    «ENDIF»
+    «ENDFOREACH»
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this »
+
+«ENDDEFINE»
+
+«DEFINE display_PduR_RPG_EnRouting(List[PduRRoutingPathGroup] RPGList) FOR PduR -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryInit_Bool FOR this »
+
+/* Routing enable disbale flag to control routing. */
+static VAR(boolean, PDUR_VAR) PduR_RPG_EnRouting[] =
+{
+  TRUE, /*PDUR_RPGID_NULL*/
+  «FOREACH RPGList AS rpg ITERATOR iter -»
+  «IF rpg.pduRIsEnabledAtInit»TRUE«ELSE»FALSE«ENDIF»«
+  IF iter.lastIteration -»  /*«rpg.shortName»*/«
+  ELSE -», /*«rpg.shortName»*/«
+  ENDIF»
+  «ENDFOREACH»
+};
+
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_Bool FOR this »
+
+
+«ENDDEFINE»
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

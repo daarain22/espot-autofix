@@ -1,0 +1,314 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Can$
+* $Class_____:CHK$
+* $Name______:rba_Can_Validations$
+* $Variant___:AR40_TC27XX.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+
+extension templates::rba_Can::validator::rba_Can_Validator_Genutils;
+extension templates::rba_Can::validator::rba_Can_Validator_Error_Messages;
+extension templates::rba_Can::common::rba_Can_Generate_Model_Constants;
+extension templates::rba_Can::common::rba_Can_Generate_Utils;
+
+context CanHardwareObject ERROR this.BufferIdNotConfigured() : !(this.canBufferId == null || this.canBufferId == "");
+
+context CanHardwareObject if(this.canBufferId != null && this.canBufferId != "") ERROR HWOBJECT_UNIQUE_BUFFERID(): validatebufferid(this);
+
+/*Bus-Off in Interrupt context not supported for Tricore*/
+context CanGeneral if (isTC27XX() || isTC29XX() || isTC26XX()) ERROR this.BUSOFF_INTERRUPT_NOT_SUPPORTED_TC26xx_TC27xx_TC29xx(): BusOffProcTricore(this);
+
+/*Validation check if unsupported CPU type is configured*/
+context CanGeneral ERROR this.UNSUPPORTED_CPU_TYPE() : this.validateCPUType();
+
+/*Wakeup for TRICORE Controllers shall not be supported*/
+context CanController ERROR this.WAKEUP_NOT_SUPPORTED(): this.validateWakeUp();
+
+context CanController ERROR this.CANHARDWARENODE_NOT_CONFIGURED(): this.validateHardwareNode();
+
+context CanController WARNING this.INFO_WAKEUP_NOT_CONFIGURED(): (this.canWakeupProcessing.toString() == "")? false:true;
+
+context CanController ERROR this.WAKEUP_CBK_NOT_SUPPORTED(): (this.canWakeupProcessing.toString().toUpperCase() != "OFF")? false:true;
+
+context CanHardwareObject ERROR this.CAN_HW_CNTRL_REF_ERROR() : this.validateCanhardwareObjectsControllerRef();
+
+context CanConfigSet if(this.parent.getCpuType() == TC26XDEV2_A_STEP()) ERROR this.CPUTYPE_TC26XX_NUMBUFFERS() : validateNumBuffersOnTC26XX();
+
+context CanConfigSet if(this.parent.getCpuType() == TC26XDEV2_B_STEP()) ERROR this.CPUTYPE_TC26XX_NUMBUFFERS_B_STEP() : validateNumBuffersOnTC26XX_B_Step();
+
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) || (this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP())) ERROR this.CPUTYPE_TC27XX_NUMBUFFERS() : validateNumBuffersOnTC27XX();
+
+context CanConfigSet if(this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP()) ERROR this.CPUTYPE_TC27XX_NUMBUFFERS_C_D_STEP() : validateNumBuffersOnTC27XX_C_D_Step();
+
+context CanConfigSet if(this.parent.getCpuType() == TC29XDEV4_A_STEP()) ERROR this.CPUTYPE_TC29XX_NUMBUFFERS_MCAN() : validateNumBuffersOnTC29XX_MCAN() ;
+
+context CanConfigSet if(this.parent.getCpuType() == TC29XDEV4_B_STEP()) ERROR this.CPUTYPE_TC29XX_NUMBUFFERS_MCAN_B_STEP() : validateNumBuffersOnTC29XX_MCAN_B_Step() ;
+
+context CanConfigSet if(this.parent.getCpuType() == TC29XDEV4_A_STEP()) ERROR this.CPUTYPE_TC29XX_NUMBUFFERS_MCANR() : validateNumBuffersOnTC29XX_MCANR() ;
+
+context CanConfigSet if(this.parent.getCpuType() == TC29XDEV4_B_STEP()) ERROR this.CPUTYPE_TC29XX_NUMBUFFERS_MCANR_B_STEP() : validateNumBuffersOnTC29XX_MCANR_B_Step() ;
+
+context CanHardwareObject ERROR this.CPUTYPE_TC26XX_BUFFERID() : validatecanBufferIdOnTC26XX() ;
+
+context CanHardwareObject ERROR this.CPUTYPE_TC27XX_BUFFERID() : validatecanBufferIdOnTC27XX() ;
+
+context CanHardwareObject ERROR this.CPUTYPE_TC29XX_BUFFERID_MCAN() : validatecanBufferIdOnTC29XX_MCAN() ;
+
+context CanHardwareObject ERROR this.CPUTYPE_TC29XX_BUFFERID_MCANR() : validatecanBufferIdOnTC29XX_MCANR() ;
+
+context CanHardwareObject ERROR this.CONTOLLERREF_PRIORITY() : isControllerConfiguredForHardware() ;
+
+context CanHardwareObject ERROR this.CONTROLLER_WRONG_REFERENCE() : isControllerReferenceValid(this);
+
+context CanHardwareObject if(this.canFilterMaskRef != null) ERROR this.FILTER_MASK_WRONG_REFERENCE() : isFilterMaskReferenceValid(this);
+
+context CanHardwareObject if((getGeneralFromHardwareObj().isTC27XX() || getGeneralFromHardwareObj().isTC26XX()) && this.canBufferId != "" && this.canBufferId != null) ERROR this.CONTOLLERREF_PRIORITY_UNIQUE() : validateUniqPriorityForHardwareObject() ;
+
+/* Validations for number of controllers/CpuType */
+context CanConfigSet if(this.parent.getCpuType() == TC26XDEV2_A_STEP()) ERROR this.TC26XX_DEV2_A_STEP_NO_CNTRLS_ERROR() : this.validateTC26XX_Dev2_A_STEP_NoOfCntrls();
+context CanConfigSet if(this.parent.getCpuType() == TC26XDEV2_B_STEP()) ERROR this.TC26XX_DEV2_B_STEP_NO_CNTRLS_ERROR() : this.validateTC26XX_Dev2_B_STEP_NoOfCntrls();
+context CanConfigSet ERROR this.TC27XX_DEV3_PRE_NO_CNTRLS_ERROR() : this.validateTC27XX_Dev3_Pre_NoOfCntrls();
+context CanConfigSet ERROR this.TC27XX_DEV3_NO_CNTRLS_ERROR() : this.validateTC27XX_Dev3_NoOfCntrls();
+context CanConfigSet ERROR this.TC29XX_DEV4_NO_CNTRLS_ERROR() : this.validateTC29XX_Dev4_NoOfCntrls();
+
+/*Cross validation to check the parameters CanSetBaudrateApi in Can and CanIfPublicSetBaudrateSupport in CanIf have same values */
+context CanGeneral ERROR CANSETBAUDRATE_CROSS_VALIDATION_ERROR(): this.canSetBaudrateApiCrossValidation();
+
+/*Cross validation to check the parameters CanChangeBaudrateApi in Can and CanIfPublicChangeBaudrateSupport in CanIf have same values */
+context CanGeneral ERROR CANCHANGEBAUDRATE_CROSS_VALIDATION_ERROR(): this.canChangeBaudrateApiCrossValidation();
+
+/* Validation Error when CanChangeBaudrateApi parameter is TRUE or canSetBaudrateApi is TRUE and Multiple BaudRates are not configured  */
+context Can if (this.canGeneral.canChangeBaudrateApi == true || this.canGeneral.canSetBaudrateApi == true) ERROR this.MULTIPLE_BAUDRTE_CONTAINER_NOTCONFIGURED() : this.areMultipleBaudRatesCfgd();
+
+/*Validation check if CanChangeBaudrateApi is OFF and CanSetBaudrateApi are OFF but multiple config sets are configured*/
+context Can if(this.canGeneral.canChangeBaudrateApi == false && this.canGeneral.canSetBaudrateApi == false ) ERROR this.CAN_ALLOW_BAUDRATE_CONFIGURED_FALSE() : !(this.areMultipleBaudRatesCfgd());
+
+context CanController if ((Can)this.parent.parent).areMultipleBaudRatesCfgd() WARNING this.INFO_CONFIGURE_BAUDRATE_CORRECTLY() : !(this.canControllerBaudrateConfig.exists(e|e.canControllerBaudRate != 0));
+
+/*Validation to show error message if Calibration configuration is not same in Can and CanIf*/
+context Can if(this.canGeneral.canCalibrationSupport != null) ERROR "canCalibration in Can is configured TRUE but canIfCalibration in CanIf is either left unconfigured or configured FALSE ":
+this.canGeneral.canCalibrationSupport.canCalibration && (this.parent.canIf.canIfPublicCfg.canIfCalibrationSupport == null || this.parent.canIf.canIfPublicCfg.canIfCalibrationSupport.canIfCalibration == false)? false:true
+;
+
+/*Validation to show error message if CanIdValue of a BASIC CAN Hth is not present in CanIfTxPduCfg list*/
+context CanHardwareObject if(this.canObjectType.toString() == "TRANSMIT") ERROR "The CanIdValue of "+this.shortName+" HOH is not present in CanIfTxPduCfg. Please configure with appropriate CanIds":
+checkBasicCanId()
+;
+
+/*Validation to show error message if CanIdValue of an HOH does not exist in the CanIfRxPduCfg*/
+context CanHardwareObject if(this.canObjectType.toString() == "RECEIVE") ERROR "The CanIdValue configured in "+this.shortName+" HOH does not exist in CanIfRxPduCfg.":
+((Ecu)this.parent.parent.parent).canIf.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduCanId == this.canIdValue)? true:false
+;
+
+context CanGeneral ERROR this.DPRAM_CHECK_NOT_SUPPORTED() : (this.canDpramCheck.toString().toUpperCase() != "FALSE")?false:true
+;
+
+/* Dev3_pre Validation */
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 0))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR0() : validate_Port_Pin_Dev3_Pre(Node0())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 1))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR1() : validate_Port_Pin_Dev3_Pre(Node1())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 2))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR2() : validate_Port_Pin_Dev3_Pre(Node2())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 3))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR3() : validate_Port_Pin_Dev3_Pre(Node3())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 4))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR4() : validate_Port_Pin_Dev3_Pre(Node4())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 5))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR5() : validate_Port_Pin_Dev3_Pre(Node5())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 6))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR6() : validate_Port_Pin_Dev3_Pre(Node6())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC27XDEV3PRE()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 7))) ERROR this.CAN_PORT_PIN_CONFIG_ERROR7() : validate_Port_Pin_Dev3_Pre(Node7())
+;
+
+/* Dev2 A Step validation */
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_A_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 0))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_A_ERROR0() : validate_Port_Pin_Dev2_A(Node0())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_A_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 1))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_A_ERROR1() : validate_Port_Pin_Dev2_A(Node1())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_A_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 2))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_A_ERROR2() : validate_Port_Pin_Dev2_A(Node2())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_A_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 3))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_A_ERROR3() : validate_Port_Pin_Dev2_A(Node3())
+;
+
+/* Dev2 B Step validation */
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_B_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 0))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_B_ERROR0() : validate_Port_Pin_Dev2_B(Node0())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_B_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 1))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_B_ERROR1() : validate_Port_Pin_Dev2_B(Node1())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_B_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 2))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_B_ERROR2() : validate_Port_Pin_Dev2_B(Node2())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_B_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 3))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_B_ERROR3() : validate_Port_Pin_Dev2_B(Node3())
+;
+context CanConfigSet if((this.parent.getCpuType() == TC26XDEV2_B_STEP()) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 4))) ERROR this.CAN_PORT_PIN_CONFIG_Dev2_B_ERROR4() : validate_Port_Pin_Dev2_B(Node4())
+;
+
+/* Dev3 validation */
+context CanConfigSet if(((this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 0))) ERROR this.CAN_PORT_PIN_CONFIG_Dev3_ERROR0() : validate_Port_Pin_Dev3(Node0())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 1))) ERROR this.CAN_PORT_PIN_CONFIG_Dev3_ERROR1() : validate_Port_Pin_Dev3(Node1())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 2))) ERROR this.CAN_PORT_PIN_CONFIG_Dev3_ERROR2() : validate_Port_Pin_Dev3(Node2())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 3))) ERROR this.CAN_PORT_PIN_CONFIG_Dev3_ERROR3() : validate_Port_Pin_Dev3(Node3())
+;
+
+/* Dev4 Validation */
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 0))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR0() : validate_Port_Pin_Dev4(Node0())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 1))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR1() : validate_Port_Pin_Dev4(Node1())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 2))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR2() : validate_Port_Pin_Dev4(Node2())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 3))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR3() : validate_Port_Pin_Dev4(Node3())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 4))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR4() : validate_Port_Pin_Dev4(Node4())
+;
+context CanConfigSet if(((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.getCanController().exists(e|e.canHardwareNodeId.toInteger() == 5))) ERROR this.CAN_PORT_PIN_CONFIG_Dev4_ERROR5() : validate_Port_Pin_Dev4(Node5())
+;
+
+context CanConfigSet ERROR this.CanControllerNotReferred() : this.validateCanControllerReference();
+
+context CanGeneral ERROR this.CubecCompatibleOFF() : (this.canCubecCompatibleSwitch == null);
+
+/*FD CAN Validations*/
+context CanConfigSet ERROR this.FDCAN_NOT_SUPPORTED() : this.validate_FD_Can_Support();
+
+/*Validation checks for baudrates(Nominal and FD)*/
+context CanControllerBaudrateConfig if(this != null) ERROR this.InvalidValuesEnteredForBaudRate() : this.validate_Nominal_Baudrate();
+
+context CanControllerFdBaudrateConfig if((this != null) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDBaudRate() : this.validate_FD_BaudRate();
+
+/*Warning message of PSEG2 is 1 for FD parameter*/
+context CanControllerFdBaudrateConfig if((this != null) && (this.validateFDSupport())) WARNING this.WarningValueEnteredForFDPSEG2() : this.validate_Warn_FD_PSEG2();
+
+/*The calculated baudrate parameters are outside the 5% range of sampling frequency given by the user*/
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.InvalidCalculatedValuesEnteredForPropSeg() : (this.canControllerPropSeg != 254) ;
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.InvalidCalculatedValuesEnteredForFDPropSeg() : (this.canControllerPropSeg != 254) ;
+
+/*The baudrate parameters cannot be calculated for the given Canclockfrequency and CanControllerBaudrate*/
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.ErrorCalculatedValuesEnteredForPropSeg() : (this.canControllerPropSeg != 253) ;
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.ErrorCalculatedValuesEnteredForFDPropSeg() : (this.canControllerPropSeg != 253) ;
+
+/*Validation checks for nominal baudrate parameters with autobaudrate feature*/
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.InvalidValuesEnteredForPropSeg() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PropSeg() : validate_FD_Nominal_PropSeg() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.InvalidValuesEnteredForPSEG1() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PSEG1() : validate_FD_Nominal_PSEG1() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.InvalidValuesEnteredForPSEG2() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PSEG2() : validate_FD_Nominal_PSEG2() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudNominal())) ERROR this.InvalidValuesEnteredForBRP()   : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_BRP() : validate_FD_Nominal_BRP() ;
+
+/*Validation checks for FD baudrate parameters with autobaudrate feature*/
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPropSeg() : this.validate_FD_PropSeg();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPSEG1() : this.validate_FD_PSEG1();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPSEG2() : this.validate_FD_PSEG2();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerAutoBaudFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDBRP() : this.validate_FD_BRP();
+
+
+/*Validation checks for nominal baudrate parameters without autobaudrate feature(Manual entry of Baudrate parameters)*/
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerManualNominal())) ERROR this.InvalidValuesEnteredForPropSegManual() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PropSeg_Manual() : validate_FD_Nominal_PropSeg_Manual() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerManualNominal())) ERROR this.InvalidValuesEnteredForPSEG1Manual() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PSEG1_Manual() : validate_FD_Nominal_PSEG1_Manual() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerManualNominal())) ERROR this.InvalidValuesEnteredForPSEG2Manual() : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_PSEG2_Manual() : validate_FD_Nominal_PSEG2_Manual() ;
+
+context CanControllerBaudrateConfig if((this!=null) && (this.validateCanControllerManualNominal())) ERROR this.InvalidValuesEnteredForBRPManual()   : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_BRP_Manual() : validate_FD_Nominal_BRP_Manual() ;
+
+context CanControllerBaudrateConfig if(this!=null) ERROR this.InvalidValuesEnteredForSJWManual()   : (this.canControllerFdBaudrateConfig == null) ? validate_Nominal_SJW_Manual() : validate_FD_Nominal_SJW_Manual() ;
+
+/*Validation checks for FD baudrate parameters without autobaudrate feature(Manual entry of Baudrate parameters)*/
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerManualFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPropSegManual() : this.validate_FD_PropSeg_Manual();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerManualFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPSEG1Manual() : this.validate_FD_PSEG1_Manual();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerManualFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDPSEG2Manual() : this.validate_FD_PSEG2_Manual();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateCanControllerManualFD()) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDBRPManual() : this.validate_FD_BRP_Manual();
+
+context CanControllerFdBaudrateConfig if((this!=null) && (this.validateFDSupport())) ERROR this.InvalidValuesEnteredForFDSJWManual() : this.validate_FD_SJW_Manual();
+
+context CanController if(this.parent.parent.canGeneral.canSetBaudrateApi == true) ERROR this.CanControllerBaudrateConfigIdNotUniqueError() : this.validate_UniqueBaudrateConfigId();
+/*Validation to check if both CanChangeBaudrate and CanSetBaudrate API are enabled.*/
+context CanGeneral ERROR BOTH_SETBAUDRATE_CHANGEBAUDRATE_ON_ERROR():(!(this.canChangeBaudrateApi == true && this.canSetBaudrateApi == true));
+
+/*Validation to check if CanChangeBaudrate and CanSetBaudrate API are OFF when CanLiteConfiguration switch is On*/
+context CanGeneral if(this.canLiteConfiguration == true) ERROR CANLITE_NOT_ALLOW_CHANGEBAUDRATE_ERROR():(!(this.canChangeBaudrateApi == true || this.canSetBaudrateApi == true));
+
+/*Validation to check whether the default baudrate referred to a Cancontroller belongs to the baudrate configuration set configured for same Cancontroller*/
+context CanController ERROR this.validatReferenceBaudrateConfig() : this.validateBaudrateConfigReference();
+
+/*Validation to check whether CanNodeCalibration and support for (DEV4 & MultiCAN_SUPPORT & MultiCANR_SUPPORT) are both enabled */
+context CanGeneral if (this.isNodeCalibrationON()) ERROR this.DEV4_MULTICAN_MULTICANR_NOT_SUPPORTED_ERROR() : ! (this.MultiCANisSupported() && this.MultiCANRisSupported());
+
+
+/*Validation to check that all configured nodes should have nominal baudrates (No FD) when CanNodeCalibration is true */
+context CanConfigSet if(this.parent.canGeneral.isNodeCalibrationON()) ERROR this.FD_NODECALIBRATION_NOT_SUPPORTED_ERROR() : this.ValidateNoFDBaudratesConfigured();
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_TC27XX.18.0.1; 0     26.08.2015 ROP6KOR
+*   CSCRM00882710 : Remove the parameter "CanCpuType" from Can module and access
+*    CpuType information from rba_ComDrv.
+* 
+* AR40_TC27XX.18.0.0; 2     09.07.2015 ROP6KOR
+*   Updated the file
+* 
+* AR40_TC27XX.18.0.0; 1     07.07.2015 ROP6KOR
+*   CSCRM00794079: CAN Node parameter for Can frames should be calibratable.
+* 
+* AR40_TC27XX.18.0.0; 0     26.06.2015 ROP6KOR
+*   CSCRM00794084: CAN-Baudrate should be a calibratable value.
+* 
+* AR40_TC27XX.17.10.0; 3     29.05.2015 ROP6KOR
+*   updated the file
+* 
+* AR40_TC27XX.17.10.0; 2     28.05.2015 ROP6KOR
+*   CSCRM00832418:CanChangeBaudrate and CanSetBaudrate feature not supported in 
+*   CAN Lite.
+* 
+* AR40_TC27XX.17.10.0; 1     26.05.2015 ROP6KOR
+*   CSCRM00835354 : Added validation for unique CanBaudrateConfigID value.
+*   Added cross validation between Can and CanIf for CanSetBaudrateApi switch.
+*   Modified Multiple Baudrate validations to include CanSetBaudrateApi switch 
+*   along with CanChangeBaudrateApi
+* 
+* AR40_TC27XX.17.10.0; 0     26.05.2015 ROP6KOR
+*   CSCRM00835354 : Added validation for unique CanBaudrateConfigID value.
+*   Added cross validation between Can and CanIf for CanSetBaudrateApi switch.
+*   Modified Multiple Baudrate validations to include CanSetBaudrateApi switch 
+*   along with CanChangeBaudrateApi
+* 
+* AR40_TC27XX.16.0.1; 1     27.02.2015 SMD5KOR
+*   Updated the file.
+* 
+* AR40_TC27XX.16.0.1; 0     27.02.2015 SMD5KOR
+*   CSCRM00774208: Backward compatibility is provided for Autobaudrate parameter
+*    calculation feature
+*   CSCRM00765642: Correct error message for Fd related validation checks
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

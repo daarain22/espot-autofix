@@ -1,0 +1,170 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:XPT$
+ * $Name______:EcuM_PBcfg_c$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::EcuMModule»
+«EXTENSION ESM::EcuM::scripts::util::EcuM_Misc»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "EcuM_PBcfg.c"»
+«Copyright_getComment()»
+
+/*****************************************************************************************************
+* 									Includes
+*****************************************************************************************************/
+#include "EcuM.h"
+#include "EcuM_PBcfg.h"
+
+/*****************************************************************************************************
+* 									Post Build  Constant - Definition
+*****************************************************************************************************/
+
+/***************************************************************************************************
+Container Name	  :	EcuM_ConfigType
+Description		  :	Contains all post build parameters.
+***************************************************************************************************/
+#define ECUM_START_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+«REM»
+    Below script generates structure of post build parameter.
+    For every EcuMConfiguration, one structure would be generated.
+
+    DEFAULT APPMODE GENERATION: Application mode configured in ecuMDefaultAppMode is be generated
+
+    DEFAULT SHUTDOWNTARGET: Default shutdown target is generated, followed by it
+    corresponding mode is generated.
+    For Shutdown target "EcuMStateOff", zero is generated.
+
+    POST-BUILD POINTER GENERATION:
+    Container "ecuMDriverInitListOne" is validated for NULL.
+    Each and every driver init item(Module) configured in "ecuMDriverInitListOne" is looped.
+
+    MCC: (EcuM_getPointerNames(ecuMConfiguration, this, false ))
+    - If Module is Autosar and Pb capable and if a valid Post build referance is available in EcuMFlexModuleRef
+        then a valid pointer name extracted from EcuMFlexModuleRef corresponding to the EcuMModuleId will be generated
+
+    - If Module is Autosar and Pb capable and if no valid Post build referance is available in EcuMFlexModuleRef
+        then NULL_PTR will be generated
+
+     -If a module is Autosar and Non PB capable then no pointer will be generated
+
+     -If a module is non Autosar and PbCapable and a valid PostBuild referance is configured in EcuMRbModuleConfigDataSetName
+        then pointer name configured in EcuMRbModuleConfigDataSetName will be generated
+
+     -If a module is non Autosar and PbCapable and EcuMRbModuleConfigDataSetName is not configured then NULL_PTR will
+        be generated
+
+     -If a module is non autosar and non pb capable then no pointer will be generated
+
+    PBVC: EcuM_getPointerNames(ecuMConfiguration, this,true)
+      -If "EcuMModuleParameter" configured as POSTBUILD_PTR then a valid pointer name corresponding to the EcuMModuleId
+        will be generated.
+
+      -If  "EcuMModuleParameter" configured as NULL_PTR then NULL_PTR will be generated as a postbuild pointer.
+
+      -If  "EcuMModuleParameter" configured as VOID then no pointer will be generated.
+
+    To avoid compilation error when the container is empty, A dummy configuration '1' is generated.
+
+    HASH Value:
+    Hash value is generated at the last. (Presently Hash value computation is not implemented. So some static
+    value is generated.
+«ENDREM»
+«FOREACH this.ecuM.eContents.typeSelect(EcuMConfiguration).sortBy(e|e.shortName) AS ecuMConfiguration ITERATOR i»
+
+CONST( EcuM_ConfigType, ECUM_CONST ) «EcuM_GetEcuMStructureName(this).get(i.counter0)» =
+{
+    «ecuMConfiguration.ecuMCommonConfiguration.ecuMDefaultAppMode.shortName»,
+	{
+    «FOREACH EcuM_getShutdowninfo(ecuMConfiguration) AS shutdowninfo SEPARATOR "," -»
+        «shutdowninfo -»
+    «ENDFOREACH »
+	}, /* DefaultShutdownTarget */
+	{
+    «IF ecuMConfiguration.ecuMCommonConfiguration.ecuMDriverInitListOne != null-»
+        «FOREACH EcuM_getPointerNames(ecuMConfiguration, this) AS Pointernames  -»
+            «Pointernames -»,
+        «ENDFOREACH »
+    «ENDIF -»
+                1
+    }
+        ,
+    {
+        0xD4 , 0x1D , 0x8C , 0xD9 , 0x8F , 0x00 , 0xB2 , 0x04 , 0xE9 , 0x80 , 0x09 , 0x98 , 0xEC , 0xF8 , 0x42 , 0x7E
+    }
+};
+«ENDFOREACH»
+
+/* The order in the array is generated according to the alphabetically sorted EcuM configuration. */
+CONSTP2CONST(EcuM_ConfigType,AUTOMATIC,ECUM_CONST) EcuM_EcuMConfigurations_cpcast[ECUM_NO_OF_ECUMCONFIGSETS]=
+{
+«FOREACH this.EcuM_GetEcuMStructureName().sortBy(e|e) AS EcuMPbConfigSet SEPARATOR "," »
+     &«EcuMPbConfigSet -»
+«ENDFOREACH»
+};
+
+#define ECUM_STOP_SEC_CONFIG_DATA_POSTBUILD_UNSPECIFIED
+#include "EcuM_Cfg_MemMap.h"
+
+«ENDFILE»
+«ENDDEFINE»
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 KEL1COB
+ *   PBVC enhancements and reworks
+ * 
+ * AR40.6.1.0; 0     02.04.2015 JNA5COB
+ *   CSCRM00773746: EcuM Default shutdown cause
+ * 
+ * AR40.6.0.0; 3     09.01.2015 RRJ2COB
+ *   CSCRM00614749 : Pbvc_Implementation
+ * 
+ * AR40.6.0.0; 2     18.12.2014 JNA5COB
+ *   CSCRM00726610:Improve EcuM Error Handling
+ * 
+ * AR40.6.0.0; 1     01.12.2014 KEL1COB
+ *   CSCRM00722315 : Initialization with Different Cores
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.5.0.0; 0     25.06.2014 KEL1COB
+ *   CSCRM00636785 : Default target sleep added
+ * 
+ * AR40.4.0.0; 3     07.01.2014 RMU9COB
+ *   CSCRM00571430_EcuM Common Developement For Review.
+ * 
+ * AR40.4.0.0; 2     02.12.2013 RMU9COB
+ *   CSCRM00603007_ModificationOfInclusionOfEcuM_PBcfgh
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

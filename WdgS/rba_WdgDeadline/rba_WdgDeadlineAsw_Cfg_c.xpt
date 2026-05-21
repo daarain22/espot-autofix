@@ -1,0 +1,206 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Misc\rba_WdgDeadline$
+ * $Class_____:XPT$
+ * $Name______:rba_WdgDeadlineAsw_Cfg_c$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::rba_WdgDeadlineModule»
+«EXTENSION rba_WdgDeadline_Genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Root FOR Autosar»
+
+«FILE "rba_WdgDeadlineAsw_Cfg.c"-»
+«Copyright_getComment()-»
+
+
+«IF this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size == 0»
+
+/* No Task configured for ASW Partition so No code is generated. */
+
+«ELSE»
+
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+#include "WdgM.h"
+#if (!defined(WDGM_AR_RELEASE_MAJOR_VERSION) || (WDGM_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(WDGM_AR_RELEASE_MINOR_VERSION) || (WDGM_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+
+«IF this.wdgM.wdgMGeneral.wdgMRbRteDisabled != null && this.wdgM.wdgMGeneral.wdgMRbRteDisabled == false»
+#include "Rte_WdgM.h"
+«ENDIF»
+#include "rba_WdgTaskMonitor.h"
+
+/*
+ ***************************************************************************************************
+ * Function Definition
+ ***************************************************************************************************
+ */
+
+«FOREACH this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition AS Obj ITERATOR ObjItr-»
+#define RBA_WDGDEADLINE_START_SEC_APPLICATION«ObjItr.counter1.toString()»_CODE
+#include "rba_WdgDeadline_MemMap.h"
+«FOREACH Obj.rba_WdgDeadlineMonitoringTask AS TaskObj ITERATOR TaskItr-»
+/**************************************************************************************************
+ * Name         :   rba_WdgDeadline_Application«ObjItr.counter1.toString()»_Task«TaskItr.counter0»_Proc
+ * Description  :   This provides the Api for the Deadline monitoring of the Supervised entity in Partitions
+ *                  configured in WdgM. It is to monitor Application Software partition
+ *                  "«Obj.shortName.toString()»" and Task container "«TaskObj.shortName.toString()»"
+ *                  «IF (TaskObj.parent.rba_WdgDeadlineBgTaskRef.shortName == TaskObj.shortName)»for background task monitoring.
+ *                  «ELSE»with timing «rba_WdgDeadline_Prv_GetProduct(TaskObj.rba_WdgDeadlineTaskPeriod, 1000).toString()» [ms].«ENDIF»
+ * Parameters   :   None
+ * Return Value :   None
+ * Limitations  :   Whether it is allowed to call Base Software (WdgM) Api from Application directly
+ *                  if RTE is disabled?
+ ***************************************************************************************************/
+FUNC(void,RBA_WDGDEADLINE_CODE) rba_WdgDeadline_Application«ObjItr.counter1.toString()»_Task«TaskItr.counter0»_Proc (void)
+{	«IF Obj.rba_WdgDeadlineSEIdRef.shortName.toString() != "null" &&
+	Obj.rba_WdgDeadlineSEIdRef.wdgMSupervisedEntityId.toInteger().toString() != "null" &&
+	TaskObj.rba_WdgDeadlineCpRef.shortName.toString() != "null" &&
+	Obj.rba_WdgDeadlineBgTaskRef.rba_WdgDeadlineCpRef.shortName.toString() != "null" &&
+	Obj.rba_WdgDeadlineMainTaskRef.rba_WdgDeadlineCpRef.shortName.toString() != "null"»«
+	IF this.wdgM.wdgMGeneral.wdgMRbRteDisabled != null && this.wdgM.wdgMGeneral.wdgMRbRteDisabled == true»
+    «IF (TaskObj.parent.rba_WdgDeadlineMainTaskRef.shortName == TaskObj.shortName) && (TaskObj.parent.rba_WdgDeadlineBgTaskRef.shortName.toString() != "null")
+    »static VAR(boolean,AUTOMATIC) CalledFirstTime = TRUE;«ENDIF»
+    VAR(WdgM_LocalStatusType,AUTOMATIC) LocalStatus;
+
+    /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_GetLocalStatus' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+    WdgM_GetLocalStatus(WdgMConf_WdgMSupervisedEntity_«Obj.rba_WdgDeadlineSEIdRef.shortName.toString()», &LocalStatus);
+
+    if (LocalStatus  != WDGM_LOCAL_STATUS_DEACTIVATED)
+    {
+	    «IF (TaskObj.parent.rba_WdgDeadlineMainTaskRef.shortName == TaskObj.shortName) && (TaskObj.parent.rba_WdgDeadlineBgTaskRef.shortName.toString() != "null") »
+	    if (CalledFirstTime == TRUE)
+	    {
+	    	/* this is the first entry to «TaskObj.shortName.toString()» raster */
+	        CalledFirstTime = FALSE;
+
+	        /*
+	         * background task has lower priority than «TaskObj.shortName.toString()», thus it can take many «TaskObj.shortName.toString()»
+	         * until the first bg task is activated, in order to avoid not detecting the errors the first time stamp for bg
+	         * is done here.
+	         */
+	        /* MR12 RULE 17.7 VIOLATION: Function 'WdgM_CheckpointReached' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+	        WdgM_CheckpointReached(WdgMConf_WdgMSupervisedEntity_«Obj.rba_WdgDeadlineSEIdRef.shortName.toString()», WdgMConf_WdgMCheckpoint_«Obj.rba_WdgDeadlineBgTaskRef.rba_WdgDeadlineCpRef.shortName.toString()»);
+	    }
+
+    	/* store new system timer value as stamped time for «TaskObj.shortName.toString()» raster */
+    	/* MR12 RULE 17.7 VIOLATION: Function 'WdgM_CheckpointReached' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+    	WdgM_CheckpointReached(WdgMConf_WdgMSupervisedEntity_«Obj.rba_WdgDeadlineSEIdRef.shortName.toString()», WdgMConf_WdgMCheckpoint_«TaskObj.rba_WdgDeadlineCpRef.shortName.toString()»);
+
+    	«ELSE»/* store new system timer value as stamped time for «TaskObj.shortName.toString()» raster */
+    	/* MR12 RULE 17.7 VIOLATION: Function 'WdgM_CheckpointReached' reports a DET in case of returning value other than E_OK (that is E_NOT_OK). Hence the return value can be ignored. */
+    	WdgM_CheckpointReached(WdgMConf_WdgMSupervisedEntity_«Obj.rba_WdgDeadlineSEIdRef.shortName.toString()», WdgMConf_WdgMCheckpoint_«TaskObj.rba_WdgDeadlineCpRef.shortName.toString()»);«
+    	ENDIF»
+    }
+	«ELSE»
+    VAR(uint8,AUTOMATIC) LocalStatus;
+    «IF (TaskObj.parent.rba_WdgDeadlineMainTaskRef.shortName == TaskObj.shortName) && (TaskObj.parent.rba_WdgDeadlineBgTaskRef.shortName.toString() != "null")»static VAR(boolean,AUTOMATIC) CalledFirstTime = TRUE;«
+    ENDIF»
+
+    LocalStatus = Rte_Mode_rba_WdgDeadline_Application«ObjItr.counter1.toString()»_IndividualMode_currentMode();
+
+    if (LocalStatus  != RTE_MODE_WdgMMode_SUPERVISION_DEACTIVATED)
+    {
+	    «IF (TaskObj.parent.rba_WdgDeadlineMainTaskRef.shortName == TaskObj.shortName) && (TaskObj.parent.rba_WdgDeadlineBgTaskRef.shortName.toString() != "null")»
+	    if (CalledFirstTime == TRUE)
+	    {
+	    	/* this is the first entry to «TaskObj.shortName.toString()» raster */
+	        CalledFirstTime = FALSE;
+
+	        /*
+	         * background task has lower priority than «TaskObj.shortName.toString()», thus it can take many
+	         * «TaskObj.shortName.toString()» until the first bg task is activated, in order to avoid not detecting
+	         * the errors the first time stamp for bg is done here.
+	         */
+	        Rte_Call_rba_WdgDeadline_Application«ObjItr.counter1.toString()»_AliveSupervision_CheckpointReached(WdgMConf_WdgMCheckpoint_«Obj.rba_WdgDeadlineBgTaskRef.rba_WdgDeadlineCpRef.shortName.toString()»);
+	    }
+
+    	/* store new system timer value as stamped time for «TaskObj.shortName.toString()» raster */
+    	Rte_Call_rba_WdgDeadline_Application«ObjItr.counter1.toString()»_AliveSupervision_CheckpointReached(WdgMConf_WdgMCheckpoint_«TaskObj.rba_WdgDeadlineCpRef.shortName.toString()»);
+	    «ELSE»
+    	/* store new system timer value as stamped time for «TaskObj.shortName.toString()» raster */
+    	Rte_Call_rba_WdgDeadline_Application«ObjItr.counter1.toString()»_AliveSupervision_CheckpointReached(WdgMConf_WdgMCheckpoint_«TaskObj.rba_WdgDeadlineCpRef.shortName.toString()»);
+	    «ENDIF»
+    }«
+    ENDIF»«
+    ELSE» /* SupervisedEntity or Checkpoint reference not configured properly so empty function is generated without any funtionality....!!! */«
+    ENDIF»
+}
+
+«ENDFOREACH»
+#define RBA_WDGDEADLINE_STOP_SEC_APPLICATION«ObjItr.counter1.toString()»_CODE
+#include "rba_WdgDeadline_MemMap.h"
+
+«ENDFOREACH»
+«ENDIF»«REM»this.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineAswPartition.size == 0«ENDREM»
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     16.07.2015 MAL6KOR
+ *   CSCRM00881375 : Software version update & MISRA 2012 analysis
+ * 
+ * AR40.6.0.0; 0     16.01.2015 JGU4KOR
+ *   CSCRM00725008: Modified for E01/2015 release
+ * 
+ * AR40.5.0.0; 0     02.07.2014 MAL6KOR
+ *   CSCRM00677142 : Check and correct BASD header's in C and H file for WdgS
+ * 
+ * AR40.4.0.0; 1     03.12.2013 JGU4KOR
+ *   CSCRM00572711: Review changes for Compiler Abstraction
+ * 
+ * AR40.4.0.0; 0     01.10.2013 MAL6KOR
+ *   CSCRM00523731 : Provide MemMap header for each COMP
+ * 
+ * AR40.3.0.0; 0     10.07.2013 MAL6KOR
+ *   CSCRM00506408,  CSCRM00528347: For July 2013 release 
+ *   (Shutdown and validation script changes)
+ * 
+ * AR40.2.0.0; 4     28.06.2013 SKH8KOR
+ *   Update for CSCRM00527734 (reduce locking), CSCRM00528347 (script validation
+ *    checks)
+ * 
+ * AR40.2.0.0; 3     14.01.2013 SKH8KOR
+ *   Code cleanup
+ * 
+ * AR40.2.0.0; 2     31.12.2012 SKH8KOR
+ *   Multicore support update. Client server Model for Checkpoint Reached 
+ *   reporting
+ * 
+ * AR40.2.0.0; 1     17.12.2012 JWI2SI
+ *   git 13.12.12
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

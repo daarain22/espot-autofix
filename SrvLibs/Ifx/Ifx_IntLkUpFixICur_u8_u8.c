@@ -1,0 +1,136 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\Ifx$
+ * $Class_____:C$
+ * $Name______:Ifx_IntLkUpFixICur_u8_u8$
+ * $Variant___:AR40.10.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+ </BASDKey>*/
+
+
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+ */
+
+#define __SRVLIBS__
+
+#include "Ifx.h"
+
+
+/*
+ **********************************************************************************************************************
+ * Implementation
+ **********************************************************************************************************************
+ */
+
+
+/**
+ **********************************************************************************************************************
+ * Ifx_IntLkUpFixICur_u8_u8
+ *
+ * \brief Lookup of an uint8 curve with equidistant samples.
+ *
+ * Lookup of an curve with equidistant samples. The cure is given by a uint8 array.
+ * The x-axis begins at Offset and has N samples in intervals of Intv.
+ * Example: N = 5, Offset = 20, Intv = 10 then x-axis = {20, 30, 40, 50, 60}
+ *
+ * \param   uint8           Xin          Input x-axis-point
+ * \param   uint8           N            Number of samples
+ * \param   const sint16*   Val_array    Pointer to array with curve data
+ * \param   uint8           Offset       Begin of the x-axis
+ * \param   uint8           Interval     Interval between two samples
+ * \return  uint8                        Result of interpolation
+ **********************************************************************************************************************
+ */
+#if (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+    #define IFX_START_SEC_CODE
+#elif (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_SLOW)
+    #define IFX_START_SEC_CODE_SLOW
+#elif (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_FAST)
+    #define IFX_START_SEC_CODE_FAST
+#else
+    #define IFX_START_SEC_CODE
+#endif
+#include "Ifx_MemMap.h"
+
+uint8 Ifx_IntLkUpFixICur_u8_u8(uint8 Xin, uint8 N, const uint8* Val_array, uint8 Offset, uint8 Interval)
+{
+    uint8_least i = 0;
+    sint32 PointX_s32 = (sint32)Offset;
+    uint8  result_u8  = Val_array[0];
+
+    /* check if input is below the x-axis begin */
+    if(Xin > Offset)
+    {
+        while((sint32)Xin >= PointX_s32)
+        {
+            i++;
+            PointX_s32 += (sint32)Interval;
+        }
+
+        /* check if input is above the x-axis end */
+        N--;
+        if(i > (uint8_least)N)
+        {
+            result_u8 = Val_array[N];
+        }
+        else
+        {
+            result_u8 = Val_array[i - 1u];
+        }
+    }
+
+    return (result_u8);
+}
+
+#if (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+    #define IFX_STOP_SEC_CODE
+#elif (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_SLOW)
+    #define IFX_STOP_SEC_CODE_SLOW
+#elif (IFX_CFG_INTLKUPFIXICUR_U8_U8_LOCATION == IFX_CFG_LOCATION_FAST)
+    #define IFX_STOP_SEC_CODE_FAST
+#else
+    #define IFX_STOP_SEC_CODE
+#endif
+#include "Ifx_MemMap.h"
+
+/*********************************************************************************************************************/
+
+/*<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.10.0.0; 0     26.07.2015 NDI1COB
+ *   Updated for MISRA 2012 warnings
+ * 
+ * AR40.9.1.0; 0     02.04.2015 MRE1COB
+ *   Patch for CChecker run
+ * 
+ * AR40.6.0.0; 0     16.07.2013 MRE1COB
+ *   checkin
+ * 
+ * AR40.5.0.0; 0     08.01.2013 VKA2FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * AR40.4.0.0; 0     29.06.2012 AFL8FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * AR40.1.0.0; 0     29.07.2011 VKA2FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>*/
+

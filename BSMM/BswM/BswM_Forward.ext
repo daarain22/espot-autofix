@@ -1,0 +1,168 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\BswM$
+ * $Class_____:EXT$
+ * $Name______:BswM_Forward$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+
+import bsw::BswMModule;
+import bsw::DemModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+/***********************************************************************************************
+Function Name : forward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   :  Method for the automatic creation of a DemEvent and Fxd information via oAW code, this method forwards
+                 Dem event only if forwarding is enabled,all agreed DemEvent properties are forwarded and thus unchangeable by
+                 customer projects,also push newly created DemEvent to BswMReportFailToDemRef.
+/***********************************************************************************************/
+Void BswM_Forward(Autosar model):
+
+    /* Create initial log entry */
+    let nameAction = "BswM_Forward":
+    info("Starting action \"" + nameAction + "\".") ->
+
+   /* do null evaluation checks till last used parameter */
+   if( (model.bswM!= null) && (model.bswM.bswMConfig != null) && (model.bswM.bswMConfig.bswMModeControl != null)
+       && (model.bswM.bswMConfig.bswMModeControl.bswMActionList != null)
+       && (model.bswM.bswMConfig.bswMModeControl.bswMActionList.bswMActionListItem != null)
+       && (model.bswM.bswMConfig.bswMModeControl.bswMActionList.bswMActionListItem.bswMRbDynCreate_BSWM_E_ACTION_FAILED != null)
+       && (model.bswM.bswMConfig.bswMModeControl.bswMActionList.bswMActionListItem.exists(e|e.bswMRbDynCreate_BSWM_E_ACTION_FAILED == "Standard"))) then
+   {
+        /* Dynamic dem event forwarding*/
+        BswM_CreateDynamicDemEvents(model.dem, model.bswM.bswMConfig.bswMModeControl.bswMActionList.bswMActionListItem.select(e|e.bswMRbDynCreate_BSWM_E_ACTION_FAILED =="Standard").toList())
+   } ->
+
+    /* Create final log entry */
+    info("Action \"" + nameAction + "\" finished.")
+;
+
+private BswM_CreateDynamicDemEvents(Dem dem, List[BswMActionListItem] alI):
+
+    /* filter first element from list */
+    let aliFirst = alI.first():
+
+    /* check ateast one element is available in list*/
+    if (aliFirst != null) then
+    {
+         /* create a Dem event and forward to Dem */
+         let actionlistName = aliFirst.parent.shortName:
+         let actionlistItemName = aliFirst.shortName:
+         let demEventName = ("BSWM_" + (aliFirst.parent.shortName + "_" + aliFirst.shortName).toUpperCase() + "_E_ACTION_FAILED").toString():
+         let demEvent = BswM_CreateDemEvent(dem,demEventName,actionlistName,actionlistItemName):
+         dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+         /*  push newly created DemEvent to BswMReportFailToDemRef */
+         aliFirst.fwdBswMReportFailToDemRef(demEvent)->
+
+         /* remove first element from list , call once again same function for rest of elements in the list.....like recursive call
+         till forwarding for all elements are done */
+         BswM_CreateDynamicDemEvents(dem, alI.withoutFirst())
+     }
+;
+
+ /* creates dynamic DemEventKind,DemEventClass and DemeventClassRB contianers with agreed parameters*/
+private create DemEventParameter this BswM_CreateDemEvent(Dem dem, String demEventName,String actionlistName, String actionlistItemName):
+    fwdShortName(demEventName)->
+    fwdDemEventDescription("An error occured during execution of BswMActionListItem "+ actionlistItemName +" in BswMActionList "+actionlistName + ".")->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(BswM_CreateDemEventClass(demEventName))->
+    fwdDemEventClassRB(BswM_CreateDemEventClassRB(demEventName))->
+    fwdDemRbDoc(BswM_CreateDemRbDoc(dem,demEventName))
+;
+
+ /* Creates dynamic DemEventClass contianer with agreed parameters*/
+private create DemEventClass this BswM_CreateDemEventClass(String demEventName):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(BswM_CreateDemDebounceAlgorithmClass(demEventName))
+;
+
+/* Creates dynamic DemDebounceAlgorithmClass agreed parameters*/
+private create DemDebounceAlgorithmClass this BswM_CreateDemDebounceAlgorithmClass(String demEventName):
+    fwdShortName("DemDebounceAlgorithmClass") ->
+    fwdDemDebounceMonitorInternal(BswM_CreateDemDebounceMonitorInternal(demEventName))
+;
+
+
+private create DemDebounceMonitorInternal this BswM_CreateDemDebounceMonitorInternal(String demEventName):
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(BswM_CreateDemCallbackGetFDC(demEventName))
+;
+
+/* Creates dynamic DemCallbackGetFDC container with agreed parameters*/
+private create DemCallbackGetFDC this BswM_CreateDemCallbackGetFDC(String demEventName):
+    fwdShortName("DemCallbackGetFDC")->
+    fwdDemGeneralCallbackGetFDCFncUsed(true)
+;
+
+/* Creates dynamic DemEventClassRB container with agreed parameters*/
+private create DemEventClassRB this BswM_CreateDemEventClassRB(String demEventName):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("BswM")
+;
+
+/* Creates dynamic DemRbDoc container with agreed parameters*/
+private create DemRbDoc this BswM_CreateDemRbDoc(Dem dem,String demEventName):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The action returned an error value.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The action doesn't return an error value.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">A mode request is called.</L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(BswM_CreateDemRbFDoc(dem,demEventName))
+;
+
+
+/* Creates dynamic DemRbFDoc container with agreed parameters*/
+private create DemRbFDoc this BswM_CreateDemRbFDoc(Dem dem,String demEventName):
+    fwdShortName("DemRbFDoc")->
+    fwdDemRbFDocApplObdLaw("none")->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The action returned an error value.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The action doesn't return an error value.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoredComponentOther("General mode management") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("multiple") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    fwdDemRbFDocMonitoringStrategyOther("functional check") ->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">A mode request is called.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component")) ->
+    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.7.0.0; 0     29.12.2014 PMR1KOR
+ *   
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

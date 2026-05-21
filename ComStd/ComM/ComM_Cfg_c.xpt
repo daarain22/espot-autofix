@@ -1,0 +1,551 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:XPT$
+* $Name______:ComM_Cfg_c$
+* $Variant___:AR40.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::ComMModule»
+
+«REM»Extend template which contains codefile constants«ENDREM»
+«EXTENSION templates::ComM::common::ComM_GenerateCodeFile_Constants»
+«EXTENSION templates::ComM::common::ComM_GenUtils»
+
+
+«DEFINE Root FOR Autosar»
+    «EXPAND expandComMModule FOR this.ecu.comM»
+«ENDDEFINE»
+
+«DEFINE expandComMModule FOR ComM-»
+«FILE ComM_CODEFILE_COMM_CFG_C()-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::copyrightDefine FOR this-»
+«EXPAND printIncludes FOR this-»
+«EXPAND printChannel FOR this»
+«EXPAND printUser FOR this»
+
+#if (COMM_PNC_ENABLED == STD_ON)
+«EXPAND printPnc FOR this»
+#endif // #if (COMM_PNC_ENABLED == STD_ON)
+
+«EXPAND defineDummyApis FOR this-»
+«EXPAND printBusSmApiTable FOR this»
+
+#if (COMM_PNC_GW_ENABLED == STD_ON)
+«EXPAND printRxERATable FOR this-»
+#endif // #if (COMM_PNC_GW_ENABLED == STD_ON)
+
+#if (COMM_PNC_ENABLED == STD_ON)
+«EXPAND printExEIRATable FOR this-»
+#endif // #if (COMM_PNC_ENABLED == STD_ON)
+
+#if ((COMM_LIMIT_TO_NOCOM_ENABLED != STD_OFF)||(COMM_PREVENT_WAKEUP_ENABLED != STD_OFF))
+«EXPAND printInhibitionData FOR this-»
+#endif // #if (COMM_MODE_LIMITATION != STD_OFF)||(COMM_WAKEUP_INHIBITION != STD_OFF)
+
+«ENDFILE-»
+«ENDDEFINE-»
+
+«DEFINE printIncludes FOR ComM»
+/***********************************************************************************/
+/*                                        INCLUDES                                 */
+/***********************************************************************************/
+#include "ComStack_Types.h"
+#include "ComM_Cfg.h"
+#include "ComM_Priv.h"
+#include "Std_Types.h"
+
+#if(COMM_CAN == STD_ON)
+#include "CanSM_ComM.h"
+#endif
+#if(COMM_LIN == STD_ON)
+#include "LinSM.h"
+#endif
+#if(COMM_FLXRY == STD_ON)
+#include "FrSM.h"
+#endif
+#if(COMM_ETH == STD_ON)
+#include "EthSM.h"
+#endif
+«ENDDEFINE»
+
+«DEFINE printChannel FOR ComM-»
+«EXPAND printChannelData FOR this-»
+
+/********************************* Start of channel list *******************************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+
+CONST(ComM_ChannelType,COMM_CONST) ComM_ChanelList[] = {
+«FOREACH ComM_getAllChannels() AS channel SEPARATOR ",\n"-»
+{
+    /* Main function period is «channel.ComM_getMainFunctionPeriodInMs()» */
+    /* Channel : «channel.shortName» */
+#if (COMM_PNC_ENABLED != STD_OFF)
+    «IF channel.ComM_getLinkedPncs().size != 0-»
+    ComM_PncTxSignals_«channel.shortName-»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+    «IF channel.ComM_getLinkedPncs().size != 0-»
+    ComM_PncsPerChannel_«channel.shortName-»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#endif // ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+#if (COMM_INHIBITION_ENABLED)
+    «IF channel.comMUserPerChannel.size!=0-»
+    ComM_DirectUsersPerChannel_«channel.shortName-»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#endif //#if (COMM_INHIBITION_ENABLED)
+    «IF channel.ComM_getAllUsers().size != 0 -»
+    ComM_AllUsersPerChannel_«channel.shortName-»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+    «channel.ComM_getBusType()-»,
+    «channel.ComM_getComMNmVariant()-»,
+#if (COMM_PNC_GW_ENABLED != STD_OFF)
+    «channel.ComM_getPncgatewayType()-»,
+#endif    // #if (COMM_PNC_GW_ENABLED != STD_OFF)
+    «channel.ComM_getNmLightTimeoutInMs()/channel.ComM_getMainFunctionPeriodInMs()»,
+    «ComM_getComM().ComM_getMTMinFullComModeDurationInMS()/channel.ComM_getMainFunctionPeriodInMs()»,
+    «channel.ComM_getBusSmChannelId()-»,
+#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+    «channel.ComM_getLinkedPncs().size-»,
+#endif //#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+#if (COMM_INHIBITION_ENABLED)
+    «channel.comMUserPerChannel.size-»,
+    «channel.ComM_getInhibitionInitValue()»,
+#endif // #if (COMM_INHIBITION_ENABLED)
+    «channel.ComM_getAllUsers().size-»,
+#if (COMM_PNC_ENABLED != STD_OFF)
+    «(channel.comMNetworkManagement.comMPncNmRequest)? "TRUE" : "FALSE"»,
+#endif // #if (COMM_PNC_ENABLED == STD_ON)
+}
+«ENDFOREACH-»
+};
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+/*****************************************End of channel list*******************************************/
+«ENDDEFINE»
+
+«DEFINE printChannelData FOR ComM-»
+/**************************************Start of channel data***************************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+
+#if (COMM_PNC_ENABLED != STD_OFF)
+«FOREACH ComM_getAllChannels() AS channel-»
+
+«IF channel.ComM_getLinkedPncs().size != 0-»
+static CONST(uint16,COMM_CONST) ComM_PncTxSignals_«channel.shortName»[] = {
+«FOREACH ComM_getAllPncs() AS pnc SEPARATOR ",    "-»
+«IF (ComM_getTxSignalId(pnc.ComM_getTxSignal(channel)) == ComM_DefaultValue16())-»
+«ComM_getTxSignalId(pnc.ComM_getTxSignal(channel))-»
+«ELSE-»
+ComSignal_«ComM_getTxSignalId(pnc.ComM_getTxSignal(channel))-»
+«ENDIF»
+«ENDFOREACH-»
+};
+«ENDIF-»
+«ENDFOREACH-»
+#endif      // #if (COMM_PNC_ENABLED == STD_ON)
+#if ((COMM_INHIBITION_ENABLED) &&(COMM_PNC_ENABLED != STD_OFF))
+«FOREACH ComM_getAllChannels() AS channel-»
+«IF channel.ComM_getLinkedPncs().size != 0»
+static CONST(uint8, COMM_CONST) ComM_PncsPerChannel_«channel.shortName-»[] = {
+	«FOREACH channel.ComM_getLinkedPncs() AS pnc SEPARATOR ","-»
+	«pnc.ComM_getSymbolicName()-»
+    «ENDFOREACH-»
+};
+«ENDIF-»
+«ENDFOREACH-»
+#endif
+#if (COMM_INHIBITION_ENABLED)
+«FOREACH ComM_getAllChannels() AS channel-»
+«IF channel.comMUserPerChannel.size!= 0»
+static CONST(uint8, COMM_CONST) ComM_DirectUsersPerChannel_«channel.shortName-»[] = {
+    «FOREACH channel.comMUserPerChannel.comMUserChannel AS user SEPARATOR ","-»
+«user.ComM_getSymbolicName()-»
+«ENDFOREACH-»
+};
+«ENDIF»
+«ENDFOREACH-»
+#endif
+
+«FOREACH ComM_getAllChannels() AS channel-»
+«IF channel.ComM_getAllUsers().size != 0»
+static CONST(uint8, COMM_CONST) ComM_AllUsersPerChannel_«channel.shortName-»[] = {
+    «FOREACH channel.ComM_getAllUsers() AS user SEPARATOR ","-»
+    «user.ComM_getSymbolicName()-»
+    «ENDFOREACH-»
+};
+«ENDIF»
+«ENDFOREACH-»
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+/**************************************End of channel data**************************************/
+«ENDDEFINE-»
+
+«DEFINE printUser FOR ComM-»
+«EXPAND printUserData FOR this-»
+
+/*****************************************Start of user list*******************************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+
+CONST(ComM_UsersType,COMM_CONST) ComM_UserList[] =
+{
+«FOREACH ComM_getAllUsers() AS user SEPARATOR  ",\n"-»
+{
+«LET user.ComM_getDirectlyLinkedChannels() AS channels-»
+«LET user.ComM_getLinkedPncs() AS pncs-»
+    «IF channels.size != 0 -»
+    ComM_DirectChannelsPerUser_«user.shortName»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#if (COMM_PNC_ENABLED != STD_OFF)
+    «IF pncs.size != 0 -»
+    ComM_PncsPerUser_«user.shortName»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+    «channels.size»,
+    «IF ComM_getPncSupport()-»
+    «LET channels AS directChannels-»
+    «LET pncs.ComM_getLinkedChannels().toSet() AS pncChannels-»
+    «LET directChannels.addAll(pncChannels) AS allChannels-»
+     «allChannels.size»,
+    «ENDLET-»
+    «ENDLET-»
+    «ENDLET-»
+    «ELSE-»
+    «channels.size»,
+    «ENDIF-»
+#if (COMM_PNC_ENABLED != STD_OFF)
+    «pncs.size»
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+«ENDLET-»
+«ENDLET-»
+}
+«ENDFOREACH-»
+};
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+/*****************************************End of user list*******************************************/
+«ENDDEFINE-»
+
+«DEFINE printUserData FOR ComM-»
+/*****************************************Start of user data*******************************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+«FOREACH ComM_getAllUsers() AS user-»
+
+«LET user.ComM_getDirectlyLinkedChannels() AS channels-»
+    «IF channels.size != 0 -»
+static CONST(uint8,COMM_CONST) ComM_DirectChannelsPerUser_«user.shortName»[] = {
+    «FOREACH channels AS channel SEPARATOR "," -»
+    «channel.ComM_getSymbolicName()-»
+    «ENDFOREACH»
+};
+    «ENDIF-»
+«ENDLET-»
+
+«LET user.ComM_getLinkedPncs() AS pncs-»
+    «IF pncs.size != 0 -»
+#if (COMM_PNC_ENABLED == STD_ON)
+static CONST(uint8,COMM_CONST) ComM_PncsPerUser_«user.shortName»[] = {
+    «FOREACH pncs AS pnc SEPARATOR "," -»
+    «pnc.ComM_getSymbolicName()-»
+    «ENDFOREACH»
+};
+#endif //   #if (COMM_PNC_ENABLED == STD_ON)
+    «ENDIF-»
+«ENDLET-»
+
+«ENDFOREACH-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+
+#if(COMM_RTE_SUPPORT != STD_OFF)
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_Code())-»
+
+FUNC(void, COMM_CODE) ComM_Rte_Switch_UM_CurrentMode(VAR(ComM_UserHandleType, AUTOMATIC) UserId, VAR(uint8, AUTOMATIC) lowestMode)
+{
+    Std_ReturnType retVal;
+
+    switch (UserId)
+    {
+	    «FOREACH ComM_getAllUsers() AS user-»
+	    case «user.comMUserIdentifier»:
+	    {
+	        retVal = Rte_Switch_UM_«user.shortName»_CurrentMode(lowestMode);
+	    }
+	    break;
+	    «ENDFOREACH-»
+	    default:
+	    {
+	        retVal = E_OK;
+	    }
+	    break;
+    }
+    (void)retVal;
+}
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_Code())-»
+#endif
+
+«ENDDEFINE-»
+
+/*****************************************End of user data*******************************************/
+
+
+
+«DEFINE printPnc FOR ComM-»
+«EXPAND printPncData FOR this-»
+/*****************************************Start of pnc list*******************************************/
+#if (COMM_PNC_ENABLED != STD_OFF)
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+CONST(ComM_PncConfigStruct_t,COMM_CONST) ComM_PncList[] =
+{
+«FOREACH ComM_getAllPncs() AS pnc SEPARATOR ",\n"-»
+{
+    «IF pnc.ComM_getLinkedChannels().size != 0-»
+    ComM_ChannelsPerPnc_«pnc.shortName»,
+    «ELSE»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#if(COMM_INHIBITION_ENABLED)
+    «IF pnc.comMUserPerPnc.size != 0-»
+    ComM_UsersPerPnc_«pnc.shortName»,
+    «ELSE-»
+    «ComM_CODEFILE_NULL_PTR()-»,
+    «ENDIF-»
+#endif
+    «ComM_getComM().ComM_getPncPrepareSleepTimerInMs()/pnc.ComM_getMainFunctionPeriodInMs()-»,
+#if(COMM_INHIBITION_ENABLED)
+    «pnc.comMUserPerPnc.size»,
+#endif
+    «pnc.ComM_getLinkedChannels().size»
+}
+«ENDFOREACH-»
+};
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+#endif // #if (COMM_PNC_ENABLED != STD_OFF)
+/*****************************************End of pnc list*******************************************/
+«ENDDEFINE-»
+
+«DEFINE printPncData FOR ComM-»
+
+/*****************************************Start of pnc data*******************************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+
+«FOREACH ComM_getAllPncs() AS pnc -»
+    «IF pnc.ComM_getLinkedChannels().size != 0-»
+    static CONST(uint8,COMM_CONST) ComM_ChannelsPerPnc_«pnc.shortName»[] = {
+    «FOREACH pnc.ComM_getLinkedChannels() AS channel SEPARATOR ","-»
+    «channel.ComM_getSymbolicName()-»
+    «ENDFOREACH-»
+    };
+    «ENDIF»
+«ENDFOREACH»
+#if(COMM_INHIBITION_ENABLED)
+«FOREACH ComM_getAllPncs() AS pnc -»
+    «IF pnc.comMUserPerPnc.size != 0-»
+    static CONST(uint8, COMM_CONST) ComM_UsersPerPnc_«pnc.shortName»[] = {
+    «FOREACH pnc.comMUserPerPnc AS user SEPARATOR ","-»
+    «user.ComM_getSymbolicName()-»
+    «ENDFOREACH-»
+    };
+    «ENDIF»
+«ENDFOREACH»
+#endif
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+/*****************************************End of pnc data*******************************************/
+«ENDDEFINE-»
+
+«DEFINE defineDummyApis FOR ComM-»
+«LET (ComM_GetAllBusTypes().size) AS totalSize-»
+«LET (ComM_GetconfiguredBusTypes().size) AS configuredSize-»
+«IF ((ComM_GetconfiguredBusTypes().contains(ComM_BUS_TYPE_INT())) || (configuredSize < totalSize))-»
+
+/**********************************Declaration and definition of dummy api's****************************/
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_Code())-»
+static FUNC(Std_ReturnType, COMM_CODE) ComM_Dummy_RequestComMode
+                                                (
+                                                VAR(NetworkHandleType, AUTOMATIC) NetworkHandle,
+                                                VAR(ComM_ModeType, AUTOMATIC) ComM_Mode
+                                                );
+
+static FUNC(Std_ReturnType,COMM_CODE) ComM_Dummy_GetCurrentComMode
+                                                (
+                                                VAR(NetworkHandleType, AUTOMATIC) NetworkHandle,
+                                                P2VAR(ComM_ModeType, AUTOMATIC, COMM_APPL_DATA) ComM_ModePtr
+                                                );
+
+
+static FUNC(Std_ReturnType, COMM_CODE) ComM_Dummy_RequestComMode
+                                                (
+                                                VAR(NetworkHandleType, AUTOMATIC) NetworkHandle,
+                                                VAR(ComM_ModeType, AUTOMATIC) ComM_Mode
+                                                )
+{
+    (void) NetworkHandle;
+    (void) ComM_Mode;
+    return E_OK;
+}
+
+static FUNC(Std_ReturnType,COMM_CODE) ComM_Dummy_GetCurrentComMode
+                                                (
+                                                VAR(NetworkHandleType, AUTOMATIC) NetworkHandle,
+                                                P2VAR(ComM_ModeType, AUTOMATIC, COMM_APPL_DATA) ComM_ModePtr
+                                                )
+{
+    *ComM_ModePtr = ComM_ChannelStruct[NetworkHandle].ChannelMode_u8;
+    return E_OK;
+}
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_Code())-»
+
+«ENDIF-»
+«ENDLET-»
+«ENDLET-»
+«ENDDEFINE-»
+
+«DEFINE printBusSmApiTable FOR ComM-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+CONST(ComM_BusSmApiType, COMM_CONST) ComM_BusSmApi[] =
+{
+    /* MISRA RULE 16.4 VIOLATION:Different <Bus>SM's use different parameters. Hence it is not possible to
+    solve this warning */
+    «FOREACH ComM_GetAllBusTypes() AS BusType SEPARATOR ",\n" -»
+    {
+        // «BusType»
+        «IF ComM_GetconfiguredBusTypes().contains(BusType)-»
+        &«ComM_getBusSMPrefix(BusType)»_RequestComMode,
+        &«ComM_getBusSMPrefix(BusType)»_GetCurrentComMode
+        «ELSE-»
+        &ComM_Dummy_RequestComMode,
+        &ComM_Dummy_GetCurrentComMode
+        «ENDIF-»
+    }
+    «ENDFOREACH-»
+};
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+«ENDDEFINE-»
+
+«DEFINE printRxERATable FOR ComM-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+CONST(uint16, COMM_CONST) ComM_ERA_RxSig[COMM_NO_OF_CH_WITH_PNC][COMM_NO_OF_PNCS] =
+{
+«FOREACH ComM_getChannelsWithPnc() AS channel SEPARATOR ",\n"-»
+{   // «channel.shortName»
+«FOREACH ComM_getAllPncs() AS pnc SEPARATOR  ",    "-»
+«IF (ComM_getTxSignalId(pnc.ComM_getRxERASignal(channel)) == ComM_DefaultValue16())-»
+«ComM_getTxSignalId(pnc.ComM_getRxERASignal(channel))-»
+«ELSE-»
+ComSignal_«ComM_getTxSignalId(pnc.ComM_getRxERASignal(channel))-»
+«ENDIF-»
+«ENDFOREACH-»
+}
+«ENDFOREACH-»
+};
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+«ENDDEFINE-»
+
+«DEFINE printExEIRATable FOR ComM-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_ConstUnspecified())-»
+CONST(uint16, COMM_CONST) ComM_EIRA_RxSig[COMM_NO_OF_BUSTYPECH_WITH_PNC][COMM_NO_OF_PNCS] =
+{
+«FOREACH ComM_getPncBusTypes() AS busType SEPARATOR ",\n"-»
+{   // «busType»
+«FOREACH ComM_getAllPncs() AS pnc SEPARATOR  ",    "-»
+«IF (ComM_getTxSignalId(pnc.ComM_getRxEIRASignal(busType)) == ComM_DefaultValue16())-»
+«ComM_getTxSignalId(pnc.ComM_getRxEIRASignal(busType))-»
+«ELSE-»
+ComSignal_«ComM_getTxSignalId(pnc.ComM_getRxEIRASignal(busType))-»
+«ENDIF-»
+«ENDFOREACH»
+}
+«ENDFOREACH»
+};
+
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_ConstUnspecified())-»
+«ENDDEFINE»
+
+«DEFINE printInhibitionData FOR ComM-»
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::startMemMap(ComM_Section_Const_U8())-»
+CONST(ComM_InhibitionStatusType, COMM_CONST) ComM_EcuGroupClassification_Init = 0x0«comMGeneral.comMEcuGroupClassification»;
+«EXPAND templates::ComM::comm_cfg::ComM_Cfg_Common::stopMemMap(ComM_Section_Const_U8())-»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.1; 0     11.09.2015 BSH4KOR
+*   CSCRM00707993	[ComM 40] :Bus wake up inhibition
+* 
+* AR40.18.0.0; 2     28.07.2015 BSH4KOR
+*   CSCRM00782239	[ComStd][ComM]Coding Guideline cleanup
+*   CSCRM00881938	[ComStd][ComM]BASDKey updates in ComStd Modules
+*   CSCRM00882013	[CUBAS] [ComStd, AR4.0][ComM] Removal of PARAM_UNUSED macros
+*   CSCRM00893937	[ComStd] Rename Warning message according name change in 
+*   BCT-Version
+*   CSCRM00894654	[ComM 4.0] ComM and Com compatibility
+*   CSCRM00770429	[ComM 40] : a readable software version number to be provided 
+*   in all import header files.
+*   CSCRM00902183	[ComStd] Update latest available SysDescImporter scripts in 
+*   AR40.18.0.0 major release
+*   CSCRM00938201	[CUBAS] [ComStd, AR4.0] activities to make a full incremental 
+*   build behaviour possible with BCT processing
+*   CSCRM00958601	[ComM 40] Solve compiler warnings
+*   CSCRM00782239;CSCRM00881938;CSCRM00882013;CSCRM00893937;CSCRM00894654;CSCRM0
+*   0770429;CSCRM00902183;CSCRM00938201;CSCRM00958601
+* 
+* AR40.18.0.0; 1     15.07.2015 BSH4KOR
+*   CSCRM00782239;CSCRM00881938;CSCRM00882013;CSCRM00893937;CSCRM00894654;CSCRM0
+*   0770429;CSCRM00902183;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782239;CSCRM00881938;CSCRM00882013;CSCRM00893937;CSCRM00894654;CSCRM0
+*   0770429;CSCRM00902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00783223;CSCRM00878615;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00707991	[ComM 4.0] Pnc issue
+*   CSCRM00754309	[ComM 4.0] PN Statemachine redesign
+*   CSCRM00788987	[ComStd] [ComM] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00782942	[COM - COMM 40] serialization after preperae action
+* 
+* AR40.14.0.3; 0     11.03.2015 KHS4KOR
+*   CSCRM00796802	BugFix For Err4466: [ComM 40]:Channel may not be available for
+*    communication even though PNC is requested
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

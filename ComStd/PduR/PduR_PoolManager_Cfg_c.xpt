@@ -1,0 +1,129 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_PoolManager_Cfg_c$
+* $Variant___:AR40.17.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+«IMPORT bsw»
+«IMPORT bsw::EcuCModule»
+«IMPORT bsw::PduRModule»
+
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+«DEFINE PduR_GenerateTpPoolBufferInfo FOR PduR»
+«FILE "PduR_BufferPool_Cfg.c"»«
+EXPAND templates::PduR::common::PduR_CopyRight::copyright("PduR_BufferPool_Cfg.c") FOR this -»
+#include "PduR_LoTp.h"
+#include "PduR_BufferPool.h"
+#include "PduR_BufferPool_Cfg.h"
+#include "PduR_Gw.h"«
+EXPAND PduR_PrintTpBufVariables FOR this.pduRRoutingTables.pduRTpBufferTable»«
+EXPAND PduR_PrintTpPoolBufferData_Const FOR this -»«
+EXPAND PduR_PrintTpPoolBufferData_RAM FOR this -»«
+EXPAND PduR_PrintEachTpPoolData FOR this -»«
+EXPAND PduR_PrintTpPoolData FOR this -»«
+EXPAND PduR_PrintTpBufPoolConfig FOR this -»
+«ENDFILE»
+«ENDDEFINE»
+
+«DEFINE PduR_PrintTpPoolData FOR PduR»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this»
+static CONST(PduR_BufferPool_Fixed, PDUR_CONST) PduR_BufferPool_Const[] = {«
+FOREACH this.pduRRoutingTables.pduRTpBufferTable.pduRTpBufferPool.sortBy(e|e.pduRTpPoolHandleId) AS BuffPool ITERATOR iter»
+  {  &PduR_BufferPool_Dyn[«iter.counter0»], PduR_PoolBuffer_Fixed_«BuffPool.shortName», PduR_PoolBuffer_Dyn_«BuffPool.shortName», «PduR_getMaxBufferSizeInPool(BuffPool)», «PduR_getTotalBuffersForPool(BuffPool)»«
+IF iter.lastIteration -»
+} /* «BuffPool.shortName -» */«
+ELSE -»
+}, /* «BuffPool.shortName -» */«
+ENDIF»«ENDFOREACH»
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»
+«ENDDEFINE»
+
+«DEFINE PduR_PrintEachTpPoolData FOR PduR»«
+EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryBlk_buf FOR this -»
+static VAR(PduR_BufferPool_Dynamic, PDUR_VAR) PduR_BufferPool_Dyn[PDUR_NUM_BUFFERPOOL];
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_buf FOR this -»
+«ENDDEFINE»
+
+«DEFINE PduR_PrintTpPoolBufferData_Const FOR PduR»«
+EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»«
+FOREACH this.pduRRoutingTables.pduRTpBufferTable.pduRTpBufferPool AS BuffPool»
+static CONST(PduR_PoolBuffer_Fixed, PDUR_CONST) PduR_PoolBuffer_Fixed_«BuffPool.shortName»[] =
+{
+    «FOREACH BuffPool.pduRTpPoolBuffer.sortBy(e|e.pduRLengthOfTpBufferInPool) AS TpPoolBuf ITERATOR iterOut»«
+    FOREACH PduR_getListAsPerInteger(TpPoolBuf.pduRTpPoolBufferCopies) AS idx ITERATOR iterIn»«
+    IF (iterOut.lastIteration && iterIn.lastIteration) -»
+    {PduR_PoolBuffer_Data_«TpPoolBuf.shortName»_«idx»   ,   «TpPoolBuf.pduRLengthOfTpBufferInPool»  }«
+    ELSE»{PduR_PoolBuffer_Data_«TpPoolBuf.shortName»_«idx»   ,   «TpPoolBuf.pduRLengthOfTpBufferInPool» },«ENDIF»
+    «ENDFOREACH»«ENDFOREACH-»
+};
+«ENDFOREACH»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»
+«ENDDEFINE»
+
+«DEFINE PduR_PrintTpPoolBufferData_RAM FOR PduR»«
+EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryBlk_buf FOR this -»«
+FOREACH this.pduRRoutingTables.pduRTpBufferTable.pduRTpBufferPool AS BuffPool»
+static VAR(PduR_PoolBuffer_Dynamic, PDUR_VAR) PduR_PoolBuffer_Dyn_«BuffPool.shortName»[«BuffPool.pduRTpPoolBuffer.pduRTpPoolBufferCopies.PduR_getListAsPerInteger().size»];
+«ENDFOREACH»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_buf FOR this -»
+«ENDDEFINE»
+
+«DEFINE PduR_PrintTpBufVariables FOR PduRTpBufferTable»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk_uint8 FOR this »
+«FOREACH this.pduRTpBufferPool.pduRTpPoolBuffer AS TpPoolBuf -»«
+FOREACH PduR_getListAsPerInteger(TpPoolBuf.pduRTpPoolBufferCopies) AS idx -»
+VAR(uint8, PDUR_VAR) PduR_PoolBuffer_Data_«TpPoolBuf.shortName»_«idx»[«TpPoolBuf.pduRLengthOfTpBufferInPool + 1»];
+«ENDFOREACH»«ENDFOREACH»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_uint8 FOR this -»«
+ENDDEFINE»
+
+«DEFINE PduR_PrintTpBufPoolConfig FOR PduR»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+CONST( PduR_BufferPool_ConfigType, PDUR_CONST ) PduR_BufferPool_Config = {
+         (P2CONST( PduR_BufferPool_Fixed, AUTOMATIC, PDUR_CONST )) PduR_BufferPool_Const            /* Pointer to PduR_BufferPool_Const config structure */
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.16.1.0; 0     02.02.2015 BSH4KOR
+*   CSCRM00779453	[AEEE-Pro] : *Cfg_BSWMD.arxml not getting registered to 
+*   MetaDataFramework in AEEE-Pro
+*   CSCRM00766318	[PduR] Support for Queueing in PduR
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

@@ -1,0 +1,422 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:EXT$
+* $Name______:CanTp_ValidatorUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::CanTpModule;
+import bsw::EcuCModule;
+import bsw::PduRModule;
+
+extension utilities::CanTp_ValGenUtils;
+extension org::eclipse::xtend::util::stdlib::io;
+
+CanTp canTp( CanTpRxNSdu this ) :
+    ((CanTp)(parent.parent.parent))
+;
+
+CanTp canTp( CanTpTxNSdu this ) :
+    ((CanTp)(parent.parent.parent))
+;
+
+/* a generic CanTp module object retrieval extension  */
+CanTp canTp( EObject someNPdu ) :
+    switch(someNPdu.metaType.toString()) {
+        case "bsw::CanTpModule::CanTpRxNPdu" :
+               ((CanTpRxNPdu)someNPdu).canTp()
+        case "bsw::CanTpModule::CanTpRxFcNPdu" :
+                ((CanTpRxFcNPdu)someNPdu).canTp()
+       case "bsw::CanTpModule::CanTpTxNPdu" :
+                ((CanTpTxNPdu)someNPdu).parent.canTp()
+        case "bsw::CanTpModule::CanTpTxFcNPdu" :
+                ((CanTpTxFcNPdu)someNPdu).parent.canTp()
+
+        default : null
+    }
+;
+
+CanTp canTp(CanTpRxNPdu this ) :
+    ((CanTp)(parent.parent.parent.parent))
+;
+
+CanTp canTp(CanTpRxFcNPdu this ) :
+    ((CanTp)(parent.parent.parent.parent))
+;
+
+CanTp canTp( CanTpTxNPdu this ) :
+    ((CanTp)(parent.parent.parent.parent))
+;
+
+CanTp canTp( CanTpTxFcNPdu this ) :
+    ((CanTp)(parent.parent.parent.parent))
+;
+
+Ecu ecu( CanTp this ) :
+    (Ecu)parent
+;
+
+/* get PduR instance  */
+PduR pduR(CanTpRxNSdu this) :
+    canTp().ecu().pduR
+;
+
+/* get PduR instance  */
+PduR pduR(CanTpTxNSdu this) :
+    canTp().ecu().pduR
+;
+
+CanTpRxNSdu nSdu(CanTpRxNPdu this ) :
+    (CanTpRxNSdu)parent
+;
+
+CanTpTxNSdu nSdu(CanTpRxFcNPdu this ) :
+    (CanTpTxNSdu)parent
+;
+
+/* return direction of a connection (Rx/Tx)  */
+Boolean isNSduRx( EObject someNSdu ) :
+    someNSdu.metaType.toString().compareTo("bsw::CanTpModule::CanTpRxNSdu") == 0
+        ? true
+        : false
+;
+
+/* return nature of an RxNPdu (Rx/RxFc)    */
+Boolean isNSduFcRx( EObject someRxNPdu ) :
+    someRxNPdu.metaType.toString().compareTo("bsw::CanTpModule::CanTpRxFcNPdu") == 0
+        ? true
+        : false
+;
+
+/* generic PduId and Ref retrieval extensions
+*  1. get PduId   */
+Integer getRxNPduId( EObject rxNPdu ) :
+    isNSduFcRx(rxNPdu)
+        ? ((CanTpRxFcNPdu)rxNPdu).canTpRxFcNPduId
+        : ((CanTpRxNPdu)rxNPdu).canTpRxNPduId
+;
+
+/* 2. get Ref  */
+Pdu getRxNPduRef( EObject rxNpdu ) :
+    isNSduFcRx(rxNpdu)
+        ? ((CanTpRxFcNPdu)rxNpdu).canTpRxFcNPduRef
+        : ((CanTpRxNPdu)rxNpdu).canTpRxNPduRef
+;
+
+Integer getNSa( CanTpRxFcNPdu rxNpdu ) :
+    ((CanTpTxNSdu) rxNpdu.parent).canTpNSa != null ? ((CanTpTxNSdu) rxNpdu.parent).canTpNSa.canTpNSa : 0
+;
+
+Integer getNTa( CanTpRxNPdu rxNpdu ) :
+    ((CanTpRxNSdu) rxNpdu.parent).canTpNTa != null ? ((CanTpRxNSdu) rxNpdu.parent).canTpNTa.canTpNTa : 0
+;
+
+/* 5. find out Tx Pdu type  */
+Boolean isTxNPduFc( EObject txNpdu ) :
+    txNpdu.metaType.toString().compareTo("bsw::CanTpModule::CanTpTxFcNPdu") == 0
+        ? true
+        : false
+;
+
+/* 7. get PduRef of Tx(Fc)NPdu  */
+Pdu getTxNPduRef( EObject txNPdu ) :
+    isTxNPduFc(txNPdu)
+        ? ((CanTpTxFcNPdu)txNPdu).canTpTxFcNPduRef
+        : ((CanTpTxNPdu)txNPdu).canTpTxNPduRef
+;
+
+/* create a data-structure to hold PduRSrcPdu
+* general utility extensions end */
+
+Boolean isNsduExtendedAndTaTypePhysical( CanTpRxNSdu this ) :
+    ((canTpRxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0) &&
+    (canTpRxTaType.toString()== "CANTP_PHYSICAL")  )
+        /* check if both N Ta and N Sa exist  */
+        ? ( canTpNTa != null
+              && canTpNSa != null
+              ? true
+              : false
+           )
+        : true
+;
+
+
+Boolean isNsduExtendedAndTaTypeFunctional( CanTpRxNSdu this ) :
+    ((canTpRxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0) &&
+    (canTpRxTaType.toString()== "CANTP_FUNCTIONAL")  )
+        ? ( (canTpNTa != null)  ? true   : false  )  : true
+;
+
+/* It is not required to have CanTpNSa configured for Functional and Extended Receive channel */
+Boolean isNsduExtendedAndTaTypeFunctional1( CanTpRxNSdu this ) :
+    ((canTpRxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0) &&
+    (canTpRxTaType.toString()== "CANTP_FUNCTIONAL")  )
+        ? ( (canTpNSa != null)  ? false   : true  )  : true
+;
+
+
+Boolean isNsduExtendedAndTaTypePhysical( CanTpTxNSdu this ) :
+    ((canTpTxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0)&&
+    (canTpTxTaType.toString()== "CANTP_PHYSICAL")  )
+        /* check if both N Ta and N Sa exist */
+        ? ( canTpNTa != null
+              && canTpNSa != null
+              ? true
+              : false
+           )
+        : true
+;
+
+
+Boolean isNsduExtendedAndTaTypeFunctional( CanTpTxNSdu this ) :
+    ((canTpTxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0)&&
+    (canTpTxTaType.toString()== "CANTP_FUNCTIONAL")  )
+        ? ( (canTpNTa != null )
+              ? true
+              : false
+           )
+        : true
+;
+
+/* It is not required to have CanTpNSa configured for Functional and Extended Transmit Connection  */
+Boolean isNsduExtendedAndTaTypeFunctional1( CanTpTxNSdu this ) :
+    ((canTpTxAddressingFormat.toString().compareTo("CANTP_EXTENDED") == 0)&&
+    (canTpTxTaType.toString()== "CANTP_FUNCTIONAL")  )
+        ? ( (canTpNSa != null ) ? false : true ) : true
+;
+
+Boolean DoesNAeExists( CanTpRxNSdu this ) :
+    (canTpRxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0)
+        ? ( (canTpNAe != null ) ? true : false ) : true
+;
+
+Boolean DoesNAeExists( CanTpTxNSdu this ) :
+    (canTpTxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0)
+        ? ( (canTpNAe != null ) ? true : false ) : true
+;
+
+/* If Addressing Mode/Format is not CANTP_MIXED, it is not required to have CanTpNAe configured */
+Boolean DoesNAeExistsForExtendedAddrFormat( CanTpRxNSdu this ) :
+    (canTpRxAddressingFormat.toString().compareTo("CANTP_MIXED") != 0)
+        ? ( (canTpNAe == null ) ? true : false ) : true
+;
+
+/* If Addressing Mode/Format is not CANTP_MIXED, it is not required to have CanTpNAe configured */
+Boolean DoesNAeExistsForExtendedAddrFormat( CanTpTxNSdu this ) :
+    (canTpTxAddressingFormat.toString().compareTo("CANTP_MIXED") != 0)
+        ? ( (canTpNAe == null ) ? true : false ) : true
+;
+
+
+cached List[CanTpRxNSdu] duplicateCanTpRxNsduRefs( CanTpRxNSdu this ) :
+    canTp().canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e | e != this && e.canTpRxNSduRef == canTpRxNSduRef)
+;
+
+cached List[CanTpRxNPdu] duplicateNTaForNPduRef( CanTpRxNPdu refRxNpdu ) :
+    canTp(refRxNpdu).canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.
+            canTpRxNPdu.
+            select(nPdu | nPdu != refRxNpdu && nPdu.canTpRxNPduId == refRxNpdu.canTpRxNPduId
+                          &&
+                          (
+                          	(((CanTpRxNSdu) nPdu.parent).canTpRxAddressingFormat.toString().compareTo("CANTP_STANDARD") == 0 )  ||
+                          	(((CanTpRxNSdu) refRxNpdu.parent).canTpRxAddressingFormat.toString().compareTo("CANTP_STANDARD") == 0 ) ||
+                          	(getNTa(nPdu) == getNTa(refRxNpdu))
+                          )
+                  )
+;
+
+cached List[CanTpRxFcNPdu] duplicateNSaForFcNPduRef( CanTpRxFcNPdu refRxNpdu ) :
+    canTp(refRxNpdu).canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpRxFcNPdu != null).select(e|e.canTpTxAddressingFormat.compareTo("CANTP_STANDARD")!=0).canTpRxFcNPdu.
+            select(nPdu | nPdu != refRxNpdu && nPdu.canTpRxFcNPduId == refRxNpdu.canTpRxFcNPduId
+                          &&
+                          (
+                          	((CanTpTxNSdu) refRxNpdu.parent).canTpTxAddressingFormat.toString().compareTo("CANTP_STANDARD") == 0 ||
+                          	 getNSa(nPdu) == getNSa(refRxNpdu)
+                          )
+                  )
+;
+
+/* check if OSTimer use Enumeration is ProjectSpecific or AutosarSpecific.  */
+Boolean isOsTimerUseProjectOrAutosar( CanTpGeneral this ) :
+    ((CanTpOSTimerUse.toString().compareTo("ProjectSpecific") == 0)
+    || (CanTpOSTimerUse.toString().compareTo("AutosarSpecific") == 0))
+        ? true
+        : false
+;
+
+/* check configuration of OSCounterMacro  */
+Boolean isOsCounterMacroValid( CanTpGeneral this ) :
+    isOsTimerUseProjectOrAutosar()
+        ? ( canTpOSCounterMacro.compareTo("") == 0
+                || canTpOSCounterMacro == null
+            ? false
+            : true
+          )
+        : true
+;
+
+cached List[CanTpTxNPdu] allTxNPdus( CanTp this ) :
+    let txNPdus = { } :
+        txNPdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxNPdu != null).canTpTxNPdu)
+;
+
+cached List[CanTpTxFcNPdu] allTxFcNPdus( CanTp this ) :
+    let txNPdus = { } :
+        txNPdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpTxFcNPdu != null).canTpTxFcNPdu)
+;
+
+cached List[CanTpRxNPdu] allRxNPdus( CanTp this ) :
+    let rxNPdus = { } :
+        rxNPdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxNPdu != null).canTpRxNPdu)
+;
+
+cached List[CanTpRxFcNPdu] allRxFcNPdus( CanTp this ) :
+    let rxNPdus = { } :
+        rxNPdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpRxFcNPdu != null).canTpRxFcNPdu)
+;
+
+cached List[Integer] IdsOfAllRxNPdus( CanTp this ) :
+    (List) (allRxNPdus().canTpRxNPduId)
+;
+
+cached List[Integer] IdsOfAllRxFcNPdus( CanTp this ) :
+    (List) (allRxFcNPdus().canTpRxFcNPduId)
+;
+
+cached List[CanTpRxNSdu] allRxNSdus ( CanTp this ) :
+    let rxNSdus = { } :
+    	rxNSdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu)
+;
+
+cached List[CanTpTxNSdu] allTxNSdus ( CanTp this ) :
+    let txNSdus = { } :
+    	txNSdus.addAll(canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu)
+;
+
+Boolean DupTxRefindiffchannels(CanTp this, CanTpTxNPdu NPdu ):
+    let txnpdu = allTxNPdus().select(e|((e!= null) && (e!= NPdu) && (e.canTpTxNPduRef == NPdu.canTpTxNPduRef))) :
+	txnpdu.select(e|(e.parent.parent != NPdu.parent.parent)).size > 0  ? false
+	: (let txfcnpdu = allTxFcNPdus().select(e|((e != null) && (e.canTpTxFcNPduRef == NPdu.canTpTxNPduRef))) :
+	txfcnpdu.select(e|(e.parent.parent != NPdu.parent.parent)).size > 0 ? false : true)
+;
+Boolean DupTxFcRefindiffchannels(CanTp this, CanTpTxFcNPdu NPdu ):
+    let txfcnpdu = allTxFcNPdus().select(e|((e!= null) && (e!= NPdu) && (e.canTpTxFcNPduRef == NPdu.canTpTxFcNPduRef))) :
+	txfcnpdu.select(e|(e.parent.parent != NPdu.parent.parent)).size > 0  ? false
+	: true
+;
+Integer TotalNoUniqueRxNPdus( CanTp this ) :
+	IdsOfAllRxNPdus().union(IdsOfAllRxFcNPdus()).toSet().size
+;
+
+Boolean SingleRefDupIds ( CanTp this, CanTpRxNPdu NPdu ):
+	let rxpdus = allRxNPdus().select(e|((e != null) &&(e != NPdu) && (e.canTpRxNPduRef != null) && (e.canTpRxNPduRef == NPdu.canTpRxNPduRef))):
+	rxpdus.select(e|((e!= null) && (e.canTpRxNPduId != NPdu.canTpRxNPduId))).size>0?
+	false :
+	(let rxfcpdus = allRxFcNPdus().select(e| ((e != null) && (e.canTpRxFcNPduRef != null) &&(e.canTpRxFcNPduRef == NPdu.canTpRxNPduRef))):
+	rxfcpdus.select(e|((e != null) && (e.canTpRxFcNPduId != NPdu.canTpRxNPduId))).size>0?
+	false:true)
+;
+
+Boolean SingleRefDupIdsForFc ( CanTp this, CanTpRxFcNPdu NPdu ):
+	let rxpdus = allRxNPdus().select(e|e.canTpRxNPduRef == NPdu.canTpRxFcNPduRef):
+	rxpdus.select(e|e.canTpRxNPduId != NPdu.canTpRxFcNPduId).size>0?
+	false:
+	(let rxfcpdus = allRxFcNPdus().select(e|e != null && e != NPdu && e.canTpRxFcNPduRef == NPdu.canTpRxFcNPduRef):
+	rxfcpdus.select(e|e.canTpRxFcNPduId != NPdu.canTpRxFcNPduId).size>0?
+	false:true)
+;
+
+Boolean SingleIdDupRefs ( CanTp this, CanTpRxNPdu NPdu ):
+	let rxpdus = allRxNPdus().select(e|e != NPdu && e.canTpRxNPduId == NPdu.canTpRxNPduId):
+	rxpdus.select(e|e.canTpRxNPduRef != NPdu.canTpRxNPduRef).size>0?
+	false:
+	(let rxfcpdus = allRxFcNPdus().select(e| e != null && e.canTpRxFcNPduId == NPdu.canTpRxNPduId):
+	rxfcpdus.select(e|e.canTpRxFcNPduRef != NPdu.canTpRxNPduRef).size>0?
+	false:true)
+;
+
+Boolean SingleIdDupRefsForFc ( CanTp this, CanTpRxFcNPdu NPdu ):
+	let rxpdus = allRxNPdus().select(e|e.canTpRxNPduId == NPdu.canTpRxFcNPduId):
+	rxpdus.select(e|e.canTpRxNPduRef != NPdu.canTpRxFcNPduRef).size>0?
+	false:
+	(let rxfcpdus = allRxFcNPdus().select(e|e != null && e != NPdu && e.canTpRxFcNPduId == NPdu.canTpRxFcNPduId):
+	rxfcpdus.select(e|e.canTpRxFcNPduRef != NPdu.canTpRxFcNPduRef).size>0?
+	false:true)
+;
+
+Boolean IsRxNPduonInterrupt( CanTp this, CanTpRxNPdu NPdu ):
+	((Ecu)this.parent).canIf.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduRef == NPdu.canTpRxNPduRef).size > 0?
+	(((Ecu)this.parent).canIf.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduRef == NPdu.canTpRxNPduRef).canIfRxPduHrhIdRef.size > 0?
+	(((Ecu)this.parent).canIf.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduRef == NPdu.canTpRxNPduRef).canIfRxPduHrhIdRef.select(e|e.canIfHrhIdSymRef.canInterrupt == false).size > 0 ? false : true) :true):true
+;
+
+Boolean checkTxNPduConfId (CanTpTxNPdu this):
+	let canTpChannelList = canTp().canTpConfig.canTpChannel:
+	(this.canTpTxNPduConfirmationPduId == canTpChannelList.indexOf((CanTpChannel)(this.parent.parent))) ? true : false
+;
+
+Boolean checkTxFcNPduConfId (CanTpTxFcNPdu this):
+	let canTpChannelList = canTp().canTpConfig.canTpChannel:
+	(this.canTpTxFcNPduConfirmationPduId == canTpChannelList.indexOf((CanTpChannel)(this.parent.parent))) ? true : false
+;
+
+Boolean isValidCanFdDataLength( Integer canDl ) :
+    (canDl == 8) || (canDl == 12) || (canDl == 16) || (canDl == 20) || (canDl == 24) || (canDl == 32) || (canDl == 48) || (canDl == 64)
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 1     29.05.2015 DDO5KOR
+*   CSCRM00671514_CanFD_Feature_Verified_by_Koegel Udo
+* 
+* AR40.10.0.0; 0     16.03.2015 SMS8KOR
+*   CSCRM00790348: Updating the CanTp Oaw Fix
+* 
+* AR40.8.0.0; 1     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 0     17.03.2014 PMJ3KOR
+*   CSCRM00620467
+* 
+* AR40.7.0.0; 1     19.09.2013 NAL2KOR
+*   CSCRM00530613_CanTpIndividualRxTx
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* AR40.6.0.0; 3     17.06.2013 NAL2KOR
+*   CSCRM00534873_ChangesforCanIfPB
+* 
+* AR40.6.0.0; 2     18.04.2013 NAL2KOR
+*   April Baseline Merge
+* 
+* AR40.6.0.0; 1     16.04.2013 NAL2KOR
+*   review_fixes
+*   
+* 
+* AR40.6.0.0; 0     21.03.2013 NAL2KOR
+*   CSCRM00509573_CanTpBAMFChanges
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

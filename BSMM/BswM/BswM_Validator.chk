@@ -1,0 +1,718 @@
+/*<BASDKey>
+/**********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\BswM$
+ * $Class_____:CHK$
+ * $Name______:BswM_Validator$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:1$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::BswMModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension BSMM::BswM::BswM_Genutils;
+extension BSMM::BswM::scripts::BswM_Expressions;
+
+/*-------------------------Validation for BswM Container-----------------------------*/
+context Autosar if (bswM_IsModuleUsed(this, "BswM") != true) WARNING"BswM: BswM configuration is not existing, The template files Rte_BswM.h_tpl, Rte_BswM_Type.h_tpl,SchM_BswM.h_tpl and BswM_MemMap.h_tpl should be used when project is compiling without BswM Configuration":
+false
+;
+/*-------------------------Validation for BswM General Container-----------------------------*/
+
+/* Check for each BswMCanSM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMCanSMEnabled == false))
+ERROR "BswM: Please check the configuration, BswMCanSMEnabled switch is disabled but Mode request Ports for CanSM are configured":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMCanSMIndication()).size == 0)
+;
+
+/* Check for each BswMComM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMGeneral.bswMComMEnabled == false) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMComMEnabled switch is disabled but Mode request Port/Actions's for ComM are configured":
+((bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMIndication()).size == 0)
+                                            && (bswM_GetCountOfConfiguredActionsByKeywords(this, "ComM", "ChannelRef") == 0 ))
+;
+
+/* Check for each BswMDcm container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMDcmEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMDcmEnabled switch is disabled but Mode request Ports for Dcm are configured":
+( (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMDcmComModeRequest()).size == 0)
+                                            && (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),
+                                            BswM_BswMDcmApplicationUpdatedindication()).size == 0))
+;
+
+/* Check for each BswMEcuM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMEcuMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMEcuMEnabled switch is disabled but Mode request Ports for EcuM are configured":
+( (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEcuMIndication()).size == 0)
+                                            && (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),
+                                            BswM_BswMEcuMWakeupSource()).size == 0) )
+;
+
+/* Check for each BswMEthSM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMEthSMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMEthSMEnabled switch is disabled but Mode request Ports for EthSM are configured":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEthSMIndication()).size == 0)
+;
+
+/* Check for each BswMFrSM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMFrSMEnabled == false)&& (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMFrSMEnabled switch is disabled but Mode request Ports for FrsM are configured":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMFrSMIndication()).size == 0)
+;
+
+/* Check for each BswMGeneric container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMGenericRequestEnabled == false)&& (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMGenericRequestEnabled switch is disabled but Mode request Ports for BswMGenericRequest or BswMBswModeNotification or BswMSwcModeNotification or BswMSwcModeRequest are configured":
+( (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMGenericRequest()).size == 0) &&
+  (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMBswModeNotification()).size == 0) &&
+  (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeNotification()).size == 0) &&
+  (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeRequest()).size == 0)
+)
+;
+
+/* Check for each BswMLinSM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMLinSMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMLinSMEnabled switch is disabled but Mode request Port for LinSM/LinSch or Action for LinSch are configured":
+( ( (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinSMIndication()).size == 0) &&
+  (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinScheduleIndication()).size == 0))
+  								&&
+ (bswM_GetCountOfConfiguredActionsByKeywords(this, "LinSch", "ScheduleRef") == 0 ))
+;
+
+/* Check for each BswMLinTp container, the parameters are configured */
+context BswMConfig if ((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMLinTPEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMLinTPEnabled switch is disabled but Mode request Port for LinTP are configured":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinTpModeRequest()).size == 0)
+;
+
+/* Check for each BswMNvM container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMNvMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMNvMEnabled switch is disabled but Mode request Ports for NvM are configured":
+((bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMRequest()).size == 0) &&
+  (bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMJobModeIndication()).size ==0))
+;
+
+/*Check for each BswM Action container,the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMSchMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMSchMEnabled switch is disabled but actions for SchM are configured":
+(bswM_GetCountOfConfiguredActionsByKeywords(this, "SchM", "SchMSwitch") == 0)
+;
+
+/*Check for each BswM rBswMBswModeNotification container,the parameters are configured */
+context BswMConfig if ((this.parent.bswMGeneral != null)  && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMSchMEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMSchMEnabled switch is disabled but Mode request ports for BswMBswModeNotification are configured":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMBswModeNotification()).size == 0)
+;
+
+/* Check for each BswMSd container, the parameters are configured */
+context BswMConfig if ((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMSdEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, bswMSdEnabled switch is disabled but Mode request Port/Action's for sd are configured":
+( ((bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdClientServiceCurrentState()).size == 0)&&
+	(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdConsumedEventGroupCurrentState()).size == 0) &&
+	(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdEventHandlerCurrentState()).size == 0) )
+					&&
+  ((bswM_GetCountOfConfiguredActionsByKeywords(this, "Sd", "ClientMethodsRef") == 0 ) &&
+  	(bswM_GetCountOfConfiguredActionsByKeywords(this, "Sd", "ConsumedEventGroupRef") == 0 ) &&
+  	(bswM_GetCountOfConfiguredActionsByKeywords(this, "Sd", "EventHandlerRef") == 0 ))
+)
+;
+
+/* Check for each BswMComMPNC container, the parameters are configured */
+context BswMConfig if((this.parent.bswMGeneral != null) && (this.parent.bswMConfig.bswMArbitration != null) && (this.parent.bswMGeneral.bswMRbComMPNCEnabled == false) && (this.parent.bswMConfig.bswMModeControl != null))
+ERROR "BswM: Please check the configuration, BswMRbComMPNCEnabled swicth is disabled but mode request port for ComPNC are configured" :
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMPncRequest()).size == 0)
+;
+
+/* Check for BswMGeneral container, the parameter bswMMainFunctionPeriod should not be empty */
+context BswMGeneral WARNING "BswM: BswMMainFunctionPeriod is configured as empty or Zero":
+this.bswMMainFunctionPeriod != null && this.bswMMainFunctionPeriod != 0
+;
+
+/* -----------------------  Validation for BswMModeRequestPort  -----------------------  */
+
+/* Check for each BswMModeRequestSource container, only one source is configured */
+context BswMModeRequestSource ERROR "BswM: Configure Minimum/Maximum of one ModeRequestSource in " + this.parent.shortName:
+this.eContents.size == 2
+;
+
+/* Check for each BswMGenericRequest container, the parameters are properly configured */
+context BswMGenericRequest ERROR "BswM: Invalid configuration, configure either BswMModeRequesterId or BswMRbGenericReqUserRef in " + this.parent.parent.shortName:
+(this.bswMModeRequesterId != null) || (this.bswMRbGenericReqUserRef != null)
+;
+
+/* Check for each BswMGenericRequest container, the parameters are properly configured */
+context BswMGenericRequest ERROR "BswM: Invalid configuration, configure either BswMModeRequesterId or BswMRbGenericReqUserRef in " + this.parent.parent.shortName:
+(this.bswMModeRequesterId == null) || (this.bswMRbGenericReqUserRef == null)
+;
+
+/* To check if any of the BswMModeRequesterId in BswMGenericRequest repeats */
+context BswMConfig if(this.bswMArbitration != null) ERROR "BswM: The BswMModeRequesterId in BswMGenericRequest is repeated, it must be unique" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMGenericRequest()).
+                                            bswMModeRequestSource.bswMGenericRequest.select(e|e.bswMModeRequesterId != null).bswMModeRequesterId.toSet().size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMGenericRequest()).
+                                            bswMModeRequestSource.bswMGenericRequest.select(e|e.bswMModeRequesterId != null).bswMModeRequesterId.size
+;
+
+/* To check if any of the BswMModeRequesterRef in BswMGenericRequest repeats */
+context BswMConfig if(this.bswMArbitration != null) ERROR "BswM: The bswMRbGenericReqUserRef in BswMGenericRequest is repeated, it must be unique" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMGenericRequest()).
+                                            bswMModeRequestSource.bswMGenericRequest.select(e|e.bswMRbGenericReqUserRef != null).bswMRbGenericReqUserRef.toSet().size
+    ==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMGenericRequest()).
+                                            bswMModeRequestSource.bswMGenericRequest.select(e|e.bswMRbGenericReqUserRef != null).bswMRbGenericReqUserRef.size
+;
+
+
+/* Check across BswMCanSMIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "CanSM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMCanSMIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMCanSMIndication()).
+                                            bswMModeRequestSource.bswMCanSMIndication.bswMCanSMChannelRef.size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMCanSMIndication()).
+                                            bswMModeRequestSource.bswMCanSMIndication.bswMCanSMChannelRef.toSet().size
+;
+
+/* Check across BswMComMIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "ComM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMComMIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMIndication()).
+                                            bswMModeRequestSource.bswMComMIndication.bswMComMChannelRef.size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMIndication()).
+                                            bswMModeRequestSource.bswMComMIndication.bswMComMChannelRef.toSet().size
+;
+
+/* Check across BswMComMPncRequest ModeRequestSource, the input channels are unique */
+context BswMConfig if( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "ComM") == true ))
+ERROR "BswM: The input PNC Cluster have to be unique across BswMComMPncRequest ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMPncRequest()).
+                                            bswMModeRequestSource.bswMComMPncRequest.bswMComMPncRef.size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMComMPncRequest()).
+                                            bswMModeRequestSource.bswMComMPncRequest.bswMComMPncRef.toSet().size
+;
+
+/* Check across BswMDcmComModeRequest ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "Dcm") == true ))
+ERROR "BswM: The input channels have to be unique across BswMDcmComModeRequest ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMDcmComModeRequest()).
+                                            bswMModeRequestSource.bswMDcmComModeRequest.bswMDcmComMChannelRef.size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMDcmComModeRequest()).
+                                            bswMModeRequestSource.bswMDcmComModeRequest.bswMDcmComMChannelRef.toSet().size
+;
+
+/* Check across BswMLinSMIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "LinSM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMLinSMIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinSMIndication()).
+                                            bswMModeRequestSource.bswMLinSMIndication.bswMLinSMChannelRef.size
+	==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinSMIndication()).
+                                            bswMModeRequestSource.bswMLinSMIndication.bswMLinSMChannelRef.toSet().size
+;
+
+/* Check across BswMLinScheduleIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "LinSM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMLinScheduleIndication ModeRequestSource" :
+let list = bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),
+                                            BswM_BswMLinScheduleIndication()):
+(list.select(e|e.bswMModeRequestSource.bswMLinScheduleIndication.bswMLinScheduleRef != null).bswMModeRequestSource.
+                                            bswMLinScheduleIndication.bswMLinScheduleRef.parent.linSmNetworkIndex.size
+==
+list.select(e|e.bswMModeRequestSource.bswMLinScheduleIndication.bswMLinScheduleRef != null).bswMModeRequestSource.
+                                            bswMLinScheduleIndication.bswMLinScheduleRef.parent.linSmNetworkIndex.toSet().size)
+;
+
+/* Check across BswMFrSMIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "FrSM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMFrSMIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMFrSMIndication()).
+                                            bswMModeRequestSource.bswMFrSMIndication.bswMFrSMChannelRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMFrSMIndication()).
+                                            bswMModeRequestSource.bswMFrSMIndication.bswMFrSMChannelRef.toSet().size
+;
+
+/* Check across BswMEthSMIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "EthSM") == true ))
+ERROR "BswM: The input channels have to be unique across BswMEthSMIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEthSMIndication()).
+                                            bswMModeRequestSource.bswMEthSMIndication.bswMEthSMChannelRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEthSMIndication()).
+                                            bswMModeRequestSource.bswMEthSMIndication.bswMEthSMChannelRef.toSet().size
+;
+
+/* Check across BswMLinTpModeRequest ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "LinIf") == true ))
+ERROR "BswM: The input channels have to be unique across BswMLinTpModeRequest ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinTpModeRequest()).
+                                            bswMModeRequestSource.bswMLinTpModeRequest.bswMLinTpChannelRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMLinTpModeRequest()).
+                                            bswMModeRequestSource.bswMLinTpModeRequest.bswMLinTpChannelRef.toSet().size
+;
+
+/* Check across BswMEcuMWakeupSource ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "EcuM") == true ))
+ERROR "BswM: The input Wakeup Source have to be unique across BswMEcuMWakeupSource ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEcuMWakeupSource()).
+                                            bswMModeRequestSource.bswMEcuMWakeupSource.bswMEcuMWakeupSrcRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMEcuMWakeupSource()).
+                                            bswMModeRequestSource.bswMEcuMWakeupSource.bswMEcuMWakeupSrcRef.toSet().size
+;
+
+/* Check across BswMNvMRequest ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "NvM") == true ))
+ERROR "BswM: The input NvM Block Descriptor have to be unique across BswMNvMRequest ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMRequest()).
+                                            bswMModeRequestSource.bswMNvMRequest.bswMNvMBlockRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMRequest()).
+                                            bswMModeRequestSource.bswMNvMRequest.bswMNvMBlockRef.toSet().size
+;
+
+/* Check across BswMSdClientServiceCurrentState ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && (bswM_IsModuleUsed(this.parent.parent, "Sd") == true ))
+ERROR "BswM: The input channels have to be unique across BswMSdClientServiceCurrentState ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdClientServiceCurrentState()).
+                                            bswMModeRequestSource.bswMSdClientServiceCurrentState.bswMSdClientMethodsRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdClientServiceCurrentState()).
+                                            bswMModeRequestSource.bswMSdClientServiceCurrentState.bswMSdClientMethodsRef.toSet().size
+;
+
+/* Check across BswMSdConsumedEventGroupCurrentState ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && (bswM_IsModuleUsed(this.parent.parent, "Sd") == true ))
+ERROR "BswM: The input channels have to be unique across BswMSdConsumedEventGroupCurrentState ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdConsumedEventGroupCurrentState()).
+                                            bswMModeRequestSource.bswMSdConsumedEventGroupCurrentState.bswMSdConsumedEventGroupRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdConsumedEventGroupCurrentState()).
+                                            bswMModeRequestSource.bswMSdConsumedEventGroupCurrentState.bswMSdConsumedEventGroupRef.toSet().size
+;
+
+/* Check across BswMSdEventHandlerCurrentState ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "Sd") == true ))
+ERROR "BswM: The input channels have to be unique across BswMSdEventHandlerCurrentState ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdEventHandlerCurrentState()).
+                                            bswMModeRequestSource.bswMSdEventHandlerCurrentState.bswMSdEventHandlerRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSdEventHandlerCurrentState()).
+                                            bswMModeRequestSource.bswMSdEventHandlerCurrentState.bswMSdEventHandlerRef.toSet().size
+;
+
+/* Check across BswMNvMJobModeIndication ModeRequestSource, the input channels are unique */
+context BswMConfig if ( (this.bswMArbitration != null) && ( bswM_IsModuleUsed(this.parent.parent, "NvM") == true ))
+ERROR "BswM: The input Nvm Service have to be unique across BswMNvMJobModeIndication ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMJobModeIndication()).
+                                            bswMModeRequestSource.bswMNvMJobModeIndication.bswMNvmService.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMNvMJobModeIndication()).
+                                            bswMModeRequestSource.bswMNvMJobModeIndication.bswMNvmService.toSet().size
+;
+
+/* Check across BswMBswModeNotification ModeRequestSource, the input BswMRbBswModeDeclarationGroup are unique */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: The BswMRbBswModeDeclarationGroup have to be unique across BswMBswModeNotification ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMBswModeNotification()).
+                                            bswMModeRequestSource.bswMBswModeNotification.bswMRbBswModeDeclarationGroup.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMBswModeNotification()).
+                                            bswMModeRequestSource.bswMBswModeNotification.bswMRbBswModeDeclarationGroup.toSet().size
+;
+
+/* Check across BswMSwcModeNotification ModeRequestSource, the input BswMSwcModeNotificationModeDeclarationGroupPrototypeRef are unique */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: The BswMSwcModeNotificationModeDeclarationGroupPrototypeRef have to be unique across BswMSwcModeNotification ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeNotification()).
+                                            bswMModeRequestSource.bswMSwcModeNotification.bswMSwcModeNotificationModeDeclarationGroupPrototypeRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeNotification()).
+                                            bswMModeRequestSource.bswMSwcModeNotification.bswMSwcModeNotificationModeDeclarationGroupPrototypeRef.toSet().size
+;
+
+/* Check across BswMSwcModeRequest ModeRequestSource, the input BswMRbSwcRequestedModeRef are unique */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: The BswMRbSwcRequestedModeRef have to be unique across BswMSwcModeRequest ModeRequestSource" :
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeRequest()).
+                                            bswMModeRequestSource.bswMSwcModeRequest.bswMRbSwcRequestedModeRef.size
+==
+bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(), BswM_BswMSwcModeRequest()).
+                                            bswMModeRequestSource.bswMSwcModeRequest.bswMRbSwcRequestedModeRef.toSet().size
+;
+
+/* Check for BswMConfig container,the mode request source BswMDcmApplicationUpdatedIndication should not configure more than once */
+context BswMConfig if(this.bswMArbitration != null) ERROR "BswM: Please check the configuration,BswMDcmApplicationUpdatedindication mode request source is configured more than once ":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),
+                                            BswM_BswMDcmApplicationUpdatedindication()).size <= 1)
+;
+
+/* Check for BswMConfig container, the mode request source BswMEcuMIndication should not configure more than once */
+context BswMConfig if(this.bswMArbitration != null) ERROR "BswM: Please check the configuration,BswMEcuMIndication mode request source is configured more than once ":
+(bswM_ModeRequestSource_Configured_List(this.bswMArbitration.bswMModeRequestPort.toSet(),
+                                            BswM_BswMEcuMIndication()).size <= 1)
+;
+
+
+/* Check for unused Mode Request Ports - Mode Request ports are configured but not used any mode conditions  */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: Please check the configuration, mode request ports's are configured but not used in any mode conditions -" + this.BswM_Genutils_GetUnusedMRP():
+this.BswM_Genutils_GetUnusedMRP().isEmpty
+;
+
+
+/* -----------------------  Validation for BswMModeCondition  -----------------------  */
+
+
+/* Check for each BswMModeCondition container, either BswMBswMode/BswMModeDeclaration is configured */
+context BswMModeCondition ERROR "BswM: Configure BswMConditionValue in "  + this.shortName:
+((this.bswMConditionValue != null) && ((this.bswMConditionValue.bswMBswMode != null) ||
+(this.bswMConditionValue.bswMModeDeclaration != null)))
+;
+
+
+/* Check for each BswMModeCondition container, whether only BswMBswMode is configured for BSW indication/request.
+ * BswMGenericRequest is used for both BSW and SW-C interfaces, so there is no validation to check whether
+ * only bswMBswMode or only bswMModeDeclaration is used for BswMGenericRequest . It is the responsibility
+ * of the integrator to take care.
+ */
+
+context BswMModeCondition if (   ( this.bswMConditionMode != null )
+                              && ( this.bswMConditionMode.bswMModeRequestSource != null )
+                              && ( this.bswMConditionMode.bswMModeRequestSource.eContents.exists(
+                                   e | e.metaType.name == BswM_BswMCanSMIndication()
+									|| e.metaType.name == BswM_BswMComMIndication()
+									|| e.metaType.name == BswM_BswMComMPncRequest()
+									|| e.metaType.name == BswM_BswMDcmApplicationUpdatedindication()
+									|| e.metaType.name == BswM_BswMDcmComModeRequest()
+									|| e.metaType.name == BswM_BswMEcuMIndication()
+									|| e.metaType.name == BswM_BswMEcuMWakeupSource()
+									|| e.metaType.name == BswM_BswMEthSMIndication()
+									|| e.metaType.name == BswM_BswMFrSMIndication()
+									|| e.metaType.name == BswM_BswMLinSMIndication()
+									|| e.metaType.name == BswM_BswMLinScheduleIndication()
+									|| e.metaType.name == BswM_BswMLinTpModeRequest()
+									|| e.metaType.name == BswM_BswMNvMJobModeIndication()
+									|| e.metaType.name == BswM_BswMNvMRequest()
+									||e.metaType.name == BswM_BswMSdClientServiceCurrentState()
+									||e.metaType.name == BswM_BswMSdConsumedEventGroupCurrentState()
+									||e.metaType.name == BswM_BswMSdEventHandlerCurrentState()
+									|| e.metaType.name == BswM_BswMWdgMRequestPartitionReset()
+								  )
+							 ))
+ERROR "BswM: Configure only bswMBswMode of BswMConditionValue in "  + this.shortName + ", as it is for BSW interface ":
+((this.bswMConditionValue != null) && (this.bswMConditionValue.bswMBswMode != null) && (this.bswMConditionValue.bswMModeDeclaration == null))
+;
+
+
+/* Check for each BswMModeCondition container, whether only bswMModeDeclaration is configured for SW-C indication/request.
+ * BswMGenericRequest is used for both BSW and SW-C interfaces, so there is no validation to check whether only bswMBswMode
+ * or only bswMModeDeclaration is used for BswMGenericRequest . It is the responsibility  of the integrator to take care.
+ */
+context BswMModeCondition if (    (this.bswMConditionMode != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource.eContents.exists(
+	                                   e | e.metaType.name == BswM_BswMBswModeNotification()
+										|| e.metaType.name == BswM_BswMSwcModeNotification()
+										|| e.metaType.name == BswM_BswMSwcModeRequest())
+							      )
+							 )
+ERROR "BswM: Configure only bswMModeDeclaration of BswMConditionValue in "  + this.shortName + ", as it is for SW-C/RTE interface. ":
+((this.bswMConditionValue != null) && (this.bswMConditionValue.bswMBswMode == null) && (this.bswMConditionValue.bswMModeDeclaration != null))
+;
+
+
+/* Check for unused Mode conditions - Mode conditions are configured but not used any logical expressions  */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: Please check the configuration, Mode conditions's are configured but not used in any Logical expression," +this.BswM_Genutils_GetUnusedMC() :
+this.BswM_Genutils_GetUnusedMC().isEmpty
+;
+
+/* Check for duplicate entry of BswMModeValueRef in Mode Conditions which are refrencing to same BswMModeRequestPort
+ * (This check is applicable only for BswMBswModeNotification and BswMSwcModeNotification )
+*/
+context BswMModeCondition if (    (this.bswMConditionMode != null)
+                               && (this.bswMConditionValue != null)
+                               && (this.bswMConditionValue.bswMModeDeclaration != null)
+                               && (this.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource.eContents.exists(
+                                       e | e.metaType.name == BswM_BswMBswModeNotification()
+                                        || e.metaType.name == BswM_BswMSwcModeNotification())
+                                  )
+                             )
+ERROR "BswM: Duplicate entry of BswMModeValueRef is found in "  + this.shortName + " BswMModeCondition. ":
+BswM_UniqueCheckfor_ModeCondition(this)
+;
+
+/* Check for duplicate entry of BswMModeValueRef in Mode Conditions which are refrencing to same BswMModeRequestPort
+ * (This check is applicable only for BswMSwcModeRequest)
+*/
+context BswMModeCondition if (    (this.bswMConditionMode != null)
+                               && (this.bswMConditionValue != null)
+                               && (this.bswMConditionValue.bswMModeDeclaration != null)
+                               && (this.bswMConditionValue.bswMModeDeclaration.bswMModeValueRef != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource != null)
+                               && (this.bswMConditionMode.bswMModeRequestSource.eContents.exists(
+                                       e | e.metaType.name == BswM_BswMSwcModeRequest())
+                                  )
+                             )
+WARNING "BswM: Duplicate entry of BswMModeValueRef is found in "  + this.shortName + " BswMModeCondition. ":
+BswM_UniqueCheckfor_ModeCondition(this)
+;
+
+/* -----------------------  Validation for BswMLogicalExpression  -----------------------  */
+
+/* Check for each BswMLogicalExpression container, BswMLogicalOperator is configured */
+context BswMLogicalExpression if (this.bswMArgumentRef.size > 1) ERROR "BswM: Configure BswMLogicalOperator in " + this.shortName:
+((this.bswMLogicalOperator != null) && (this.bswMLogicalOperator.length != 0))
+;
+
+/* Check there are only two operands, when the LogicalOperator is NAND */
+context BswMLogicalExpression if (this.bswMLogicalOperator.compareTo("BSWM_NAND") == 0) && (this.bswMArgumentRef.size > 1)
+ERROR "BswM: In case the BswMLogicalOperator equals BSWM_NAND only two operands are allowed in " + this.shortName:
+this.bswMArgumentRef.size <= 2
+;
+
+
+/* Check for each Logical expression, that it does not have a self-reference to itself */
+context BswMLogicalExpression ERROR "BswM: Self-referencing of Nested Logical expressions not allowed " + this.shortName:
+bswM_GetListOfNestedLogicalExp(this.bswMArgumentRef.typeSelect(BswMLogicalExpression), {}).notExists(e|e.shortName == this.shortName)
+;
+
+/* Check for each Logical expression, validation warning should be given if Logical Operator is configured for only one Argument */
+context BswMLogicalExpression if ((this.bswMLogicalOperator != null) && (this.bswMLogicalOperator.contains("BSWM_"))) WARNING "BswM: More than one BswMArgumentRef are required if logical operator "+this.bswMLogicalOperator+" is selected, " + this.shortName:
+this.bswMArgumentRef.size != 0 && this.bswMArgumentRef.size > 1
+;
+
+/* Check for unused Logical expressions - logical expressions are configured but not used any any rule  */
+context BswMConfig if(this.bswMArbitration != null) WARNING "BswM: Please check the configuration, logical expression's are configured but not used in any Rule -"+this.BswM_Genutils_GetUnusedLE() :
+this.BswM_Genutils_GetUnusedLE().isEmpty
+;
+
+
+/* -----------------------  Validation for BswMRule  -----------------------  */
+
+/* Check for each BswMRule container, either True or False Action list is configured */
+context BswMRule ERROR "BswM: Configure either True or False Action list in " + this.shortName:
+((this.bswMRuleTrueActionList != null) || (this.bswMRuleFalseActionList != null))
+;
+
+/* Check for each BswMRule container, there is no reference back to itself, in the Actionlist hierarchy ( cascaded action list loop ) */
+context BswMRule ERROR "BswM: The BswMRule has a reference back to itself, in the Actionlist hierarchy for " + this.shortName:
+BswM_IsRule_Contains_RefToSelf(this) != true
+;
+
+/* Check for each BswMRule container, reference to True Actionlist and False Actionlist are same*/
+context BswMRule if(this.bswMRuleTrueActionList != null) && (this.bswMRuleFalseActionList != null) WARNING "BswM: The True Actionlist and False Actionlist reference are same in BswMRule : " + this.shortName:
+((this.bswMRuleTrueActionList) != (this.bswMRuleFalseActionList))
+;
+
+/* -----------------------  Validation for BswMAction  -----------------------  */
+
+/*****************************************************************************************************
+ *	For Mode Requests via Rte/SchM there should be a corresponding Rte/SchM Switch action configured
+ *****************************************************************************************************/
+
+context BswMConfig if(this.bswMArbitration != null) && (this.bswMModeControl != null) WARNING "BswM: The following BswMModeRequestPorts do not have a corresponding Mode Switch action - " + this.BswM_Genutils_dataInvalidRteMRP_a() :
+	this.BswM_Genutils_dataInvalidRteMRP_a().isEmpty
+;
+
+/* Check for each BswMAvailableActions container, only one action is configured */
+context BswMAvailableActions ERROR "BswM: Configure Minimum/Maximum of one Action in " + this.parent.shortName:
+this.eContents.size == 2
+;
+
+/* Check for each BswMDeadlineMonitoringControl container, the parameters are properly configured */
+context BswMDeadlineMonitoringControl ERROR "BswM: No PDU Group References configured. Please add either BswMDisabledDMPduGroupRef or BswMEnabledDMPduGroupRef in " + this.parent.parent.shortName:
+(this.bswMDisabledDMPduGroupRef.size + this.bswMEnabledDMPduGroupRef.size != 0)
+;
+
+/* Check for each BswMDeadlineMonitoringControl container, the parameters bswMDisabledDMPduGroupRef and bswMEnabledDMPduGroupRef shall not be same */
+context BswMDeadlineMonitoringControl ERROR "BswM: BswMDisabledDMPduGroupRef and bswMEnabledDMPduGroupRef shall not be same in " + this.parent.parent.shortName:
+(this.bswMDisabledDMPduGroupRef.intersect(this.bswMEnabledDMPduGroupRef).size == 0)
+;
+
+context BswMPduGroupSwitch ERROR "BswM: No PDU Group References configured. Please add either BswMDisabledPduGroupRef or BswMEnabledPduGroupRef in " + this.parent.parent.shortName:
+(this.bswMDisabledPduGroupRef.size + this.bswMEnabledPduGroupRef.size != 0)
+;
+
+/* Check for each BswMPduGroupSwitch container, the parameters bswMDisabledPduGroupRef and bswMEnabledPduGroupRef shall not be same */
+context BswMPduGroupSwitch ERROR "BswM: BswMDisabledPduGroupRef and BswMEnabledPduGroupRef shall not be same. Please remove either one in " + this.parent.parent.shortName:
+(this.bswMDisabledPduGroupRef.intersect(this.bswMEnabledPduGroupRef).size == 0)
+;
+
+context BswMPduRouterControl ERROR "BswM: Missing or invalid BswMPduRoutingPathGroupRef configuration in " + this.parent.parent.shortName:
+(this.bswMPduRoutingPathGroupRef.size != 0)
+;
+
+
+/* Check for each BswMTriggerIPduSend container, the parameters are properly configured */
+context BswMTriggerIPduSend ERROR "BswM: Missing or invalid BswMTriggeredIPduRef configuration in " + this.parent.parent.shortName:
+(this.bswMTriggeredIPduRef != null) && (this.bswMTriggeredIPduRef.size != 0)
+;
+
+/* Check for each BswMTriggerSlaveRTEStop container, the parameters are properly configured */
+context BswMTriggerSlaveRTEStop if((bswM_IsModuleUsed(this.parent.parent.parent.parent.parent.parent, "Os") == true) &&
+(this.parent.parent.parent.parent.parent.parent.os.osOS != null) &&
+(this.parent.parent.parent.parent.parent.parent.os.osOS.osNumberOfCores != null))
+ ERROR "BswM: Missing or invalid BswMCoreId configuration in " + this.parent.parent.shortName:
+((this.bswMCoreId != null) && (this.bswMCoreId < BswM_Get_NumOfOsCoresConfigured(this.parent.parent)) &&
+((BswM_OsCoreIDConfigured_Check(this.parent.parent,this.bswMCoreId) != false)))
+;
+
+/* Check across BswMTriggerSlaveRTEStop Action, the input CoreIDs are unique */
+context BswMConfig if(this.bswMModeControl != null) ERROR "BswM: The input CoreIDs have to be unique across BswMTriggerSlaveRTEStop Actions" :
+bswM_CoreId_ConfiguredList_InRteStop(this.bswMModeControl.bswMAction.toSet()).toSet().size
+	==
+bswM_CoreId_ConfiguredList_InRteStop(this.bswMModeControl.bswMAction.toSet()).size
+;
+
+/* Check for each BswMTriggerStartUpPhase2 container, the parameters are properly configured */
+context BswMTriggerStartUpPhase2 if((bswM_IsModuleUsed(this.parent.parent.parent.parent.parent.parent, "Os") == true) &&
+(this.parent.parent.parent.parent.parent.parent.os.osOS != null) &&
+(this.parent.parent.parent.parent.parent.parent.os.osOS.osNumberOfCores != null))
+ERROR "BswM: Missing or invalid BswMCoreId configuration in " + this.parent.parent.shortName:
+((this.bswMCoreId != null) && (this.bswMCoreId < BswM_Get_NumOfOsCoresConfigured(this.parent.parent)) &&
+((BswM_OsCoreIDConfigured_Check(this.parent.parent,this.bswMCoreId) != false)))
+;
+
+/* Check across BswMTriggerStartUpPhase2 Action, the input CoreIDs are unique */
+context BswMConfig if(this.bswMModeControl != null) ERROR "BswM: The input CoreIDs have to be unique across BswMTriggerStartUpPhase2 Actions" :
+bswM_CoreId_ConfiguredList_InRteStart(this.bswMModeControl.bswMAction.toSet()).toSet().size
+	==
+bswM_CoreId_ConfiguredList_InRteStart(this.bswMModeControl.bswMAction.toSet()).size
+;
+
+context BswMRbSwcUserCallout ERROR "BswM: Only one parameter shall be configured per BswMRbSwcUserCalloutArgument in " + this.parent.parent.shortName:
+this.bswMRbSwcUserCalloutArgument.notExists(e|e.contains(","))
+;
+
+/* Check for unused Actions - Actions are configured but not used any Action lists  */
+context BswMConfig if(this.bswMModeControl != null) WARNING "BswM: Please check the configuration, Actions's are configured but not used in any Action List-" + this.BswM_Genutils_GetUnusedAC() :
+this.BswM_Genutils_GetUnusedAC().isEmpty
+;
+
+
+/* -----------------------  Validation for BswMSwitchPort  -----------------------  */
+
+/* Having two BswMSwitchPort with the same BswMRbModeGroup is not reasonable. */
+context BswMModeControl WARNING "BswM: The following BswMSwitchPort have the duplicate BswMRbModeGroup - "
+	+ this.bswMSwitchPort.reject(e| this.bswMSwitchPort.select(ee|ee.bswMRbModeGroup == e.bswMRbModeGroup).size == 1 ).shortName :
+(this.bswMSwitchPort.bswMRbModeGroup.size == this.bswMSwitchPort.bswMRbModeGroup.toSet().size)
+;
+
+
+
+/* -----------------------  Validation for BswMActionList  -----------------------  */
+
+
+/* Check for each BswMActionList container, bswMActionListItemIndex of BswMActionListItem is configured unique */
+/* TODO : Future enhancement will be done to point out which bswMActionListItemIndex of BswMActionListItem, is redundant */
+context BswMActionList ERROR "BswM: bswMActionListItemIndex of BswMActionListItem should be unique in " + this.shortName:
+this.bswMActionListItem.collect(e|e.bswMActionListItemIndex).toSet().size
+	 ==
+this.bswMActionListItem.collect(e|e.bswMActionListItemIndex).size
+;
+
+/* Check for each BswMActionList container, bswMActionListItemIndex is configured with in the specified limit */
+/* TODO : Future enhancement will be done to point out which bswMActionListItemIndex of BswMActionListItem, is exceeding the limit */
+context BswMActionList ERROR "BswM: Configure bswMActionListItemIndex of BswMActionListItem, with in 255 in " + this.shortName:
+this.bswMActionListItem.exists(e|e.bswMActionListItemIndex >= 255) == false
+;
+
+/* Check for each BswMActionList container, whether the hierarchy limit of cascaded action lists exceeds the recommended limit */
+context BswMActionList ERROR "BswM: Hierarchy of cascaded action lists shall not exceed more than 7 levels for " + this.shortName:
+BswM_IsCascadedAL_AboveLimit(this) != true
+;
+
+/* Check for each BswMActionList container, there are no Self-references ( reference back to the same container ) in the cascaded action list loop */
+context BswMActionList ERROR "BswM: The cascaded action lists refer back to the referring action list ( Self-referencing ) in " + this.shortName:
+BswM_IsCascadedAL_Contains_RefToSelf(this) != true
+;
+
+/* Check for unused Action Lists - Action lists are configured but not used any rule */
+context BswMConfig if ( (this.bswMArbitration != null) && (this.bswMModeControl != null) ) WARNING "BswM: Please check the configuration, Actions list's are configured but not used in any Rule-" + this.BswM_Genutils_GetUnusedAL() :
+this.BswM_Genutils_GetUnusedAL().isEmpty
+;
+
+/* -----------------------  Validation for BswMDataTypeMappingSets  -----------------------  */
+
+context BswMConfig if(this.bswMDataTypeMappingSets != null && this.bswMDataTypeMappingSets.bswMDataTypeMappingSetRef.size > 0) WARNING "BswM: Duplicate Entries in BswMDataTypeMappingSetRef, It must be unique -" +
+this.bswMDataTypeMappingSets.bswMDataTypeMappingSetRef.reject(e|this.bswMDataTypeMappingSets.bswMDataTypeMappingSetRef.select(ee|ee == e ).size == 1).toSet() + "is repeated":
+( this.bswMDataTypeMappingSets.bswMDataTypeMappingSetRef.size == this.bswMDataTypeMappingSets.bswMDataTypeMappingSetRef.toSet().size)
+;
+
+
+/* -----------------------  Validation for BswMUserIncludeFiles  -----------------------  */
+
+context BswMGeneral if(this.bswMUserIncludeFiles != null && this.bswMUserIncludeFiles.bswMUserIncludeFile.size > 0) WARNING "BswM: Header files in BswMUserIncludeFiles is repeated, It must be unique -" +
+this.bswMUserIncludeFiles.bswMUserIncludeFile.reject(e|this.bswMUserIncludeFiles.bswMUserIncludeFile.select(ee|ee == e).size == 1).toSet() + "is repeated" :
+(this.bswMUserIncludeFiles.bswMUserIncludeFile.size == this.bswMUserIncludeFiles.bswMUserIncludeFile.toSet().size)
+;
+
+/* -----------------------  Validation for BswMSwitchPorts  -----------------------  */
+
+/* Check for unused switch ports - switch ports are configured but not used any function */
+context BswMConfig if(this.bswMModeControl != null) WARNING "BswM: Please check the configuration, switch port's are configured but not used in Rte switch action-" + this.BswM_Genutils_GetUnusedSwitchPorts() :
+this.BswM_Genutils_GetUnusedSwitchPorts().isEmpty
+;
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.8.0.0; 1     28.04.2015 CRD5KOR
+ *   CSCRM00781248--Todo points for AR40.8.0.0_PRE
+ * 
+ * AR40.8.0.0; 0     05.03.2015 CRD5KOR
+ *   CSCRM00733239: Remove VARIANT-LINK-TIME for BswM configuration and MemMap 
+ *   changes
+ * 
+ * AR40.7.0.0; 2     30.10.2014 PMR1KOR
+ *   CSCRM00709566- Generic Request user-id table
+ * 
+ * AR40.7.0.0; 1     17.10.2014 PMR1KOR
+ *   CSCRM00709553:Compilation for empty configuration
+ * 
+ * AR40.7.0.0; 0     29.09.2014 GJR1KOR
+ *   Support for Generic Request and User Callout for Rte
+ * 
+ * AR40.6.0.0; 4     18.07.2014 PMR1KOR
+ *   CSCRM00690938- Bugfix for Errata 4164
+ * 
+ * AR40.6.0.0; 3     16.07.2014 SIH6KOR
+ *   CSCRM00687313 : [CUBAS] Change class of Perl processors from CONFPROC to 
+ *   ECUCPROC
+ *   CSCRM00652285 : [CUBAS] CDG-SMT identification in BAMF
+ *   CSCRM00637449 : [CUBAS] BSWMD/SWCD improvements regarding VendorId and 
+ *   CodeDescriptor
+ *   CSCRM00637609 : [CUBAS] ARXML files must using the correct encoding.
+ * 
+ * AR40.6.0.0; 2     07.07.2014 SIH6KOR
+ *   CSCRM00629568 : [CUBAS] Optimisation of oAW performance
+ * 
+ * AR40.6.0.0; 1     06.06.2014 PMR1KOR
+ *   CSCRM00631842: To Do Points
+ * 
+ * AR40.6.0.0; 0     07.04.2014 PMR1KOR
+ *   CSCRM00626717: Rework BSWMD and SWCD generators regarding Data-Type-Mapping
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/
+

@@ -1,0 +1,923 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Can$
+* $Class_____:EXT$
+* $Name______:rba_Can_Validator_Genutils$
+* $Variant___:AR40_TC27XX.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+extension templates::Can_Generate_Model_Constants;
+extension templates::rba_Can::rba_Can_Generate_Model_Constants;
+extension templates::rba_Can::rba_Can_Generate_Utils;
+extension templates::mathlib;
+
+CanGeneral getGeneralFromController(CanController this) :
+((Can)parent.parent).canGeneral
+;
+
+CanGeneral getGeneralFromHardwareObj(CanHardwareObject this) :
+((Can)parent.parent).canGeneral
+;
+
+boolean isTC26XX(CanGeneral this) :
+(this.parent.getCpuType()!= null && ((this.parent.getCpuType() == TC26XDEV2_A_STEP()) || (this.parent.getCpuType() == TC26XDEV2_B_STEP())))? true : false
+;
+
+boolean isTC27XX(CanGeneral this) :
+(this.parent.getCpuType()!= null && ((this.parent.getCpuType() == TC27XDEV3PRE()) || (this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (this.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())))? true : false
+;
+
+boolean isTC29XX(CanGeneral this) :
+(this.parent.getCpuType()!= null && ((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())))? true : false
+;
+
+boolean validateCanhardwareObjectsControllerRef(CanHardwareObject this) :
+(this.canControllerRef== null)? false : true
+;
+
+boolean validatebufferid(CanHardwareObject this) :
+	((getGeneralFromHardwareObj().isTC27XX() || getGeneralFromHardwareObj().isTC26XX()) &&
+	(((CanConfigSet)this.eContainer).canHardwareObject.exists(e1| ((e1 != this) && (e1.canBufferId == this.canBufferId)))))? false : true
+;
+
+/* If the CPU Type is selected as TC26XX, then values b/w 0-255 can be configured, shared across all Controllers*/
+boolean validatecanBufferIdOnTC26XX(CanHardwareObject this) :
+ (getGeneralFromHardwareObj().isTC26XX() && ( this.canBufferId > 255 || this.canBufferId < 0 )) ? false : true
+;
+
+/* If the CPU Type is selected as TC27XX, then values b/w 0-255 can be configured for Priority, shared across all 8 Controllers.*/
+boolean validatecanBufferIdOnTC27XX(CanHardwareObject this) :
+ (getGeneralFromHardwareObj().isTC27XX() && ( this.canBufferId > 255 || this.canBufferId < 0 )) ? false : true
+;
+
+/* If the CPU Type is selected as TC29XX, then values b/w 0-255 can be configured for MCAN controller, shared across all 4 Nodes.*/
+boolean validatecanBufferIdOnTC29XX_MCAN(CanHardwareObject this) :
+ (getGeneralFromHardwareObj().isTC29XX() && ( this.canBufferId > 255 || this.canBufferId < 0 ) && (this.canControllerRef.canHardwareNodeId <= 3)) ? false : true
+;
+
+/* If the CPU Type is selected as TC29XX, then values b/w 0-127 can be configured for MCANR+ controller, shared across all 2 Nodes.*/
+boolean validatecanBufferIdOnTC29XX_MCANR(CanHardwareObject this) :
+ (getGeneralFromHardwareObj().isTC29XX() && ( this.canBufferId > 127 || this.canBufferId < 0 ) && (this.canControllerRef.canHardwareNodeId > 3)) ? false : true
+;
+
+/*Validate number of buffers on TC26XX A step for MCAN*/
+boolean validateNumBuffersOnTC26XX(CanConfigSet this) :
+(this.canHardwareObject.size > 256 ) ? false : true;
+
+/*Validate number of buffers on TC26XX B step for MCAN*/
+boolean validateNumBuffersOnTC26XX_B_Step(CanConfigSet this) :
+let FD_HwObj = this.canHardwareObject.select(e|e.canControllerRef.canControllerBaudrateConfig.canControllerFdBaudrateConfig.exists(y|y != null)).size:
+let NFD_HwObj = this.canHardwareObject.size - FD_HwObj:
+(((FD_HwObj * 3 ) + NFD_HwObj) > 256) ? false : true;
+
+/*Validate number of buffers on TC27XX A and B step for MCAN*/
+boolean validateNumBuffersOnTC27XX(CanConfigSet this) :
+(this.canHardwareObject.size > 256 ) ? false : true;
+
+/*Validate number of buffers on TC27XX C and D step for MCAN*/
+boolean validateNumBuffersOnTC27XX_C_D_Step(CanConfigSet this) :
+let FD_HwObj = this.canHardwareObject.select(e|e.canControllerRef.canControllerBaudrateConfig.canControllerFdBaudrateConfig.exists(y|y != null)).size:
+let NFD_HwObj = this.canHardwareObject.size - FD_HwObj:
+(((FD_HwObj * 3 ) + NFD_HwObj) > 256) ? false : true;
+
+/*Validate number of buffers on TC29XX A step for MCAN*/
+boolean validateNumBuffersOnTC29XX_MCAN(CanConfigSet this) :
+ let hwObjs_MCAN  = this.canHardwareObject.select(e|(e.canControllerRef.canHardwareNodeId <= 3)):
+ ( hwObjs_MCAN.size > 256 ) ? false : true;
+
+/*Validate number of buffers on TC29XX B step for MCAN*/
+boolean validateNumBuffersOnTC29XX_MCAN_B_Step(CanConfigSet this) :
+ let hwObjs_MCAN_FD  = this.canHardwareObject.select(e|((e.canControllerRef.canHardwareNodeId <= 3) && (e.canControllerRef.canControllerBaudrateConfig.canControllerFdBaudrateConfig.exists(y|y != null)))).size:
+ let hwObjs_MCAN_NFD = this.canHardwareObject.select(e|(e.canControllerRef.canHardwareNodeId <= 3)).size - hwObjs_MCAN_FD:
+ (((hwObjs_MCAN_FD * 3 ) + hwObjs_MCAN_NFD) > 256) ? false : true;
+
+/*Validate number of buffers on TC29XX A step for MCANR+*/
+boolean validateNumBuffersOnTC29XX_MCANR(CanConfigSet this) :
+ let hwObjs_MCANR  = this.canHardwareObject.select(e|(e.canControllerRef.canHardwareNodeId > 3)):
+ ( hwObjs_MCANR.size > 128 ) ? false : true;
+
+/*Validate number of buffers on TC29XX B step for MCANR+*/
+boolean validateNumBuffersOnTC29XX_MCANR_B_Step(CanConfigSet this) :
+ let hwObjs_MCANR_FD  = this.canHardwareObject.select(e|((e.canControllerRef.canHardwareNodeId > 3) && (e.canControllerRef.canControllerBaudrateConfig.canControllerFdBaudrateConfig.exists(y|y != null)))).size:
+ let hwObjs_MCANR_NFD = this.canHardwareObject.select(e|(e.canControllerRef.canHardwareNodeId > 3)).size - hwObjs_MCANR_FD:
+ (((hwObjs_MCANR_FD * 3 ) + hwObjs_MCANR_NFD) > 128) ? false : true;
+
+/*BusOff of Processing for TC27xx targets*/
+   boolean BusOffProcTricore(CanGeneral this):
+ ((this.canBusoffProcessing.toString().toUpperCase().contains(INTERRUPT())))? false:true;
+
+//  CanControllerRef should be configured for the HardwareObject.
+boolean isControllerConfiguredForHardware(CanHardwareObject this) :
+this.canControllerRef != null ? true : false
+;
+
+/*Validation check if unsupported CPU type is configured*/
+boolean validateCPUType(CanGeneral this):
+((this.isTC27XX()) || (this.isTC26XX()) || (this.isTC29XX())) ? true : false
+;
+
+// The Priority value configured is a duplicate CanPriority for selected  CanControllerRef
+// Get list of all hardware objects with same controller ref
+List[CanHardwareObject] getListOfHardwareObjWithSameController(CanHardwareObject this) :
+((CanConfigSet)this.eContainer).canHardwareObject.select( hwObj | hwObj.canControllerRef != null &&
+  hwObj.canControllerRef == this.canControllerRef)
+;
+// Returns true if the  priority is duplicated among the hardware objects with same controller ref
+boolean validateUniqPriorityForHardwareObject(CanHardwareObject this) :
+getListOfHardwareObjWithSameController().exists(hwObj | this != hwObj && hwObj.canBufferId == this.canBufferId )
+? false : true
+;
+
+/* Validation for Number of Controllers per CpuType */
+boolean validateTC26XX_Dev2_A_STEP_NoOfCntrls(CanConfigSet this) :
+let Controller_List_Dev2_A_Step = this.canController.canHardwareNodeId.toSet().sortBy(e|e):
+(Controller_List_Dev2_A_Step.last() > 3 ) ? false : true
+;
+
+boolean validateTC26XX_Dev2_B_STEP_NoOfCntrls(CanConfigSet this) :
+let Controller_List_Dev2_B_Step = this.canController.canHardwareNodeId.toSet().sortBy(e|e):
+(Controller_List_Dev2_B_Step.last() > 4 ) ? false : true
+;
+
+boolean validateTC27XX_Dev3_Pre_NoOfCntrls(CanConfigSet this) :
+let Controller_List = this.canController.canHardwareNodeId.toSet().sortBy(e|e):
+(((Can)this.parent).getCpuType() == TC27XDEV3PRE() && ( Controller_List.last() > 7 )) ? false : true
+;
+
+boolean validateTC27XX_Dev3_NoOfCntrls(CanConfigSet this) :
+let Controller_List_Dev3 = this.canController.canHardwareNodeId.toSet().sortBy(e|e):
+(((((Can)this.parent).getCpuType() == TC27XDEV3_A_OR_B_STEP()) || (((Can)this.parent).getCpuType() == TC27XDEV3_C_OR_D_STEP())) && ( Controller_List_Dev3.last() > 3 )) ? false : true
+;
+
+boolean validateTC29XX_Dev4_NoOfCntrls(CanConfigSet this) :
+let Controller_List_Dev4 = this.canController.canHardwareNodeId.toSet().sortBy(e|e):
+(((((Can)this.parent).getCpuType() == TC29XDEV4_A_STEP()) || (((Can)this.parent).getCpuType() == TC29XDEV4_B_STEP())) && ( Controller_List_Dev4.last() > 5 )) ? false : true
+;
+
+boolean validateHth (Can this) :
+(((Ecu)(this.parent)).canIf.canIfInitCfg.canIfInitHohCfg.canIfHthCfg.size != this.canConfigSet.canHardwareObject.select(e|e.canObjectType.toString() == "TRANSMIT" ).size)? false : true
+;
+
+/* Checks if multiple baud rates are Configured. */
+boolean areMultipleBaudRatesCfgd(Can this):
+(this.canConfigSet.canController.exists(e|e.canControllerBaudrateConfig.size > 1))? true : false
+;
+
+Boolean checkBasicCanId(CanHardwareObject this):
+getCanIfFromAnyLevel(this).canIfInitCfg.canIfTxPduCfg.canIfTxPduCanId.exists(e|e.toInteger() == this.canIdValue.toInteger())? true:false
+;
+
+boolean validateWakeUp(CanController this) :
+	(this.canWakeupProcessing.toString() == INTERRUPT() || this.canWakeupProcessing.toString() == POLLING())? false : true
+;
+
+boolean validateHardwareNode(CanController this) :
+   (this.canHardwareNodeId == null) ? false :true
+;
+
+List[CanController] getCanController(CanConfigSet this) :
+	this.canController
+;
+
+/* Dev3_pre validation */
+boolean validate_Port_Pin_Dev3_Pre(CanConfigSet this,String NODE) :
+ switch(NODE){
+ 	case Node0(): validate_Port_Pin_Dev3_Pre_Node0()
+  	case Node1(): validate_Port_Pin_Dev3_Pre_Node1()
+  	case Node2(): validate_Port_Pin_Dev3_Pre_Node2()
+  	case Node3(): validate_Port_Pin_Dev3_Pre_Node3()
+  	case Node4(): validate_Port_Pin_Dev3_Pre_Node4()
+  	case Node5(): validate_Port_Pin_Dev3_Pre_Node5()
+  	case Node6(): validate_Port_Pin_Dev3_Pre_Node6()
+  	case Node7(): validate_Port_Pin_Dev3_Pre_Node7()
+	default : ""
+ }
+;
+
+/* Dev2 A step validation */
+boolean validate_Port_Pin_Dev2_A(CanConfigSet this,String NODE1) :
+ switch(NODE1){
+    case Node0(): validate_Port_Pin_Dev2_A_Node0()
+    case Node1(): validate_Port_Pin_Dev2_A_Node1()
+    case Node2(): validate_Port_Pin_Dev2_A_Node2()
+    case Node3(): validate_Port_Pin_Dev2_A_Node3()
+    default : ""
+ }
+;
+
+/* Dev2 B step validation */
+boolean validate_Port_Pin_Dev2_B(CanConfigSet this,String NODE1) :
+ switch(NODE1){
+    case Node0(): validate_Port_Pin_Dev2_B_Node0()
+    case Node1(): validate_Port_Pin_Dev2_B_Node1()
+    case Node2(): validate_Port_Pin_Dev2_B_Node2()
+    case Node3(): validate_Port_Pin_Dev2_B_Node3()
+    case Node4(): validate_Port_Pin_Dev2_B_Node4()
+    default : ""
+ }
+;
+
+/* Dev3 validation */
+boolean validate_Port_Pin_Dev3(CanConfigSet this,String NODE1) :
+ switch(NODE1){
+    case Node0(): validate_Port_Pin_Dev3_Node0()
+    case Node1(): validate_Port_Pin_Dev3_Node1()
+    case Node2(): validate_Port_Pin_Dev3_Node2()
+    case Node3(): validate_Port_Pin_Dev3_Node3()
+    default : ""
+ }
+;
+
+/* Dev4 validation */
+boolean validate_Port_Pin_Dev4(CanConfigSet this,String NODE) :
+ switch(NODE){
+    case Node0(): validate_Port_Pin_Dev4_Node0()
+    case Node1(): validate_Port_Pin_Dev4_Node1()
+    case Node2(): validate_Port_Pin_Dev4_Node2()
+    case Node3(): validate_Port_Pin_Dev4_Node3()
+    case Node4(): validate_Port_Pin_Dev4_Node4()
+    case Node5(): validate_Port_Pin_Dev4_Node5()
+    default : ""
+ }
+;
+
+boolean validate_Port_Pin_Dev2_A_Node0(CanConfigSet this) :
+    let Node_List_Dev2_A_0   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 0):
+    let List_Value_Dev2_A_0  =  Node_List_Dev2_A_0.validate_Port_Pin_Dev2_A_0():
+    List_Value_Dev2_A_0.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_A_0(CanController this):
+    (((this.canPortNo == "PORT_2") && (this.canPinNo == "PIN_1")) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_7")) ||
+    ((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_4" )) ||
+    ((this.canPortNo =="PORT_33") && (this.canPinNo =="PIN_7" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_A_Node1(CanConfigSet this) :
+    let Node_List_Dev2_A_1   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 1):
+    let List_Value_Dev2_A_1  =  Node_List_Dev2_A_1.validate_Port_Pin_Dev2_A_1():
+    List_Value_Dev2_A_1.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_A_1(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_3")) ||
+    ((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_1")) ||
+    ((this.canPortNo =="PORT_0") && (this.canPinNo =="PIN_1" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_A_Node2(CanConfigSet this) :
+    let Node_List_Dev2_A_2   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 2):
+    let List_Value_Dev2_A_2  =  Node_List_Dev2_A_2.validate_Port_Pin_Dev2_A_2():
+    List_Value_Dev2_A_2.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_A_2(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_1")) ||
+    ((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_3")) ||
+    ((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_8" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_A_Node3(CanConfigSet this) :
+    let Node_List_Dev2_A_3   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 3):
+    let List_Value_Dev2_A_3  =  Node_List_Dev2_A_3.validate_Port_Pin_Dev2_A_3():
+    List_Value_Dev2_A_3.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_A_3(CanController this):
+    (((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+    ((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2")) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )) ||
+    ((this.canPortNo =="PORT_11") && (this.canPinNo =="PIN_10" )) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_9" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_B_Node0(CanConfigSet this) :
+    let Node_List_Dev2_B_0   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 0):
+    let List_Value_Dev2_B_0  =  Node_List_Dev2_B_0.validate_Port_Pin_Dev2_B_0():
+    List_Value_Dev2_B_0.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_B_0(CanController this):
+    (((this.canPortNo == "PORT_2") && (this.canPinNo == "PIN_1")) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_7")) ||
+    ((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_4" )) ||
+    ((this.canPortNo =="PORT_33") && (this.canPinNo =="PIN_7" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_B_Node1(CanConfigSet this) :
+    let Node_List_Dev2_B_1   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 1):
+    let List_Value_Dev2_B_1  =  Node_List_Dev2_B_1.validate_Port_Pin_Dev2_B_1():
+    List_Value_Dev2_B_1.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_B_1(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_3")) ||
+    ((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_1")) ||
+    ((this.canPortNo =="PORT_0") && (this.canPinNo =="PIN_1" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_B_Node2(CanConfigSet this) :
+    let Node_List_Dev2_B_2   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 2):
+    let List_Value_Dev2_B_2  =  Node_List_Dev2_B_2.validate_Port_Pin_Dev2_B_2():
+    List_Value_Dev2_B_2.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_B_2(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_1")) ||
+    ((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_3")) ||
+    ((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_8" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_B_Node3(CanConfigSet this) :
+    let Node_List_Dev2_B_3   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 3):
+    let List_Value_Dev2_B_3  =  Node_List_Dev2_B_3.validate_Port_Pin_Dev2_B_3():
+    List_Value_Dev2_B_3.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_B_3(CanController this):
+    (((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+    ((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2")) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )) ||
+    ((this.canPortNo =="PORT_11") && (this.canPinNo =="PIN_10" )) ||
+    ((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_9" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev2_B_Node4(CanConfigSet this) :
+    let Node_List_Dev2_B_4   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 4):
+    let List_Value_Dev2_B_4  =  Node_List_Dev2_B_4.validate_Port_Pin_Dev2_B_4():
+    List_Value_Dev2_B_4.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev2_B_4(CanController this):
+    (((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_5")) ||
+    ((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_5")) ||
+    ((this.canPortNo =="PORT_13") && (this.canPinNo =="PIN_1" )))
+    ? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node0(CanConfigSet this) :
+    let Node_List_0   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 0):
+    let List_Value_0  =  Node_List_0.validate_Port_Pin_Pre_0():
+    List_Value_0.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_0(CanController this):
+    (((this.canPortNo == "PORT_2") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_7")) ||
+	((this.canPortNo =="PORT_12") && (this.canPinNo =="PIN_0" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_4" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node1(CanConfigSet this) :
+    let Node_List_1   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 1):
+    let List_Value_1  =  Node_List_1.validate_Port_Pin_Pre_1():
+    List_Value_1.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_1(CanController this) :
+	(((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_1")) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_4" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node2(CanConfigSet this) :
+    let Node_List_2   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 2):
+    let List_Value_2  =  Node_List_2.validate_Port_Pin_Pre_2():
+    List_Value_2.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_2(CanController this) :
+	(((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_3")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_6" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node3(CanConfigSet this) :
+    let Node_List_3   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 3):
+    let List_Value_3  =  Node_List_3.validate_Port_Pin_Pre_3():
+    List_Value_3.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_3(CanController this) :
+	(((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node4(CanConfigSet this) :
+    let Node_List_4   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 4):
+    let List_Value_4  =  Node_List_4.validate_Port_Pin_Pre_4():
+    List_Value_4.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_4(CanController this) :
+	(((this.canPortNo == "PORT_20") && (this.canPinNo == "PIN_9")) ||
+	((this.canPortNo =="PORT_11") && (this.canPinNo =="PIN_10")) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_8" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node5(CanConfigSet this) :
+    let Node_List_5   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 5):
+    let List_Value_5  =  Node_List_5.validate_Port_Pin_Pre_5():
+    List_Value_5.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_5(CanController this) :
+	(((this.canPortNo == "PORT_33") && (this.canPinNo == "PIN_7")) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_8")) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_2" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node6(CanConfigSet this) :
+    let Node_List_6   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 6):
+    let List_Value_6  =  Node_List_6.validate_Port_Pin_Pre_6():
+    List_Value_6.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_6(CanController this) :
+	(((this.canPortNo == "PORT_21") && (this.canPinNo == "PIN_2")) ||
+	((this.canPortNo =="PORT_15") && (this.canPinNo =="PIN_5")) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_5" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Pre_Node7(CanConfigSet this) :
+    let Node_List_7   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 7):
+    let List_Value_7  =  Node_List_7.validate_Port_Pin_Pre_7():
+    List_Value_7.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Pre_7(CanController this) :
+	(((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_23") && (this.canPinNo =="PIN_2")) ||
+	((this.canPortNo =="PORT_34") && (this.canPinNo =="PIN_2" )))
+	? true : false
+;
+
+
+boolean validate_Port_Pin_Dev3_Node0(CanConfigSet this) :
+    let Node_List_Dev_0   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 0):
+    let List_Value_Dev_0  =  Node_List_Dev_0.validate_Port_Pin_Dev_0():
+    List_Value_Dev_0.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev_0(CanController this) :
+	(((this.canPortNo == "PORT_2") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_7")) ||
+	((this.canPortNo =="PORT_12") && (this.canPinNo =="PIN_0" )) ||
+	((this.canPortNo =="PORT_33") && (this.canPinNo =="PIN_7" )) ||
+	((this.canPortNo =="PORT_34") && (this.canPinNo =="PIN_2" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_4" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Node1(CanConfigSet this) :
+    let Node_List_Dev_1   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 1):
+    let List_Value_Dev_1  =  Node_List_Dev_1.validate_Port_Pin_Dev_1():
+    List_Value_Dev_1.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev_1(CanController this) :
+	(((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_1")) ||
+	((this.canPortNo =="PORT_0") && (this.canPinNo =="PIN_1")) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_10")) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_4" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Node2(CanConfigSet this) :
+    let Node_List_Dev_2   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 2):
+    let List_Value_Dev_2  =  Node_List_Dev_2.validate_Port_Pin_Dev_2():
+    List_Value_Dev_2.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev_2(CanController this) :
+	(((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_3")) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_8")) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_2")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_6" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev3_Node3(CanConfigSet this) :
+    let Node_List_Dev_3   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 3):
+    let List_Value_Dev_3  =  Node_List_Dev_3.validate_Port_Pin_Dev_3():
+    List_Value_Dev_3.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev_3(CanController this) :
+	(((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2")) ||
+	((this.canPortNo =="PORT_11") && (this.canPinNo =="PIN_10")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_9")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node0(CanConfigSet this) :
+    let Node_List_Dev4_0   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 0):
+    let List_Value_Dev4_0  =  Node_List_Dev4_0.validate_Port_Pin_Dev4_0():
+    List_Value_Dev4_0.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_0(CanController this):
+    (((this.canPortNo == "PORT_2") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_7")) ||
+	((this.canPortNo =="PORT_12") && (this.canPinNo =="PIN_0" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_4" )) ||
+	((this.canPortNo =="PORT_33") && (this.canPinNo =="PIN_7" )) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_8" )) ||
+	((this.canPortNo =="PORT_34") && (this.canPinNo =="PIN_2" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_14" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node1(CanConfigSet this) :
+    let Node_List_Dev4_1   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 1):
+    let List_Value_Dev4_1  =  Node_List_Dev4_1.validate_Port_Pin_Dev4_1():
+    List_Value_Dev4_1.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_1(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_1")) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_4" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_10" )) ||
+	((this.canPortNo =="PORT_0") && (this.canPinNo =="PIN_1" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node2(CanConfigSet this) :
+    let Node_List_Dev4_2   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 2):
+    let List_Value_Dev4_2  =  Node_List_Dev4_2.validate_Port_Pin_Dev4_2():
+    List_Value_Dev4_2.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_2(CanController this):
+    (((this.canPortNo == "PORT_15") && (this.canPinNo == "PIN_1")) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_3")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_6" )) ||
+	((this.canPortNo =="PORT_14") && (this.canPinNo =="PIN_8" )) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_2" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node3(CanConfigSet this) :
+    let Node_List_Dev4_3   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 3):
+    let List_Value_Dev4_3  =  Node_List_Dev4_3.validate_Port_Pin_Dev4_3():
+    List_Value_Dev4_3.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_3(CanController this):
+    (((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )) ||
+	((this.canPortNo =="PORT_11") && (this.canPinNo =="PIN_10" ))  ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_9" )) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_0" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node4(CanConfigSet this) :
+    let Node_List_Dev4_4   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 4):
+    let List_Value_Dev4_4  =  Node_List_Dev4_4.validate_Port_Pin_Dev4_4():
+    List_Value_Dev4_4.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_4(CanController this):
+    (((this.canPortNo == "PORT_10") && (this.canPinNo == "PIN_5")) ||
+	((this.canPortNo =="PORT_10") && (this.canPinNo =="PIN_8")) ||
+	((this.canPortNo =="PORT_34") && (this.canPinNo =="PIN_2" )) ||
+	((this.canPortNo =="PORT_2") && (this.canPinNo =="PIN_14" )) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_8" )))
+	? true : false
+;
+
+boolean validate_Port_Pin_Dev4_Node5(CanConfigSet this) :
+    let Node_List_Dev4_5   =  this.getCanController().select(e|e.canHardwareNodeId.toInteger() == 5):
+    let List_Value_Dev4_5  =  Node_List_Dev4_5.validate_Port_Pin_Dev4_5():
+    List_Value_Dev4_5.exists(e|e == false) ? false :true
+;
+
+boolean validate_Port_Pin_Dev4_5(CanController this):
+    (((this.canPortNo == "PORT_0") && (this.canPinNo == "PIN_3")) ||
+	((this.canPortNo =="PORT_13") && (this.canPinNo =="PIN_12")) ||
+	((this.canPortNo =="PORT_20") && (this.canPinNo =="PIN_0" )) ||
+	((this.canPortNo =="PORT_32") && (this.canPinNo =="PIN_2" )) ||
+	((this.canPortNo =="PORT_1") && (this.canPinNo =="PIN_0" )))
+	? true : false
+;
+
+// Returns true if the feature set is wrong configured
+boolean validateCanLiteCanGeneralFeatures(CanGeneral this) :
+( (this.canLiteConfiguration == false) ||
+  (this.canLiteConfiguration == true && this.canMultiplexedTransmission == false )
+) ? true : false
+;
+
+boolean TX_BUFFER_VALIDATE(CanHardwareObject this):
+(this.canBufferId <= 127)? true : false
+;
+
+boolean RX_BUFFER_VALIDATE(CanHardwareObject this):
+(this.canBufferId >= 128 && this.canBufferId <= 255)? true : false
+;
+
+boolean isControllerReferenceValid(CanHardwareObject this):
+this.parent.canController.shortName.exists(e|e==this.canControllerRef.shortName)? true : false
+;
+
+boolean isFilterMaskReferenceValid(CanHardwareObject this):
+this.parent.canController.canFilterMask.shortName.exists(e|e==this.canFilterMaskRef.shortName)? true : false
+;
+
+/*Validation checks for FD CAN operation*/
+boolean validate_FD_Can_Support(CanConfigSet this):
+let FD_Baudrate_List = this.canController.canControllerBaudrateConfig.canControllerFdBaudrateConfig.select(e|e!=null):
+((FD_Baudrate_List.size > 0) && ((this.parent.getCpuType() == TC27XDEV3PRE()) || (this.parent.getCpuType() == TC27XDEV3_A_OR_B_STEP())
+|| (this.parent.getCpuType() == TC26XDEV2_A_STEP())
+|| (this.parent.getCpuType() == TC29XDEV4_A_STEP()))) ? false :true
+;
+
+/*Validation checks for Non FD nominal baudrate parameters(AutoBaud)*/
+boolean validate_Nominal_PropSeg(CanControllerBaudrateConfig this):
+(((this.canControllerPropSeg < 1) || (this.canControllerPropSeg > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_Nominal_PSEG1(CanControllerBaudrateConfig this):
+(((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_Nominal_PSEG2(CanControllerBaudrateConfig this):
+(((this.canControllerSeg2 < 2) || (this.canControllerSeg2 > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_Nominal_BRP(CanControllerBaudrateConfig this):
+(((this.canBrp < 1) || (this.canBrp > 32)) && (this.canControllerPropSeg != 254)  && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_Nominal_SJW(CanControllerBaudrateConfig this):
+(((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 4)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+/*Validation checks for Non FD nominal baudrate parameters(Manual)*/
+boolean validate_Nominal_PropSeg_Manual(CanControllerBaudrateConfig this):
+((this.canControllerPropSeg < 1) || (this.canControllerPropSeg > 8)) ? false :true
+;
+
+boolean validate_Nominal_PSEG1_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 8)) ? false :true
+;
+
+boolean validate_Nominal_PSEG2_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSeg2 < 2) || (this.canControllerSeg2 > 8)) ? false :true
+;
+
+boolean validate_Nominal_BRP_Manual(CanControllerBaudrateConfig this):
+((this.canBrp < 1) || (this.canBrp > 32)) ? false :true
+;
+
+boolean validate_Nominal_SJW_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 4)) ? false :true
+;
+
+boolean validate_Nominal_Baudrate(CanControllerBaudrateConfig this):
+((this.canControllerBaudRate == 0) || (this.canControllerBaudRate > 1000)) ? false :true
+;
+
+/*Validation checks for FD nominal baudrate parameters(AutoBaud)*/
+boolean validate_FD_Nominal_PropSeg(CanControllerBaudrateConfig this):
+(((this.canControllerPropSeg < 1) || (this.canControllerPropSeg > 48)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_FD_Nominal_PSEG1(CanControllerBaudrateConfig this):
+(((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 16)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_FD_Nominal_PSEG2(CanControllerBaudrateConfig this):
+(((this.canControllerSeg2 < 2) || (this.canControllerSeg2 > 16)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_FD_Nominal_BRP(CanControllerBaudrateConfig this):
+(((this.canBrp < 1) || (this.canBrp > 32))  && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+boolean validate_FD_Nominal_SJW(CanControllerBaudrateConfig this):
+(((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 16)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false :true
+;
+
+/*Validation checks for FD nominal baudrate parameters(Manual)*/
+boolean validate_FD_Nominal_PropSeg_Manual(CanControllerBaudrateConfig this):
+((this.canControllerPropSeg < 1) || (this.canControllerPropSeg > 48)) ? false :true
+;
+
+boolean validate_FD_Nominal_PSEG1_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 16)) ? false :true
+;
+
+boolean validate_FD_Nominal_PSEG2_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSeg2 < 2) || (this.canControllerSeg2 > 16)) ? false :true
+;
+
+boolean validate_FD_Nominal_BRP_Manual(CanControllerBaudrateConfig this):
+((this.canBrp < 1) || (this.canBrp > 32)) ? false :true
+;
+
+boolean validate_FD_Nominal_SJW_Manual(CanControllerBaudrateConfig this):
+((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 16)) ? false :true
+;
+
+boolean validate_FD_BaudRate(CanControllerFdBaudrateConfig this):
+((this.canControllerFdBaudRate == 0) || (this.canControllerFdBaudRate > 5000)|| (this.canControllerFdBaudRate < parent.canControllerBaudRate )) ? false  : true
+;
+
+boolean validate_Warn_FD_PSEG2(CanControllerFdBaudrateConfig this):
+((this.canControllerSeg2 == 1) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false  : true;
+
+/*Validation checks for FD Fast baudrate parameters(AutoBaud)*/
+boolean validate_FD_PropSeg(CanControllerFdBaudrateConfig this):
+(((this.canControllerPropSeg < 0) || (this.canControllerPropSeg > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false : true;
+
+boolean validate_FD_PSEG1(CanControllerFdBaudrateConfig this):
+(((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false : true;
+
+boolean validate_FD_PSEG2(CanControllerFdBaudrateConfig this):
+(((this.canControllerSeg2 < 1) || (this.canControllerSeg2 > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false : true;
+
+boolean validate_FD_BRP(CanControllerFdBaudrateConfig this):
+(((this.canBrp < 1) || (this.canBrp > 32)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false : true;
+
+boolean validate_FD_SJW(CanControllerFdBaudrateConfig this):
+(((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 8)) && (this.canControllerPropSeg != 254) && (this.canControllerPropSeg != 253)) ? false : true;
+
+/*Validation checks for FD Fast baudrate parameters(Manual)*/
+boolean validate_FD_PropSeg_Manual(CanControllerFdBaudrateConfig this):
+((this.canControllerPropSeg < 0) || (this.canControllerPropSeg > 8)) ? false : true;
+
+boolean validate_FD_PSEG1_Manual(CanControllerFdBaudrateConfig this):
+((this.canControllerSeg1 < 1) || (this.canControllerSeg1 > 8)) ? false : true;
+
+boolean validate_FD_PSEG2_Manual(CanControllerFdBaudrateConfig this):
+((this.canControllerSeg2 < 1) || (this.canControllerSeg2 > 8)) ? false : true;
+
+boolean validate_FD_BRP_Manual(CanControllerFdBaudrateConfig this):
+((this.canBrp < 1) || (this.canBrp > 32)) ? false : true;
+
+boolean validate_FD_SJW_Manual(CanControllerFdBaudrateConfig this):
+((this.canControllerSyncJumpWidth < 1) || (this.canControllerSyncJumpWidth > 8)) ? false : true;
+
+/*Validation check to ensure that all the configured nodes are referred by CanhardwareObjects within a Configset*/
+boolean validateCanControllerReference(CanConfigSet this):
+let CanControllerReferred_size = this.canHardwareObject.canControllerRef.canHardwareNodeId.toSet().size:
+let ConfiguredController_size  = this.canController.canHardwareNodeId.size:
+(CanControllerReferred_size == ConfiguredController_size) ? true : false
+;
+
+/*Check for Autobaudrate calculation feature for Nominal is turned ON*/
+boolean validateCanControllerAutoBaudNominal(CanControllerBaudrateConfig this):
+((this != null) && (this.canClockFrequency != null) && (this.canSamplingPoint != null) && (this.canOptimization != null) &&
+(this.parent.parent.parent.canGeneral.canCubecCompatibleSwitch == null)) ? true : false
+;
+
+/*Check for Autobaudrate calculation feature for FD is turned ON*/
+boolean validateCanControllerAutoBaudFD(CanControllerFdBaudrateConfig this):
+((this != null) && (this.parent.canClockFrequency != null) && (this.parent.canSamplingPoint != null) && (this.parent.canOptimization != null) &&
+(this.parent.parent.parent.parent.canGeneral.canCubecCompatibleSwitch == null)) ? true : false
+;
+
+/*Check for FD supporting device OR Not*/
+boolean validateFDSupport(CanControllerFdBaudrateConfig this):
+((this.parent.parent.parent.parent.getCpuType() == TC29XDEV4_B_STEP()) || (this.parent.parent.parent.parent.getCpuType() == TC26XDEV2_B_STEP()) || (this.parent.parent.parent.parent.getCpuType() == TC27XDEV3_C_OR_D_STEP())) ? true : false
+;
+
+/*Check for Autobaudrate calculation feature for Nominal is turned OFF*/
+boolean validateCanControllerManualNominal(CanControllerBaudrateConfig this):
+((this != null) && ((this.canClockFrequency == null) || (this.canSamplingPoint == null) || (this.canOptimization == null)) &&
+(this.parent.parent.parent.canGeneral.canCubecCompatibleSwitch == null)) ? true : false
+;
+
+/*Check for Autobaudrate calculation feature for FD is turned OFF*/
+boolean validateCanControllerManualFD(CanControllerFdBaudrateConfig this):
+((this != null) && ((this.parent.canClockFrequency == null) || (this.parent.canSamplingPoint == null) || (this.parent.canOptimization == null)) &&
+(this.parent.parent.parent.parent.canGeneral.canCubecCompatibleSwitch == null)) ? true : false
+;
+
+/*Cross validation to check the parameters CanSetBaudrateApi in Can and CanIfPublicSetBaudrateSupport in CanIf have same values */
+boolean canSetBaudrateApiCrossValidation(CanGeneral this):
+((this.canSetBaudrateApi == true && this.parent.parent.canIf.canIfPublicCfg.canIfPublicSetBaudrateSupport == true) || (this.canSetBaudrateApi == false && this.parent.parent.canIf.canIfPublicCfg.canIfPublicSetBaudrateSupport == false))
+;
+
+/*Cross validation to check the parameters CanChangeBaudrateApi in Can and CanIfPublicChangeBaudrateSupport in CanIf have same values */
+boolean canChangeBaudrateApiCrossValidation(CanGeneral this):
+((this.canChangeBaudrateApi == true && this.parent.parent.canIf.canIfPublicCfg.canIfPublicChangeBaudrateSupport == true) || (this.canChangeBaudrateApi == false && this.parent.parent.canIf.canIfPublicCfg.canIfPublicChangeBaudrateSupport == false))
+;
+
+boolean validate_UniqueBaudrateConfigId(CanController this):
+let numberOfValues = this.canControllerBaudrateConfig.canControllerBaudRateConfigID.size:
+let numberOfUniqueValues = this.canControllerBaudrateConfig.canControllerBaudRateConfigID.toSet().size:
+numberOfValues==numberOfUniqueValues? true: false
+;
+
+/*Validation to check whether the deafult baudrate referred to a Cancontroller belongs to the baudrate configuration set configured for same Cancontroller*/
+boolean validateBaudrateConfigReference(CanController this):
+let default_name = this.canControllerDefaultBaudrate:
+this.canControllerBaudrateConfig.exists(e|e == default_name) ? true : false
+;
+
+/*Returns true if CanNodeCalibration parameter is set as True. Otherwise it returns false.*/
+Boolean isNodeCalibrationON(CanGeneral this) :
+((this.canCalibrationSupport != null) && (this.canCalibrationSupport.canNodeCalibration == true)) ? true : false
+;
+
+/*Validation check that returns false if atleast one FD baudrate has been configured across ConfigSets*/
+boolean ValidateNoFDBaudratesConfigured(CanConfigSet this):
+this.canController.canControllerBaudrateConfig.exists(e|(e.canControllerFdBaudrateConfig != null ))? false : true
+;
+
+/*Validation check that returns true if MultiCAN nodes are enabled in TC29XDEV4_A_STEP/TC29XDEV4_B_STEP.*/
+boolean MultiCANisSupported(CanGeneral this):
+((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.parent.canConfigSet.canController.canHardwareNodeId.toSet().sortBy(e|e).first() < 4 ) ? true : false
+;
+
+/*Validation check that returns true if MultiCANR nodes are enabled in TC29XDEV4_A_STEP/TC29XDEV4_B_STEP.*/
+boolean MultiCANRisSupported(CanGeneral this):
+((this.parent.getCpuType() == TC29XDEV4_A_STEP()) || (this.parent.getCpuType() == TC29XDEV4_B_STEP())) && (this.parent.canConfigSet.canController.canHardwareNodeId.toSet().sortBy(e|e).last() > 3 ) ? true : false
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_TC27XX.18.0.1; 0     26.08.2015 ROP6KOR
+*   CSCRM00882710 : Remove the parameter "CanCpuType" from Can module and access
+*    CpuType information from rba_ComDrv.
+* 
+* AR40_TC27XX.18.0.0; 2     09.07.2015 ROP6KOR
+*   Updated the file
+* 
+* AR40_TC27XX.18.0.0; 1     07.07.2015 ROP6KOR
+*   CSCRM00794079: CAN Node parameter for Can frames should be calibratable.
+* 
+* AR40_TC27XX.18.0.0; 0     26.06.2015 ROP6KOR
+*   CSCRM00794084: CAN-Baudrate should be a calibratable value.
+* 
+* AR40_TC27XX.17.0.0; 1     29.05.2015 ROP6KOR
+*   Added method validate_UniqueBaudrateConfigId()
+* 
+* AR40_TC27XX.17.0.0; 0     08.04.2015 ROP6KOR
+*     validation change for Can FD Baudrate: validate whether configured FD 
+*   Baudrate
+*      is greater than the nominal baudrate configured.
+* 
+* AR40_TC27XX.16.0.1; 0     27.02.2015 SMD5KOR
+*   CSCRM00774208: Backward compatibility is provided for Autobaudrate parameter
+*    calculation feature
+*   CSCRM00765642: Correct error message for Fd related validation checks
+* 
+* AR40_TC27XX.15.0.0; 0     03.11.2014 SMD5KOR
+*   CSCRM00710503: Software Support for IFX Dev3 D step
+*   CSCRM00615756: CAN-FD support 64 Bytes IFX
+*   CSCRM00547509: Software support of CAN Driver for for IFX2 Device(A and B 
+*   step)
+* 
+* AR40_TC27XX.14.1.0; 0     26.08.2014 SMD5KOR
+*   CSCRM00696806: Resource optimaztion points
+* 
+* AR40_TC27XX.14.0.0; 2     02.07.2014 SMD5KOR
+*   Updated the file with validation checks for auto baudrate parameter 
+*   calculation
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

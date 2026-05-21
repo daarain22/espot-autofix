@@ -1,0 +1,710 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+ </RBHead>*/
+
+#include "delib_elecactrddsnsrreadlib_inf.h"
+#include "prfxxx_msg.h"
+#include "prfxxx_auto.h"
+#include "prfxxxddsnsrreadbxxx_auto.h"
+#include "prfxxx_delib_elecactrddsnsrreadbxxx_dat.h"
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_elecactrddsnsrreadb1_dat.h"
+#endif //DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1
+
+#include "delib_glbdefac_pub.h"
+#include "delib_glbdef.h"
+#include "delib_elecactrddsnsrread.h"
+#include "delib_elecactrddsnsrreadlib.h"
+
+#define  CODE_SECTION
+#include "hesrv_macrodef.h"
+#undef CODE_SECTION
+
+extern Eep_PrfXXXBXXX_t PrfXXX_DELibEEPBXXX;
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables                                                                            */
+/*                                                                                                */
+/**************************************************************************************************/
+
+#if (ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)
+/* MISRA RULE 8.5 VIOLATION: */
+sint32 PrfXXX_uBXXX;
+static uint8 PrfXXX_tmpStateIniBXXX;
+#endif /*(ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)*/
+
+#if (PLSTCMP_FEAT == 1)
+uint8 PrfXXX_stHEMOldBXXX;
+#endif
+uint32 PrfXXX_detiCallbackElecActrBXXX;
+
+#if (DELIB_DBG_SC > 0)
+uint16 PrfXXX_numElecBypIdxBXXX = 0;
+#endif
+
+#if((DELIB_ELECACTR_PWMIN_FEAT || DELIB_ELECACTR_FMIN_FEAT) == 1 )
+SrvB_SWTmr100msU8_t PrfXXX_tmrWaitPWMFMInBXXX;
+#endif
+
+#if (ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)
+#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+/*Ringbuffer (array) for average filter of uRaw*/
+/* MISRA RULE 8.5 VIOLATION: */
+sint16 PrfXXX_uRawFilAryBXXX[DELIB_ELECACTR_AVRGFLTSIZ_FEAT];
+#endif   /*(PRFXX(MODULE,_AVRGFLTSIZ_SY) > 0)*/
+
+#endif /*(ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)*/
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+/*Ringbuffer (array) for average gun filter of uRaw*/
+/* MISRA RULE 8.5 VIOLATION: */
+sint16 PrfXXX_uRawUnFilAryBXXX[DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT];
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Call Back Functions                                                                           */
+/*                                                                                                */
+/**************************************************************************************************/
+
+/*DDRead for Sent interface*/
+#if (SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 1)
+void PrfXXX_ElecActrDDReadSentBXXX(const Sent_stSens_t * stSens_ps)
+{
+    sint16 valRaw;
+    valRaw = PrfXXX_uRawBXXX;
+    /* We donot use this now because of reusing ActrLib_Sent */
+    PARAM_UNUSED(stSens_ps);
+
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31) && SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_SENTCAL_BP))
+    {
+
+        /* Call ActrLib_Sent function and get the raw voltage from sensor */
+        DELib_SentIMPL(&PrfXXX_SentBXXX,
+                &PrfXXX_SentCal,
+                PrfXXXBXXX_I_S_E,
+						  &PrfXXX_numSentRawBXXX, 
+						  &PrfXXX_numSentSnsrSlowMID1andMID3BXXX, 
+						  &PrfXXX_numSentSnsrSlowMID4andMID5BXXX,
+						  &PrfXXX_stSentErrBXXX, 
+						  &PrfXXX_SentFrmCntBXXX, 
+						  SENT_CNT_FASTFRM_E, 
+                          #if(DELIB_RQONE00428019_SC==1)						  
+						  &PrfXXX_stSentDrvErrBXXX,
+						  PrfXXX_stErrInvMsk_C,
+						  #endif
+						  &valRaw);
+		
+                
+						  PrfXXX_stSENTDrvBXXX = PrfXXX_SentBXXX.DELIB_SENT_IMPL_intRam->stSentDrv;
+              
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+		DELib_ElecActrDDReadNoiseRngTest(			
+                    valRaw,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            );
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+        PrfXXX_ElecActrDDReadFilBXXX(valRaw);
+    }
+    else
+    {
+        ;/*MISRA*/
+    }
+}
+
+void PrfXXX_ElecActrErrReadSentBXXX(const Sent_stSens_t * stSens_ps)
+{
+    sint16 valRaw;
+    valRaw = PrfXXX_uRawBXXX;
+    /* We donot use this now because of reusing ActrLib_Sent */
+    PARAM_UNUSED(stSens_ps);
+
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31) && SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_SENTCAL_BP))
+    {
+
+        /* Call ActrLib_Sent function and get the raw voltage from sensor */
+        DELib_SentIMPL(&PrfXXX_SentBXXX,
+                &PrfXXX_SentCal,
+                PrfXXXBXXX_I_S_E,
+						  &PrfXXX_numSentRawBXXX, 
+						  &PrfXXX_numSentSnsrSlowMID1andMID3BXXX, 
+						  &PrfXXX_numSentSnsrSlowMID4andMID5BXXX,
+						  &PrfXXX_stSentErrBXXX, 
+						  &PrfXXX_SentFrmCntBXXX, 
+						  SENT_CNT_FASTFRM_E, 
+                          #if(DELIB_RQONE00428019_SC==1)						  
+			  		          &PrfXXX_stSentDrvErrBXXX,
+						  PrfXXX_stErrInvMsk_C,
+						  #endif
+						  &valRaw);
+            
+						  PrfXXX_stSENTDrvBXXX = PrfXXX_SentBXXX.DELIB_SENT_IMPL_intRam->stSentDrv;
+           
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+	DELib_ElecActrDDReadNoiseRngTest(			
+                    valRaw,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            );
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+	PrfXXX_ElecActrDDReadFilBXXX(valRaw);
+    }
+    else
+    {
+        ;/*MISRA*/
+    }
+}
+#endif /*(SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 1)*/
+
+/*DDRead for ADC*/
+#if (ADCSENSCAL_FEAT == 1)
+void PrfXXX_ElecActrDDReadAdcBXXX(void)
+{
+    sint16 valRaw = 0;
+
+    if ( SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31)
+            && SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ADCSENSCAL_BP))
+    {
+
+        /*Reading Adc value*/
+        //Adc_GetPRFXMS(valRaw, PrfXXX_u, PrfXXXBXXX,_I_A)
+		
+		#if (HESRV_HETYP_SY == HESRV_ONEBOX)
+		     valRaw = Adc_Get(PrfXXXBXXX_I_A);
+		#elif(HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+		      if((HESrv_stMSid == PrfXXXBXXX_I_A_MSLOC) || (PrfXXXBXXX_I_A_MSLOC == HESRV_LOCAL))  
+			  {
+			    valRaw = Adc_Get(PrfXXXBXXX_I_A);
+			  }
+			  else
+			  {
+			    valRaw = PrfXXX_uBXXX;
+			  }
+    	#endif
+
+        /*Call filter read function*/
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+		DELib_ElecActrDDReadNoiseRngTest(			
+                    valRaw,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            );
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+        PrfXXX_ElecActrDDReadFilBXXX(valRaw);
+
+    }
+    else
+    {
+        ;/*MISRA*/
+    }
+}
+#endif /*END OF (ADCSENSCAL_FEAT == 1)*/
+
+#if (ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)
+void PrfXXX_ElecActrDDReadFilBXXX(sint16 valRaw)
+{
+		DELib_GlbDef_DDReadFil_msg  DDReadFilmsg;
+		DELib_GlbDef_DDReadFil_cal  DDReadFilcal;
+		DELib_GlbDef_DDReadFil_mp  DDReadFilmp;
+		sint32 tiPT1Flt;
+		sint16 rGovDvt = 0;
+		if(SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31))
+		{
+			DDReadFilmsg.detiCallback = &PrfXXX_detiCallbackElecActrBXXX;
+			DDReadFilmsg.uRawUnFltd = &PrfXXX_uRawUnFltdBXXX;
+			DDReadFilmsg.tmpStateIni = &PrfXXX_tmpStateIniBXXX;
+			DDReadFilmsg.uRawPT1State = &PrfXXX_uRawPT1StateBXXX;
+			DDReadFilmsg.flgRdDne = &(PrfXXX_FirCalcBXXX.flgRdDne);
+			DDReadFilmsg.FirRead = &PrfXXX_FirReadBXXX;
+			#if (DELIB_ELECACTR_AVRGFLTSIZ_FEAT > 0)
+			DDReadFilmsg.uRawFilAry = &PrfXXX_uRawFilAryBXXX[0];
+			#else
+			DDReadFilmsg.uRawFilAry = NULL;
+			#endif
+			DDReadFilmsg.uRawPT1Fltd = &PrfXXX_uRawPT1FltdElecBXXX;
+			DDReadFilmsg.numFltrSize = DELIB_ELECACTR_AVRGFLTSIZ_FEAT;
+			#if (PLSTCMP_FEAT == 1)
+			DDReadFilmsg.stHEMOld = &PrfXXX_stHEMOldBXXX;
+			DDReadFilmsg.PlstCmp1 = &PrfXXX_PlstCmp1BXXX;
+			DDReadFilmsg.PlstCmp2 = &PrfXXX_PlstCmp2BXXX;
+			DDReadFilmsg.CoEng_bHEM_loc = CoEng_bHEM;
+			DDReadFilmsg.Epm_nEng_loc = Epm_nEng;
+			DDReadFilmsg.numCyl = Epm_numCyl;
+			DDReadFilmsg.PlstCmpCal = &PrfXXX_PlstCmpCal;
+			DDReadFilmsg.PlstCmpCal1 = &PrfXXX_PlstCmpCal1;
+			DDReadFilmsg.PlstCmpCal2 = &PrfXXX_PlstCmpCal2;
+			DDReadFilmsg.uRawPlst = &PrfXXX_uRawPlstBXXX;
+			#endif
+			#if DELIB_DBG_SC > 0
+			DDReadFilmsg.numBypIdx = &PrfXXX_numElecBypIdxBXXX;
+		    DDReadFilmsg.tiMicro = PrfXXX_tiElecMicroBXXX_MP;
+			DDReadFilcal.uSensBypBase = PrfXXX_uElecBypBase_C;
+			DDReadFilcal.uSensBypAmp = PrfXXX_uElecBypAmp_C;
+			DDReadFilcal.uSensBypFrq = PrfXXX_uElecBypFrq_C;
+			#endif
+			
+			#if (POSGOVCAL_FEAT == 1)
+			rGovDvt =(sint16) SrvB_Abs_S32_S16(PrfXXX_rGovDvtBXXX);
+			#endif
+			PrfXXX_rGovDvtBXXX_mp = rGovDvt;
+
+			/*PT1 ti setting calc*/
+			#if(GSSYS_TYPPCR_SY == HESRV_SNGLFLW)
+			tiPT1Flt = SrvX_IpoMapS16S16(rGovDvt,PCR_pDesVal,PrfXXX_tiRawFlt_MAP);
+			#endif
+			#if(GSSYS_TYPPCR_SY == HESRV_TWFLW)
+			tiPT1Flt = SrvX_IpoMapS16S16(rGovDvt,PCR_pDesValBXXX,PrfXXX_tiRawFlt_MAP);
+			#endif
+			/* Resolution handling for time constant to filter the raw voltage value of position sensor */
+			tiPT1Flt = SrvB_Mul_S32S32_S32(tiPT1Flt,100);
+			tiPT1Flt = SrvB_Div_S64S32_S32(MAXUINT32, tiPT1Flt);    
+			PrfXXX_tiRawFltBXXX =  tiPT1Flt;
+			
+			DDReadFilcal.tiRawVoltPT1 = PrfXXX_tiRawFltBXXX;
+			DDReadFilcal.stFilEna = SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_FILENA_BP);
+			DDReadFilcal.stPLLEna = SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_PLL);
+			DDReadFilcal.stPTAfterFir = SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_PTAFTERFIR_BP);
+			DDReadFilcal.stPLLHemEna = SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_PLLHEMENA_BP);
+			
+
+
+
+			GlbDefDDReadFil(&DDReadFilmsg,
+							 &DDReadFilcal,
+							 &DDReadFilmp,
+							 valRaw
+							 );
+							 
+
+			#if DELIB_DBG_SC > 0
+			PrfXXX_tiElecTicksBXXX_MP = DDReadFilmp.tiTicks;											
+			#endif
+			#if (PLSTCMP_FEAT == 1)
+			PrfXXX_uRawPlstCmpFltdBXXX_mp = DDReadFilmp.uRawPlstCmpFltd;
+			PrfXXX_numEngMod1BXXX_mp = DDReadFilmp.numEngMod1_mp;
+			PrfXXX_numEngMod2BXXX_mp = DDReadFilmp.numEngMod2_mp;
+			#endif
+		}	
+}
+
+#endif /*(ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)*/
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Process                                                                                      */
+/*                                                                                                */
+/**************************************************************************************************/
+
+void PrfXXX_ElecActrDdSnsrReadBXXX_Proc(void)
+{
+
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Locals declaration                                                                          */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+#if ((DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))
+    sint16 uRawTmp = PrfXXX_uRawBXXX;
+    DELib_PWMFMIn_msg PWMFMInmsg;
+    DELib_PWMIn_msg PWMInmsg;
+    DELib_FMIn_msg FMInmsg;
+    sint16 uTransfCUR[5];
+    sint16 rRawTmp = 0;
+    sint16 rSens = 0;
+    uint8 tiStrtPWMFMIn;
+#endif
+
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Process Body                                                                        */
+    /*                                                                                                */
+    /**************************************************************************************************/
+#if ((SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 0)|| (DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))
+    if (SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31))
+    {
+
+
+#if ((DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))
+        if ((SrvB_GetBit(PrfXXX_swtConfC , ACTR_SWTCONF_PWMIN_BP)) ||
+                (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP )))
+        {
+
+            rSens = PrfXXX_rSensBXXX;
+            /* ##############################   PWMIN and FMIN - START   ##############################*/
+            PWMFMInmsg.PWMIn_SysConst = DELIB_ELECACTR_PWMIN_FEAT;
+            PWMFMInmsg.FMIn_SysConst = DELIB_ELECACTR_FMIN_FEAT;
+            PWMFMInmsg.rRaw = &rRawTmp;
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_ELECACTR_MSERRCOM_FEAT == 1)
+            PWMFMInmsg.stMSErr = &PrfXXX_stMSErrBXXX;
+#endif
+#if (DELIB_DEBUGINFO == 0)
+            PWMFMInmsg.pwmIn = PrfXXXBXXX_I_P;
+#endif
+            PWMFMInmsg.SCBErr = DFC_PrfXXXPWMInSCBBXXX;
+            PWMFMInmsg.SCGErr = DFC_PrfXXXPWMInSCGBXXX;
+            PWMFMInmsg.tiPerdOutdRng = DFC_PrfXXXPWMIntiPerdOutdRngBXXX;
+            PWMFMInmsg.PWMFMInCal = &PrfXXX_PWMFMInCal;
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 1)
+            PWMInmsg.stMonPWMIn = &PrfXXX_stMonPWMInBXXX;
+            PWMInmsg.PWMErr[0] = DFC_PrfXXXPWMInSRCBXXX;
+            PWMInmsg.PWMInCal = &PrfXXX_PWMInThresCal;
+            PWMInmsg.PWMErr[1].id = DFC_UNUSED;
+            PWMInmsg.PWMErr[1].debmode = NATIVE;
+            PWMInmsg.PWMErr[2].id = DFC_UNUSED;
+            PWMInmsg.PWMErr[2].debmode = NATIVE;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 2)
+            PWMInmsg.PWMErr[3] = DFC_PrfXXXPWMInErr1BXXX;
+            PWMInmsg.PWMErr[4] = DFC_PrfXXXPWMInErr2BXXX;
+            PWMInmsg.PWMInErrThresCal[0] = &PrfXXX_PWMInErrThres1Cal;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 3)
+            PWMInmsg.PWMErr[5] = DFC_PrfXXXPWMInErr3BXXX;
+            PWMInmsg.PWMErr[6] = DFC_PrfXXXPWMInErr4BXXX;
+            PWMInmsg.PWMInErrThresCal[1] = &PrfXXX_PWMInErrThres2Cal;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 4)
+            PWMInmsg.PWMErr[7] = DFC_PrfXXXPWMInErr5BXXX;
+            PWMInmsg.PWMErr[8] = DFC_PrfXXXPWMInErr6BXXX;
+            PWMInmsg.PWMInErrThresCal[2] = &PrfXXX_PWMInErrThres3Cal;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 5)
+            PWMInmsg.PWMErr[9] = DFC_PrfXXXPWMInErr7BXXX;
+            PWMInmsg.PWMErr[10] = DFC_PrfXXXPWMInErr8BXXX;
+            PWMInmsg.PWMInErrThresCal[3] = &PrfXXX_PWMInErrThres4Cal;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 6)
+            PWMInmsg.PWMErr[11] = DFC_PrfXXXPWMInErr9BXXX;
+            PWMInmsg.PWMErr[12] = DFC_PrfXXXPWMInErr10BXXX;
+            PWMInmsg.PWMInErrThresCal[4] = &PrfXXX_PWMInErrThres5Cal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 1)
+            FMInmsg.fRaw = &PrfXXX_fRawBXXX;
+            FMInmsg.stMonFMIn = &PrfXXX_stMonFMInBXXX;
+            FMInmsg.FMErr[0] = DFC_PrfXXXFMInSRCBXXX;
+            FMInmsg.FMInCal = &PrfXXX_FMInThresCal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 2)
+            FMInmsg.FMErr[1] = DFC_PrfXXXFMInErr1BXXX;
+            FMInmsg.FMErr[2] = DFC_PrfXXXFMInErr2BXXX;
+            FMInmsg.FMInErrThresCal[0] = &PrfXXX_FMInErrThres1Cal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 3)
+            FMInmsg.FMErr[3] = DFC_PrfXXXFMInErr3BXXX;
+            FMInmsg.FMErr[4] = DFC_PrfXXXFMInErr4BXXX;
+            FMInmsg.FMInErrThresCal[1] = &PrfXXX_FMInErrThres2Cal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 4)
+            FMInmsg.FMErr[5] = DFC_PrfXXXFMInErr5BXXX;
+            FMInmsg.FMErr[6] = DFC_PrfXXXFMInErr6BXXX;
+            FMInmsg.FMInErrThresCal[2] = &PrfXXX_FMInErrThres3Cal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT>= 5)
+            FMInmsg.FMErr[7] = DFC_PrfXXXFMInErr7BXXX;
+            FMInmsg.FMErr[8] = DFC_PrfXXXFMInErr8BXXX;
+            FMInmsg.FMInErrThresCal[3] = &PrfXXX_FMInErrThres4Cal;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 6)
+            FMInmsg.FMErr[9] = DFC_PrfXXXFMInErr9BXXX;
+            FMInmsg.FMErr[10] = DFC_PrfXXXFMInErr10BXXX;
+            FMInmsg.FMInErrThresCal[4] = &PrfXXX_FMInErrThres5Cal;
+#endif
+
+            if ((SrvB_GetBit(PrfXXX_swtConfC , ACTR_SWTCONF_PWMIN_BP)) ||
+                    (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP )))
+            {
+
+                tiStrtPWMFMIn = 0;
+
+                if((!SrvB_GetBit(PrfXXX_stMonDDSnsReadBXXX, DELIB_ELECACTR_STMONDDSNSREAD_PWMINTMROVR_BP)) && SrvB_TestSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX))
+                {
+                    SrvB_StartSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX);
+                }
+
+                /* Check for Actuator start-up timer */
+                if(!SrvB_TestSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX))
+                {
+                    if((SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_PWMIN_BP)) && (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP )))
+                    {
+                        tiStrtPWMFMIn = SrvB_Max_U8((PWMInmsg.PWMInCal->tiStrtPWMIn_C),
+                                (FMInmsg.FMInCal->tiStrtFMIn_C));
+                    }
+                    else if (SrvB_GetBit(PrfXXX_swtConfC , ACTR_SWTCONF_PWMIN_BP))
+                    {
+                        tiStrtPWMFMIn = PWMInmsg.PWMInCal->tiStrtPWMIn_C;
+                    }
+                    else
+                    {
+                        tiStrtPWMFMIn = FMInmsg.FMInCal->tiStrtFMIn_C;
+                    }
+
+                    if(SrvB_DiffSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX) >= tiStrtPWMFMIn)
+                    {
+                        SrvB_StopSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX);
+                        SrvB_SetBit(PrfXXX_stMonDDSnsReadBXXX, DELIB_ELECACTR_STMONDDSNSREAD_PWMINTMROVR_BP);
+                    }
+                }
+            }
+
+            /* In case of POWER-ON RESET, ActrLib_DiaPWMIn is called only after the Actuator start up duration */
+            if ( ( SrvB_GetBit(PrfXXX_stMonDDSnsReadBXXX, DELIB_ELECACTR_STMONDDSNSREAD_PWMINTMROVR_BP) )
+                    ||( Reset_dActEnvSWReset_ps->dResetType_u16 != SWRESET_POWERON_E )
+            )
+
+            {
+                ActrLib_DiaPWMIn ( PWMFMInmsg,
+                        PWMInmsg,
+                        FMInmsg,
+                        &rSens,
+                        (bool)(SrvB_GetBit(PrfXXX_swtConfC,ACTR_SWTCONF_PWMIN_BP)),
+                        (bool)(SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP)),
+			#if((HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (COL_DELIB_ELECACTR_MSERRCOM_FEAT == 1))
+			#if(DELIB_ELECACTR_MSERRCOM_FEAT == 1)
+                    	&PrfXXX_MSErrCal,
+						(bool)(SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_MSERRCOM_BP)),
+			#else
+						NULL,
+						0,
+			#endif
+			#endif
+                        DT );
+
+                PrfXXX_rRawBXXX = rRawTmp;
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 1)				
+                if(SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_PWMIN_BP))
+                {
+		    PrfXXX_rSensPWMINBXXX = rSens;
+                    if(SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP))
+                    {
+                        uRawTmp = SrvB_MulDiv_S32S32S32_S16(*(PWMFMInmsg.rRaw), PrfXXX_SensCal.uRefSens_C, PRC_100);
+                    }
+                    else
+                    {
+                        if(SrvB_GetBit(*(PWMInmsg.stMonPWMIn),0))
+                        {
+                            uTransfCUR[0] = 2;
+                            uTransfCUR[1] = PRC_ZERO;
+                            uTransfCUR[2] = PRC_100;
+                            uTransfCUR[3] = 2500;
+                            uTransfCUR[4] = 22500;
+
+                            uRawTmp = SrvX_IpoCurveS16(rSens,uTransfCUR);
+                        }
+                    }
+                    if(SrvB_GetBit(*(PWMInmsg.stMonPWMIn),1))
+                    {
+                        uRawTmp = U_MAX;
+                    }
+                    if(SrvB_GetBit(*(PWMInmsg.stMonPWMIn),2))
+                    {
+                        uRawTmp = U_MIN;
+                    }
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+					DELib_ElecActrDDReadNoiseRngTest(			
+                    (sint16)uRawTmp,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            );
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+                    PrfXXX_ElecActrDDReadFilBXXX((sint16)uRawTmp);
+
+                }
+#endif	/*END OF (DELIB_ELECACTR_PWMIN_FEAT >= 1 )*/			
+            }
+            else
+            {
+                ;/*MISRA*/
+            }
+        }
+#endif /*END OF ((DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))*/
+#if (SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 0) 
+	if(SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_SENTCAL_BP))
+	{	
+		  sint16 valRaw;
+		  valRaw = PrfXXX_uRawBXXX;
+		DELib_SentIMPL(&PrfXXX_SentBXXX,
+						  &PrfXXX_SentCal,
+						  PrfXXXBXXX_I_S_E, 
+						  &PrfXXX_numSentRawBXXX, 
+						  &PrfXXX_numSentSnsrSlowMID1andMID3BXXX, 
+						  &PrfXXX_numSentSnsrSlowMID4andMID5BXXX,
+						  &PrfXXX_stSentErrBXXX, 
+						  &PrfXXX_SentFrmCntBXXX, 
+						  SENT_CNT_FASTFRM_E, 
+						  #if(DELIB_RQONE00428019_SC==1)						  
+					          &PrfXXX_stSentDrvErrBXXX,
+						  PrfXXX_stErrInvMsk_C,
+						  #endif
+						  &valRaw);
+            
+						  PrfXXX_stSENTDrvBXXX = PrfXXX_SentBXXX.DELIB_SENT_IMPL_intRam->stSentDrv;
+               
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+          DELib_ElecActrDDReadNoiseRngTest(			
+                    valRaw,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            				);
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+		PrfXXX_ElecActrDDReadFilBXXX(valRaw);
+	}
+#endif /* (SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 0) */
+#if ( SENTCAL_FEAT ==1 ) && ( DELIB_DBG_SC > 0 )
+        if ((PrfXXX_uElecBypBase_C < 32700) && SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_ENABLE_31) && SrvB_GetBit(PrfXXX_swtConfC, ACTR_SWTCONF_SENTCAL_BP))
+        {
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+if ((!SrvB_GetBitU8_B(PrfXXX_DELibEEPBXXX.stActr_u8, ACTR_STACTR_NOISERNGTSTDONE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConf2C, ACTR_SWTCONF2_AVRGUNFILTARYSIZE_BP)) && (SrvB_GetBitU32_B(PrfXXX_swtConfC, ACTR_SWTCONF_POSGOV_BP)))
+    {
+			DELib_ElecActrDDReadNoiseRngTest(			
+                    0,
+                    &(PrfXXX_NoiseRngTestReadBXXX.idxArr),
+                    &PrfXXX_uRawUnFilAryBXXX[0],
+                    (uint8) DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT,
+                    &(PrfXXX_NoiseRngTestReadBXXX.flgFirstRun)
+            );
+	}
+#endif   /*(DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT) > 1) && (POSGOVCAL_FEAT == 1)*/
+            PrfXXX_ElecActrDDReadFilBXXX(0);
+        }
+#endif
+    }
+#endif /*((SENTCAL_FEAT ==1 && CALLBACKENABLE_FEAT == 0)|| (DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1))*/
+#if (ADCSENSCAL_FEAT == 1 && CALLBACKENABLE_FEAT == 0)
+	PrfXXX_ElecActrDDReadAdcBXXX();
+#endif 	/*(ADCSENSCAL_FEAT == 1 && CALLBACKENABLE_FEAT == 0)*/
+}
+
+void PrfXXX_DdSnsrReadBXXX_Ini(void)
+{
+    /* reini - restart without reset - T15 off-on */
+    /* Global msg - initialisation */
+#if (ADCSENSCAL_FEAT == 1 || DELIB_ELECACTR_PWMIN_FEAT >= 1 || DELIB_ELECACTR_FMIN_FEAT >= 1 ||SENTCAL_FEAT ==1)
+    /* Static initialisation */
+    PrfXXX_tmpStateIniBXXX = 0;
+    DELib_GlbDef_FirCalc_IniIMPL(&PrfXXX_FirReadBXXX, &PrfXXX_FirCalcBXXX);
+    PrfXXX_detiCallbackElecActrBXXX = 0;
+
+#endif
+
+    /* reini - restart without reset - T15 off-on */
+    /* msg - initialisation */
+#if ((DELIB_ELECACTR_PWMIN_FEAT >= 1) || (DELIB_ELECACTR_FMIN_FEAT >= 1))
+    PrfXXX_rRawBXXX = PRC_ZERO;
+#endif
+
+#if (DELIB_ELECACTR_PWMIN_FEAT >= 1)
+    PrfXXX_stMonPWMInBXXX = 0;
+#endif
+
+#if (DELIB_ELECACTR_FMIN_FEAT >= 1)
+    PrfXXX_fRawBXXX = 0;
+    PrfXXX_stMonFMInBXXX = 0;
+#endif
+
+#if (PLSTCMP_FEAT == 1)
+    PrfXXX_stHEMOldBXXX = 3;
+    DELIB_PLSTCMP_IMPL_PlstCmp_Ini(&PrfXXX_PlstCmp1BXXX,0);
+    DELIB_PLSTCMP_IMPL_PlstCmp_Ini(&PrfXXX_PlstCmp2BXXX,0);
+#endif
+
+#if ((DELIB_ELECACTR_PWMIN_FEAT >= 1) || (DELIB_ELECACTR_FMIN_FEAT >= 1))
+    if ((SrvB_GetBit(PrfXXX_swtConfC , ACTR_SWTCONF_PWMIN_BP)) ||
+            (SrvB_GetBit(PrfXXX_swtConf2C, ACTR_SWTCONF2_FMIN_BP)))
+    {
+        SrvB_StartSWTmr100msU8(&PrfXXX_tmrWaitPWMFMInBXXX);
+        SrvB_ClrBit(PrfXXX_stMonDDSnsReadBXXX, DELIB_ELECACTR_STMONDDSNSREAD_PWMINTMROVR_BP);
+    }
+#endif //DELIB_ELECACTR_PWMIN_FEAT >= 1) || (DELIB_ELECACTR_FMIN_FEAT
+#if ((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))
+PrfXXX_NoiseRngTestReadBXXX.flgFirstRun = (uint8)TRUE;
+PrfXXX_NoiseRngTestReadBXXX.idxArr = (uint8)0;
+PrfXXX_NoiseRngTestReadBXXX.uSum = (sint32)0;
+PrfXXX_NoiseRngTestCalcBXXX.uRawAvrg = (sint16)0;
+#endif   /*((DELIB_ELECACTR_AVRGUNFILTARYSIZE_FEAT > 1) && (POSGOVCAL_FEAT == 1))*/
+#if(SENTCAL_FEAT ==1)
+	PrfXXX_numSentRawBXXX = 0;
+	PrfXXX_numSentSnsrSlowMID1andMID3BXXX = 0;
+	PrfXXX_numSentSnsrSlowMID4andMID5BXXX = 0;
+	PrfXXX_stSentErrBXXX = 0;
+	PrfXXX_SentFrmCntBXXX = 0;
+	PrfXXX_stSENTDrvBXXX = 0;
+#endif
+}
+
+

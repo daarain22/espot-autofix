@@ -1,0 +1,200 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_RxSignalCopy_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_PduProtectionUtil»
+«EXTENSION rba_ComScl_RxSignalCopy_C»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_CcUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»
+    FUNCTION     : PrintPduRxSignalCopy
+    DESCRIPTION  : Prints the RxSignalCopy source file(s).
+                   If nodebased, print a file for every transmitter, else one file.
+«ENDREM»
+«DEFINE PrintPduRxSignalCopy FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased() »
+
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuReceivePdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintPduRxSignalCopyfile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM»Else print only one RxSignalCopy source file.«ENDREM»
+        «EXPAND PrintPduRxSignalCopyfile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : PrintPduRxSignalCopyfile
+    DESCRIPTION  : prints the RxSignalCopy.c. The file name and the content depends on the transmitter's name.
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintPduRxSignalCopyfile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"RawSignals.h")»"
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "Com.h"
+    «IF this.rba_Nds_ExistsRbaNdsCc()»
+        #include "Dem.h"
+        #include "Dem_EventId_Cfg.h"
+    «ENDIF»
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+
+    /******************************************************************************/
+    /******************************************************************************/
+    /******************************************************************************/
+    «LET transmitter == null ? "" : transmitter AS nodeBased»
+    «FOREACH this.rba_Nds_Ecu.rba_Nds_EcuProcesses.rba_Nds_EcuReceiveProcess AS ecuRxProcess»
+        void «ecuRxProcess.rba_Nds_Name»«nodeBased»_RxCpy(void)
+        {
+            «LET this.rba_ComScl_getAllReceivePdusTransmitter(transmitter).
+                    rba_Nds_filterReceivePdusByProcess(ecuRxProcess) AS rbaNdsRxPdus»
+            «IF (rbaNdsRxPdus.size != 0)-»
+                uint32 l_TransferData_Producer;
+            «ENDIF-»
+            «FOREACH rbaNdsRxPdus AS rbaNdsReceivePdu»
+                «EXPAND PrintRxSignalCopyProcess(rbaNdsReceivePdu, transmitter) FOR this»
+            «ENDFOREACH»
+
+            «ENDLET-»
+            }
+    «ENDFOREACH»
+    «ENDLET»
+«ENDDEFINE»
+
+«REM»Prints the CAN ReceivePdu Signal copy process with all rba_Nds_Signals.«ENDREM»
+«DEFINE PrintRxSignalCopyProcess(rba_Nds_ReceivePdu rbaNdsRxPdu, String transmitter) FOR rba_Nds-»
+    /*-----------------------------------------------------------------------*/
+    /* PDU name: «rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name» */
+    /*-----------------------------------------------------------------------*/
+    /* Get producer data */
+    l_TransferData_Producer = g_TransferData_Producer«transmitter»[RxPduFlagsId_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»];
+    /* New PDU due to different data? */
+    if (l_TransferData_Producer != g_TransferData_Consumer«transmitter»[RxPduFlagsId_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»])
+    {
+        uint32 l_RxCounter = 0;
+    «IF rbaNdsRxPdu.rba_ComScl_ExistsTimeoutProtection()»
+        /* Report 'no timeout error' */
+        «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("TIMEOUT") FOR rbaNdsRxPdu-»
+    «ENDIF»
+    /* Following code block needs to be processed atomic to ensure consistency */
+    do
+    {
+        /* Update producer data */
+        l_TransferData_Producer = g_TransferData_Producer«transmitter»[RxPduFlagsId_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»];
+        /* Copy COM signals to state messages */
+    «EXPAND rba_ComScl_PrintReceiveSignals(rbaNdsRxPdu) FOR this»
+        l_RxCounter++;
+        }while((l_TransferData_Producer != g_TransferData_Producer«transmitter»[RxPduFlagsId_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»])
+                 && (l_RxCounter < 2));
+    «rba_Nds_PrintUpdatePduFlags(transmitter, rbaNdsRxPdu)»
+        /* Save transfer data */
+        g_TransferData_Consumer«transmitter»[RxPduFlagsId_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»] =(uint8)l_TransferData_Producer;
+    }
+    else
+    {
+        /* Reset RxIndication flag for use in SCL */
+        ComScl_ResRxPduIndication_«rbaNdsRxPdu.rba_Nds_PduRef.rba_Nds_Name»;
+    }
+«ENDDEFINE»
+
+«REM»
+Created a new Define so that this can be overridden from the Aspect file based on the domain needs
+
+rba_ComScl_PrintReceiveSignals: this function prints the com_receivesignal function calls and it take a variable input as second paramter
+This variable input will differ for other domain and hence it has to be taken care in the code generation itself.
+«ENDREM»
+«DEFINE rba_ComScl_PrintReceiveSignals(rba_Nds_ReceivePdu rbaNdsRxPdu) FOR rba_Nds»
+    «LET rbaNdsRxPdu.rba_Nds_ReceiveSignalNetworkPort AS rxSigNetworkPort»
+    «FOREACH rxSigNetworkPort.select(e|!e.rba_Nds_isGroupSignal()).sortBy(e|e.shortName) AS rxSignalNetPort-»
+        «LET rxSignalNetPort.rba_Nds_getSignal() AS signal-»
+        Com_ReceiveSignal(ComSignal_«signal.rba_Nds_getReceiveNetworkPortName()-», (void*)(&«signal.rba_Nds_getSclMessageName()»));
+        «ENDLET»
+    «ENDFOREACH-»
+    «ENDLET»
+«ENDDEFINE»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.2.0.2; 0     07.10.2014 BSH4KOR
+*   CSCRM00717786	[rba_ComScl][rba_Nds] Missing information in Delivery note
+*   CSCRM00723108	[ComStd]Integration activities for AR40.14.0.2
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*   CSCRM00711123	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 1     03.06.2014 BSH4KOR
+*   CSCRM00677464 	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 0     30.04.2014 BSH4KOR
+*   CSCRM00661364	Transfer the components rba_NDS and rba_ComScl from the GIT
+*   intoo BASD cm.
+*   CSCRM00662149	[ComStd]Integration tasks for April baseline
+*
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

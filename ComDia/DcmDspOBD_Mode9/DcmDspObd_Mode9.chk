@@ -1,0 +1,97 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspObd_Mode9$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::DcmModule;
+import bsw::DemModule;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode9::DcmDspObd_Mode9_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValGen_Utils;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Model_Constants;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode9::DcmDspObd_Mode9_GenUtils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+
+/* OBD mode9 validation */
+
+/*If $09 service is configured in service table and VehInfo is not configured */
+context DcmDsdServiceTable	ERROR Atleast1VehInfoTypeRequired()	: if((this.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 9)&&(GetServiceHandler(e).contains("Dcm_DcmObdMode09"))).size >0 &&
+												   ((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspVehInfo.size == 0))then false else true
+;
+
+/* Validation to check if atleast one DcmDspVehInfoData is configured if DcmDspVehInfo container is configured */
+context DcmDspVehInfo  if(((DcmConfigSet)this.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 9)&&(GetServiceHandler(e).contains("Dcm_DcmObdMode09"))).size >0) ERROR " Please configure atleast one DcmDspVehInfoData subcontainer under DcmDspVehInfo container": this.dcmDspVehInfoData.size==0 ? false : true
+;
+/* Validation to check if OBD Service $09 is configured if DcmDspVehInfo container is configured */
+context DcmDspVehInfo if ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspVehInfo.size >=1
+	WARNING Mode9ServiceNotConfigured()	: if(((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 9).size == 0)then false else true
+;
+
+/* Validation to check if VehInfo type is unique */
+context DcmDspVehInfo ERROR DuplicateInfoType(this) :
+	if (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspVehInfo.select(e|e.dcmDspVehInfoInfoType == this.dcmDspVehInfoInfoType).size <= 1) then true else false
+;
+
+/* Validation to check if Position is unique for DcmDspvehInfoData under one Veh Info type*/
+context DcmDspVehInfoData ERROR "DcmDspVehInfoDataOrder should be unique for all DcmDspVehInfoData of a DcmDspVehInfo":
+                          ((DcmDspVehInfo)this.parent).dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataOrder==this.dcmDspVehInfoDataOrder).size<=1?true:false
+;
+
+/* Validation to check if function is not configured if use port is configured as FALSE */
+context DcmDspVehInfoData if(this.dcmDspVehInfoDataUsePort==false) ERROR "DcmDspGetVehInfoTypeFnc should not be left unconfigured if DcmDspVehInfoDataUsePort is set to FALSE." :
+((this.dcmDspVehInfoDataReadFnc == null)|| (this.dcmDspVehInfoDataReadFnc.toString().compareTo("NULL_PTR")==0))?false:true
+;
+
+/* Validation to check if the shortname of DcmDspVehIndoData is unique across all the DcmDspvehInfo's if useport is enabled for the same */
+context DcmDspVehInfoData if( (((DcmConfigSet)((DcmDsp)((DcmDspVehInfo)this.parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )&& this.dcmDspVehInfoDataUsePort==true)ERROR "ShortName of DcmDspVehInfoData should be unique across all DcmDspVehInfo if DcmDspVehInfoDataUsePortis enabled" :((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspVehInfo.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort==true).select(e|e.shortName.toString().compareTo(this.shortName.toString())==0).size>1?false:true
+;
+/* Validation to check if data length is zero for any DcmDspVehInfoData */
+context DcmDspVehInfoData  ERROR DataLengthIsZero(this): this.dcmDspVehInfoDataSize==0? false:true
+;
+
+
+/* Validation to check if Special Info types are configured */
+context DcmDspVehInfo ERROR SpecialInfoTypeIsConfigured(): isSpecialInfoTypeConfigured(this)
+;
+
+/* Validation to check if the Tx buffer configured can accomodate the largest VehInfo configured */
+context DcmDspVehInfo	if(!((((DcmConfigSet)this.parent.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).isEmpty)))
+WARNING	 TxBufferIsNotProper()	:  isTxBufferProper(this)
+;
+/*Validation to check if the number of DcmDspVehInfoData configured under a DcmDspVehInfo is 1 if  DcmDspVehInfoNODIProvResp is configured as True*/
+context DcmDspVehInfo if((this.dcmDspVehInfoNODIProvResp!=null && this.dcmDspVehInfoNODIProvResp))ERROR this.shortName+" should have only 1 DcmDspVehInfoData  as DcmDspVehInfoNODIProvResp is configured as true":this.dcmDspVehInfoData.size==1?true:false
+;
+
+
+/* Validation to check if the DcmDspVehInfo has only 1 Veh info data configured if AR32 RTE interface is chosen */
+context DcmDspVehInfo if (((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) ERROR"DcmDspVehInfo should have only 1 DcmDspVehInfoData configured under it if AR3.2 RTE interface is chosen": this.dcmDspVehInfoData.size==1?true:false
+;
+/*check if the DcmDspVehInfoDataUsePort is FALSE & DcmDspVehInfoDataReadFnc is either Dem_DcmInfoTypeValue08 for VehInfo 0x08 or Dem_DcmInfoTypeValue0B for vehInfo 0x0B,
+then DcmDspVehInfoNODIProvResp is been set to True and the number of VehInfoDataElements is only 1*/
+context DcmDspVehInfoData if((!this.dcmDspVehInfoDataUsePort)&&(((this.parent.dcmDspVehInfoInfoType==8)&&(this.dcmDspVehInfoDataReadFnc=="Dem_GetInfoTypeValue08"))||((this.parent.dcmDspVehInfoInfoType==11) &&(this.dcmDspVehInfoDataReadFnc=="Dem_GetInfoTypeValue0B")))) ERROR this.parent.shortName+"DcmDspVehInfoDataUsePort is set to FALSE and  DcmDspVehInfoDataReadFnc is set to either Dem_DcmInfoTypeValue08 for VehInfo 0x08 or Dem_DcmInfoTypeValue0B for vehInfo 0x0B then DcmDspVehInfoNODIProvResp should be config as true":(this.parent.dcmDspVehInfoNODIProvResp)?true:false
+;
+/* InfoTypeServices R port Shortname Size Limit if AR40 RTE interface is chosen */
+context DcmDspVehInfoData if  ((((DcmConfigSet)((DcmDsp)((DcmDspVehInfo)this.parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )&& this.dcmDspVehInfoDataUsePort) WARNING "The R port name configured for InfoTypeServices should be less than 128 characters. The shortname for the container DcmDspVehInfodata should be within "+CheckAllowedLength("Rte_Call_InfotypeServices_"+this.shortName+"_GetInfotypeValueData",this.shortName)+" characters.  " : ("Rte_Call_InfotypeServices_"+this.shortName+"_GetInfotypeValueData").toString().length.toInteger() <=128?true:false;
+
+
+/* InfoTypeServices R port Shortname Size Limit if AR32 RTE interface is chosen */
+context DcmDspVehInfo if  (((DcmConfigSet)(this.parent.parent)).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 && this.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort==true).size==1)WARNING "The R port name configured for InfoTypeServices should be less than 31 characters. The shortname for the container DcmDspVehInfo should be within 17 characters.  " : this.shortName.length < 17? true : false;
+
+/* OBD mode9 validation ends */

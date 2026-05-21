@@ -1,0 +1,201 @@
+
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Can$
+* $Class_____:EXT$
+* $Name______:Can_Generate_Genutils$
+* $Variant___:AR40_COMMON.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+ *
+ *	Description: This is the extend file which contains all the utility
+ *               methods specific for CAN Driver templates
+ *
+
+ *
+ */
+ /*MODEL IMPORTS*/
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+
+extension templates::Can_Generate_Codefile_Constants;
+extension templates::Can_Generate_Model_Constants;
+
+ /*
+ This method returns proper CanIdType value to be printed in the code
+ based on the value selected by the user
+ */
+String getCanIdType( Object this ) :
+  switch( this.toString() ) {
+     case STANDARD() : CAN_STD()
+     case EXTENDED() : CAN_XTD()
+     case MIXED()    : CAN_XTD()
+     default         : EMPTY_STRING()
+  }
+ ;
+
+ /*
+ This method returns proper Direction value to be printed in the code
+ based on the value selected by the user
+ */
+String getDirection( Object this ) :
+  switch( this.toString() ) {
+     case RECEIVE()  :  CAN_RX()
+     case TRANSMIT() :  CAN_TX()
+     default         : EMPTY_STRING()
+  }
+ ;
+
+String getDirection( CanHardwareObject this ) :
+  canObjectType.toString()
+ ;
+
+
+ String getProcessingType( Object this ) :
+  switch( this.toString() ) {
+     case INTERRUPT() :  CAN_INTERRUPT()
+     case POLLING()   :  CAN_POLLING()
+     default : EMPTY_STRING()
+  }
+ ;
+
+Integer getTransferMode(CanHardwareObject this) :
+	switch (this.getDirection())
+	{
+		case RECEIVE(): ((this.canInterrupt == true) ? TM_RX_INTERRUPT() : TM_RX_POLLING())
+		case TRANSMIT():((this.canInterrupt == true) ? TM_TX_INTERRUPT() : TM_TX_POLLING())
+		default: TM_TX_INTERRUPT()
+	}
+;
+
+Boolean isWakeUpON(Can this) :
+((((Ecu)this.parent).canIf)!=null && (((Ecu)this.parent).canIf).canIfCtrlDrvCfg.get(0).canIfCtrlDrvWakeUpNotification)? true : false
+;
+
+
+/* Sorts a list of CanHardwareObject by the dir(RX/TX) membership. */
+List[CanHardwareObject] sortByDir(List[CanHardwareObject] this) :
+    this.sortBy(e|e.canObjectType.toString() == RX() ? 0 : 1 )
+;
+
+
+/* Sorts a list of CanHardwareObject by the dir(RX/TX) and interrupt membership. */
+List[CanHardwareObject] sortByTransferMode(List[CanHardwareObject] this) :
+    this.sortBy(e|e.getTransferMode() )
+;
+
+/**/
+String getCanIDType(Can this) :
+(this.canConfigSet.canHardwareObject.exists(i|i.canIdType.toString() == EXTENDED()))? ON(): OFF()
+;
+
+String getCanEPProcessing(Can this) :
+((this.canGeneral.canErrorPassiveProcessing.toString().toUpperCase() == "ON") && (this.canGeneral.canBusoffProcessing.toString() != ""))? ON(): OFF()
+;
+
+/*Checks whether the configured string is interrupt/polling for Can_tx processing*/
+String getCanTxProcessing(Can this) :
+(this.canConfigSet.canHardwareObject.select(e|e.canObjectType.toString() == "TRANSMIT").exists(e|e.canInterrupt == false))? CAN_POLLING(): CAN_INTERRUPT()
+;
+
+/*Checks whether the configured string is interrupt/polling for Can_rx processing*/
+String getCanRxProcessing(Can this) :
+(this.canConfigSet.canHardwareObject.select(e|e.canObjectType.toString() == "RECEIVE").exists(e|e.canInterrupt == false))? CAN_POLLING(): CAN_INTERRUPT()
+;
+
+/*Checks whether the configured string is interrupt/polling for Can_wakeup processing*/
+String getCanWakeupProcessing(Can this) :
+(this.canConfigSet.canController.exists(i|i.canWakeupProcessing.toString() == POLLING()))? CAN_POLLING():
+(((this.canConfigSet.canController.exists(i|i.canWakeupProcessing.toString() == INTERRUPT()))? CAN_INTERRUPT(): "STD_OFF"))
+;
+
+/*Checks whether the configured string is interrupt/polling for Can_Busoff processing*/
+String getCanBusoffProcessing(Can this) :
+((this.canGeneral.canBusoffProcessing.toString() == "") || (this.canGeneral.canBusoffProcessing.toString() == POLLING()))? CAN_POLLING():CAN_INTERRUPT()
+;
+/* Sorts a list of CanHardwareObject by the ObjectId membership. */
+List[CanIfHrhCfg] sortByObjIds(List[CanIfHrhCfg] this) :
+    this.sortBy(e|e.canIfHrhIdSymRef.canObjectId)
+;
+
+Integer getCanTransferMode(CanIfHrhCfg this) :
+	switch (this.canIfHrhCanHandleTypeRef.getDirection())
+	{
+		case RECEIVE(): ((this.canIfHrhCanHandleTypeRef.canInterrupt == true) ? TM_RX_INTERRUPT() : TM_RX_POLLING())
+		default: TM_TX_INTERRUPT()
+	}
+;
+/* Sorts a list of CanHardwareObject by the RxPolling and then RxInterrupt membership. */
+List[CanIfHrhCfg] sortByHrhIds(List[CanIfHrhCfg] this) :
+    this.sortBy(e|e.getCanTransferMode())
+;
+
+Integer getHrhIdx(CanHardwareObject this, Integer hrh) :
+   let canifinitcfglist = this.parent.parent.parent.canIf.canIfInitCfg:
+   let canifinitcfg_index = this.parent.parent.canConfigSet.indexOf(this.parent):
+   sortByHrhIds(sortByObjIds(canifinitcfglist.get(canifinitcfg_index).canIfInitHohCfg.canIfHrhCfg)).indexOf(canifinitcfglist.get(canifinitcfg_index).canIfInitHohCfg.canIfHrhCfg.selectFirst(e|e.canIfHrhIdSymRef.canObjectId == hrh))
+;
+
+/* Sorts a list of TxPdus. */
+List[CanIfHthCfg] sortByTxIds(List[CanIfHthCfg] this) :
+    this.sortBy(e|(e.canIfHthIdSymRef.canIdValue))
+;
+
+Integer getHthIdx(CanHardwareObject this, Integer Id) :
+   let canifinitcfglist = this.parent.parent.parent.canIf.canIfInitCfg:
+   let canifinitcfg_index = this.parent.parent.canConfigSet.indexOf(this.parent):
+    sortByTxIds(canifinitcfglist.get(canifinitcfg_index).canIfInitHohCfg.canIfHthCfg).indexOf(canifinitcfglist.get(canifinitcfg_index).canIfInitHohCfg.canIfHthCfg.selectFirst(e|e.canIfHthIdSymRef.canIdValue == Id))
+;
+/*false is return in both case to retain the function. If it is required in future, return TRUE for correct statement */
+boolean getcanHohTxCalloutFunction(Can this) :false
+;
+/*false is return in both case to retain the function. If it is required in future, return TRUE for correct statement */
+boolean getcanHohRxCalloutFunction(Can this) :false
+;
+
+
+Integer getMaxControlId(Can this):
+let list = this.canConfigSet.canController.sortBy(e|e.canControllerId):
+(list != null) ? list.last().canControllerId : 0
+;
+String getCanInterruptSupport(Can this) :
+(((this.canConfigSet.canHardwareObject.exists(e|e.canInterrupt == true))||
+(this.canGeneral.canBusoffProcessing.toString() == "INTERRUPT")))? ON(): OFF()
+;
+
+/*Returns the CpuType configured in "rba_ComDrv" as string */
+String getCpuTypefromComDrv(Can this) :
+this.parent.rba_ComDrv.rba_ComDrvGeneral.comDrvCpuType
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_COMMON.18.0.1; 0     28.08.2015 ROP6KOR
+*   CSCRM00882710 : Remove the parameter "CanCpuType" from Can module and access
+*    CpuType information from rba_ComDrv.
+* 
+* AR40_COMMON.17.10.0; 0     28.05.2015 ROP6KOR
+*   CSCRM00832418: CAN Lite needs to support interrupts.
+* 
+* AR40_COMMON.14.0.0; 0     16.06.2014 VNU5KOR
+*   CSCRM00643274 : Process revision to be used V5.0
+* 
+* AR40_COMMON.9.0.0; 0     03.06.2014 VNU5KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

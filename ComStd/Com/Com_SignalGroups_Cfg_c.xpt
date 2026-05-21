@@ -1,0 +1,172 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:XPT$
+* $Name______:Com_SignalGroups_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«REM»Import of Com module«ENDREM»
+«IMPORT bsw::ComModule»
+«REM»Inclusion of other files«ENDREM»
+«EXTENSION templates::Com::common::Com_ModelUtils»
+«EXTENSION templates::Com::common::Com_GenUtils»
+«EXTENSION templates::Com::common::Com_Validate_ValUtils»
+«EXTENSION templates::Com::common::Com_GenerateCodeFileConstants»
+«DEFINE detailsTxSigGrp(ComIPdu ipdu) FOR ComSignalGroup
+    »{  /*Signal Group : «shortName»*/
+
+        #ifdef COM_TxSigGrpUpdateBit
+        «Com_PrintComUpdateBitPosition()»,                    /*Update bit Position*/
+        #endif /* #ifdef COM_TxSigGrpUpdateBit */
+
+        (Com_IpduIdType)ComConf_ComIPdu_«ipdu.shortName»,               /*Ipdu id*/
+
+        «IF Com_getComGroupSignal().size > 0-»
+        (Com_TxIntGrpSignalIdType)ComGroupSignal_«Com_getComGroupSignal().shortName.get(0)»,     /*Index to First Group Signal in the Signal group*/
+        «ELSE-»
+        0,                            /*This Signal Group does not contain any Group Signals*/
+        «ENDIF-»
+        «Com_getComGroupSignal().size»,      /*No Of Group Signals present in the Signal group*/
+«LET Com_getEffectiveComTransferProperty() AS SigGrpTransProp-»
+«LET Com_CalcSignalGroupEndianess() AS SigGrpEndianss-»
+«LET Com_CheckNonZeroReal(comTimeout) AS IfTOConf-»
+«LET Com_filterEvaluationReq() AS FiltrEvalReq-»
+/*
+{
+    TransProp:2;          = «SigGrpTransProp»
+    Endianess:1;       = «SigGrpEndianss»
+    TimeOutEnabled: 1; = «IfTOConf»
+    FilterEvalReq:1;   = «FiltrEvalReq»
+    UpdBitConf:1;  = «IF comUpdateBitPosition.Com_CheckComUpdateBitPositionConf()»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    Not_Used:2;
+}Com_TxSigGrpPropType;
+ */
+        «Com_packTxSigGrpPropValue(SigGrpTransProp,SigGrpEndianss,IfTOConf,FiltrEvalReq)»     /*DataInvTimeout*/
+«ENDLET»«ENDLET»«ENDLET»«ENDLET-»
+    }
+«ENDDEFINE»
+
+«DEFINE detailsRxSigGrp(ComIPdu ipdu) FOR ComSignalGroup-»
+    {  /*Signal Group : «shortName»*/
+
+        #ifdef COM_RxSignalGrpNotify
+        /* Notification Signal part */
+        «IF Com_defaultNotificationCallback() != Com_CODEFILE_NULLPTR()-»
+        &«Com_defaultNotificationCallback()»,
+        «ELSE -»
+        «Com_CODEFILE_NULLPTR()»,
+        «ENDIF»
+        #endif /* #ifdef COM_RxSignalGrpNotify */
+
+        #ifdef COM_RxSigGrpInvalidNotify
+        /* Com Invalid Notification */
+       «IF Com_defaultInvalidFunctionValue() != Com_CODEFILE_NULLPTR()»
+       &«Com_defaultInvalidFunctionValue()»,
+       «ELSE-»
+       «Com_CODEFILE_NULLPTR()»,
+       «ENDIF»
+       #endif /* #ifdef COM_RxSigGrpInvalidNotify */
+
+        #ifdef COM_RxSigGrpUpdateBit
+        «Com_PrintComUpdateBitPosition()»,                    /*Update bit Position*/
+        #endif /* #ifdef COM_RxSigGrpUpdateBit */
+
+        (Com_IpduIdType)ComConf_ComIPdu_«ipdu.shortName»,               /*Ipdu id*/
+
+        «IF Com_getComGroupSignal().size > 0-»
+        (Com_RxIntGrpSignalIdType)ComGroupSignal_«Com_getComGroupSignal().sortBy(e|e.comHandleId).shortName.get(0)»,     /*Index to First Group Signal in the Signal group*/
+        «ELSE-»
+        0,                            /*This Signal Group does not contain any Group Signals*/
+        «ENDIF-»
+
+        «Com_getComGroupSignal().size» ,      /*No Of Group Signals present in the Signal group*/
+#ifdef COM_SIGNALGROUPGATEWAY    
+«IF Com_checkIfSignalGrpisGw()-»
+        «Com_getlistOfGwGrpSignalsPersiggrp().size», «ELSE-»    0,«ENDIF»/* Number of group signals with gateway */
+#endif /* #ifdef COM_SIGNALGROUPGATEWAY */                
+        «this.Com_getLastByteWhereGrpSigExists()+1», /* Last byte which any group signal of this signal group occupies*/
+«LET Com_defaultInvalidActionSigGrp() AS SigGrpInvAction-»
+«LET Com_defaultValueForTimeOutAction() AS DataToAction-»
+«LET Com_checkIfSignalGrpisGw(this) AS IsGWSignalGrp»
+/*
+{
+    DataInvalidType:2;     = «SigGrpInvAction»
+    DataTimeoutType:1;     = «DataToAction»
+    IsGwSignal:1         = «IF IsGWSignalGrp» COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    UpdBitConf:1;  = «IF comUpdateBitPosition.Com_CheckComUpdateBitPositionConf()»COM_TRUE«ELSE»COM_FALSE«ENDIF»    
+    Not_Used:3;
+}Com_RxSigGrpPropertyType;
+*/
+        «Com_PackRxSigGrpPropValue(DataToAction,IsGWSignalGrp)»  /* RxSignalGrpFields */
+«ENDLET»«ENDLET»«ENDLET-»
+    }«ENDDEFINE»
+
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.16.0.0; 0     07.01.2015 KHS4KOR
+*   CSCRM00757346	[CUBAS][iSolar] incomplete AR Schema name
+*   CSCRM00755048	[ComStd]AEEE-Pro 2014.2.0 tool compatibility changes required 
+*   in ComStd modules
+*   CSCRM00758948	[ComStd]: Data output declaration in BAMF
+*   CSCRM00719929	[COM 4.0]No immediate Com_IpduSend for EventSignals
+*   CSCRM00765014	Com4.0: Fix Errata 4455 --> CSCRM00764822
+*   CSCRM00723808	[ComStd]NISSAN XHk2: VC: CAN bus off detection
+*   CSCRM00761163	[ComStd][Integrate most current available SysDescrImporter 
+*   from EMT]Integration activities for ComStd AR40.16.0.0
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

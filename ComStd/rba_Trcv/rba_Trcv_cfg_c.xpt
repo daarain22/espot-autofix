@@ -1,0 +1,1455 @@
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2014, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.codegen.rba_Trcv
+ *    Package/Class Name                    :    templates/rba_Trcv/rba_Trcv_cfg_c.xpt
+ *    Current Version                    :    1.0
+ *  Author(s)                       :   Juergen Schaeffer (CDG-SMT/ESB2)
+ *  Date Created                    :   17-August-2011
+ *
+ *    Description: This Template is to generate .c code for printing
+ AUTOSAR FRTRCV module. This is the main template that will in
+  turn call all the other templates for different containers
+ *
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     rba_Trcv_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *         _ rba_Trcv_cfgc.xpt                (Current Template)
+ *           |
+ *             |
+ *             |_ copyright.xpt
+ *             |
+ *              |_ templates::rba_Trcv::rba_Trcv_cfgc_channelconfig
+ *
+ */
+«ENDREM»
+«REM»Import Block«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::FrTrcvModule»
+«IMPORT emf»
+«REM» End of Import Block«ENDREM»
+
+«REM»Extension Block«ENDREM»
+«EXTENSION templates::rba_Trcv::common::rba_Trcv_constants»
+«EXTENSION templates::rba_Trcv::common::rba_Trcv_genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+
+«REM»End of Extension Block«ENDREM»
+
+«REM»Main Block«ENDREM»
+«DEFINE Root FOR Autosar -»
+«REM»! Attributes are set in rba_Trcv_Cfg_h.xpt file! «ENDREM»
+ «IF (this.getProperty("rba_Trcv_CanTrcvNo") > 0) || (this.getProperty("rba_Trcv_LinTrcvNo") > 0) || (this.getProperty("rba_Trcv_FrTrcvNo") > 0) -»
+  «IF (rba_Trcv_get_RBA_TRCV_CFG_NUMBER_OF_TRCV(this) > 0)»
+   «"rba_Trcv_Cfg.c generate".info()»
+   «EXPAND expandEcu FOR ecu -»
+   «"rba_Trcv_Cfg.c generation done".info()»
+  «ELSE»
+   «FILE C_FILE_NAME() -»
+//  not configured (rba_Trcv not required)-> empty file
+   «ENDFILE-»
+  «ENDIF»
+ «ELSE»
+  «FILE C_FILE_NAME() -»
+// not configured -> empty file
+  «ENDFILE-»
+ «ENDIF»
+«ENDDEFINE»
+«REM»  !! Preconditions !!
+«this.setProperty("RBA_TRCV_DIO_USED",xx) -»
+«this.setProperty("RBA_TRCV_SPI_USED",xx) -»
+«this.setProperty("rba_Trcv_DEM_USED",xx) -»
+«this.setProperty("RBA_TRCV_GETTRANSCEIVERERROR_USED",true) -»
+
+«LET ((List)b) AS bb -»
+  «this.setProperty("LastLine","{" + bb.get(0) +","+ (z + bb.get(1)).toString() + "," + bb.get(2) +"," + bb.get(3) +" }")-»
+ «this.setProperty("LastLine","{" + bb.get(0) +","+ (z + bb.get(1)).toString() + "," + bb.get(2) +"," + bb.get(3) +" }")-»
+     «this.getProperty("LastLine").toString().subString(0,this.getProperty("LastLine").toString().length-1)»
+«counterGet("MyCounter").toInteger()»   Counter Example
+«counterInc("MyCounter")»
+«1.upTo(3)
+«ENDREM»
+
+«DEFINE expandEcu FOR Ecu -»
+ «REM» Generating file with name "FrTrcv_Cfg.c" «ENDREM»
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_SetProperties::TrcvSetProperties FOR this -»
+
+ «FILE C_FILE_NAME() -»
+
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_comment::copyrightDefine FOR this-»
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_comment::headerProtectedIncludes FOR this-»
+# include "rba_Trcv.h"
+
+«IF rba_Trcv_Get_Variant(this) == 3 -»
+CONST (rba_Trcv_ConfigType, RBA_TRCV_CFG) rba_Trcv_ConfigData_st[]=
+{
+        {
+        rba_Trcv_DioArray,
+        rba_Trcv_SetModeStructChain,
+        rba_Trcv_SetModeStructChainPos_au8,
+        rba_Trcv_GetModePinChain_au8,
+        rba_Trcv_GetModeArray,
+«IF (this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_USED")==true )-»
+        rba_Trcv_GetErrorBitPos_au8,
+«ENDIF -»
+«IF this.getProperty("RBA_TRCV_SPI_USED")==true -»
+        rba_Trcv_SpiArray_ast,
+«ENDIF -»
+«IF (this.getProperty("rba_Trcv_ErrorBitStruct_used") ==true) -»
+        rba_Trcv_ErrorBitStruct,
+«ENDIF -»
+        rba_Trcv_Entercritical,
+        rba_Trcv_Leavecritical,
+        rba_Trcv_ConfigData,
+«IF (this.getProperty("rba_Trcv_DET_USED") == true) -»
+        rba_Trcv_Index,
+«ENDIF -»
+        rba_Trcv_ModuleId
+        }
+};
+«ENDIF-»
+
+«IF this.getProperty("RBA_TRCV_DIO_USED")==true -»
+CONST(Dio_ChannelType,RBA_TRCV_CFG) rba_Trcv_DioArray[]=
+{
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastComment","") -»
+ «this.setProperty("LineCount",0) -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.getProperty("UseDio")==true -»
+   «IF this.getProperty("LineCount")==0 -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount")) -»
+   «ELSE -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount").toString().asInteger()+ 1) -»
+   «ENDIF -»
+     «FOREACH (List)Trcv.getProperty("PinTypeList") AS PinType -»
+      «FOREACH Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvDioAccess.frTrcvDioChannelAccess AS Pin -»
+       «IF PinType==Pin.frTrcvDioHardwareInterfaceType -»
+        «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+     «this.getProperty("LastLine") -», /*  «this.getProperty("LineCount")» «this.getProperty("LastComment")-»  */
+     «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+        «ENDIF -»
+        «IF Pin.frTrcvDioSymNameRef != null -»
+         «IF Trcv.frTrcvGeneral.frTrcvAutosarVersion=="AR4_0_2" -»
+           «this.setProperty("LastLine","Dio_"+Pin.frTrcvDioSymNameRef.shortName ) -»
+        «ELSEIF Trcv.frTrcvGeneral.frTrcvAutosarVersion=="AR4_0_3" -»
+          «this.setProperty("LastLine","DioConf_DioChannel_"+Pin.frTrcvDioSymNameRef.shortName ) -»
+         «ELSEIF Trcv.frTrcvGeneral.frTrcvAutosarVersion=="Legacy" -»
+          «this.setProperty("LastLine",Pin.frTrcvDioSymNameRef.shortName ) -»
+        «ELSE -»
+          «this.setProperty("LastLine",Pin.frTrcvDioSymNameRef.shortName ) -»
+         «ENDIF -»
+        «ELSE -»
+          «("Not all DioPin at " + Trcv.shortName +" does have a DioRef").throwError() -»
+        «ENDIF -»
+        «LET getNotNullString(Pin.frTrcvHardwareInterfaceName) AS HardwareInterfaceName -»
+        «this.setProperty("LastComment", Trcv.frTrcvGeneral.frTrcvHardwareType.toString() + " " +PinType.toString() + ", " + HardwareInterfaceName) -»
+        «ENDLET -»
+       «ENDIF -»
+      «ENDFOREACH -»
+     «ENDFOREACH -»
+  «ELSE- »
+    «Trcv.setProperty("FirstDioInArray",0) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.getProperty("UseDio")==true -»
+   «IF this.getProperty("LineCount") == 0 -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount")) -»
+   «ELSE -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount").toString().asInteger()+ 1) -»
+   «ENDIF -»
+    «FOREACH (List)Trcv.getProperty("PinTypeList") AS PinType -»
+     «FOREACH Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvDioAccess.canTrcvDioChannelAccess AS Pin -»
+      «IF (PinType == Pin.canTrcvDioHardwareInterfaceType) -»
+       «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+     «this.getProperty("LastLine") -», /*  «this.getProperty("LineCount")» «this.getProperty("LastComment")-»  */
+     «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+       «ENDIF -»
+        «IF Pin.canTrcvDioSymNameRef == null -»
+          «("CanTrcv: ERROR at Dio Config: Transceiver: "+Trcv.shortName +"  Pin: "+ Pin.shortName).throwError()»
+        «ELSE -»
+          «IF Trcv.canTrcvGeneral.canTrcvAutosarVersion == "Legacy" -»
+             «this.setProperty("LastLine",Pin.canTrcvDioSymNameRef.shortName ) -»
+          «ELSEIF Trcv.canTrcvGeneral.canTrcvAutosarVersion == "AR4_0_2" -»
+             «this.setProperty("LastLine","Dio_"+Pin.canTrcvDioSymNameRef.shortName ) -»
+          «ELSEIF Trcv.canTrcvGeneral.canTrcvAutosarVersion == "AR4_0_3" -»
+             «this.setProperty("LastLine","DioConf_DioChannel_"+Pin.canTrcvDioSymNameRef.shortName ) -»
+          «ELSE -»
+             «this.setProperty("LastLine",Pin.canTrcvDioSymNameRef.shortName ) -»
+          «ENDIF -»
+          «LET getNotNullString(Pin.canTrcvHardwareInterfaceName) AS HardwareInterfaceName -»
+             «this.setProperty("LastComment", Trcv.canTrcvGeneral.canTrcvHardwareType.toString() + " " +PinType.toString() + ", " + HardwareInterfaceName) -»
+          «ENDLET -»
+        «ENDIF -»
+      «ENDIF -»
+     «ENDFOREACH -»
+    «ENDFOREACH -»
+  «ELSE- »
+    «Trcv.setProperty("FirstDioInArray",0) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.getProperty("UseDio")==true -»
+   «IF this.getProperty("LineCount")==0 -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount")) -»
+   «ELSE -»
+    «Trcv.setProperty("FirstDioInArray",this.getProperty("LineCount").toString().asInteger()+ 1) -»
+   «ENDIF -»
+    «FOREACH (List)Trcv.getProperty("PinTypeList") AS PinType -»
+     «FOREACH Trcv.linTrcvChannel.first().linTrcvAccess.linTrcvDioAccess AS Pin -»
+      «IF PinType==Pin.linTrcvDioHardwareInterfaceType -»
+       «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+     «this.getProperty("LastLine") -», /*  «this.getProperty("LineCount")» «this.getProperty("LastComment")-»  */
+     «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+       «ENDIF -»
+        «IF Pin.linTrcvDioSymRefName == null -»
+          «("LinTrcv: ERROR at Dio Config: Transceiver: "+Trcv.shortName +"  Pin: "+ Pin.shortName).throwError()»
+        «ELSE -»
+          «IF Trcv.linTrcvGeneral.linTrcvAutosarVersion=="Legacy" -»
+            «this.setProperty("LastLine",Pin.linTrcvDioSymRefName.shortName ) -»
+          «ELSEIF Trcv.linTrcvGeneral.linTrcvAutosarVersion=="AR4_0_2" -»
+            «this.setProperty("LastLine","Dio_"+Pin.linTrcvDioSymRefName.shortName ) -»
+          «ELSEIF Trcv.linTrcvGeneral.linTrcvAutosarVersion=="AR4_0_3" -»
+            «this.setProperty("LastLine","DioConf_DioChannel_"+Pin.linTrcvDioSymRefName.shortName ) -»
+          «ELSE -»
+            «this.setProperty("LastLine",Pin.linTrcvDioSymRefName.shortName ) -»
+          «ENDIF -»
+          «LET getNotNullString(Pin.linTrcvHardwareInterfaceName) AS HardwareInterfaceName -»
+            «this.setProperty("LastComment", Trcv.linTrcvGeneral.linTrcvHardwareType.toString() + " " +PinType.toString() + ", " + HardwareInterfaceName) -»
+          «ENDLET -»
+        «ENDIF -»
+      «ENDIF -»
+     «ENDFOREACH -»
+    «ENDFOREACH -»
+  «ELSE- »
+    «Trcv.setProperty("FirstDioInArray",0) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+  «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+     «this.getProperty("LastLine") -»  /*  «this.getProperty("LineCount")» «this.getProperty("LastComment")-»  */
+  «ENDIF -»
+};
+«REM» !Do not change struct. See function rba_Trcv_SetTransceiverMode!
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      /*rba_Trcv_ChangeModeFunction3 nur wenn wakeuppossibility !! beim TJA1080 wird PWR bit bei normal mode gelsöcht!*/  «ENDREM»
+«ENDIF -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8","") -»
+
+CONST(rba_Trcv_ModeStructChain_tst,RBA_TRCV_CFG) rba_Trcv_SetModeStructChain[]=
+{                           /* {prtFuc, IoNr, Value, WaitTime} !Ordering according bustype mode because of direct access!*/
+ «this.setProperty("LineCount",0) -»
+ «this.setProperty("LineCountPrint",0) -»
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastComment","") -»
+ «this.setProperty("ModeCounter",0) -»
+ «this.setProperty("ModeStateCounter",0) -»
+ «this.setProperty("PositionSetModeStructChainLine",0) -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+«FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+«Trcv.setProperty("PositionSetModeStructChain",this.getProperty("PositionSetModeStructChainLine")) -»
+«Trcv.setProperty("ModeCountPerTrcv",0) -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET (Integer)(Trcv.getProperty("FirstDioInArray")) AS z -»
+«FOREACH (List)Trcv.getProperty("ModeList") AS mode -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8",this.getProperty("rba_Trcv_SetModeStructChainPos_au8") +"    , "+ this.getProperty("LineCount") + "    // " + this.getProperty("PositionSetModeStructChainLine") + " " + Trcv.shortName + "  " + mode.toString() +"\n") -»
+«this.setProperty("PositionSetModeStructChainLine",(this.getProperty("PositionSetModeStructChainLine").toString().asInteger() + 1)) -»
+«this.setProperty("LineCountPrint",this.getProperty("LineCount").toString()) -»
+«IF this.getProperty("LastComment").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine")», «this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","   ") -»
+«FOREACH ((List)Trcv.getProperty("ModeListArray" + mode)) AS Mode -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() +" {") -»
+«this.setProperty("TmpStep",0) -»
+«FOREACH (List)Mode AS ModePart -»
+«IF (this.getProperty("TmpStep")!=0) -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ", ") -»
+«ENDIF -»
+«this.setProperty("TmpStep",this.getProperty("TmpStep").toString().asInteger()+1) -»
+«IF (this.getProperty("TmpStep")==2) -»
+«this.setProperty("LastLine",(this.getProperty("LastLine").toString()) + (ModePart.toString().asInteger()+z.toString().asInteger()).toString()) -»
+«ELSE -»
+«IF (this.getProperty("TmpStep")==4) -»
+«IF ((ModePart.toString().asInteger()) >= 10000)-»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + (Trcv.frTrcv_getWaitCount() + ModePart.toString().asInteger() -10000) ) -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ENDIF -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + "}, ") -»
+«this.setProperty("LastComment","")-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString().subString(0,this.getProperty("LastLine").toString().length-2)) -»
+«this.setProperty("LastComment","    /* " +this.getProperty("LineCountPrint") + " "+ Trcv.frTrcvGeneral.frTrcvHardwareType +" "+ i.counter0 +"  "+ mode +" */")-»
+«ENDFOREACH -»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+«Trcv.setProperty("PositionSetModeStructChain",this.getProperty("PositionSetModeStructChainLine")) -»
+«Trcv.setProperty("ModeCountPerTrcv",0) -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET Trcv.getProperty("FirstDioInArray") AS z -»
+«FOREACH (List)Trcv.getProperty("ModeList") AS mode -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8",this.getProperty("rba_Trcv_SetModeStructChainPos_au8") +"    , "+ this.getProperty("LineCount") + "    // "  + this.getProperty("PositionSetModeStructChainLine") + " " + Trcv.shortName + "  " + mode.toString() +"\n") -»
+«this.setProperty("PositionSetModeStructChainLine",(this.getProperty("PositionSetModeStructChainLine").toString().asInteger() + 1)) -»
+«this.setProperty("LineCountPrint",this.getProperty("LineCount").toString()) -»
+«IF this.getProperty("LastComment").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine")», «this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","   ") -»
+«FOREACH ((List)Trcv.getProperty("ModeListArray" + mode)) AS Mode -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() +" {") -»
+«this.setProperty("TmpStep",0) -»
+«FOREACH (Collection)Mode AS ModePart -»
+«IF (this.getProperty("TmpStep")!=0) -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ", ") -»
+«ENDIF -»
+«this.setProperty("TmpStep",this.getProperty("TmpStep").toString().asInteger() + 1) -»
+«IF (this.getProperty("TmpStep")==2) -»
+«this.setProperty("LastLine",(this.getProperty("LastLine").toString()) + ((ModePart.toString().asInteger())+z.toString().asInteger()).toString()) -»
+«ELSE -»
+«IF (this.getProperty("TmpStep")==4) -»
+«IF ((ModePart.toString().asInteger()) >= 10000)-»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + (Trcv.canTrcv_getWaitCount() + ModePart.toString().asInteger() -10000) ) -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ENDIF -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + "}, ") -»
+«this.setProperty("LastComment","")-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString().subString(0,this.getProperty("LastLine").toString().length-2)) -»
+«this.setProperty("LastComment","    /* " +this.getProperty("LineCountPrint") + " "+ Trcv.canTrcvGeneral.canTrcvHardwareType +" "+ i.counter0 +"  "+ mode +" */")-»
+«ENDFOREACH -»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+«FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+«Trcv.setProperty("PositionSetModeStructChain",this.getProperty("PositionSetModeStructChainLine")) -»
+«Trcv.setProperty("ModeCountPerTrcv",0) -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET Trcv.getProperty("FirstDioInArray") AS z -»
+«FOREACH (List)Trcv.getProperty("ModeList") AS mode -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8",this.getProperty("rba_Trcv_SetModeStructChainPos_au8") +"    , "+ this.getProperty("LineCount") + "    // "  + this.getProperty("PositionSetModeStructChainLine") + " " + Trcv.shortName + "  " + mode.toString() +"\n") -»
+«this.setProperty("PositionSetModeStructChainLine",(this.getProperty("PositionSetModeStructChainLine").toString().asInteger() + 1)) -»
+«this.setProperty("LineCountPrint",this.getProperty("LineCount").toString()) -»
+«IF this.getProperty("LastComment").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine")», «this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","   ") -»
+«FOREACH ((List)Trcv.getProperty("ModeListArray" + mode)) AS Mode -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() +" {") -»
+«this.setProperty("TmpStep",0) -»
+«FOREACH (Collection)Mode AS ModePart -»
+«IF (this.getProperty("TmpStep")!=0) -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ", ") -»
+«ENDIF -»
+«this.setProperty("TmpStep",this.getProperty("TmpStep").toString().asInteger() + 1) -»
+«IF (this.getProperty("TmpStep")==2) -»
+«this.setProperty("LastLine",(this.getProperty("LastLine").toString()) + ((ModePart.toString().asInteger())+z.toString().asInteger()).toString()) -»
+«ELSE -»
+«IF (this.getProperty("TmpStep")==4) -»
+«IF ((ModePart.toString().asInteger()) >= 10000)-»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + (Trcv.linTrcv_getWaitCount() + ModePart.toString().asInteger() -10000) ) -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ELSE -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + ModePart.toString()) -»
+«ENDIF -»
+«ENDIF -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString() + "}, ") -»
+«this.setProperty("LastComment","")-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString().subString(0,this.getProperty("LastLine").toString().length-2)) -»
+«this.setProperty("LastComment","    /* " +this.getProperty("LineCountPrint") + " "+ Trcv.linTrcvGeneral.linTrcvHardwareType +" "+ i.counter0 +"  "+ mode +" */")-»
+«ENDFOREACH -»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine") -» «this.getProperty("LastComment") -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8",this.getProperty("rba_Trcv_SetModeStructChainPos_au8") +"    , "+ this.getProperty("LineCount") + "    // "  + this.getProperty("PositionSetModeStructChainLine") + " " + "End" +"\n") -»
+«ENDIF »
+};
+
+CONST(uint8,RBA_TRCV_CFG) rba_Trcv_SetModeStructChainPos_au8[]=
+{
+«IF (this.getProperty("rba_Trcv_SetModeStructChainPos_au8").toString().length > 0) -»
+«this.setProperty("rba_Trcv_SetModeStructChainPos_au8",this.getProperty("rba_Trcv_SetModeStructChainPos_au8").toString().subString(5,this.getProperty("rba_Trcv_SetModeStructChainPos_au8").toString().length -1)) -»
+     «this.getProperty("rba_Trcv_SetModeStructChainPos_au8")»
+«ELSE -»
+ 0    /* not used */
+«ENDIF -»
+};
+
+/* Pins in rba_Trcv_DioArray which has to be read to calcualted mode*/
+CONST(uint8,RBA_TRCV_CFG) rba_Trcv_GetModePinChain_au8[]=
+{
+ «this.setProperty("FirstLoop","0") -»
+ «this.setProperty("LineCount",0) -»
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastComment","") -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+«FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET Trcv.getProperty("FirstDioInArray") AS z -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") + "," + this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","") -»
+«this.setProperty("LastComment","  /* "+ this.getProperty("LineCount").toString()) -»
+«FOREACH (Collection)(Trcv.getProperty("ModeListGetModePin")) AS Pin -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.setProperty("LastLine", this.getProperty("LastLine").toString()+", ")-»
+«ENDIF -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString()+ (z.toString().asInteger() + Pin.toString().asInteger()).toString())-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastComment",this.getProperty("LastComment") + " "+ Trcv.frTrcvGeneral.frTrcvHardwareType +" (Trcv"+ i.counter0 +") */")-»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET Trcv.getProperty("FirstDioInArray") AS z -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") + "," + this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","") -»
+«this.setProperty("LastComment","  /* "+ this.getProperty("LineCount").toString()) -»
+«FOREACH (Collection)Trcv.getProperty("ModeListGetModePin") AS Pin -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.setProperty("LastLine", this.getProperty("LastLine").toString()+", ")-»
+«ENDIF -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString()+ (z.toString().asInteger() + Pin.toString().asInteger()).toString())-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastComment",this.getProperty("LastComment") + " "+ Trcv.canTrcvGeneral.canTrcvHardwareType +" (Trcv"+ i.counter0 +") */")-»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+«FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+«IF Trcv.getProperty("UseDioForModeselection")==true -»
+«LET Trcv.getProperty("FirstDioInArray") AS z -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") + "," + this.getProperty("LastComment")»
+«ENDIF -»
+«this.setProperty("LastLine","") -»
+«this.setProperty("LastComment","  /* "+ this.getProperty("LineCount").toString()) -»
+«FOREACH (Collection)Trcv.getProperty("ModeListGetModePin") AS Pin -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.setProperty("LastLine", this.getProperty("LastLine").toString()+", ")-»
+«ENDIF -»
+«this.setProperty("LastLine",this.getProperty("LastLine").toString()+ (z.toString().asInteger() + Pin.toString().asInteger()).toString())-»
+«this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+1) -»
+«ENDFOREACH -»
+«this.setProperty("LastComment",this.getProperty("LastComment") + " "+ Trcv.linTrcvGeneral.linTrcvHardwareType +" (Trcv"+ i.counter0 +") */")-»
+«ENDLET -»
+«ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -» «this.getProperty("LastComment") -»
+«ENDIF »
+};
+
+CONST(rba_Trcv_TrcvModeType_ten,RBA_TRCV_CFG) rba_Trcv_GetModeArray[]= /* ListNr (see), Table From PinState to Mode */
+{
+ «this.setProperty("TJA1080USED",-1) -»
+ «this.setProperty("TJA1081USED",-1) -»
+ «this.setProperty("TJA1082USED",-1) -»
+ «this.setProperty("AS8221USED",-1) -»
+ «this.setProperty("TJA1040USED",-1) -»
+ «this.setProperty("TJA1041USED",-1) -»
+ «this.setProperty("TJA1042USED",-1) -»
+ «this.setProperty("TJA1043USED",-1) -»
+ «this.setProperty("TJA1048USED",-1) -»
+ «this.setProperty("TJA1145USED",-1) -»
+ «this.setProperty("TLE6250GUSED",-1) -»
+ «this.setProperty("TLE6250GV33USED",-1) -»
+ «this.setProperty("TLE6251USED",-1) -»
+ «this.setProperty("TLE8250GVIOUSED",-1) -»
+ «this.setProperty("CY327USED",-1) -»
+ «this.setProperty("TJA1021USED",-1) -»
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastComment","") -»
+ «this.setProperty("GetModeArrayCounter",0) -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+   «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1080"  -»
+    «IF this.getProperty("TJA1080USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1080USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1080USED")) -»
+   «ENDIF -»
+   «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7381") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081_NCV7381"))  -»
+    «IF this.getProperty("TJA1081USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1081USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1081USED")) -»
+   «ENDIF -»
+   «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1082") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7383")) -»
+    «IF this.getProperty("TJA1082USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1082USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1082USED")) -»
+   «ENDIF -»
+   «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="AS8221"  -»
+    «IF this.getProperty("AS8221USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("AS8221USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("AS8221USED")) -»
+   «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1040"  -»
+    «IF this.getProperty("TJA1040USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1040USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1040USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1041"  -»
+    «IF this.getProperty("TJA1041USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1041USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1041USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1042"  -»
+    «IF this.getProperty("TJA1042USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1042USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1042USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1043"  -»
+    «IF this.getProperty("TJA1043USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1043USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+     «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1043USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1048"  -»
+    «IF this.getProperty("TJA1048USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1048USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1048USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1145"  -»
+    «IF this.getProperty("TJA1145USED").compareTo(0)==-1  -»
+     «this.setProperty("TJA1045USED",0) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",0) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6250G"  -»
+    «IF this.getProperty("TLE6250GUSED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TLE6250GUSED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TLE6250GUSED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6250GV33"  -»
+    «IF this.getProperty("TLE6250GV33USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TLE6250GV33USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TLE6250GV33USED")) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6251"  -»
+    «IF this.getProperty("TLE6251USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TLE6251USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TLE6251USED")) -»
+   «ENDIF -»
+
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE8250GVIO"  -»
+    «IF this.getProperty("TLE8250GVIOUSED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TLE8250GVIOUSED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TLE8250GVIOUSED")) -»
+   «ENDIF -»
+
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="CY327"  -»
+    «Trcv.setProperty("GetModeArrayPos",0) -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="CS9XX"  -»
+    «Trcv.setProperty("GetModeArrayPos",0) -»
+   «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+   «IF Trcv.linTrcvGeneral.linTrcvHardwareType=="TJA1021"  -»
+    «IF this.getProperty("TJA1021USED").compareTo(0)==-1  -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+     «this.getProperty("LastLine") -»,
+     «ENDIF -»
+     «this.setProperty("LastLine",Trcv.getProperty("GetModeArray")) -»
+     «this.setProperty("LastComment",Trcv.getProperty("GetModeArrayComment")) -»
+     «this.setProperty("TJA1021USED",this.getProperty("GetModeArrayCounter").toString().asInteger()) -»
+    «this.setProperty("GetModeArrayCounter",(this.getProperty("GetModeArrayCounter").toString().asInteger()+4)) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetModeArrayPos",this.getProperty("TJA1021USED")) -»
+   «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    /*  «this.getProperty("LastComment") -»  */
+    «this.getProperty("LastLine")»
+ «ENDIF -»
+};
+
+«IF (this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_USED")==true )-»
+CONST(uint8,RBA_TRCV_CFG) rba_Trcv_GetErrorBitPos_au8[]=        /* Bit position of each bit in Errorstruct */
+{                                                           /* error state, bitpos */
+    // Autosar FrTrcv_BusErrorState:
+    // BitE0: Global error. Any of the mandatory errors defined in this table, please see FrTrcv457, FrTrcv458
+    // BitE1: Short circuit between bus lines
+    // BitE2: Short circuit between positive bus line and ground
+    // BitE3: Short circuit between positive bus line and power supply
+    // BitE4: Short circuit between negative  bus line and power supply
+    // BitE5: Short circuit between negative bus line and ground
+    // BitE6: Any bus fault, which cannot be resolved according to the description of bit 1...5
+    // BitE7: Under voltage of transceiver power supply
+    // BitE8: FlexRay transceiver is permanently enabled
+    // BitE9: Over temperature of transceiver
+    // Vendor FrTrcv_BusErrorState:
+    // BitE10: TXEN_BGE CLAMPED / TXEN CLAMPED
+    // BitE11: permanent Bit wrong -> No access
+    // BitE12: TRXD Collition
+    // BitE13: BGE CLAMPED
+    // BitE14: BUS ERROR status bit
+
+    // Vendor specific extension of statusbits
+    // S0(16) : 5PWON status bit set means PWON flag has been set previously (wakeup by PWN on)
+    // S1(17) : LOCAL WAKEUP local wake-up source flag is redirected to this bit (wakeup by pin)
+    // S2(18) : REMOTE WAKEUP remote wake-up source flag is redirected to this bit (wakeup by bus)
+    // S3(19) : Wakeup by reset
+    // S4(20) : Wakeup internally (by functioncall goto normal)
+    // S5(21) : NODE CONFIG node configuration flag is redirected to this bit
+    // S6(22) : STAR LOCKED status bit is set if Star-locked mode has been entered previously
+    // S7(23) : Normal Mode
+    // S8(24) : TransmitterEnabledFlag
+    // S15(31): Non relevant
+
+ «this.setProperty("TJA1080USED",-1) -»
+ «this.setProperty("TJA1081USED",-1) -»
+ «this.setProperty("TJA1082USED",-1) -»
+ «this.setProperty("AS8221USED",-1) -»
+ «this.setProperty("TJA1041USED",-1) -»
+ «this.setProperty("LineCount",0) -»
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastLineOffset",0) -»
+ «this.setProperty("LastComment","") -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+   «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1080"))  -»
+    «IF this.getProperty("TJA1080USED")==-1  -»
+     «this.setProperty("TJA1080USED",(this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger())) -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»,            /* «this.getProperty("LineCount") -», «this.getProperty("LastComment") -»  */
+      «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger()) -»
+     «ENDIF -»
+    // TJA1080 Statusbits:  (error state, bitpos)
+    // Before 1st clock -> ERRN -> E0
+    // 1st clock. ERRN = always high -> E11
+    // S0  ->BitS1  LOCAL WAKEUP local wake-up source flag is redirected to this bit
+    // S1  ->BitS2  REMOTE WAKEUP remote wake-up source flag is redirected to this bit
+    // S2  ->BitS5  NODE CONFIG node configuration flag is redirected to this bit
+    // S3  ->BitS0  5PWON status bit set means PWON flag has been set previously
+    // S4  ->BitE14 BUS ERROR status bit set means bus error flag has been set previously
+    // S5  ->BitE9  TEMP HIGH status bit set means temperature high flag has been set previously
+    // S6  ->BITE9  TEMP MEDIUM status bit set means temperature medium flag has been set previously
+    // S7  ->BitE10 TXEN_BGE CLAMPED          status bit set means TXEN_BGE clamped flag has been set previously
+    // S8  ->BitE7  10UVVBAT status bit set means UVVBAT flag has been set previously
+    // S9  ->BitE7  UVVCC status bit set means UVVCC flag has been set previously
+    // S10 ->BitE7  UVVIO status bit set means UVVIO flag has been set previously
+    // S11 ->BitS6  STAR LOCKED status bit is set if Star-locked mode has been entered previously
+    // S12 ->BitE12 TRXD COLLISION status bit is set if a TRXD collision has been detected previously
+    //
+     «this.setProperty("LastLine","0,0, 0,11, 0,17, 0,18, 0,21, 0,16, 0,14, 0,9, 0,9, 0,10, 0,7, 0,7, 0,7, 0,22, 0,12") -»
+     «this.setProperty("LastComment","Transceiver:" +i.counter0.toString()+ " "+Trcv.frTrcvGeneral.frTrcvHardwareType.toString()+" First position=Errorbit") -»
+     «this.setProperty("LastLineOffset",30) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetErrorBitPos",this.getProperty("TJA1080USED")) -»
+   «ENDIF -»
+   «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7381") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081_NCV7381"))  -»
+    «IF this.getProperty("TJA1081USED").compareTo(0)==-1  -»
+     «this.setProperty("TJA1081USED",(this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger())) -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»,            /* «this.getProperty("LineCount") -», «this.getProperty("LastComment") -»  */
+      «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger()) -»
+     «ENDIF -»
+    // Statusbits:  (error state, bitpos)
+    // Before 1st clock -> ERRN -> E0
+    // ERRN->BitE0  State of ERRN PIN: The error fag is set if one of the status bits S4 to S12 is set.
+    // Bit0->BitE11 First value of clock period should be low
+    // S0  ->BitS1  LOCAL WAKEUP local wake-up source flag is redirected to this bit
+    // S1  ->BitS2  REMOTE WAKEUP remote wake-up source flag is redirected to this bit
+    // S2  ->BitE11 - not used; always set
+    // S3  ->BitS0  PWON status bit set means PWON flag has been set previously
+    // S4  ->BitE14  BUS ERROR status bit set means bus error flag has been set previously
+    // S5  ->BitE9  TEMP HIGH status bit set means temperature high flag has been set previously
+    // S6  ->BITE9  TEMP MEDIUM status bit set means temperature medium flag has been set previously
+    // S7  ->BitE10 TXEN CLAMPED status bit set means TXEN clamped flag has been set previously
+    // S8  ->BitE7  UVVBAT status bit set means UVVBAT flag has been set previously
+    // S9  ->BitE7  UVVCC status bit set means UVVCC flag has been set previously
+    // S10 ->BitE7  UVVIO status bit set means UVVIO flag has been set previously
+    // S11 ->BitE13 BGE CLAMPED BGE feedback (0 if BGE LOW; 1 if BGE HIGH
+    // S12 ->BitE11 - not used; always reset
+    //
+     «this.setProperty("LastLine","0,0, 0,11, 0,17, 0,18, 1,11, 0,16, 0,14, 0,9, 0,9, 0,10, 0,7, 0,7, 0,7, 0,13, 0,11") -»
+     «this.setProperty("LastComment","Transceiver:" +i.counter0.toString()+ " "+Trcv.frTrcvGeneral.frTrcvHardwareType.toString()+" First position=Errorbit") -»
+     «this.setProperty("LastLineOffset",30) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetErrorBitPos",this.getProperty("TJA1081USED")) -»
+   «ENDIF -»
+   «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1082") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7383"))  -»
+   «IF this.getProperty("TJA1082USED").compareTo(0)==-1  -»
+     «this.setProperty("TJA1082USED",(this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger())) -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»,            /* «this.getProperty("LineCount") -», «this.getProperty("LastComment") -»  */
+      «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger()) -»
+     «ENDIF -»
+    // TJA1082 Statusbits:  (error state, bitpos)
+    // ERRN->BitE0 State of ERRN PIN: The error fag is set if one of the status bits S4 to S12 is set.
+    // Bit0: S15          Parity (non relevant)
+    // Bit1: S14 ->BitE11 always HIGH
+    // Bit2: S13 ->BitE11 always LOW
+    // Bit3: S12 ->BitE11 always HIGH
+    // Bit4: S11 ->BitE11 always LOW
+    // Bit5: S10 ->BitE11 SPI error flag set
+    // Bit6: S9  ->BitE7  UVVIO flag set
+    // Bit7: S8  ->BitE7  UVVCC flag set
+    // Bit8: S7  ->BitE10 TXEN CLAMPED TXEN clamped flag set
+    // Bit9: S6  ->BITE9  TEMP HIGH flag set
+    // Bit10:S5  ->BitE14 bus error flag set
+    // Bit11:S4  ->BitS0  PWON flag set
+    // Bit12:S3  ->BitE13 BGE clamped flag set
+    // Bit13:S2  ->BitS8  transmitter enabled flag set
+    // Bit14:S1  ->BitS7  Normal mode flag set
+    // Bit15:S0  ->BitS2  BUS WAKEUP flag set
+     «this.setProperty("LastLine","0,0, 0,31, 0,11, 1,11, 0,11, 1,11, 1,11, 1,7, 1,7, 1,10, 1,9, 1,14, 1,16, 1,13, 1,24, 1,23, 1,18") -»
+     «this.setProperty("LastComment","Transceiver:" +i.counter0.toString()+ " "+Trcv.frTrcvGeneral.frTrcvHardwareType.toString()+" First position=Errorbit. MSB first") -»
+     «this.setProperty("LastLineOffset",34) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetErrorBitPos",this.getProperty("TJA1082USED")) -»
+   «ENDIF -»
+   «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="AS8221"  -»
+    «IF this.getProperty("AS8221USED").compareTo(0)==-1  -»
+     «this.setProperty("AS8221USED",(this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger())) -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»,            /* «this.getProperty("LineCount") -», «this.getProperty("LastComment") -»  */
+      «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+this.getProperty("LastLineOffset").toString().asInteger()) -»
+     «ENDIF -»
+    // AS8221 Statusbits:  (error state, bitpos)
+    // Before 1st clock -> ERRN -> E0
+    // ERRN->BitE0  State of ERRN PIN: The error fag is set if one of the status bits S4 to S12 is set.
+    // S0  ->BitE7  Undervoltage V BAT  detected
+    // S1  ->BitE7  Undervoltage V IO  detected
+    // S2  ->BitE7  Undervoltage V CC  detected
+    // S3  ->BitE0  Bus error
+    // S4  ->BitE6  BP open line
+    // S5  ->BitE3  BP short circuit to VCC
+    // S6  ->BITE2  BP short circuit to GND
+    // S7  ->BitE6  BM open line
+    // S8  ->BitE4  BM short sourced to VCC
+    // S9  ->BitE5  BM short sourced to GND
+    // S10 ->BitE1  Short circuit between BP and BM
+    // S11 ->BitE9  Over temperature
+    // S12 ->BitE10 TxEN_BGE timeout
+    // S13 ->BitS1  Local wake flag
+    // S14 ->BitS2  Remote wake flag
+    // S15 ->BitS0  Power on flag
+     «this.setProperty("LastLine","0,0, 1,0, 1,7, 1,7, 1,7, 1,14, 1,6, 1,3, 1,2, 1,6, 1,4, 1,5, 1,1, 1,9, 1,10, 1,17, 1,18, 1,16") -»
+     «this.setProperty("LastComment","Transceiver:" +i.counter0.toString()+ " "+Trcv.frTrcvGeneral.frTrcvHardwareType.toString()+" First position=Errorbit") -»
+     «this.setProperty("LastLineOffset",36) -»
+    «ENDIF -»
+    «Trcv.setProperty("GetErrorBitPos",this.getProperty("AS8221USED")) -»
+   «ENDIF -»
+  «ENDFOREACH -»
+      «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»             /* «this.getProperty("LineCount") -», «this.getProperty("LastComment") -»  */
+      «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger()+16) -»
+     «ENDIF -»
+ «ENDIF -»
+};
+«ENDIF -»
+
+«IF this.getProperty("RBA_TRCV_SPI_USED")==true -»
+CONST(rba_Trcv_Spi_tst,RBA_TRCV_CFG) rba_Trcv_SpiArray_ast[]=
+{
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LineCount",0) -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+   «Trcv.setProperty("FirstSpiInArray","0") -»
+   «IF Trcv.getProperty("CONNECTIONTYPE").toString()=="RBA_TRCV_CONNECTIONTYPE_SPI" -»
+    «IF Trcv.frTrcvChannel.first() !=null -»
+    «IF Trcv.frTrcvChannel.first().frTrcvAccess !=null -»
+    «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence !=null -»
+    «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence.frTrcvSpiSequenceName !=null -»
+    «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence.frTrcvSpiSequenceName.shortName !=null -»
+     «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("LineCount").toString()) -»
+     «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+     «this.getProperty("LastLine") -»«",\n"-»
+     «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+     «ENDIF -»
+    {
+     «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+     «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+     «Trcv.getProperty("SpiTxBufferAdr")»,                   /* TX Buffer Adr  */
+     «Trcv.getProperty("SpiTxBufferSize")»,                       /* Tx Buffer Size */
+     «Trcv.getProperty("TrcvState")»,                   /* TrcvState */
+     «LET Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence.frTrcvSpiSequenceName.spiJobAssignment.first().spiChannelList.first().spiChannelAssignment.shortName AS sname -»
+     «SymbolicNameChange(sname, Trcv.frTrcvGeneral.frTrcvAutosarVersion, "Spi", "SpiChannel") -»,       /* SpiChannel */
+     «ENDLET -»
+     «LET Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence.frTrcvSpiSequenceName.shortName.toString() AS sname -»
+     «this.setProperty("LastLine","  " + SymbolicNameChange(sname, Trcv.frTrcvGeneral.frTrcvAutosarVersion, "Spi", "SpiSequence") + "            /* Sequence */\n    }")-»
+     «ENDLET-»
+     «Trcv.setProperty("FirstSpiInArray",this.getProperty("LineCount").toString())-»
+     «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+    «ENDIF -»
+    «ENDIF -»
+    «ENDIF -»
+    «ENDIF -»
+    «ENDIF -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+   «Trcv.setProperty("FirstSpiInArray","0") -»
+   «IF Trcv.getProperty("CONNECTIONTYPE").toString()=="RBA_TRCV_CONNECTIONTYPE_SPI" -»
+   «IF Trcv.canTrcvChannel.first() !=null -»
+   «IF Trcv.canTrcvChannel.first().canTrcvAccess !=null -»
+   «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence !=null -»
+   «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName !=null -»
+   «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName.shortName !=null -»
+    «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+    «this.getProperty("LastLine") -»«",\n"»
+    «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+    «ENDIF -»
+    {
+     «Trcv.getProperty("NumberOfErrorBits")»,                       /* NumberOfErrorBits: number of bits *2 */
+     «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+     «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+     «Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName.spiJobAssignment.first().spiChannelList.first().spiChannelAssignment.shortName»,
+    «this.setProperty("LastLine",Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName.shortName.toString()+"\n    }")-»
+    «Trcv.setProperty("FirstSpiInArray",this.getProperty("LineCount").toString()) -»
+    «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+   «ENDIF -»
+   «ENDIF -»
+   «ENDIF -»
+   «ENDIF -»
+   «ENDIF -»
+   «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+   «Trcv.setProperty("FirstSpiInArray","0") -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+   «this.getProperty("LastLine") -»
+   «this.setProperty("LineCount",this.getProperty("LineCount").toString().asInteger() + 1) -»
+ «ENDIF -»
+
+};
+«ENDIF -»
+
+
+«IF (this.getProperty("rba_Trcv_ErrorBitStruct_used") ==true) -»
+CONST(rba_Trcv_ErrorBitStruct_tst,RBA_TRCV_CFG) rba_Trcv_ErrorBitStruct[]=
+{
+ «this.setProperty("FirstLoop","0") -»
+ «this.setProperty("TJA1080USED",-1) -»
+ «this.setProperty("TJA1081USED",-1) -»
+ «this.setProperty("TJA1082USED",-1) -»
+ «this.setProperty("NCV7381USED",-1) -»
+ «this.setProperty("TJA1081_NCV7381USED",-1) -»
+ «this.setProperty("AS8221USED",-1) -»
+ «this.setProperty("TJA1040USED",-1) -»
+ «this.setProperty("TJA1041USED",-1) -»
+ «this.setProperty("TJA1042USED",-1) -»
+ «this.setProperty("TJA1048USED",-1) -»
+ «this.setProperty("TJA1145USED",-1) -»
+ «this.setProperty("TLE6250GUSED",-1) -»
+ «this.setProperty("TLE6250GV33USED",-1) -»
+ «this.setProperty("TLE6251USED",-1) -»
+ «this.setProperty("TLE8250GVIO",-1) -»
+ «this.setProperty("CY327USED",-1) -»
+ «this.setProperty("TJA1021USED",-1) -»
+ «this.setProperty("Trcv_ErrorBitStructCounter",0) -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1080"  -»
+   «IF this.getProperty("TJA1080USED").compareTo(0)==-1  -»
+   «this.setProperty("TJA1080USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+   «this.setProperty("TJA1080USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+   «this.setProperty("TJA1080USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+   «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* TimeoutOuter */
+        «ENDIF-»
+  «ELSE -»
+    «IF  (this.getProperty("TJA1080USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (TJA1080)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("TJA1080USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (TJA1080)".throwError()-»
+    «ENDIF -»
+  «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("TJA1080USED")) -»
+  «ENDIF -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081" -»
+   «IF this.getProperty("TJA1081USED").compareTo(0)==-1  -»
+   «this.setProperty("TJA1081USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+   «this.setProperty("TJA1081USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+   «this.setProperty("TJA1081USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+   «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* TimeoutOuter */
+        «ENDIF-»
+  «ELSE -»
+    «IF  (this.getProperty("TJA1081USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (TJA1081)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("TJA1081USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (TJA1081)".throwError()-»
+    «ENDIF -»
+  «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("TJA1081USED")) -»
+  «ENDIF -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1082xxxNOTUSEDHERE_ANY_MORE" -»
+   «IF this.getProperty("TJA1082USED").compareTo(0)==-1  -»
+    «this.setProperty("TJA1082USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+    «this.setProperty("TJA1082USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «this.setProperty("TJA1082USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+    «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+    «ELSE -»
+     «this.setProperty("FirstLoop","1") -»
+    «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* 1082TimeoutOuter */
+        «ENDIF-»
+   «ELSE -»
+    «IF  (this.getProperty("TJA1082USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (TJA1082)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("TJA1082USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (TJA1082)".throwError()-»
+    «ENDIF -»
+   «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("TJA1082USED")) -»
+  «ENDIF -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7381" -»
+   «IF this.getProperty("NCV7381USED").compareTo(0)==-1  -»
+   «this.setProperty("NCV7381USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+   «this.setProperty("NCV7381USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+   «this.setProperty("NCV7381USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+   «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* TimeoutOuter */
+        «ENDIF-»
+  «ELSE -»
+    «IF  (this.getProperty("NCV7381USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (NCV7381)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("NCV7381USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (NCV7381)".throwError()-»
+    «ENDIF -»
+  «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("NCV7381USED")) -»
+  «ENDIF -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1081_NCV7381" -»
+   «IF this.getProperty("TJA1081_NCV7381USED").compareTo(0)==-1  -»
+   «this.setProperty("TJA1081_NCV7381USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+   «this.setProperty("TJA1081_NCV7381USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+   «this.setProperty("TJA1081_NCV7381USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+   «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* TimeoutOuter */
+        «ENDIF-»
+  «ELSE -»
+    «IF  (this.getProperty("TJA1081_NCV7381USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (TJA1081_NCV7381)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("TJA1081_NCV7381USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (TJA1081_NCV7381)".throwError()-»
+    «ENDIF -»
+  «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("TJA1081_NCV7381USED")) -»
+  «ENDIF -»
+  «IF Trcv.frTrcvGeneral.frTrcvHardwareType=="AS8221"  -»
+   «IF this.getProperty("AS8221USED").compareTo(0)==-1  -»
+   «this.setProperty("AS8221USED",this.getProperty("Trcv_ErrorBitStructCounter")) -»
+   «this.setProperty("AS8221USEDWaitBeforeRead",Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+   «this.setProperty("AS8221USEDWaitAfterRead", Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+   «this.setProperty("Trcv_ErrorBitStructCounter",this.getProperty("Trcv_ErrorBitStructCounter").toString().asInteger() + 1) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+    {                               /* Transceiver:«i.counter0»  «Trcv.frTrcvGeneral.frTrcvHardwareType» «Trcv.shortName»*/
+        «Trcv.getProperty("NumberOfErrorBits")»,                         /* NumberOfErrorBits: number of bits *2 */
+        «Trcv.getProperty("GetErrorBitPos")»,                          /* StartPosGetErrorBitPos: StartPosition in rba_Trcv_GetErrorBitPos_au8  */
+        «Trcv.getProperty("TrcvState")»,    /* TrcvState */
+        «Trcv.getProperty("ClockInitValue")»,                   /* ClockInitValue: initial state for clock pin  */
+        «Trcv.getProperty("ClockActiveValue")»,                    /* ClockActiveValue: active state for clock pin   */
+        «Trcv.getProperty("WaitBeforeRead").toString().asInteger() + Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead»,                          /* WaitBeforeRead: How long initial state should be applied before clocking */
+        «Trcv.getProperty("WaitAfterRead").toString().asInteger() +  Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead»,                          /* WaitAfterRead:time for WaitAfterRead  */
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutInner ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutInner==null))  -»
+        «Trcv.getProperty("DefaultTimeoutInner")»,                         /* Default TimeoutInner (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutInner»,                         /* Configured TimeoutInner */
+        «ENDIF-»
+        «IF ((Trcv.frTrcvGeneral.frTrcvTimeoutOuter ==0) || (Trcv.frTrcvGeneral.frTrcvTimeoutOuter==null))  -»
+        «Trcv.getProperty("DefaultTimeoutOuter")»,                         /* Default TimeoutOuter (Config value not set)*/
+        «ELSE -»
+        «Trcv.frTrcvGeneral.frTrcvTimeoutOuter»                        /* TimeoutOuter */
+        «ENDIF-»
+  «ELSE -»
+    «IF  (this.getProperty("AS8221USEDWaitBeforeRead") != Trcv.frTrcvGeneral.frTrcvAddWaitBeforeRead) -»
+    «"Error Configuration parameter WaitBeforeRead differes for same Trcv type (AS8221)".throwError()-»
+    «ENDIF -»
+    «IF  (this.getProperty("AS8221USEDWaitAfterRead") != Trcv.frTrcvGeneral.frTrcvAddWaitAfterRead) -»
+    «"Error Configuration parameter WaitAfterRead differes for same Trcv type (AS8221)".throwError()-»
+    «ENDIF -»
+  «ENDIF -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",this.getProperty("AS8221USED")) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+  «ENDIF -»
+ «IF ((this.getProperty("rba_Trcv_CanTrcvNo") > 0 ))-»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1040"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1041"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1042"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1043"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1048"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TJA1145"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6250G"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6250GV33"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE6251"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="TLE8250GVIO"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF ((this.getProperty("rba_Trcv_LinTrcvNo") > 0 ))-»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+  «IF Trcv.linTrcvGeneral.linTrcvHardwareType=="TJA1021"  -»
+    «Trcv.setProperty("Trcv_ErrorBitStructPos",0) -»
+  «ENDIF -»
+  «ENDFOREACH -»
+ «ENDIF -»
+    }
+};
+«ENDIF -»
+
+CONST(rba_Trcv_IsrFctPtrType,RBA_TRCV_CFG) rba_Trcv_Entercritical[]=
+{
+«this.setProperty("LastLine","") -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+  «this.setProperty("LastLine","&rba_Trcv_SchM_Enter_FrTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+ «this.setProperty("LastLine","&rba_Trcv_SchM_Enter_CanTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+ «this.setProperty("LastLine","&rba_Trcv_SchM_Enter_LinTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»
+«ENDIF -»
+
+};
+
+CONST(rba_Trcv_IsrFctPtrType,RBA_TRCV_CFG) rba_Trcv_Leavecritical[]=
+{
+«this.setProperty("LastLine","") -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+ «this.setProperty("LastLine","&rba_Trcv_SchM_Exit_FrTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+ «this.setProperty("LastLine","&rba_Trcv_SchM_Exit_CanTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+ «IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»,
+ «ENDIF -»
+ «this.setProperty("LastLine","&rba_Trcv_SchM_Exit_LinTrcv_Resource") -»
+«ENDIF -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+  «this.getProperty("LastLine") -»
+«ENDIF -»
+
+};
+«REM» rba_Trcv_DemStruct only generated if Dem is used.
+The number of the instance can be found in Trcv property rba_Trcv_DemPos.
+If there is a Trcv without DEM, than all later emty Trcv points to that instance.
+«ENDREM»
+«IF (this.getProperty("rba_Trcv_DEM_USED") == true)-»
+ «this.setProperty("LastLine","") -»
+ «this.setProperty("LastComment","") -»
+ «this.setProperty("LineCount",0) -»
+CONST(rba_Trcv_DemStruct_tst,RBA_TRCV_CFG) rba_Trcv_DemStruct[]=
+{   // rba_Trcv_DemStruct_Start
+«this.getProperty("rba_Trcv_DemStruct")»
+}; //rba_Trcv_DemStruct_End
+«ENDIF -»
+
+CONST(rba_Trcv_ConfigData_tst,RBA_TRCV_CFG) rba_Trcv_ConfigData[RBA_TRCV_CFG_NUMBER_OF_TRCV]=
+{
+ «this.setProperty("FirstLoop","0") -»
+ «this.setProperty("CounterGetModeStructChain",0) -»
+ «this.setProperty("CounterSetModeStructChain",0) -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+    «Trcv.setProperty("ErrorPinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger() + Trcv.getProperty("ErrorPinPosOffset").toString().asInteger()) -»
+    «Trcv.setProperty("WakePinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger()  + Trcv.getProperty("WakePinPosOffset").toString().asInteger()) -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1") == 0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+   «EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::ConfigData1Fr(i.counter0, (Boolean)this.getProperty("RBA_TRCV_DIO_USED"), (Boolean)this.getProperty("RBA_TRCV_SPI_USED")) FOR Trcv -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+   «Trcv.setProperty("ErrorPinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger() + Trcv.getProperty("ErrorPinPosOffset").toString().asInteger()) -»
+   «Trcv.setProperty("WakePinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger()  + Trcv.getProperty("WakePinPosOffset").toString().asInteger()) -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="CY327" -»
+    «IF Trcv.getProperty("UseDio")==false -»
+     «Trcv.setProperty("FirstDioInArray",0) -»
+    «ENDIF -»
+   «ENDIF -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType=="CS9XX" -»
+    «IF Trcv.getProperty("UseDio")==false -»
+     «Trcv.setProperty("FirstDioInArray",0) -»
+    «ENDIF -»
+   «ENDIF -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1") == 0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+   «EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::ConfigData1Can(i.counter0, (Boolean)(this.getProperty("RBA_TRCV_DIO_USED")), (Boolean)(this.getProperty("RBA_TRCV_SPI_USED"))) FOR Trcv -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+   «IF Trcv.linTrcvGeneral.linTrcvHardwareType=="TJA1021" -»
+    «Trcv.setProperty("ErrorPinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger() + Trcv.getProperty("ErrorPinPosOffset").toString().asInteger()) -»
+    «Trcv.setProperty("WakePinPos",Trcv.getProperty("FirstDioInArray").toString().asInteger()   + Trcv.getProperty("WakePinPosOffset").toString().asInteger()) -»
+   «ENDIF -»
+   «IF this.getProperty("FirstLoop").toString().compareTo("1")==0 -»
+    },
+   «ELSE -»
+    «this.setProperty("FirstLoop","1") -»
+   «ENDIF -»
+   «EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::ConfigData1Lin(i.counter0, (Boolean)(this.getProperty("RBA_TRCV_DIO_USED")), (Boolean)(this.getProperty("RBA_TRCV_SPI_USED"))) FOR Trcv -»
+  «ENDFOREACH -»
+ «ENDIF -»
+    }
+};
+
+«IF (this.getProperty("rba_Trcv_DET_USED") == true) -»
+/* Start/End of trcv-index of each bus type. Generated only if DET is enabled */
+CONST(uint8,RBA_TRCV_CFG) rba_Trcv_Index[]=
+{
+    0                                                                 /* to use same table for start and End-Index */
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+    ,RBA_TRCV_CFG_NUMBER_OF_FRTRCV                                    /* last index of FrTrcv */
+«ENDIF- »
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+    ,RBA_TRCV_CFG_NUMBER_OF_FRTRCV + RBA_TRCV_CFG_NUMBER_OF_CANTRCV   /* last index of CanTrcv */
+«ENDIF- »
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+    ,RBA_TRCV_CFG_NUMBER_OF_FRTRCV + RBA_TRCV_CFG_NUMBER_OF_CANTRCV + RBA_TRCV_CFG_NUMBER_OF_LINTRCV    /* last index of LinTrcv */
+«ENDIF- »
+};
+
+«ENDIF -»
+
+CONST(uint8,RBA_TRCV_CFG) rba_Trcv_ModuleId[RBA_TRCV_CFG_NUMBER_OF_BUSTYPES]=
+{
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+    71,         /* FRTRCV_MODULE_ID */
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+    70,         /* CANTRCV_MODULE_ID */
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+    64,         /* LINTRCV_MODULE_ID */
+«ENDIF -»
+};
+
+«ENDFILE-»
+«ENDDEFINE»

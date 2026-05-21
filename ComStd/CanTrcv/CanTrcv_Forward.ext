@@ -1,0 +1,246 @@
+import bsw;
+import bsw::CanTrcvModule;
+import bsw::SpiModule;
+import bsw::EcuMModule;
+import bsw::DemModule;
+//import bsw::DemModule::DemRbDoc;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::bswmd::CanTrcv::CanTrcv_BSWMD_Create;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar CanTrcv_Forward(Autosar model):
+
+    // only forward if SPI is available
+    info("Starting CanTrcv forwarding:") ->
+    info("Check if SPI configured:") ->
+    (if Autosar.getProperty("spi") != null then
+    (
+        info("Yes -> forward to SPI") ->
+        CanTrcv_ForwardSpi(model)
+    )else(
+        info("No -> nothing to forward to SPI.")
+    ))->
+    // only forward if DEM is available
+    info("Check if DEM configured:") ->
+    (if (Autosar.getProperty("dem") != null)  then
+    (
+        info("Yes -> forward to DEM") ->
+        CanTrcv_ForwardDem(model)
+    )else(
+        info("No -> nothing to forward to DEM.")
+    ))->
+
+    info("CanTrcv forwarding finished.")->
+    model
+;
+
+/* Forward to DEM */
+Autosar CanTrcv_ForwardDem(Autosar model):
+    if ((model.canTrcv != null) && (model.dem != null)) then (
+        "CanTrcv_ForwardDem".info()->
+        model.canTrcv.collect(e|
+            (if(e.canTrcvChannel.first().canTrcvDemEventParameterRefs != null) then (
+               if ((e.canTrcvChannel.first().canTrcvDemEventParameterRefs.canTrcvRbDynCreate_CANTRCV_X_Y_E_NO_TRCV_CONTROL_Z != null) &&
+                   (e.canTrcvChannel.first().canTrcvDemEventParameterRefs.canTrcvRbDynCreate_CANTRCV_X_Y_E_NO_TRCV_CONTROL_Z == "Standard")) then (
+
+               // Create a Dem event and push it to Dem
+               let demEvent = createDemEvent(model.dem, e):
+               model.dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+               // Also push a reference to this newly created DemEvent to my DemEventRef if nothing was manually configured
+                       (if (e.canTrcvChannel.first().canTrcvDemEventParameterRefs.cANTRCV_X_Y_E_NO_TRCV_CONTROL_Z == null) then (
+                           e.canTrcvChannel.first().canTrcvDemEventParameterRefs.fwdCANTRCV_X_Y_E_NO_TRCV_CONTROL_Z(demEvent)
+                        )else(
+                           ("CanTrcv: ConfigError: If RbDynCreate-parameter is set to standard, it is not allowed to configure a DEM-reference at Trcv: "
+                                       + e.shortName + " Channel: " + e.canTrcvChannel.first().shortName).throwError()
+                        ))
+               )else(
+                       ("DynCreate parameter: empty or not standard for " + e.shortName).info()
+               )
+
+            )else(
+               ("CanTrcv: Warning: No DEM canTrcvDemEventParameterRefs configured (at least ShortName) so nothing forwarded for " + e.shortName + " to DEM").info()
+            ))
+        )
+    )->
+    model
+;
+
+private create DemEventParameter this createDemEvent(Dem dem, CanTrcv trcv):
+    let eventName = "CANTRCV_" + trcv.shortName + "_" + trcv.canTrcvChannel.first().shortName + "_E_NO_TRCV_CONTROL":
+    fwdShortName("CANTRCV_" + trcv.shortName + "_" + trcv.canTrcvChannel.first().shortName + "_E_NO_TRCV_CONTROL")->            //
+    fwdDemEventDescription("No access to transceiver")->    //
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(createDemEventClass(eventName))->
+    fwdDemEventClassRB(createDemEventClassRB(eventName))
+    //fwdDemRbDoc(createDemRbDoc(dem))
+;
+
+private create DemEventClass this createDemEventClass(String eventName):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass(eventName))
+;
+
+private create DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass(String eventName):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceTimeBase(createDemDebounceTimeBase(eventName))
+;
+
+private create DemDebounceTimeBase this createDemDebounceTimeBase(String eventName):
+    fwdShortName("DemDebounceTimeBase")->
+    fwdDemDebounceTimeFailedThreshold(0.1)->
+    fwdDemDebounceTimePassedThreshold(0.1)
+;
+
+private create DemEventClassRB this createDemEventClassRB(String eventName):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("CanTrcv")
+;
+
+// Forwarding to RbDoc is commented out as last working tool does not support it
+//private create DemRbDoc this createDemRbDoc(Dem dem):
+//    fwdShortName("DemRbDoc")->
+//    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Example failed criteria.</L-1></P></ADD-INFO-5>")->
+//    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+//    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">Example fault reaction.</L-1></P></ADD-INFO-5>")->
+//    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Example passed criteria.</L-1></P></ADD-INFO-5>")->
+//    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+//    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">Example test precondition.</L-1></P></ADD-INFO-5>")->
+//    demRbFDoc.fwd(createDemRbFDoc(dem))
+//;
+
+//private create DemRbFDoc this createDemRbFDoc(Dem dem):
+//    fwdShortName("DemRbFDoc_Example")->
+//    fwdDemRbFDocApplObdLaw("none")->
+//    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Example failed criterion.</L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Example failed debouncing.</L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocMonitoredComponentOther("Example component") ->
+//    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\"></L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocMonitoringFrequency("multiple") ->
+//    fwdDemRbFDocMonitoringStrategyComprehensiveComp("Output_Shorted_Low") ->
+//    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Example passed criterion.</L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Example passed debouncing.</L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Example test precondition.</L-5></VERBATIM></COND-INFO>?>") ->
+//    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "ECM")) ->
+//    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+//;
+
+/**********************************************************************************************************************/
+/* Forward to SPI */
+Autosar CanTrcv_ForwardSpi(Autosar model):
+    ((model.canTrcv != null) && (model.spi != null)) ? (
+        let spiDriver = model.spi.spiDriver:
+        info("Starting CanTrcv Spi forwarding:") ->
+        spiDriver != null ? (
+//            info("suj1si todo: add CY135 Forward and generate in Follow up in CanTrcv_Forward Bamf again")
+            model.selectCanTransceivers().forwardSpiDriverCfg(spiDriver) ->
+            model.selectCanTransceivers().forwardCanTrcvSpiSequence(spiDriver)
+        ) : null ->
+        info("CanTrcv forwarding Spi finished.")
+    ) : null ->
+    model
+;
+
+private cached List[CanTrcv] selectCanTransceivers(Autosar mod):
+    mod.canTrcv.selectSpiTransceivers().selectTransceiversWithUnconfiguredSpiSequenceNames()
+;
+
+private List[CanTrcv] selectSpiTransceivers(List[CanTrcv] trcv):
+    trcv.select(e|(e.canTrcvGeneral.canTrcvHardwareType == "TJA1145") || (e.canTrcvGeneral.canTrcvHardwareType == "TJA1145xxx"))
+;
+
+private List[CanTrcv] selectTransceiversWithUnconfiguredSpiSequenceNames(List[CanTrcv] trcv):
+    //select(e|e.canTrcvChannel).debug()->
+    //select(e|e.canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e != null)).debug()->
+    //select(e|e.canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e != null).canTrcvSpiSequenceName.select(e|e!=null)).size.debug()->
+    //select(e|e.canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e != null).canTrcvSpiSequenceName.select(e|e!=null).isEmpty).size.info()->
+    //select(e|e.canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e != null).canTrcvSpiSequenceName.select(e|e!=null).isEmpty)
+    let loc = 1:
+    loc.setProperty("tmp",{})->
+    trcv.collect(e |
+        if(e.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence == null) then (
+            loc.setProperty("tmp",((List)loc.getProperty("tmp")).add(e))
+        )else(
+            if(e.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName == null) then (
+                loc.setProperty("tmp",((List)loc.getProperty("tmp")).add(e))
+            )
+        )
+    )->
+    ((List)loc.getProperty("tmp"))
+;
+
+/******************/
+/* SPI Forwarding */
+/******************/
+private CanTrcv forwardSpiDriverCfg(CanTrcv trcv, SpiDriver spiDriver):
+//    trcv.shortName.debug()->
+    if ((trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence == null)
+     || (trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName == null) ) then {
+        info("- Forwarding SPI driver config for CAN transceiver '" + trcv.shortName + "'") ->
+        spiDriver.spiChannel.fwd(createSpiChannel(trcv))->
+        spiDriver.spiExternalDevice.fwd(createSpiExternalDevice(trcv))->
+        spiDriver.spiJob.fwd(createSpiJob(trcv))->
+        spiDriver.spiSequence.fwd(createSpiSequence(trcv))
+    }->
+    trcv
+;
+
+private create SpiChannel createSpiChannel(CanTrcv canTrcv):
+    fwdShortName(canTrcv.shortName + "_Access")->
+    fwdSpiChannelType("EB")->
+    fwdSpiDataWidth(16)->
+    fwdSpiDefaultData(0)->
+    fwdSpiEbMaxLength(1)->
+    fwdSpiTransferStart("MSB")
+;
+
+private create SpiExternalDevice createSpiExternalDevice(CanTrcv canTrcv):
+    fwdShortName(canTrcv.shortName)->
+    fwdSpiDataShiftEdge("LEADING")->
+    fwdSpiRbDevDelayInact(250)->
+    fwdSpiRbDevDelayLead(50)->
+    fwdSpiRbDevDelayTrail(50)
+;
+
+private create SpiJob createSpiJob(CanTrcv canTrcv):
+    fwdShortName(canTrcv.shortName + "_Access")->
+    fwdSpiJobPriority(0)->
+    fwdSpiRbJobTrsmMod("SINGLE")->
+    fwdSpiDeviceAssignment(createSpiExternalDevice(canTrcv))->
+    spiChannelList.fwd(createSpiChannelList(canTrcv))
+;
+
+private create SpiChannelList createSpiChannelList(CanTrcv canTrcv):
+    fwdShortName(canTrcv.shortName + "_Access")->
+    fwdSpiChannelIndex(0)->
+    fwdSpiChannelAssignment(createSpiChannel(canTrcv))
+;
+
+private create SpiSequence createSpiSequence(CanTrcv canTrcv):
+    fwdShortName(canTrcv.shortName + "_Access")->
+    fwdSpiInterruptibleSequence(true)->
+    spiJobAssignment.fwd(createSpiJob(canTrcv))
+;
+
+
+/**********************/
+/* CanTrcv Forwarding */
+/**********************/
+private CanTrcv forwardCanTrcvSpiSequence(CanTrcv trcv, SpiDriver spiDriver):
+  trcv.canTrcvChannel.first().canTrcvAccess.fwdCanTrcvSpiSequence(createCanTrcvSpiSequence(trcv, spiDriver))
+;
+
+private create CanTrcvSpiSequence createCanTrcvSpiSequence(CanTrcv canTrcv, SpiDriver spiDriver):
+    fwdShortName("CanTrcvSpiSequence") ->
+    fwdCanTrcvSpiSequenceName(createSpiSequence(canTrcv))
+;
+
+
+//-------------------------------------------------------------------------------------------------------------------------
+

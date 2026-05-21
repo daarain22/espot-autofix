@@ -1,0 +1,359 @@
+import bsw;
+
+import bsw::rba_NdsModule;
+import bsw::CanModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::maputil;
+extension rba_Nds_ShortNamesUtils;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardCan(Autosar this):
+    if(this.rba_Nds != null) then (
+        isCanModelAvailable() ? (
+            let can = getCan():
+            let canConfigSet = can.getCanConfigSet():
+            let canGeneral = can.getCanGeneral():
+            info("") ->
+            info("Creating CAN controllers:") ->
+            info("-------------------------") ->
+            canConfigSet.canController.fwdAll(rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanControllerRef.createCanController()) ->
+            info("") ->
+            info("Creating CAN hardware objects, receive direction, not multiplexed:") ->
+            info("------------------------------------------------------------------") ->
+            canConfigSet.canHardwareObject.fwdAll(rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.createCanHardwareObject()) ->
+            info("") ->
+            info("Creating CAN hardware objects, transmit direction, not multiplexed:") ->
+            info("-------------------------------------------------------------------") ->
+            canConfigSet.canHardwareObject.fwdAll(rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.createCanHardwareObjects()) ->
+            info("") ->
+            info("Creating CAN hardware objects, transmit direction, multiplexed:") ->
+            info("---------------------------------------------------------------") ->
+            canConfigSet.canHardwareObject.fwdAll(rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.createMultiplexedCanHardwareObjects()) ->
+            info("") ->
+            // forward default settings for 'CanGeneral' and 'CanConfigSet'
+            this.fwdDefaultValues(canGeneral, canConfigSet)
+        ) : (
+            info("") ->
+            info(">>> CAN model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    this
+;
+
+/***********************/
+/* Can: Default values */
+/***********************/
+private Void fwdDefaultValues(Autosar model, CanGeneral canGeneral, CanConfigSet canConfigSet):
+    // Default settings 'CanConfigSet'
+    canConfigSet.canController.select(e|e.canWakeupProcessing == null || e.canWakeupProcessing == "").fwdCanWakeupProcessing("OFF") ->
+  //  canConfigSet.canHardwareObject.select(e|e.canHohCalloutEnable == null).fwdCanHohCalloutEnable(false) ->
+
+    // Default settings 'CanGeneral'
+    canGeneral.canDevErrorDetection == null ? canGeneral.fwdCanDevErrorDetection(false) : null ->
+    canGeneral.canLiteConfiguration == null ? canGeneral.fwdCanLiteConfiguration(false) : null ->
+    (canGeneral.canBusoffProcessing == null || canGeneral.canBusoffProcessing == "") ? canGeneral.fwdCanBusoffProcessing("POLLING") : null ->
+    model.rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.select(e|e.isFrameMultiplexed()).size != 0 ? (
+        // Multiplexing necessary from NDS point of view
+        canGeneral.fwdCanMultiplexedTransmission(true)
+    ) : (
+        // NDS needs no multiplexing but check for manual override
+        canGeneral.canMultiplexedTransmission == null ? canGeneral.fwdCanMultiplexedTransmission(false) : null
+    ) ->
+    canGeneral.canVersionInfoApi == null ? canGeneral.fwdCanVersionInfoApi(false) : null ->
+    canGeneral.canDpramCheck == null ? canGeneral.fwdCanDpramCheck(false) : null ->
+    canGeneral.canChangeBaudrateApi == null ? canGeneral.fwdCanChangeBaudrateApi(false) : null ->
+    (canGeneral.canErrorPassiveProcessing == null || canGeneral.canErrorPassiveProcessing == "") ? canGeneral.fwdCanErrorPassiveProcessing("OFF") : null
+;
+
+/*******/
+/* Can */
+/*******/
+private boolean isCanModelAvailable(Autosar this):
+    Autosar.getProperty("can") != null
+;
+
+private Can getCan(Autosar this):
+    // Only one CAN driver type per ECU configuration is supported
+    can.isEmpty ? (
+        can.fwd(this.createCan())
+    ) : (
+        info("") ->
+        info("Found CAN module '" + can.first().shortName + "'")
+    ) ->
+
+    can.first()
+;
+
+private create Can createCan(Autosar autosar):
+    info("") ->
+    info("Creating CAN module 'Can_0'") ->
+    this.fwdShortName("Can_0")
+;
+
+/**************/
+/* CanGeneral */
+/**************/
+private CanGeneral getCanGeneral(Can this):
+    canGeneral == null ? fwdCanGeneral(createCanGeneral()) : null ->
+    canGeneral
+;
+
+private create CanGeneral createCanGeneral(Can can):
+    fwdShortName("CanGeneral")
+;
+
+/****************/
+/* CanConfigSet */
+/****************/
+private CanConfigSet getCanConfigSet(Can this):
+    // MultipleConfigurationContainer feature not supported yet => taking first config set only
+    canConfigSet.isEmpty ? (
+        canConfigSet.fwd(createCanConfigSet())
+    ) : (
+        info("") ->
+        info("Found CanConfigSet '" + canConfigSet.first().shortName + "'")
+    ) ->
+
+    canConfigSet.first()
+;
+
+private create CanConfigSet createCanConfigSet(Can can):
+    info("") ->
+    info("Creating CanConfigSet 'CanConfigSet_0'") ->
+    fwdShortName("CanConfigSet_0")
+;
+
+/*****************/
+/* CanController */
+/*****************/
+private create CanController createCanController(rba_Nds_CanController rbaNdsCanController):
+    this.fwdShortName(rbaNdsCanController.rba_Nds_getCanControllerName()) ->
+    info("-> " + rbaNdsCanController.rba_Nds_Name) ->
+    // PAJ1ABT CanControllerBaudrateConfig is not used because most CanControllers calculate their
+    //this.canControllerBaudrateConfig.fwd(rbaNdsCanController.createCanControllerBaudrateConfig()) ->
+    this.canFilterMask.fwdAll(rbaNdsCanController.rba_Nds_CanFilterMask.createCanFilterMask(rbaNdsCanController.rba_Nds_CanFilterMask))
+;
+
+cached CanController getCanController(rba_Nds_CanController rbaNdsCanController):
+    ((Autosar)(rbaNdsCanController.eRootContainer)).can.canConfigSet.canController.selectByKey(rbaNdsCanController.rba_Nds_getCanControllerName()).first()
+;
+
+private create CanControllerBaudrateConfig createCanControllerBaudrateConfig(rba_Nds_CanController rbaNdsCanController):
+    this.fwdShortName("CanControllerBaudrateConfig") ->
+    this.fwdCanBrp(rbaNdsCanController.rba_Nds_Brp) ->
+    this.fwdCanControllerBaudRate(rbaNdsCanController.rba_Nds_BaudRate/1000) ->
+    this.fwdCanControllerPropSeg(1) -> // Fixed value combined with Seg1 value
+    this.fwdCanControllerSeg1(rbaNdsCanController.rba_Nds_TimeSeg1 - 1) ->
+    this.fwdCanControllerSeg2(rbaNdsCanController.rba_Nds_TimeSeg2) ->
+    this.fwdCanControllerSyncJumpWidth(rbaNdsCanController.rba_Nds_SyncJumpWidth)
+;
+
+private create CanFilterMask createCanFilterMask(rba_Nds_CanFilterMask rbaNdsCanFilterMask, List[rba_Nds_CanFilterMask] rbaNdsCanFilterMasks):
+    this.fwdShortName("CanFilterMask_" + rbaNdsCanFilterMasks.indexOf(rbaNdsCanFilterMask)) ->
+    this.fwdCanFilterMaskValue(rbaNdsCanFilterMask.rba_Nds_FilterMaskValue)
+;
+
+private cached CanFilterMask getCanFilterMask(rba_Nds_CanFilterMask rbaNdsCanFilterMask):
+    ((Autosar)rbaNdsCanFilterMask.eRootContainer).can.canConfigSet.canController.canFilterMask.selectByKey("CanFilterMask_" + ((Autosar)rbaNdsCanFilterMask.eRootContainer).rba_Nds.rba_Nds_Ecu.rba_Nds_Controllers.rba_Nds_CanController.rba_Nds_CanFilterMask.indexOf(rbaNdsCanFilterMask)).first()
+;
+
+/**************************/
+/* CanHardwareObject (RX) */
+/**************************/
+private create CanHardwareObject createCanHardwareObject(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    let name = rbaNdsCanReceiveFrame.getCanHardwareObjectName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanControllerRef(((rba_Nds_CanController)(rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef)).getCanController()) ->
+    rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef != null ? this.fwdCanFilterMaskRef(rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef.getCanFilterMask()) : this.fwdCanFilterMaskRef(rbaNdsCanReceiveFrame.getDefaultCanFilterMask()) ->
+    rbaNdsCanReceiveFrame.rba_Nds_CanClass == "BASIC_CAN" ? this.fwdCanHandleType("BASIC") : this.fwdCanHandleType("FULL") ->
+    this.fwdCanIdType(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType.getCanIdType()) ->
+    this.fwdCanIdValue(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanInterrupt(rbaNdsCanReceiveFrame.rba_Nds_FrameProcessingMode == "INTERRUPT") ->
+    this.fwdCanObjectType("RECEIVE")
+;
+
+cached CanHardwareObject getCanHardwareObject(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    ((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).can.canConfigSet.canHardwareObject.selectByKey(rbaNdsCanReceiveFrame.getCanHardwareObjectName()).first()
+;
+
+private cached String getCanHardwareObjectName(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.rba_Nds_getCanRxHardwareObjectName()
+;
+
+private cached CanFilterMask getDefaultCanFilterMask(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    let defaultCanFilterMask = rbaNdsCanReceiveFrame.searchDefaultCanFilterMask():
+
+    defaultCanFilterMask != null ? (
+        defaultCanFilterMask
+    ) : (
+        let createdDefaultCanFilterMask = rbaNdsCanReceiveFrame.createDefaultCanFilterMask():
+        rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanController().canFilterMask.fwd(createdDefaultCanFilterMask) ->
+        createdDefaultCanFilterMask
+    )
+;
+
+private CanFilterMask searchDefaultCanFilterMask(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanController().canFilterMask.selectFirst(e|e.canFilterMaskValue == rbaNdsCanReceiveFrame.getDefaultCanFilterMaskValue())
+;
+
+private cached Integer getDefaultCanFilterMaskValue(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType.getDefaultCanFilterMaskValue()
+;
+private cached Integer getDefaultCanFilterMaskValue(rba_Nds_CanIdentifierType rbaNdsCanIdentifierType):
+    rbaNdsCanIdentifierType == "CAN_STANDARD" ? 2047 : 536870911
+;
+
+private CanFilterMask createDefaultCanFilterMask(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.createDefaultCanFilterMask(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType)
+;
+private create CanFilterMask createDefaultCanFilterMask(rba_Nds_CanController rbaNdsCanController, rba_Nds_CanIdentifierType rbaNdsCanIdentifierType):
+    rbaNdsCanIdentifierType == "CAN_STANDARD" ?
+        this.fwdShortName("CanFilterMask_" + rbaNdsCanController.rba_Nds_Name + "_Default_11bit")
+    :
+        this.fwdShortName("CanFilterMask_" + rbaNdsCanController.rba_Nds_Name + "_Default_29bit") ->
+    this.fwdCanFilterMaskValue(rbaNdsCanIdentifierType.getDefaultCanFilterMaskValue())
+;
+
+private String getCanIdType(rba_Nds_CanIdentifierType rbaNdsCanIdentifierType):
+    rbaNdsCanIdentifierType ==  "CAN_EXTENDED" ? "EXTENDED" : "STANDARD"
+;
+
+/**************************/
+/* CanHardwareObject (TX) */
+/**************************/
+private List[CanHardwareObject] createCanHardwareObjects(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanTransmitFrame.select(e|e.isFrameMultiplexed() == false).createCanHardwareObject()
+;
+
+private List[CanHardwareObject] createMultiplexedCanHardwareObjects(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.getMultiplexedTransmitFramePriorities().getFirstMultiplexedCanTransmitFrame(rbaNdsCanConnector).createMultiplexedCanHardwareObject()
+;
+
+private List[rba_Nds_CanTransmitFrame] getMultiplexedCanTransmitFrames(Integer multiplexedFramePriority, rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanTransmitFrame.select(e|e.rba_Nds_FramePriority == multiplexedFramePriority)
+;
+
+cached rba_Nds_CanTransmitFrame getFirstMultiplexedCanTransmitFrame(Integer multiplexedFramePriority, rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanTransmitFrame.selectFirst(e|e.rba_Nds_FramePriority == multiplexedFramePriority)
+;
+
+private create CanHardwareObject createCanHardwareObject(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    let name = rbaNdsCanTransmitFrame.getCanHardwareObjectName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanControllerRef(((rba_Nds_CanController)(rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef)).getCanController()) ->
+    rbaNdsCanTransmitFrame.rba_Nds_CanClass == "BASIC_CAN" ? this.fwdCanHandleType("BASIC") : this.fwdCanHandleType("FULL") ->
+    this.fwdCanIdType(rbaNdsCanTransmitFrame.getCanIdType()) ->
+    this.fwdCanIdValue(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanInterrupt(rbaNdsCanTransmitFrame.rba_Nds_FrameProcessingMode == "INTERRUPT") ->
+    this.fwdCanObjectType("TRANSMIT") ->
+    // Forward this property only, if it exists
+    if(existsCanDedicatedTxBuffer()) then (
+        this.fwdCanDedicatedTxBuffer(rbaNdsCanTransmitFrame.rba_Nds_isCanControllerDEDICATED())
+    )
+;
+
+private create CanHardwareObject createMultiplexedCanHardwareObject(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    let rbaNdsFramePriority = rbaNdsCanTransmitFrame.rba_Nds_FramePriority:
+    let name = rbaNdsCanTransmitFrame.getCanHardwareObjectName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    info("      multiplexed NDS frames:") ->
+    rbaNdsCanTransmitFrame.parent.rba_Nds_CanTransmitFrame.select(e|e.rba_Nds_FramePriority == rbaNdsFramePriority).rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name.printFrameNameInfo() ->
+    this.fwdCanControllerRef(((rba_Nds_CanController)(rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef)).getCanController()) ->
+    this.fwdCanHandleType("BASIC")->
+    this.fwdCanIdType(rbaNdsCanTransmitFrame.getCanIdType()) ->
+    this.fwdCanIdValue(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanInterrupt(true) ->
+    this.fwdCanObjectType("TRANSMIT")
+;
+
+private Void printFrameNameInfo(String name):
+    info("      -> " + name)
+;
+
+cached CanHardwareObject getCanHardwareObject(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    ((Autosar)(rbaNdsCanTransmitFrame.eRootContainer)).can.canConfigSet.canHardwareObject.selectByKey(rbaNdsCanTransmitFrame.getCanHardwareObjectName()).first()
+;
+
+private cached String getCanHardwareObjectName(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    rbaNdsCanTransmitFrame.isFrameMultiplexed() ? (
+        "NdsMultiplexing_" + rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.rba_Nds_Name + "_Priority" + rbaNdsCanTransmitFrame.rba_Nds_FramePriority + "_TX"
+    ) : (
+        rbaNdsCanTransmitFrame.rba_Nds_getCanTxHardwareObjectName()
+    )
+;
+
+private String getCanIdType(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    rbaNdsCanTransmitFrame.isFrameMultiplexed() ? (
+        let canIdTypeSet = rbaNdsCanTransmitFrame.parent.rba_Nds_CanTransmitFrame.select(e|e.rba_Nds_FramePriority == rbaNdsCanTransmitFrame.rba_Nds_FramePriority).rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType.toSet():
+        canIdTypeSet.size == 1 ? (
+            canIdTypeSet.toList().first().getCanIdType()
+        ) : (
+            "MIXED"
+        )
+    ) : (
+        rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType.getCanIdType()
+    )
+
+;
+
+/******************/
+/* Frame Priority */
+/******************/
+private cached Object getCanTransmitFramePriorityMap(rba_Nds_CanConnector rbaNdsCanConnector):
+    let map = createMap():
+    rbaNdsCanConnector.rba_Nds_CanTransmitFrame.putCanTransmitFramePriority(map) ->
+    map
+;
+
+private rba_Nds_CanTransmitFrame putCanTransmitFramePriority(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame, Object canTransmitFramePriorityMap):
+    let rbaNdsFramePriority = rbaNdsCanTransmitFrame.rba_Nds_FramePriority:
+    let value = (Integer)canTransmitFramePriorityMap.get(rbaNdsFramePriority):
+
+    // Update map content (key = rbaNdsFramePriority, value = number of frames with the corresponding rbaNdsFramePriority)
+    value == null ? canTransmitFramePriorityMap.put(rbaNdsFramePriority, 1) : canTransmitFramePriorityMap.put(rbaNdsFramePriority, (value + 1)) ->
+
+    rbaNdsCanTransmitFrame
+;
+
+cached boolean isFrameMultiplexed(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    // If canController is not DEDICATED, multiplexing is deactivated
+    if(rbaNdsCanTransmitFrame.rba_Nds_isCanControllerDEDICATED()) then (
+        let rbaNdsFramePriority = rbaNdsCanTransmitFrame.rba_Nds_FramePriority:
+        let map = rbaNdsCanTransmitFrame.parent.getCanTransmitFramePriorityMap():
+        (rbaNdsFramePriority != null) && (map.get(rbaNdsFramePriority) > 1)
+    )
+    else (
+        false
+    )
+;
+
+cached List[Integer] getMultiplexedTransmitFramePriorities(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanTransmitFrame.select(e|e.isFrameMultiplexed()).rba_Nds_FramePriority.toSet().sortBy(e|e)
+;
+
+/* Check if the canController which this transmit frame belongs to is configuread as DEDICATED */
+private cached Boolean rba_Nds_isCanControllerDEDICATED(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    let canController = rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.getCanController():
+    !existsCanTxProcessingType() || (existsCanTxProcessingType() && canController.TxProcessingType == "DEDICATED")
+;
+
+/* Checks if the JDP specific property exists (CanContoller.CanTxProcessingType) */
+private cached Boolean existsCanTxProcessingType():
+    CanController.getProperty("canTxProcessingType") != null
+;
+
+/* Checks if the JDP specific property exists (CanHardwareObject.CanDedicatedTxBuffer) */
+private cached Boolean existsCanDedicatedTxBuffer():
+    CanHardwareObject.getProperty("canDedicatedTxBuffer") != null
+;

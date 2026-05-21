@@ -1,0 +1,227 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_SyCModule;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_SyC_Genutils;
+
+/***********************************************************************************************
+Function Name : rba_SyC_forward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This the main method for forwarding called from rba_SyC_Forwarder.oaw. This method will check whether the
+                modules that need forwarding data is present in the Project or not.If available,forwarding will happen and if
+                not available, forwarding will not happen to avoid null evaluation problem.
+***********************************************************************************************/
+Void rba_SyC_forward(Autosar this):
+
+    // Create initial log entry
+    let nameAction = "rba_SyC_Forward":
+    info("Starting action \"" + nameAction + "\".")->
+
+    // Forward to NvM
+    if  ( (this.isModuleExistent("NvM")) && (this.rba_SyC.eContents.typeSelect(rba_SyC_CfgDataSet).isEmpty == false) &&
+        (this.rba_SyC.rba_SyC_CfgDataSet.eContents.typeSelect(rba_SyC_User).isEmpty == false ) ) then
+    (
+         (this.rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.exists(e|e.rba_SyC_User_Prolong == true || e.rba_SyC_User_Delay == true) )  ? rba_SyC_NvMForward
+             (this):null
+
+
+    )->
+
+    // Forward to Dem
+    if ((this.isModuleExistent("Dem")) && ( this.rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter.exists(e|(e.rba_SyC_ObservationCounter_Diagnosis_Entry == true)) == true )) then
+         (
+            this.rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter.select(e|(e.rba_SyC_ObservationCounter_Diagnosis_Entry == true)).select(e|rba_SyC_DemForward(e, this))->
+            dem.demGeneral.demHeaderFileInclusion.add("rba_SyC.h")
+         )->
+
+
+    // Create final log entry
+    info("Action \"" + nameAction + "\" finished.")
+
+;
+
+/***********************************************************************************************
+Function Name : rba_SyC_NvMForward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for NvM forward. From here Creation Of New BLock descriptor starts.
+***********************************************************************************************/
+private rba_SyC_NvMForward (Autosar auto):
+    let rba_syc_NvMBlocks ={"rba_SyC_States_Wait_Prolongers_Blk","rba_SyC_States_PrepareShutdown_Prolongers_Blk",
+        "rba_SyC_States_PostDrive_Prolongers_Blk"}:
+    let rba_syc_dataAddr = {"rba_SyC_States_Wait_Prolongers", "rba_SyC_States_PrepareShutdown_Prolongers",
+        "rba_SyC_States_PostDrive_Prolongers"}:
+    let rba_syc_NvMWriteAll = {true,false,true}:
+    rba_syc_NvMBlocks.select(e|auto.nvM.nvMBlockDescriptor.fwd(rba_SyC_createNewNvMBlockDescriptor(auto,e,rba_syc_dataAddr.
+        get(rba_syc_NvMBlocks.indexOf(e)),rba_syc_NvMWriteAll.get(rba_syc_NvMBlocks.indexOf(e)))))
+;
+
+/***********************************************************************************************
+Function Name: rba_SyC_createNewNvMBlockDescripto
+
+Parameter    : Autosar ->  Autosar model
+
+Return Value : None
+
+Description: To forward a value to the targeted module, it is necessary to create the container which holds the
+             Parameter to be forwarded in the model.To Create a container use "create" Keyword. To Forward a Parameter
+             use "fwd" keyword.
+***********************************************************************************************/
+private create bsw::NvMModule::NvMBlockDescriptor this rba_SyC_createNewNvMBlockDescriptor(Autosar auto ,
+    String blockname, String blockaddr, boolean nvm_writeall):
+    this.fwdShortName(blockname)->
+    this.fwdNvMBlockCrcType("NVM_CRC16")->
+    this.fwdNvMBlockJobPriority(1)->
+    this.fwdNvMBlockManagementType("NVM_BLOCK_NATIVE")->
+    this.fwdNvMBlockUseCrc(true)->
+    this.fwdNvMBlockUseSyncMechanism(false)->
+    this.fwdNvMBlockWriteProt(false)->
+    this.fwdNvMCalcRamBlockCrc(false)->
+    this.fwdNvMMaxNumOfReadRetries(0)->
+    this.fwdNvMMaxNumOfWriteRetries(0)->
+    this.fwdNvMNvBlockLength(((auto.rba_SyC.rba_SyC_CfgDataSet.rba_SyC_User.select(e|e.rba_SyC_User_Prolong == true || e.rba_SyC_User_Delay == true).size - 1) / 8) + 1)->
+    this.fwdNvMNvBlockNum(1)->
+    this.fwdNvMRamBlockDataAddress(blockaddr)->
+    this.fwdNvMRbGenRteAdminPort(false)->
+    this.fwdNvMRbGenRteServicePort(false)->
+    this.fwdNvMResistantToChangedSw(false)->
+    this.fwdNvMRomBlockDataAddress("NULL_PTR")->
+    this.fwdNvMRomBlockNum(0)->
+    this.fwdNvMSelectBlockForReadAll(true)->
+    this.fwdNvMSelectBlockForWriteAll(nvm_writeall)->
+    this.fwdNvMStaticBlockIDCheck(false)->
+    this.fwdNvMWriteBlockOnce(false)->
+    this.fwdNvMWriteVerification(false)->
+    this.fwdNvMWriteVerificationDataSize(1)
+    ;
+
+/***********************************************************************************************
+Function Name : rba_SyC_DemForward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for DEM forward. From here Creation Of new DEM event starts.
+***********************************************************************************************/
+rba_SyC_DemForward (rba_SyC_ObservationCounter ObservationCtr,  Autosar model):
+
+        // Create a Dem event and push it to Dem
+        let demEvent = createDemEvent(model.dem, "rba_SyC_"+ObservationCtr.shortName+"_Event", ObservationCtr):
+        model.dem.demConfigSet.demEventParameter.fwd(demEvent)
+;
+
+private create bsw::DemModule::DemEventParameter this createDemEvent(bsw::DemModule::Dem dem, String EventName, rba_SyC_ObservationCounter ObservationCtr ):
+    fwdShortName(EventName)->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(createDemEventClass(EventName, ObservationCtr))->
+    fwdDemEventClassRB(createDemEventClassRB(EventName))->
+    fwdDemRbDoc(createDemRbDoc(dem, EventName, ObservationCtr))->
+    fwdDemEventDescription("Observation Counter " + ObservationCtr.rba_SyC_ObservationCounter_Desc)
+
+;
+
+private create bsw::DemModule::DemEventClass this createDemEventClass(String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemFFPrestorageSupported(false)->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass(EventName, ObservationCtr))
+;
+
+private create bsw::DemModule::DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass(String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceMonitorInternal(createDemDebounceMonitorInternal(EventName, ObservationCtr))
+;
+
+private create bsw::DemModule::DemDebounceMonitorInternal this createDemDebounceMonitorInternal(String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(createDemCallbackGetFDC(EventName, ObservationCtr))
+;
+
+private create bsw::DemModule::DemCallbackGetFDC this createDemCallbackGetFDC(String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemCallbackGetFDC")->
+    fwdDemCallbackGetFDCFnc("rba_SyC_ObservationCounters_DemGetFaultDetectionCounter_"+ ObservationCtr.shortName)
+;
+
+private create bsw::DemModule::DemEventClassRB this createDemEventClassRB(String EventName):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("rba_SyC")
+;
+
+private create bsw::DemModule::DemRbDoc this createDemRbDoc(bsw::DemModule::Dem dem, String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemRbDoc")->
+    fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The shutdown phase of the ECU was not completed, detected by an observation counter which exceeds value of "+ rba_SyC_Prv_ObservationCtr(ObservationCtr) +" after the fullfillment of the condition '"+ rba_SyC_Prv_ObservationCtr_GetStartConditionDescription(ObservationCtr) +"'</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">Counter based debouncing with threshold of a configured value. The counter will be incremented by 1 after power on of the ECU.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The shutdown phase of the ECU was completed after the fullfillment of the condition '"+ rba_SyC_Prv_ObservationCtr_GetEndConditionDescription(ObservationCtr) +"', detected by an observation counter which has a value of 0 at ECU startup.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">Counter will be set to 0, if the ECU Shutdown phase was completed.</L-1></P></ADD-INFO-5>")->
+    fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">"+ rba_SyC_Prv_ObservationCtr_GetStartConditionDescription(ObservationCtr) +"</L-1></P></ADD-INFO-5>")->
+    demRbFDoc.fwd(createDemRbFDoc(dem, EventName, ObservationCtr))
+;
+
+private create bsw::DemModule::DemRbFDoc this createDemRbFDoc(bsw::DemModule::Dem dem, String EventName, rba_SyC_ObservationCounter ObservationCtr):
+    fwdShortName("DemRbFDoc_rba_SyC")->
+    fwdDemRbFDocApplObdLaw("e13_CCR_P_1968_2")->
+    fwdDemRbFDocApplObdLawSection("(e)(15)")->
+    fwdDemRbFDocMonitoredComponentOther("ECU") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("once_per_driving_cycle") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">"+ rba_SyC_Prv_ObservationCtr_GetStartConditionDescription(ObservationCtr) +"</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component")) ->
+    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy")) ->
+    fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The shutdown phase of the ECU was not completed, detected by an observation counter which exceeds value of "+ rba_SyC_Prv_ObservationCtr(ObservationCtr) +" after the fullfillment of the condition '"+ rba_SyC_Prv_ObservationCtr_GetStartConditionDescription(ObservationCtr) +"'</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Counter based debouncing with threshold of a configured value. The counter will be incremented by 1 after power on of the ECU.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The shutdown phase of the ECU was completed after the fullfillment of the condition '"+ rba_SyC_Prv_ObservationCtr_GetEndConditionDescription(ObservationCtr) +"', detected by an observation counter which has a value of 0 at ECU startup.</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Counter will be set to 0, if the ECU Shutdown phase was completed</L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringStrategyOther("Detected by comparison of desired and determined counter value")
+
+;

@@ -1,0 +1,1004 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Cfg_h$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+«REM»Include bsw modules«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::PduRModule»
+«IMPORT bsw::CddModule»
+«REM»Include the following files from the templates folder«ENDREM»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var1»
+«EXTENSION templates::PduR::common::PduR_CodeFile_Constants»
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+
+«DEFINE xPandFileInclusion FOR PduR»
+«FILE "PduR_ZeroCost_Cfg.h"»
+«EXPAND templates::PduR::common::PduR_CopyRight::copyright("PduR_ZeroCost_Cfg.h") FOR this -»
+«IF PduR_getLoIfTTBswModulesName().exists(e|e != null) -»
+#include "PduR_LoIfTT.h"
+«ENDIF»
+«IF PduR_getLoIfDBswModulesName().exists(e|e != null) -»
+#include "PduR_LoIf.h"
+«ENDIF -»
+«IF PduR_getLoTpBswModulesName().exists(e|e != null) -»
+#include "PduR_LoTp.h"
+«ENDIF»
+«IF PduR_getUpTpBswModulesName().exists(e|e != null) -»
+#include "PduR_UpTp.h"
+«ENDIF»
+«ENDFILE»«ENDDEFINE»
+
+«REM»The main Define block in this file«ENDREM»
+«DEFINE xPandPduRCfgH(int variant) FOR Ecu -»
+«FILE CFG_H() -»
+«EXPAND templates::PduR::common::PduR_CopyRight::copyright(CFG_H()) FOR this -»
+«EXPAND xPandInfo(variant) FOR this -»
+«ENDFILE»
+«ENDDEFINE»
+
+«DEFINE PduR_ComCnclRx FOR PduR»
+«LET this.pduRBswModules.selectFirst(e|e != null && e.shortName == "Com") AS ComMod -»
+#if !defined(PDUR_COM_CANCELRX_SUPPORT)«
+IF ComMod != null && ComMod.pduRCancelReceive»
+#define PDUR_COM_CANCELRX_SUPPORT   1«
+ELSE»
+#define PDUR_COM_CANCELRX_SUPPORT   0«
+ENDIF»
+#endif /* PDUR_COM_CANCELRX_SUPPORT */«
+ENDLET»
+«ENDDEFINE»
+
+«REM»Define block for info«ENDREM»
+«DEFINE xPandInfo(int variant) FOR Ecu -»
+«EXPAND generalIncludesInfo FOR this -»
+«IF this.pduR.pduRGeneral != null -»«EXPAND  generalSupportInfo_1 FOR this.pduR.pduRGeneral -»«ENDIF»
+«REM»Get the information of single upper and lower layer«ENDREM»
+«EXPAND getSingleUplAndLwrInfo(variant) FOR this.pduR -»«
+IF (this.pduR.PduR_getUpIfBswModulesName().exists(e|e != null)) -»
+«EXPAND xPandPduRBswModuleIds FOR this -»«
+ENDIF -»
+«IF this.pduR.pduRGeneral != null -»«EXPAND  generalSupportInfo_2 FOR this.pduR-»«ENDIF»
+
+«EXPAND  generalMinRoutingInfo(variant) FOR this»
+
+«ENDDEFINE»
+
+«DEFINE xPandPduRBswModuleIds FOR Ecu»
+/*These Macros are used to indicate a unique no. assigned to each upper layer & is used in PduR_MC_SetTxConfirmationFlag() function if
+    there are muticast routing paths existing from UpIf to Multiple LoIf*/
+
+«FOREACH this.pduR.PduR_getUpIfBswModulesName() AS pdurbswmod ITERATOR I -»
+#define «pdurbswmod.shortName.toUpperCase()»_PDURBSWMODNAME («I.counter1»)
+«ENDFOREACH»
+#define PDUR_NULL_BSWMODNAME 255
+#define PDUR_NULL_PDUID 0
+«ENDDEFINE»
+«REM»Define block containing all the Include statements«ENDREM»
+«DEFINE generalIncludesInfo FOR Ecu -»
+#ifndef PDUR_CFG_H
+#define PDUR_CFG_H
+
+#include "ComStack_Types.h"
+«REM»
+To improve on compilation time module.h files are moved to respective PduR_<Module>.h files.
+So below call to method to print Module.h header file inclusion is commented. Also applicable to Upl layers.
+«ENDREM»
+«REM»«EXPAND monitoringHooks FOR this.pduR.pduRMonitoringHooks-»«ENDREM»«
+EXPAND templates::PduR::PduR_Cdd_Cfg_h::cddForIncludes_2 FOR this -»
+«REM»Below method is to print short symbolic name of all RPGs.«ENDREM»
+«EXPAND mdCntrlgeneralIncludesInfo FOR this.pduR -»
+«EXPAND PduR_CancelTxMacros FOR this.pduR»
+«EXPAND ChangeParameterRequest FOR this.pduR »
+«EXPAND PduR_ComCnclRx FOR this.pduR»
+«IF this.pduR.pduRRoutingTables.pduRTpBufferTable != null && this.pduR.pduRRoutingTables.pduRTpBufferTable.pduRTpBufferPool.size > 0 -»
+«EXPAND BufferPoolMacro FOR this.pduR -»«
+ENDIF»«
+IF this.pduR.PduR_isQueueingRequired() -»
+«EXPAND QueueingMacro FOR this.pduR -»«
+ENDIF»«
+FOREACH pduR.pduRRoutingTables.pduRRoutingTable.select(e|PduR_nullCheckforPduRRoutingTable(e)) AS PduRRP -»«
+EXPAND generateRPShortNameDefine FOR PduRRP»«
+ENDFOREACH -»
+«REM»Below method is to print Dem Monitoring Switch Support Info.«ENDREM»
+«EXPAND demparamRefs FOR this.pduR»
+
+«ENDDEFINE»
+
+«DEFINE PduR_CancelTxMacros FOR PduR»«
+FOREACH this.pduRBswModules.select(e|e != null && (e.shortName == "Com" || e.shortName == "IpduM")) AS UpIfMod -»«
+IF UpIfMod != null»
+#if !defined(PDUR_«UpIfMod.shortName.toUpperCase()»_CANCELTX_SUPPORT)«
+IF UpIfMod.pduRCancelTransmit»
+#define PDUR_«UpIfMod.shortName.toUpperCase()»_CANCELTX_SUPPORT   1«
+ELSE»
+#define PDUR_«UpIfMod.shortName.toUpperCase()»_CANCELTX_SUPPORT   0«
+ENDIF»
+#endif /* PDUR_«UpIfMod.shortName.toUpperCase()»_CANCELTX_SUPPORT */
+«ENDIF»«ENDFOREACH»
+«ENDDEFINE»
+
+«REM»Define block containing all the Include statements«ENDREM»
+«DEFINE mdCntrlgeneralIncludesInfo FOR PduR -»
+#if !defined(PDUR_MODE_DEPENDENT_ROUTING)
+    #define PDUR_MODE_DEPENDENT_ROUTING («
+IF PduR_isRPGConfigured()»1«ELSE»0«ENDIF»)
+#endif /* PDUR_MODE_DEPENDENT_ROUTING */
+«IF PduR_isRPGConfigured()»
+#if (PDUR_MODE_DEPENDENT_ROUTING == 1)
+  #define «PDUR_RPGID_NULL()» (0)
+  «FOREACH this.pduRRoutingTables.pduRRoutingPathGroup AS rpg ITERATOR i»
+  #define «PDUR_RPGID()»«rpg.shortName» («i.counter1»)
+  «ENDFOREACH»
+  #define «PDUR_RPGID_MAX()»  («this.pduRRoutingTables.pduRRoutingPathGroup.size»)
+#endif
+«ENDIF»
+«ENDDEFINE»
+
+«REM»Define block for support of change parameter request«ENDREM»
+«DEFINE ChangeParameterRequest FOR PduR -»
+#if !defined(PDUR_CANTP_CHANGE_PARAMETER_SUPPORT)
+    #define PDUR_CANTP_CHANGE_PARAMETER_SUPPORT («IF PduR_isCanTpChangeParamSupport()»1«ELSE»0«ENDIF»)
+#endif /* PDUR_CANTP_CHANGE_PARAMETER_SUPPORT */
+
+#if !defined(PDUR_FRTP_CHANGE_PARAMETER_SUPPORT)
+    #define PDUR_FRTP_CHANGE_PARAMETER_SUPPORT («IF PduR_isFrTpChangeParamSupport()»1«ELSE»0«ENDIF»)
+#endif /* PDUR_FRTP_CHANGE_PARAMETER_SUPPORT */
+
+#if ((PDUR_CANTP_CHANGE_PARAMETER_SUPPORT == 1) || (PDUR_FRTP_CHANGE_PARAMETER_SUPPORT == 1))
+    #define PDUR_CHANGE_PARAMETER_SUPPORT   (1)
+/* ------------------------------------------------------------------- */
+/*Change Parameter Support*/
+#define PDUR_NONE   0
+#define PDUR_CANTP  1
+#define PDUR_FRTP   2
+
+/* ------------------------------------------------------------------- */
+#else
+    #define PDUR_CHANGE_PARAMETER_SUPPORT   (0)
+#endif
+«ENDDEFINE»
+
+«REM»Define block for support of BufferPoolMacro«ENDREM»
+«DEFINE BufferPoolMacro FOR PduR -»
+#define PDUR_BUFFERPOOL_SUPPORT
+«ENDDEFINE»
+
+«REM»Define block for support of Queueing Macro«ENDREM»
+«DEFINE QueueingMacro FOR PduR -»
+#define PDUR_QUEUEING_SUPPORT
+«ENDDEFINE»
+
+«REM»This is a common define block, called each time for the General Support parameters«ENDREM»
+«DEFINE generalDefineInfo(String definition,int value) FOR PduRGeneral»
+#if !defined(«definition»)
+#define «definition»    («value»)
+#endif /* «definition» */
+«ENDDEFINE»
+«REM»This is a define block for PduR general support parameters«ENDREM»
+«DEFINE generalDefineInfoPdur(String definition,int value) FOR PduR»
+#if !defined(«definition»)
+#define «definition»    («value»)
+#endif /* «definition» */
+«ENDDEFINE»
+«REM»#Defines for the generated files«ENDREM»
+«DEFINE DefineGeneration FOR PduR»
+
+
+/*
+    These #defines are generated by the code generator tool. Respective module's function names are generated
+    only if it is present in the PduR_PbCfg.c file in any one of the entries.
+*/
+
+/*
+    These #defines correspond to the entries in the PduR_loTransmitTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(lo_transmit())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF-»«
+    IF i.lastIteration»
+#define MAX_NO_OF_LO_TXTABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_loCancelRxTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(lo_cancelRx())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_LO_CANCEL_RXTABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_loCancelTransmitTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(lo_cancelTransmit())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_LO_CANCEL_TXTABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upIfRxIndicationTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_ifRxIndication())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPIF_RXINDICATION_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upIfTxConfirmationTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_ifTxConfirmation())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPIF_TXCONFIRMATION_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upIfTriggerTxTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_ifTriggerTx())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPIF_TRIGGERTRANSMIT_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upTpCopyRxDataTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_tpProvideRxBuf())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPTP_COPYRXDATA_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+
+/*
+    These #defines correspond to the entries in the PduR_upTpStartOfReceptionTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_tpStartOfReception())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPTP_STARTOFRECEPTION_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+
+/*
+    These #defines correspond to the entries in the PduR_upTpRxIndicationTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_tpRxIndication())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPTP_RXINDICATION_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upTpCopyTxDataTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_tpProvideTxBuf())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPTP_COPYTXDATA_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+/*
+    These #defines correspond to the entries in the PduR_upTpTxConfirmationTable in PduR_Cfg.c.
+*/
+«FOREACH ((List)element().getProperty(up_tpTxConfirmation())).toSet().sortBy(e|e) AS tmp ITERATOR i -»
+«IF tmp!=null»
+#if !defined(«((String)tmp).PduR_removeFunc() -»)
+#define «((String)tmp).PduR_removeFunc() -»    («i.counter0»)
+#endif /* «((String)tmp).PduR_removeFunc() -» */
+«ENDIF -»«
+    IF i.lastIteration»
+#define MAX_NO_OF_UPTP_TXCONFIRMATION_TABLE_ENTRIES «i.counter0»«
+    ENDIF»
+«ENDFOREACH»
+
+«ENDDEFINE»
+
+«REM»Define block generates API wrt PduR GeneralSupport present or not«ENDREM»
+«DEFINE generalSupportInfo_1 FOR PduRGeneral -»
+«IF !(pduRZeroCostOperation) -»
+«EXPAND DefineGeneration FOR ((PduR)this.parent) -»«
+ENDIF -»
+«IF pduRDevErrorDetect -»«EXPAND generalDefineInfo(PDUR_DEV_ERROR_DETECT(),1) -»
+«ELSE-»«EXPAND generalDefineInfo(PDUR_DEV_ERROR_DETECT(),0) -»«ENDIF -»
+«IF pduRVersionInfoApi -»«EXPAND generalDefineInfo(PDUR_VERSION_INFO_API(),1) -»
+«ELSE-»«EXPAND generalDefineInfo(PDUR_VERSION_INFO_API(),0) -»«ENDIF -»
+«IF pduRZeroCostOperation -»«EXPAND generalDefineInfo(PDUR_ZERO_COST_OPERATION(),1) -»
+«ELSE-»«EXPAND generalDefineInfo(PDUR_ZERO_COST_OPERATION(),0) -»«ENDIF -»
+«IF pduRIFGatewayOperation -»«EXPAND generalDefineInfo(PDUR_IFGATEWAY_SUPPORT(),1)-»
+«ELSE-»«EXPAND generalDefineInfo(PDUR_IFGATEWAY_SUPPORT(),0) -»«ENDIF -»
+«IF pduRTPGatewayOperation -»«EXPAND generalDefineInfo(PDUR_TPGATEWAY_SUPPORT(),1)-»
+«ELSE-»«EXPAND generalDefineInfo(PDUR_TPGATEWAY_SUPPORT(),0) -»«ENDIF -»
+«ENDDEFINE»
+
+«REM»Define block generates API wrt PduR GeneralSupport present or not«ENDREM»
+«DEFINE generalSupportInfo_2 FOR PduR -»
+«IF PduR_isCanIfModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_CANIF_SUPPORT(),1) -»
+«ELSE-»«EXPAND generalDefineInfoPdur(PDUR_CANIF_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isCanNmModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_CANNM_SUPPORT(),1) -»
+«ELSE-»«EXPAND generalDefineInfoPdur(PDUR_CANNM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isUdpNmModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_UDPNM_SUPPORT(),1) -»
+«ELSE-»«EXPAND generalDefineInfoPdur(PDUR_UDPNM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isCanTpModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_CANTP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_CANTP_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isFrIfModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_FRIF_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_FRIF_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isFrNmModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_FRNM_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_FRNM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isFrTpModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_FRTP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_FRTP_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isLinIfModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_LINIF_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_LINIF_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isLinTpModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_LINTP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_LINTP_SUPPORT(),0)-»«ENDIF-»
+«IF PduR_isSoAdIfModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_SOADIF_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_SOADIF_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isJ1939TpModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_J1939TP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_J1939TP_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isSoAdTpModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_SOADTP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_SOADTP_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isDoIPModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_DOIP_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_DOIP_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isComModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_COM_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_COM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isIpdumModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_IPDUM_SUPPORT(),1)-»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_IPDUM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isDcmModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_DCM_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_DCM_SUPPORT(),0) -»«ENDIF -»
+«IF PduR_isDltModuleConfigured() -»«EXPAND generalDefineInfoPdur(PDUR_DLT_SUPPORT(),1) -»
+«ELSE -»«EXPAND generalDefineInfoPdur(PDUR_DLT_SUPPORT(),0) -»«ENDIF -»
+«EXPAND generalDefineForTestAppl FOR this -»
+«ENDDEFINE»
+
+«DEFINE generalDefineForTestAppl FOR PduR»
+
+/*Macro used for getting the size of Cdd config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_CddCfg     «this.parent.PduR_getCddUpConfigMod().select(e|this.PduR_getAllSortedCddTpOwnedSrcPdus(e).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoTp Rx config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoTpRxCfg  «PduR_getLoTpBswModulesName().select(e|this.PduR_getAllSortedLoTpOwnedSrcPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoTp Tx config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoTpTxCfg  «PduR_getLoTpBswModulesName().select(e|this.PduR_getAllLoTpModuleOwnedDestPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoIf Rx with Direct data provision config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoIfRxDCfg  «PduR_getLoIfDBswModulesName().select(e|this.PduR_getAllSortedLoIfOwnedSrcPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoIf Tx with Direct data provision config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoIfTxDCfg  «PduR_getLoIfDBswModulesName().select(e|this.PduR_getAllIfModuleOwnedDestPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoIf Rx with Trigger Transmit data provision config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoIfRxTTCfg  «PduR_getLoIfTTBswModulesName().select(e|this.PduR_getAllSortedLoIfOwnedSrcPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoIf Tx with Trigger Transmit data provision config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_LoIfTxTTCfg  «PduR_getLoIfTTBswModulesName().select(e|this.PduR_getAllIfModuleOwnedDestPdus(e.shortName).exists(e|e != null)).size»
+
+/*Macro used for getting the size of LoIf Tx with Trigger Transmit data provision config, this will be use in the reference configuration unit testing only*/
+#define TableSize_PduR_UpTpCfg      «PduR_getUpTpBswModulesName().select(e|this.PduR_getAllSortedUpTpOwnedSrcPdus(e.shortName).exists(e|e != null)).size-»«
+ENDDEFINE»
+
+«REM»For variant 1, Information regarding SingleUpperLayer for IF and TP«ENDREM»
+«DEFINE getSingleUplAndLwrInfo(int variant) FOR PduR -»«
+IF (PduR_getUpIfBswModulesName().exists(e|e != null) && variant == 1 ) -»
+«LET PduR_getUpIfBswModulesName().shortName.first() AS modname -»
+#if !defined(PDUR_CONFIG_SINGLE_IFRX)
+#define PDUR_CONFIG_SINGLE_IFRX(function)  «modname»_##function
+#endif /* PDUR_CONFIG_SINGLE_IFRX */
+
+#if !defined(PDUR_CONFIG_SINGLE_IFTX_UP)
+#define PDUR_CONFIG_SINGLE_IFTX_UP(function)   «modname»_##function
+#endif /* PDUR_CONFIG_SINGLE_IFTX_UP */
+«ENDLET»
+«ENDIF»«
+IF (PduR_getLoIfBswModulesName().exists(e|e != null) && variant == 1) -»
+«LET PduR_getLoIfBswModulesName().first() AS LoIfMod -»
+#if !defined(PDUR_CONFIG_SINGLE_IFTX_LO)
+#define PDUR_CONFIG_SINGLE_IFTX_LO(function)    «LoIfMod.shortName»_##function
+#endif /* PDUR_CONFIG_SINGLE_IFTX_LO */
+«IF LoIfMod.pduRCancelTransmit -»
+#if !defined(PDUR_CONFIG_SINGLE_IFCANCELTX_LO)
+#define PDUR_CONFIG_SINGLE_IFCANCELTX_LO(function)    «LoIfMod.shortName»_##function
+#endif /* PDUR_CONFIG_SINGLE_IFCANCELTX_LO */
+«ENDIF -»
+«ENDLET»
+«ENDIF»«
+IF (PduR_getUpTpBswModulesName().exists(e|e != null) && variant == 1 ) -»
+«LET PduR_getUpTpBswModulesName().shortName.first() AS modname -»
+#if !defined(PDUR_CONFIG_SINGLE_TPRX)
+#define PDUR_CONFIG_SINGLE_TPRX(function)    «modname»_##function
+#endif /* PDUR_CONFIG_SINGLE_TPRX */
+
+#if !defined(PDUR_CONFIG_SINGLE_TPTX_UP)
+#define PDUR_CONFIG_SINGLE_TPTX_UP(function)  «modname»_##function
+#endif /* PDUR_CONFIG_SINGLE_TPTX_UP */
+«ENDLET»
+«ENDIF»«
+IF (PduR_getLoTpBswModulesName().exists(e|e != null) && variant == 1) -»
+«LET PduR_getLoTpBswModulesName().shortName.first() AS modname -»
+#if !defined(PDUR_CONFIG_SINGLE_TPTX_LO)
+#define PDUR_CONFIG_SINGLE_TPTX_LO(function)    «modname»_##function
+#endif /* PDUR_CONFIG_SINGLE_TPTX_LO */
+«ENDLET»
+/* The following code is added to support CancelTransmit Feature */
+
+#if !defined(PDUR_CONFIG_SINGLE_TPCANCELTX_LO)«
+LET PduR_getLoTpBswModulesName().first() AS LoTpMod»«
+IF LoTpMod.pduRCancelTransmit -»
+#define PDUR_CONFIG_SINGLE_TPCANCELTX_LO(function)    «LoTpMod.shortName»_CancelTransmit
+«ELSE-»
+/* E_NOT_OK is returned and the parameters are ignored! */
+static inline Std_ReturnType CancelTransmitZeroCost(VAR(PduIdType, AUTOMATIC) id);
+static inline Std_ReturnType CancelTransmitZeroCost(VAR(PduIdType, AUTOMATIC) id)
+{
+	(void)id;
+	return E_NOT_OK;
+}
+#define PDUR_CONFIG_SINGLE_TPCANCELTX_LO(function) CancelTransmitZeroCost
+«
+ENDIF -»«ENDLET»
+#endif /* PDUR_CONFIG_SINGLE_TPCANCELTX_LO */«
+ENDIF-»
+«LET PduR_getLoTpBswModulesName().selectFirst(e|e != null && e.pduRCancelReceive) AS ModName -»«
+IF variant == 1 && ModName != null -»
+/* The following code is added to support CancelReceive Feature in Zero Cost*/
+#if !defined(PDUR_CONFIG_SINGLE_TPCANCELRX_LO)
+#define PDUR_CONFIG_SINGLE_TPCANCELRX_LO(function)    «ModName.shortName»_CancelReceive
+#endif /* PDUR_CONFIG_SINGLE_TPCANCELRX_LO */«
+ENDIF -»«
+ENDLET -»
+«ENDDEFINE»
+«REM»Define block for Routing path short name«ENDREM»
+
+
+«REM»API to be generated for Minimum Routing Up and Lo module«ENDREM»
+«DEFINE generalMinRoutingInfo(int variant) FOR Ecu -»
+«EXPAND generalMinRoutingInfoForPduR_1(variant) FOR this.pduR.pduRGeneral -»
+«EXPAND unSupportedMinRoutingModules FOR this.pduR -»
+«REM»«EXPAND templates::PduR::PduR_Cfg_h_UpL::upLMinRoutingInfo(variant) FOR this -»«ENDREM»
+«REM»API to be generated for Minimum Routing Up and Lo module for variant 2«ENDREM»
+«IF variant == 2 -»
+«EXPAND generalMinRoutingInfoForPduR_2(variant) FOR this.pduR.pduRGeneral -»
+«REM»API to be generated for Minimum Routing Up and Lo module for variant 2 if Upper Layer is configured«ENDREM»
+«REM»«EXPAND templates::PduR::PduR_Cfg_h_UpL::generalMinRoutingInfoForUpl_2 FOR this-»«ENDREM»
+«IF this.pduR.pduRGeneral != null -»«
+EXPAND generalMinRoutingInfoForPduR_2_ZeroCost(variant) FOR this.pduR.pduRGeneral -»«ENDIF»«ENDIF»
+«REM»API to be generated for Minimum Routing Up and Lo module for variant 3 «ENDREM»«
+IF (variant == 3 &&  this.pduR.pduRGeneral != null && !this.pduR.PduR_isZeroCost()) -»
+«EXPAND minRoutingForVariant3 FOR this.pduR.pduRGeneral -»
+«REM»«EXPAND templates::PduR::PduR_Cfg_h_UpL::minRoutingForVariant3ForUpl FOR this-»«ENDREM»
+«EXPAND minRoutingForVariant3_1 FOR this.pduR.pduRGeneral -»
+«ENDIF -»
+«REM»check if there are any multicast Tp routes«ENDREM»«
+IF (variant == 2 || variant == 3) && this.pduR.pduRGeneral != null -»«
+IF ( !(this.pduR.PduR_isZeroCost()) && (pduR.PduR_getMcTpTxToUpRoutes().exists(e|e != null)) ) -»
+#if !defined(PDUR_DISABLE_MULTICAST_SUPPORT)
+#define PDUR_DISABLE_MULTICAST_SUPPORT    (0) /* used internally to disable */
+#endif /* PDUR_DISABLE_MULTICAST_SUPPORT */«
+ELSE -»
+#if !defined(PDUR_DISABLE_MULTICAST_SUPPORT)
+#define PDUR_DISABLE_MULTICAST_SUPPORT    (1) /* used internally to disable */
+#endif /* PDUR_DISABLE_MULTICAST_SUPPORT */«
+ENDIF»«
+ELSE -»
+#if !defined(PDUR_DISABLE_MULTICAST_SUPPORT)
+#define PDUR_DISABLE_MULTICAST_SUPPORT    (1) /* used internally to disable */
+#endif /* PDUR_DISABLE_MULTICAST_SUPPORT */«ENDIF»
+
+«IF (this.pduR.PduR_getUpIfMCRoutes().exists(e|e != null) && this.pduR.pduRGeneral.pduRMulticastToIfSupport == true) -»
+#if !defined(PDUR_MULTICAST_TO_IF_SUPPORT)
+#define PDUR_MULTICAST_TO_IF_SUPPORT    (1) /* Enabled as there are Multicast routes to IF Modules */
+#endif /* PDUR_MULTICAST_TO_IF_SUPPORT */«
+ELSE»
+#if !defined(PDUR_MULTICAST_TO_IF_SUPPORT)
+#define PDUR_MULTICAST_TO_IF_SUPPORT    (0) /* Disabled as there are no Multicast routes to IF Modules */
+#endif /* PDUR_MULTICAST_TO_IF_SUPPORT */«
+ENDIF»
+
+«IF (this.pduR.PduR_getUpTpMCRoutes().exists(e|e != null) && this.pduR.pduRGeneral.pduRMulticastToTpSupport == true) -»
+#if !defined(PDUR_MULTICAST_TO_TP_SUPPORT)
+#define PDUR_MULTICAST_TO_TP_SUPPORT    (1) /* Enabled as there are Multicast routes to TP Modules */
+#endif /* PDUR_MULTICAST_TO_TP_SUPPORT */«
+ELSE»
+#if !defined(PDUR_MULTICAST_TO_TP_SUPPORT)
+#define PDUR_MULTICAST_TO_TP_SUPPORT    (0) /* Disabled as there are no Multicast routes to TP Modules */
+#endif /* PDUR_MULTICAST_TO_TP_SUPPORT */«
+ENDIF»
+«REM» FC_VariationPoint_START «ENDREM»
+«IF (this.pduR.pduRGeneral.pduRMulticastFromTpSupport == true) -»
+#if !defined(PDUR_MULTICAST_FROM_TP_SUPPORT)
+#define PDUR_MULTICAST_FROM_TP_SUPPORT    (1) /* Enabled as there are Multicast routes from TP Modules */
+#endif /* PDUR_MULTICAST_FROM_TP_SUPPORT */«
+ELSE»
+#if !defined(PDUR_MULTICAST_FROM_TP_SUPPORT)
+#define PDUR_MULTICAST_FROM_TP_SUPPORT    (0) /* Disabled as there are no Multicast routes from TP Modules */
+#endif /* PDUR_MULTICAST_FROM_TP_SUPPORT */«
+ENDIF»
+«REM» FC_VariationPoint_END «ENDREM»
+«IF variant == 3 -»
+«IF PduR_nullCheckforPduRMinimumRoutingLoModule(this.pduR.pduRGeneral) && (PduR_getPduRMinimumRoutingLoModule(this.pduR.pduRGeneral) != "") -»
+«IF PduR_nullCheckforPduRMinimumRoutingUpModule(this.pduR.pduRGeneral) && (PduR_getPduRMinimumRoutingUpModule(this.pduR.pduRGeneral.pduRMinimumRoutingUpModule.toString()) != "") -»
+#if !defined(PDUR_LCONFIG_TYPE)
+#define PDUR_LCONFIG_TYPE (1)
+#endif«ENDIF»«ENDIF»
+#if !defined(PDUR_PBCONFIG_TYPE)
+#define PDUR_PBCONFIG_TYPE (1)
+#endif
+«ELSEIF variant == 2 -»
+#if !defined(PDUR_PBCONFIG_TYPE)
+#define PDUR_PBCONFIG_TYPE (1)
+#endif
+«ENDIF»
+
+#endif /* PDUR_CFG_H */
+«ENDDEFINE»
+
+«DEFINE generalMinRoutingInfoForPduR_1(int variant) FOR PduRGeneral»
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_CANIF)
+#define PDUR_MIN_ROUTING_PREBUILD_CANIF    «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_CANIF())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_CANIF */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_CANTP)
+#define PDUR_MIN_ROUTING_PREBUILD_CANTP    «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_CANTP())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_CANTP */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_FRIF)
+#define PDUR_MIN_ROUTING_PREBUILD_FRIF     «IF variant == 3-»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_FRIF())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_FRIF */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_FRTP)
+#define PDUR_MIN_ROUTING_PREBUILD_FRTP     «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_FRTP())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_FRTP */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_LINIF)
+#define PDUR_MIN_ROUTING_PREBUILD_LINIF    «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_LINIF())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_LINIF */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_LINTP)
+#define PDUR_MIN_ROUTING_PREBUILD_LINTP    «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_getPduRMinimumRoutingLoModule() == (_LINTP())) -»(1)«ELSE-»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_LINTP */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_COM)
+#define PDUR_MIN_ROUTING_PREBUILD_COM      «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_nullCheckforPduRMinimumRoutingUpModule() && PduR_getPduRMinimumRoutingUpModule(pduRMinimumRoutingUpModule.toString()) == (COM()))-»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_COM */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_DCM)
+#define PDUR_MIN_ROUTING_PREBUILD_DCM      «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_nullCheckforPduRMinimumRoutingUpModule() && PduR_getPduRMinimumRoutingUpModule(pduRMinimumRoutingUpModule.toString()) == (DCM()))-»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_DCM */
+
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_DLT)
+#define PDUR_MIN_ROUTING_PREBUILD_DLT      «IF variant == 3 -»(1)«
+ELSEIF (variant == 2 && PduR_nullCheckforPduRMinimumRoutingUpModule() && PduR_getPduRMinimumRoutingUpModule(pduRMinimumRoutingUpModule.toString()) == (DLT()))-»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_PREBUILD_DLT */
+«ENDDEFINE»
+
+«DEFINE unSupportedMinRoutingModules FOR PduR»
+/* These Modules are not supported for Minimum Routing & hence defined as Zero */
+«FOREACH PduR_getLoIfBswModulesName().shortName.toUpperCase() AS ModuleName-»
+«IF !((ModuleName == (CANIF())) || (ModuleName == (FRIF())) || (ModuleName == (LINIF())))-»
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_«ModuleName-»)
+#define PDUR_MIN_ROUTING_PREBUILD_«ModuleName-»    (0)
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModuleName-» */
+«ENDIF»«
+ENDFOREACH»
+«FOREACH PduR_getLoTpBswModulesName().shortName.toUpperCase() AS ModuleName-»
+«IF !((ModuleName == (CANTP())) || (ModuleName == (FRTP())) || (ModuleName == (LINTP())))-»
+#if !defined(PDUR_MIN_ROUTING_PREBUILD_«ModuleName-»)
+#define PDUR_MIN_ROUTING_PREBUILD_«ModuleName-»    (0)
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModuleName-» */
+«ENDIF-»
+«ENDFOREACH-»
+«ENDDEFINE»
+
+«REM»If Zero Cost Operation is disabled and Minimum Routing Lo Module, Minimum
+Routing Up Module is configured«ENDREM»
+«DEFINE generalMinRoutingInfoForPduR_2_ZeroCost(int variant) FOR PduRGeneral -»
+«IF !pduRZeroCostOperation -»
+«IF ( PduR_nullCheckforPduRMinimumRoutingLoModule() && PduR_nullCheckforPduRMinimumRoutingUpModule())»
+#if !defined(PDUR_MIN_ROUTING_UP_RXPDUID)
+#define PDUR_MIN_ROUTING_UP_RXPDUID     («PduR_getPduRMinimumRoutingUpRxPduId()»)
+#endif /* PDUR_MIN_ROUTING_UP_RXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_LO_RXPDUID)
+#define PDUR_MIN_ROUTING_LO_RXPDUID     («PduR_getPduRMinimumRoutingLoRxPduId()»)
+#endif /* PDUR_MIN_ROUTING_LO_RXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TXPDUID)
+#define PDUR_MIN_ROUTING_UP_TXPDUID     («PduR_getPduRMinimumRoutingUpTxPduId()»)
+#endif /* PDUR_MIN_ROUTING_UP_TXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_LO_TXPDUID)
+#define PDUR_MIN_ROUTING_LO_TXPDUID     («PduR_getPduRMinimumRoutingLoTxPduId()»)
+#endif /* PDUR_MIN_ROUTING_LO_TXPDUID */
+«REM»If Minimum Routing Lo Module is IF«ENDREM»
+«IF (PduR_getPduRMinimumRoutingLoModule() == (_CANIF()) ||
+     PduR_getPduRMinimumRoutingLoModule() == (_LINIF()) ||
+     PduR_getPduRMinimumRoutingLoModule() == (_FRIF())) -»
+#if !defined(PDUR_MIN_ROUTING_LO_TRANSMIT)
+#define PDUR_MIN_ROUTING_LO_TRANSMIT    («PduR_getLoModuleInNormalCase(pduRMinimumRoutingLoModule.toString())»_Transmit)
+#endif /* PDUR_MIN_ROUTING_LO_TRANSMIT */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT)
+#define PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_TriggerTransmit«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT */
+
+#if !defined(PDUR_MIN_ROUTING_UP_IF_RX_INDICATION)
+#define PDUR_MIN_ROUTING_UP_IF_RX_INDICATION    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_RxIndication«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_IF_RX_INDICATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION)
+#define PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_TxConfirmation«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION */
+«REM»If Minimum Routing Up Module is TP«ENDREM»
+«ELSE -»
+#if !defined(PDUR_MIN_ROUTING_LO_TRANSMIT)
+#define PDUR_MIN_ROUTING_LO_TRANSMIT            («PduR_getLoModuleInNormalCase(PduR_getPduRMinimumRoutingLoModule())»_Transmit)
+#define PDUR_MIN_ROUTING_LO_CANCELTRANSMIT    	(«PduR_getLoModuleInNormalCase(PduR_getPduRMinimumRoutingLoModule())»_CancelTransmit)
+#endif /* PDUR_MIN_ROUTING_LO_TRANSMIT */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TP_RX_INDICATION)
+#define PDUR_MIN_ROUTING_UP_TP_RX_INDICATION    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_RxIndication«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_TP_RX_INDICATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION)
+#define PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_TxConfirmation«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER)
+#define PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_ProvideRxBuffer«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER */
+
+#if !defined(PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER)
+#define PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER    («IF PduR_nullCheckforPduRMinimumRoutingUpModule()»«
+PduR_getPduRMinimumRoutingUpModForLcfg(pduRMinimumRoutingUpModule.toString()).toFirstUpper() -»_CopyTxData«ENDIF»)
+#endif /* PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER */
+«ENDIF»«REM»End for Min Lo Module check for IF / TP selection«ENDREM»
+«ENDIF»«ENDIF»«REM»End for configuring  Min Lo Module and Up module «ENDREM»
+«ENDDEFINE»
+
+«DEFINE generalMinRoutingInfoForPduR_2(int variant) FOR PduRGeneral -»
+«REM»If variant 2 is selected only then display the following«ENDREM»
+«IF variant == 2 -»
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_CANIF)
+#define PDUR_MIN_ROUTING_LINKTIME_CANIF     «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_CANIF())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_CANIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_CANTP)
+#define PDUR_MIN_ROUTING_LINKTIME_CANTP     «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_CANTP())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_CANTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_FRIF)
+#define PDUR_MIN_ROUTING_LINKTIME_FRIF      «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_FRIF())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_FRIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_FRTP)
+#define PDUR_MIN_ROUTING_LINKTIME_FRTP      «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_FRTP())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_FRTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_LINIF)
+#define PDUR_MIN_ROUTING_LINKTIME_LINIF     «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_LINIF())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_LINIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_LINTP)
+#define PDUR_MIN_ROUTING_LINKTIME_LINTP     «
+IF (PduR_getPduRMinimumRoutingLoModule() == (_LINTP())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_LINTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_COM)
+#define PDUR_MIN_ROUTING_LINKTIME_COM       «
+IF (PduR_nullCheckforPduRMinimumRoutingUpModule() && PduR_getPduRMinimumRoutingUpModule(pduRMinimumRoutingUpModule.toString()) == (COM())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_COM */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_DCM)
+#define PDUR_MIN_ROUTING_LINKTIME_DCM       «
+IF (PduR_nullCheckforPduRMinimumRoutingUpModule() && PduR_getPduRMinimumRoutingUpModule(pduRMinimumRoutingUpModule.toString()) == (DCM())) -»(1)«ELSE -»(0)«ENDIF»
+#endif /* PDUR_MIN_ROUTING_LINKTIME_DCM */
+«ENDIF»«REM»End for variant 2 selection«ENDREM»
+«ENDDEFINE»
+
+«DEFINE minRoutingForVariant3 FOR PduRGeneral -»
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_CANIF)
+#define PDUR_MIN_ROUTING_LINKTIME_CANIF    («EXPAND xPandStringForMinRouting -»CANIF_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_CANIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_CANTP)
+#define PDUR_MIN_ROUTING_LINKTIME_CANTP    («EXPAND xPandStringForMinRouting -»CANTP_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_CANTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_FRIF)
+#define PDUR_MIN_ROUTING_LINKTIME_FRIF    («EXPAND xPandStringForMinRouting -»FRIF_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_FRIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_FRTP)
+#define PDUR_MIN_ROUTING_LINKTIME_FRTP    («EXPAND xPandStringForMinRouting -»FRTP_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_FRTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_LINIF)
+#define PDUR_MIN_ROUTING_LINKTIME_LINIF    («EXPAND xPandStringForMinRouting -»LINIF_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_LINIF */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_LINTP)
+#define PDUR_MIN_ROUTING_LINKTIME_LINTP    («EXPAND xPandStringForMinRouting -»LINTP_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_LINTP */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_COM)
+#define PDUR_MIN_ROUTING_LINKTIME_COM    («EXPAND xPandStringForMinRouting -»COM_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_COM */
+
+#if !defined(PDUR_MIN_ROUTING_LINKTIME_DCM)
+#define PDUR_MIN_ROUTING_LINKTIME_DCM    («EXPAND xPandStringForMinRouting -»DCM_ENABLED)
+#endif /* PDUR_MIN_ROUTING_LINKTIME_DCM */
+«ENDDEFINE»
+
+«DEFINE xPandStringForMinRouting FOR Object -»
+PduR_LConfig.minRoutingConfig.enabledLayers & PDUR_MIN_ROUTING_«
+ENDDEFINE»
+
+«DEFINE minRoutingForVariant3_1 FOR PduRGeneral -»
+#if !defined(PDUR_MIN_ROUTING_UP_RXPDUID)
+#define PDUR_MIN_ROUTING_UP_RXPDUID    (PduR_LConfig.minRoutingConfig.upRxPduId)
+#endif /* PDUR_MIN_ROUTING_UP_RXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_LO_RXPDUID)
+#define PDUR_MIN_ROUTING_LO_RXPDUID    (PduR_LConfig.minRoutingConfig.loRxPduId)
+#endif /* PDUR_MIN_ROUTING_LO_RXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TXPDUID)
+#define PDUR_MIN_ROUTING_UP_TXPDUID    (PduR_LConfig.minRoutingConfig.upTxPduId)
+#endif /* PDUR_MIN_ROUTING_UP_TXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_LO_TXPDUID)
+#define PDUR_MIN_ROUTING_LO_TXPDUID    (PduR_LConfig.minRoutingConfig.loTxPduId)
+#endif /* PDUR_MIN_ROUTING_LO_TXPDUID */
+
+#if !defined(PDUR_MIN_ROUTING_LO_TRANSMIT)
+#define PDUR_MIN_ROUTING_LO_TRANSMIT    (PduR_LConfig.minRoutingConfig.ptrLo_Transmit)
+#endif /* PDUR_MIN_ROUTING_LO_TRANSMIT */
+
+#if !defined(PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER)
+#define PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER    (PduR_LConfig.minRoutingConfig.ptrUp_ProvideRxBuffer)
+#endif /* PDUR_MIN_ROUTING_UP_PROVIDE_RX_BUFFER */
+
+#if !defined(PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER)
+#define PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER    (PduR_LConfig.minRoutingConfig.ptrUp_CopyTxData)
+#endif /* PDUR_MIN_ROUTING_UP_PROVIDE_TX_BUFFER */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT)
+#define PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT    (PduR_LConfig.minRoutingConfig.ptrUp_TriggerTransmit)
+#endif /* PDUR_MIN_ROUTING_UP_TRIGGER_TRANSMIT */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TP_RX_INDICATION)
+#define PDUR_MIN_ROUTING_UP_TP_RX_INDICATION    (PduR_LConfig.minRoutingConfig.ptrUp_TpRxIndication)
+#endif /* PDUR_MIN_ROUTING_UP_TP_RX_INDICATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION)
+#define PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION    (PduR_LConfig.minRoutingConfig.ptrUp_TpTxConfirmation)
+#endif /* PDUR_MIN_ROUTING_UP_TP_TX_CONFIRMATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_IF_RX_INDICATION)
+#define PDUR_MIN_ROUTING_UP_IF_RX_INDICATION    (PduR_LConfig.minRoutingConfig.ptrUp_RxIndication)
+#endif /* PDUR_MIN_ROUTING_UP_IF_RX_INDICATION */
+
+#if !defined(PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION)
+#define PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION   (PduR_LConfig.minRoutingConfig.ptrUp_TxConfirmation)
+#endif /* PDUR_MIN_ROUTING_UP_IF_TX_CONFIRMATION */
+«ENDDEFINE»
+
+
+«DEFINE generateRPShortNameDefine FOR PduRRoutingTable»
+/* For «shortName»: Symbolic Name reference are generated for Tx Paths and Rx paths
+For TxPaths:
+PduRConf_PduRSrcPdu_<shortname of PduRSrcPdu> will be used by module which gives PduR_<UpperLayer>Transmit request e.g Com,Dcm,Up-Cdd
+PduRConf_PduRDestPdu_<shortname of PduRDestPdu> will be used by module which gives PduR_<LowerLayer>TxConfirmation callback e.g CanIf,CanTp,Low-Cdd
+
+For RxPaths:
+PduRConf_PduRSrcPdu_<shortname of PduRSrcPdu> will be used by module which gives PduR_<LowerLayer>RxIndication callback e.g CanIf,CanTp,Low-Cdd */
+«FOREACH pduRRoutingPath AS routpath»
+#define PduRConf_PduRSrcPdu_«routpath.pduRSrcPdu.shortName»   «routpath.pduRSrcPdu.pduRSourcePduHandleId»«
+FOREACH routpath.pduRDestPdu AS destpdu»«
+IF ((PduR_getDestModuleName(destpdu) != "") || PduR_IsDestPduReferedByAnyUpTp(destpdu)) »
+#define PduRConf_PduRDestPdu_«destpdu.shortName»  «destpdu.pduRDestPduHandleId»«
+ENDIF»«ENDFOREACH»
+«ENDFOREACH»
+«ENDDEFINE»
+
+«DEFINE demparamRefs FOR PduR»
+«IF ((this.pduRRoutingTables.pduRDemEventParameterRefs != null) && (this.pduRRoutingTables.pduRDemEventParameterRefs.pDUR_E_INIT_FAILED !=null))»
+#if !defined(PDUR_DEM_INIT_FAILED)
+#define PDUR_DEM_INIT_FAILED        (1) /* STD_ON */
+#endif /* PDUR_DEM_INIT_FAILED */
+
+#define PDUR_E_INIT_FAILED  DemConf_DemEventParameter_«this.pduRRoutingTables.pduRDemEventParameterRefs.pDUR_E_INIT_FAILED.shortName»
+«ELSE»
+#if !defined(PDUR_DEM_INIT_FAILED)
+#define PDUR_DEM_INIT_FAILED        (0) /* STD_OFF */
+#endif /* PDUR_DEM_INIT_FAILED */
+«ENDIF»
+
+«IF ((this.pduRRoutingTables.pduRDemEventParameterRefs != null) && (this.pduRRoutingTables.pduRDemEventParameterRefs.pDUR_E_PDU_INSTANCE_LOST !=null))»
+#if !defined(PDUR_DEM_PDU_INSTANCE_LOST)
+#define PDUR_DEM_PDU_INSTANCE_LOST  (1) /* STD_ON */
+#endif /* PDUR_DEM_PDU_INSTANCE_LOST */
+
+#define PDUR_E_PDU_INSTANCE_LOST    DemConf_DemEventParameter_«this.pduRRoutingTables.pduRDemEventParameterRefs.pDUR_E_PDU_INSTANCE_LOST.shortName»
+«ELSE»
+#if !defined(PDUR_DEM_PDU_INSTANCE_LOST)
+#define PDUR_DEM_PDU_INSTANCE_LOST  (0) /* STD_OFF */
+#endif /* PDUR_DEM_PDU_INSTANCE_LOST */
+«ENDIF»
+
+«ENDDEFINE»
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.16.1.0; 0     02.02.2015 BSH4KOR
+*   CSCRM00779453	[AEEE-Pro] : *Cfg_BSWMD.arxml not getting registered to 
+*   MetaDataFramework in AEEE-Pro
+*   CSCRM00766318	[PduR] Support for Queueing in PduR
+* 
+* AR40.16.0.0; 1     23.01.2015 BSH4KOR
+*   CSCRM00759929	[CUBAS_Nm]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00756289	[PduR] Modify current design in PduR to support buffer pool 
+*   and queueing
+*   CSCRM00765399	[ComStd][ComSrv] Update doors specifications for Aspice 
+*   compliant - Part1
+*   CSCRM00754926	[PduR] Support for Buffer Pools in PduR
+*   CSCRM00768952	[PduR 4.0] Fix for the defect CSCRM00756928 (Err4473)
+*   CSCRM00759918	[CUBAS_PduR]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00759929	[CUBAS_Nm]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00756289	[PduR] Modify current design in PduR to support buffer pool 
+*   and queueing
+*   CSCRM00765399	[ComStd][ComSrv] Update doors specifications for Aspice 
+*   compliant - Part1
+*   CSCRM00754926	[PduR] Support for Buffer Pools in PduR
+*   CSCRM00768952	[PduR 4.0] Fix for the defect CSCRM00756928 (Err4473)
+*   CSCRM00759918	[CUBAS_PduR]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00755480	[PduR] Limitation of gateway multicast tp to upper layers(e.g 
+*   Dcm)
+*   CSCRM00708816	[PduR] Remove the Gateway multicast TP limitation
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   CSCRM00720005	[ComStd][PduR] Adapt PduR to support UdpNm AR 4 0 2 version 
+*   info
+*   CSCRM00714601	[PduR] Retry pointer in Tp gateway must support NULL_PTR
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+*   CSCRM00721506	[CUBAS] ComSrv:EcucParamDef improvements regarding 
+*   PostBuildSelectable support, only AR4.0
+* 
+* AR40.14.0.0; 0     02.07.2014 KHS4KOR
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+*   CSCRM00671005	[PduR Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+*   CSCRM00677277	[ComStd PDUR40] PduR component shall be updated due to the 
+*   change of the SoAd API name according to AUTOSAR 4.1.1
+*   CSCRM00679947	[ComStd][PduR] Code generation should not generate unnecessary
+*    defines
+* 
+* AR40.11.0.0; 0     28.03.2014 BSH4KOR
+*   CSCRM00647560	[PduR 4.0]: Implement validation checks for Cdd's which can be
+*    configured as Upper module as well as lower module.
+*   CSCRM00635464	[PduR] Multiple PduRRoutingTables should be supported
+*   CSCRM00642977	[PduR] Memmap tpl file corrections
+*   CSCRM00648467	[ComStd 4.0] Prepare Integration stand for March baseline.
+*   CSCRM00648369	[ComStd] Fix the problem in oaw forwarding script when Dem 
+*   module paramdef is not present.
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

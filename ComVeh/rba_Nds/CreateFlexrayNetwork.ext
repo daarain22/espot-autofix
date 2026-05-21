@@ -1,0 +1,173 @@
+import system::cancommunication;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import fibexcore::corecommunication::timing;
+import system::cantopology;
+import system::flexraytopology;
+import system::flexraycommunication;
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ClusterParameters;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayFrameTriggering;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayFrameTriggering::rba_Nds_AbsolutelyScheduledTiming;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayPduTriggering;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayPduTriggering::rba_Nds_TransmissionModeTrueTiming;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension transformation::NDSUtils::NDSHelpers;
+
+/* -------------------------------------------------------------------------------------- */
+/*                                 Flexray Network                                        */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_FlexRayNetwork createRbaNdsFlexrayNetwork(PhysicalChannel PhysicalChannel_AR):
+
+    this.setShortName(getShortNamePreFix("FlexRayNetwork") + PhysicalChannel_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", PhysicalChannel_AR.shortName)->
+
+    this.setRba_Nds_ChannelA(createRbaNdsFlexrayChannelA(PhysicalChannel_AR))->
+    this.setRba_Nds_ClusterParameters(createRbaNdsClusterParameters(PhysicalChannel_AR))->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                               Flexray Network Channel A                                */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_ChannelA createRbaNdsFlexrayChannelA(PhysicalChannel PhysicalChannel_AR):
+
+    /* get frame triggering list from ARTOP model */
+    let MyFlexrayFrameTriggerings = PhysicalChannel_AR.frameTriggerings.typeSelect(FlexrayFrameTriggering):            // all Frame triggerings
+    /* According to contraint of model: "Pdu routing by the PduR is only allowed for IPdus" */
+    /* use only PduTriggerings of subclass IPdu                                             */
+    let MyFlexrayPduTriggerings = PhysicalChannel_AR.pduTriggerings.reject(e|e.iPdu==null):
+
+    /* fixed ShortName for Flexray Channel A */
+    this.setShortName("rba_Nds_ChannelA")->
+	/* add all the Flexray Frame triggerings to existing model */
+	this.rba_Nds_FlexRayFrameTriggerings.addAll(MyFlexrayFrameTriggerings.createRbaNdsFrameTriggering4Flexray())->
+	this.rba_Nds_FlexRayPduTriggerings.addAll(MyFlexrayPduTriggerings.createRbaNdsPduTriggering4Flexray())->
+	null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                 Flexray Network schedule     -     Frame Triggering                    */
+/* -------------------------------------------------------------------------------------- */
+
+// createRbaNdsFrameTriggering4Flexray
+create rba_Nds_FlexRayFrameTriggering createRbaNdsFrameTriggering4Flexray(FlexrayFrameTriggering FlexrayFrameTriggering_AR):
+    /* get assigned frame from frame triggering */
+    let MyFlexrayAbsolutelyScheduledTimingList = FlexrayFrameTriggering_AR.absolutelyScheduledTimings:
+    /* get assigned frame from frame triggering */
+    let MyReferencedFrame = FlexrayFrameTriggering_AR.frame:
+    /* and build the reference inside rba_Nds model */
+    let MyFrameReference = getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Frames, "Frame", (String)(FlexrayFrameTriggering_AR.frame.shortName)):
+
+    this.setShortName(getShortNamePreFix("FlexRayFrameTriggering") + FlexrayFrameTriggering_AR.shortName)->
+    this.rba_Nds_AbsolutelyScheduledTimings.addAll(MyFlexrayAbsolutelyScheduledTimingList.createRbaNdsAbsolutelyScheduledTiming(FlexrayFrameTriggering_AR))->
+    this.setContainerReference("rba_Nds_FrameRef", MyFrameReference)->
+    null
+;
+
+// createRbaNdsAbsolutelyScheduledTiming
+create rba_Nds_AbsolutelyScheduledTiming createRbaNdsAbsolutelyScheduledTiming(FlexrayAbsolutelyScheduledTiming FlexrayAbsolutelyScheduledTiming_AR, FlexrayFrameTriggering FlexrayFrameTriggering_AR):
+
+    this.setShortName(getShortNamePreFix("AbsolutelyScheduledTiming") + FlexrayFrameTriggering_AR.shortName)->
+    this.setAttributeReference("rba_Nds_SlotId", FlexrayAbsolutelyScheduledTiming_AR.slotID)->
+    this.setAttributeReference("rba_Nds_BaseCycle", ((CycleRepetition)(FlexrayAbsolutelyScheduledTiming_AR.communicationCycle)).BaseCycle)->
+    this.setAttributeReference("rba_Nds_CycleRepetition", ((CycleRepetition)(FlexrayAbsolutelyScheduledTiming_AR.communicationCycle)).CycleRepetition.toString().replaceFirst("CYCLE-REPETITION-", ""))->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                 Flexray Network schedule     -     Pdu Triggering                      */
+/* -------------------------------------------------------------------------------------- */
+
+// createRbaNdsPduTriggering4Flexray
+create rba_Nds_FlexRayPduTriggering createRbaNdsPduTriggering4Flexray(PduTriggering PduTriggering_AR):
+
+    /* get assigned Pdu from Pdu triggering */
+    let  MyReferencedPdu = PduTriggering_AR.iPdu:                                                                                              // change wherever used
+    /* and build the reference inside rba_Nds model */
+    let MyPduReference = getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(PduTriggering_AR.iPdu.shortName)):
+    /* get assigned ISignalIPdu from frame list */
+	let MyPduTriggering_AR = {}:
+    /* create a pseudo list of PduTriggering */
+	MyPduTriggering_AR.add(PduTriggering_AR)->
+
+	this.setShortName(getShortNamePreFix("FlexRayPduTriggering") + PduTriggering_AR.shortName)->
+    this.setContainerReference("rba_Nds_PduRef", MyPduReference)->
+    ((getISignalIPduList_PduTriggering(MyPduTriggering_AR).first()== null) ? (null) : (this.setRba_Nds_TransmissionModeTrueTiming(createRbaNdsCyclicTiming(getISignalIPduList_PduTriggering(MyPduTriggering_AR).first()))))->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                             Flexray Cyclic timings                                     */
+/* -------------------------------------------------------------------------------------- */
+
+// createCyclicTiming
+private create rba_Nds_TransmissionModeTrueTiming createRbaNdsCyclicTiming(ISignalIPdu ISignalIPdu_AR):
+
+    let MyIPduCyclicTiming = ((ISignalIPdu_AR.iPduTimingSpecifications.first() == null) ? (null) : (ISignalIPdu_AR.iPduTimingSpecifications.first().transmissionModeDeclaration.transmissionModeTrueTiming.cyclicTiming)):
+
+    this.setShortName("rba_Nds_TransmissionModeTrueTiming")->
+    /* calculate cycle time of system template [s] to NDS approach [ms] */
+    if(MyIPduCyclicTiming != null) then
+    (
+       this.setAttributeReference("rba_Nds_CycleTime", ((Real)(MyIPduCyclicTiming.timePeriod.value)) * 1000.0)
+    )->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                               Flexray Cluster Parameter                                */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_ClusterParameters createRbaNdsClusterParameters(PhysicalChannel PhysicalChannel_AR):
+
+     let MyCommunicationCluster = (FlexrayClusterConditional)(PhysicalChannel_AR.communicationClusterContent):
+
+     /* create all the cluster parameters */
+
+     /* fixed ShortName for rba_Nds_ClusterParameters */
+     this.setShortName("rba_Nds_ClusterParameters")->
+     this.setAttributeReference("rba_Nds_ActionPointOffset", MyCommunicationCluster.actionPointOffset)->
+     this.setAttributeReference("rba_Nds_AssumedPrecision", "")->
+     this.setAttributeReference("rba_Nds_Bit", MyCommunicationCluster.bit)->
+     this.setAttributeReference("rba_Nds_CASRxLowMax", MyCommunicationCluster.casRxLowMax)->
+     this.setAttributeReference("rba_Nds_ClusterChannels", "")->
+     /* optional parameter: rba_Nds_ClusterDriftDamping */
+     this.setAttributeReference("rba_Nds_ColdStartAttempts", MyCommunicationCluster.coldStartAttempts)->
+     this.setAttributeReference("rba_Nds_Cycle", MyCommunicationCluster.cycle * 1000000)->
+     this.setAttributeReference("rba_Nds_DynamicSlotIdlePhase", MyCommunicationCluster.dynamicSlotIdlePhase)->
+     this.setAttributeReference("rba_Nds_ListenNoise", MyCommunicationCluster.listenNoise)->
+     this.setAttributeReference("rba_Nds_MacroPerCycle", MyCommunicationCluster.macroPerCycle)->
+     this.setAttributeReference("rba_Nds_Macrotick", MyCommunicationCluster.macrotickDuration)->
+     /* optional parameter: rba_Nds_MaxInitializationError */
+     /* optional parameter: rba_Nds_MaxMicrotick */
+     /* optional parameter: rba_Nds_MaxPropagationDelay */
+     this.setAttributeReference("rba_Nds_MaxWithoutClockCorrectionFatal", MyCommunicationCluster.maxWithoutClockCorrectionFatal)->
+     this.setAttributeReference("rba_Nds_MaxWithoutClockCorrectionPassive", MyCommunicationCluster.maxWithoutClockCorrectionPassive)->
+     /* optional parameter: rba_Nds_MinPropagationDelay */
+     this.setAttributeReference("rba_Nds_Minislot", MyCommunicationCluster.minislotDuration)->
+     this.setAttributeReference("rba_Nds_MinislotActionPointOffset", MyCommunicationCluster.minislotActionPointOffset)->
+     this.setAttributeReference("rba_Nds_NIT", MyCommunicationCluster.networkIdleTime)->
+     this.setAttributeReference("Nds_NetworkManagementVectorLength", MyCommunicationCluster.networkManagementVectorLength)->
+	 this.setAttributeReference("rba_Nds_NumberOfMinislots", MyCommunicationCluster.numberOfMinislots)->
+     this.setAttributeReference("rba_Nds_NumberOfStaticSlots", MyCommunicationCluster.numberOfStaticSlots)->
+     /* optional parameter: rba_Nds_OffsetCorrectionMax */
+     this.setAttributeReference("rba_Nds_OffsetCorrectionStart", MyCommunicationCluster.offsetCorrectionStart)->
+     this.setAttributeReference("rba_Nds_PayloadLengthStatic", MyCommunicationCluster.payloadLengthStatic)->
+     this.setAttributeReference("rba_Nds_SampleClockPeriod", MyCommunicationCluster.sampleClockPeriod)->
+     this.setAttributeReference("rba_Nds_StaticSlot", MyCommunicationCluster.staticSlotDuration)->
+     this.setAttributeReference("rba_Nds_SymbolWindow", MyCommunicationCluster.symbolWindow)->
+     this.setAttributeReference("rba_Nds_SyncNodeMax", MyCommunicationCluster.syncFrameIdCountMax)->
+     this.setAttributeReference("rba_Nds_TSSTransmitter", MyCommunicationCluster.transmissionStartSequenceDuration)->
+     null
+;

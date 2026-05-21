@@ -1,0 +1,297 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_Scl_Dgs_Rx_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«EXTENSION rba_Nds_DgsUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_MathUtil»
+«EXTENSION rba_Nds_ReferencedUtil»
+«REM»EXTENSION BLOCK«ENDREM»
+
+«REM»
+    Print the DGS ReceiveSignalProcessing: input conditions /output strategies.
+    cntRxSigProc: number of ReceiveSignalProcessing associated to this NetworkPortSignal
+«ENDREM»
+«DEFINE PrintDGS_ReceiveSignalProcessing(Integer cntRxSigProc) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET rba_Nds_getReceiveSignalEvaluations(this) AS listRxSigEvaluations»
+    «IF listRxSigEvaluations.size > 1»
+        // Error: The SignalProcessing «this.shortName» is referred by several ReceiveSignalEvaluations
+        «FOREACH listRxSigEvaluations AS rxSigEval»
+            //  «rxSigEval.shortName»
+        «ENDFOREACH»
+    «ENDIF»
+    «IF listRxSigEvaluations.exists(e | e != null)»
+        «LET listRxSigEvaluations.first() AS rxSigEvaluations»
+        «LET this.rba_Nds_getSclMessageName() AS rxNetSignalName»
+        «LET this.rba_Nds_getSignalMappingName(0, cntRxSigProc) + "_Rx" AS sigMappingKey»
+        «LET rxSigEvaluations.rba_Nds_getQualifierSignalValues() AS listQuaSigVal»
+        «LET rxSigEvaluations.rba_Nds_getSignalValues() AS listSignalValue»
+        «LET rxSigEvaluations.rba_Nds_Dgs_Dsq != null ? rxSigEvaluations.rba_Nds_Dgs_Dsq.rba_Nds_Dgs_DsqName : null
+            AS dsqName»
+        «IF (rxSigEvaluations.rba_Nds_Dgs_Dsq != null)»
+            /* DSQ name «dsqName» */
+            uint8 l_DsqStatus = «rxSigEvaluations.rba_Nds_Dgs_Dsq.rba_Nds_Dgs_DsqQualityDefault»;
+        «ENDIF»
+        /* ReceiveSignalEvaluations «rxSigEvaluations.shortName» */
+        «REM» QualifierSignalValues «ENDREM»
+        «FOREACH listQuaSigVal AS quaSigVal ITERATOR i»
+            «LET quaSigVal.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_QualifierReceiveNetworkPortRef.rba_Nds_getSclMessageName() AS rxQualSignalName»
+            «LET quaSigVal.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET quaSigVal.rba_Nds_getInputValues() AS listInputValues»
+            «LET quaSigVal.rba_Nds_getInputValueType() AS inValueType»
+            «LET quaSigVal.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET quaSigVal.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «EXPAND PrintDGS_InputEvaluationCriteria(rxQualSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                /* SignalQualifierCheck: «quaSigVal.parent.shortName» */
+            «IF quaSigVal.rba_Nds_Dgs_OutputStrategy != null &&
+                quaSigVal.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType != null»
+                «IF quaSigVal.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput != null»
+                    «LET quaSigVal.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.
+                        rba_Nds_Dgs_OutputValue AS outValue»
+                    «LET quaSigVal.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.
+                        rba_Nds_Dgs_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»«ENDLET»
+                «ELSE»
+                    «LET quaSigVal.rba_Nds_getSwCalprm() AS swCalprm»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, swCalprm) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «LET quaSigVal.rba_Nds_getDsqQuality() AS dsqQuality»
+                «IF rxSigEvaluations.rba_Nds_Dgs_Dsq != null-»
+                    «EXPAND PrintQualityReporting(dsqQuality) FOR this-»
+                «ELSE-»
+                    // ERROR: rba_Nds_Dgs_Dsq is not defined («dsqQuality»)
+                «ENDIF-»
+                «ENDLET»
+            «ELSE»
+                /* Error: OutputStrategy or OutputType are not fully configured */
+            «ENDIF»
+            }
+            else
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «REM» SignalValues «ENDREM»
+        «FOREACH listSignalValue AS signalValue ITERATOR i»
+            «LET signalValue.rba_Nds_getNetworkRepresentation() AS netRepr»
+            «LET signalValue.rba_Nds_getInputValues() AS listInputValues»
+            «LET signalValue.rba_Nds_getInputValueType() AS inValueType»
+            «LET signalValue.rba_Nds_getMinInputValueRange() AS listMinInValRange»
+            «LET signalValue.rba_Nds_getMaxInputValueRange() AS listMaxInValRange»
+            «EXPAND PrintDGS_InputEvaluationCriteria(rxNetSignalName, netRepr, listInputValues, listMinInValRange,
+                listMaxInValRange, inValueType) FOR this»
+            {
+                «IF inValueType != null»
+                    /* InputValueType «inValueType» */
+                «ENDIF»
+                /* SignalValueCheck: «signalValue.parent.shortName» */
+            «IF signalValue.rba_Nds_Dgs_OutputStrategy != null &&
+                signalValue.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType != null»
+                «IF signalValue.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput != null»
+                    «LET signalValue.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.
+                        rba_Nds_Dgs_OutputValue AS outValue»
+                    «LET signalValue.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.
+                        rba_Nds_Dgs_OutputValueStrategy AS outputStrategy»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outputStrategy, outValue, sigMappingKey, null) FOR this»
+                    «ENDLET»«ENDLET»
+                «ELSE»
+                    «LET signalValue.rba_Nds_getSwCalprm() AS swCalprm»
+                    «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, swCalprm) FOR this»
+                    «ENDLET»
+                «ENDIF»
+                «LET signalValue.rba_Nds_getDsqQuality() AS dsqQuality»
+                «EXPAND PrintQualityReporting(dsqQuality) FOR this»
+                «ENDLET»
+            «ELSE»
+                /* Error: OutputStrategy is not fully configured */
+            «ENDIF»
+            }
+            else
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+«REM»
+    Print the  rba_Nds_Dgs_FIdQuery if a Pdu was not received.
+    If as OutputStrategy a rba_Nds_Dgs_QualityReporting exists, this will also be printed.
+«ENDREM»
+«DEFINE PrintDGS_ReceiveSignalProcessing_FId FOR rba_Nds_ReceiveSignalProcessing»
+    «LET rba_Nds_getReceiveSignalEvaluations(this) AS listRxSigEvaluations»
+    «IF listRxSigEvaluations.size > 1»
+        // Error: The SignalProcessing «this.shortName» is referred by several ReceiveSignalEvaluations
+        «FOREACH listRxSigEvaluations AS rxSigEval»
+            //  «rxSigEval.shortName»
+        «ENDFOREACH»
+    «ENDIF»
+    «IF listRxSigEvaluations.exists(e | e != null)»
+        «LET listRxSigEvaluations.first() AS rxSigEvaluations»
+        /* ReceiveSignalEvaluations «rxSigEvaluations.shortName» */
+        «LET rxSigEvaluations.rba_Nds_Dgs_Dsq != null ? rxSigEvaluations.rba_Nds_Dgs_Dsq.rba_Nds_Dgs_DsqName : null
+            AS dsqName»
+        «FOREACH rxSigEvaluations.rba_Nds_Dgs_ReceiveSignalEvaluation.select(e |
+            e.rba_Nds_Dgs_FIdQuery != null).rba_Nds_Dgs_FIdQuery AS fIdQuery ITERATOR i»
+            «IF fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria != null &&
+                fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_FIdName != null»
+                if (!DSM_GetDSCPermission(«fIdQuery.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_FIdName»))
+                {
+                    /* ReceiveSignalEvaluation FidQuery «fIdQuery.parent.shortName» */
+                    «LET this.rba_Nds_getSignalMappingName(0, 0) + "_Rx" AS sigMappingKey»
+                    «IF fIdQuery.rba_Nds_Dgs_OutputStrategy != null &&
+                        fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType != null»
+                        «IF fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput != null»
+                            «LET fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValueStrategy AS outValStrat»
+                            «LET fIdQuery.rba_Nds_Dgs_OutputStrategy.rba_Nds_Dgs_OutputType.rba_Nds_Dgs_ValueOutput.rba_Nds_Dgs_OutputValue AS outValue»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(outValStrat, outValue, sigMappingKey, null) FOR this»
+                            «ENDLET»«ENDLET»
+                        «ELSE»
+                            «LET fIdQuery.rba_Nds_getSwCalprm() AS swCalprm»
+                            «EXPAND templates::Scl::rba_ComScl_Scl_Rx_C::Print_ValueOutput(null, null, sigMappingKey, swCalprm) FOR this»
+                            «ENDLET»
+                        «ENDIF»
+                        «LET fIdQuery.rba_Nds_getDsqQuality() AS dsqQuality»
+                        «IF dsqName != null && dsqQuality != null»
+                            DSM_RepSignalQuality(«dsqName», «dsqQuality»);
+                        «ENDIF»
+                        «REM»«EXPAND PrintQualityReporting(dsqName, dsqQuality) FOR this»«ENDREM»
+                        «ENDLET»
+                    «ENDIF»
+                    «ENDLET»
+                }
+            «ENDIF»
+        «ENDFOREACH»
+        «ENDLET»«ENDLET»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+«REM»
+    Print input conditions for a DGS ReceiveSignalEvaluation.
+    rxSignalName: name of the variable to be checked againt the input value, range, min, max
+    netRepr: NetworkRepresentation defining the min/max (rxSignalName >= min) && (rxSignalName <= max)
+    inputValues: list of input values (rxSignalName == inputValue[0])
+    minInValRange: list of input value range minimums (rxSignalName >= minInValRange[0])
+    maxInValRange: list of input value range maximums (rxSignalName <= maxInValRange[0])
+
+    minInValRange and maxInValRange must always have the same size.
+    netRepr shall only be != null, if inputValues and minInValRange are empty
+«ENDREM»
+«DEFINE PrintDGS_InputEvaluationCriteria(String rxSignalName, rba_Nds_NetworkRepresentation netRepr,
+            List[String] inputValues, List[String] minInValRange, List[String] maxInValRange, String inValueType)
+            FOR rba_Nds_ReceiveSignalProcessing»
+    «IF inputValues.size > 0 || minInValRange.size > 0»
+        if (
+        «FOREACH inputValues AS value ITERATOR i»
+            «IF i.counter0 > 0»
+                ||
+            «ENDIF»
+            («rxSignalName» == «value»)
+        «ENDFOREACH»
+        «FOREACH minInValRange AS minInVal ITERATOR i»
+            «LET minInVal.rba_Nds_getRealOrIntegerForCode() AS min»
+            «LET maxInValRange.get(i.counter0).rba_Nds_getRealOrIntegerForCode() AS max»
+            «IF inputValues.size > 0 || i.counter0 > 0»
+                ||
+            «ENDIF»
+            «IF min == max-»
+                («rxSignalName» == «min»)
+            «ELSE-»
+                ((«rxSignalName» >= «min») &&
+                 («rxSignalName» <= «max»))
+            «ENDIF-»
+            «ENDLET» «ENDLET»
+        «ENDFOREACH»
+    «ELSEIF netRepr != null»
+        if (
+        «LET netRepr.rba_Nds_getMinNetValue() AS min»
+        «LET netRepr.rba_Nds_getMaxNetValue() AS max»
+        «IF min == max»
+            («rxSignalName» == «min»)
+        «ELSE»
+            («rxSignalName» >= «min») &&
+            («rxSignalName» <= «max»)
+        «ENDIF»
+        «ENDLET» «ENDLET»
+    «ELSE»
+        /* Error: ValueInput and NetworkRepresentationInput are not defined */
+        if (false
+    «ENDIF»
+    )
+«ENDDEFINE»
+
+«REM»
+    Update the state of the l_DsqStatus if necessary.
+    This line shall be printed if the value rba_Nds_Dgs_DsqQuality
+    exists in
+    rba_Nds_Dgs_QualifierSignalValues/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+    rba_Nds_Dgs_FIdQuery/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+    rba_Nds_Dgs_SignalValues/rba_Nds_Dgs_OutputStrategy/rba_Nds_Dgs_QualityReporting
+«ENDREM»
+«DEFINE PrintQualityReporting(String dsqQuality) FOR rba_Nds_ReceiveSignalProcessing»
+    «IF dsqQuality != null»
+    l_DsqStatus = «dsqQuality»;
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 1     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

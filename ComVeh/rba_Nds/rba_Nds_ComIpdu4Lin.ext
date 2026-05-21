@@ -1,0 +1,103 @@
+import bsw;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import bsw::rba_NdsModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension rba_Nds_ForwardCom;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_FrameEcuUtil;
+extension rba_Nds_SignalCommUtil;
+extension rba_Nds_SignalGroupCommUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+List[ComIPdu] rba_Nds_getComIpdus4Lin(Autosar model):
+    let pdus = {}:
+    pdus.addAll(model.rba_Nds.rba_Nds_getLinReceiveFrames().filterAppRx().rba_Nds_LinReceivePduLinkage.createComRxPdu()) ->
+    pdus.addAll(model.rba_Nds.rba_Nds_getLinTransmitFrames().filterAppTx().rba_Nds_LinTransmitPduLinkage.createComTxPdu()) ->
+    info("   -> " + pdus.size + " IPdus.") ->
+    pdus
+;
+
+/*********************/
+/* ComIPdu (LIN, RX) */
+/*********************/
+private create ComIPdu createComRxPdu(rba_Nds_LinReceivePduLinkage rbaNdsLinReceivePduLinkage):
+    let rbaNdsReceivePdu = rbaNdsLinReceivePduLinkage.rba_Nds_ReceivePduRef:
+    let rbaNdsPdu = rbaNdsReceivePdu.rba_Nds_PduRef:
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_RX") ->
+    this.fwdComIPduCallout("Com_RxCbk_" + rbaNdsPdu.rba_Nds_Name) -> // DEFAULT_SETTING
+    this.fwdComIPduDirection("RECEIVE") ->
+    this.fwdComIPduSignalProcessing("IMMEDIATE") -> // DEFAULT_SETTING
+    this.fwdComIPduType("NORMAL") -> // DEFAULT_SETTING
+    this.comIPduSignalRef.fwdAll(rbaNdsLinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_getSignals().Com_getComRxSignal()) ->
+    this.fwdComPduIdRef(((Autosar)(rbaNdsReceivePdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComRxPduName()).first()) ->
+    this.comIPduSignalGroupRef.fwdAll(rbaNdsLinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_getSignalGroups().rba_Nds_getComSignalGroupRx()) ->
+    if(!rbaNdsLinReceivePduLinkage.rba_Nds_isAtLeastOnePduGroupConfigured()) then (
+        // If no pdu group is configured forward default IpduGroup
+        this.comIPduGroupRef.fwdAll(rbaNdsLinReceivePduLinkage.parent.getComRxIPduGroups())
+    ) else (
+        // else forward configured IpduGroups
+        this.comIPduGroupRef.fwdAll(rbaNdsLinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduGroupRef.rba_Nds_getComIpduGroup())
+    )
+;
+private List[ComIPduGroup] getComRxIPduGroups(rba_Nds_LinReceiveFrame rbaNdsLinReceiveFrame):
+    let comIPduGroups = {}:
+    comIPduGroups.addAll(((Autosar)(rbaNdsLinReceiveFrame.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector.select(e|e.rba_Nds_LinReceiveFrame.contains(rbaNdsLinReceiveFrame)).rba_Nds_LinNetworkRef.getComRxIPduGroup()) ->
+    comIPduGroups
+;
+private ComIPduGroup getComRxIPduGroup(rba_Nds_LinNetwork rbaNdsLinNetwork):
+    ((Autosar)(rbaNdsLinNetwork.eRootContainer)).com.comConfig.comIPduGroup.selectByKey(rbaNdsLinNetwork.rba_Nds_Name + "_RX").first()
+;
+
+/*********************/
+/* ComIPdu (LIN, TX) */
+/*********************/
+private create ComIPdu createComTxPdu(rba_Nds_LinTransmitPduLinkage rbaNdsLinTransmitPduLinkage):
+    let rbaNdsTransmitPdu = rbaNdsLinTransmitPduLinkage.rba_Nds_TransmitPduRef:
+    let rbaNdsPdu = rbaNdsTransmitPdu.rba_Nds_PduRef:
+    this.fwdShortName(rbaNdsPdu.rba_Nds_Name + "_TX") ->
+    this.fwdComIPduDirection("SEND") ->
+    this.fwdComIPduSignalProcessing("IMMEDIATE") -> // DEFAULT_SETTING
+    this.fwdComIPduType("NORMAL") -> // DEFAULT_SETTING
+    this.comIPduSignalRef.fwdAll(rbaNdsLinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_TransmitSignalNetworkPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.Com_getComTxSignal()) ->
+    this.comIPduSignalGroupRef.fwdAll(rbaNdsLinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_getSignalGroups().rba_Nds_getComSignalGroupTx()) ->
+    this.fwdComPduIdRef(((Autosar)(rbaNdsTransmitPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComTxPduName()).first()) ->
+    this.fwdComTxIPdu(createComTxIPdu(rbaNdsLinTransmitPduLinkage.parent)) ->
+    if(!rbaNdsLinTransmitPduLinkage.rba_Nds_isAtLeastOnePduGroupConfigured()) then (
+        // If no pdu group is configured forward default IpduGroup
+        this.comIPduGroupRef.fwdAll(rbaNdsLinTransmitPduLinkage.parent.getComTxIPduGroups())
+    ) else (
+        // else forward configured IpduGroups
+        this.comIPduGroupRef.fwdAll(rbaNdsLinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduGroupRef.rba_Nds_getComIpduGroup())
+    )
+;
+
+private List[ComIPduGroup] getComTxIPduGroups(rba_Nds_LinTransmitFrame rbaNdsLinTransmitFrame):
+    let comIPduGroups = {}:
+    comIPduGroups.addAll(((Autosar)(rbaNdsLinTransmitFrame.eRootContainer)).rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector.select(e|e.rba_Nds_LinTransmitFrame.contains(rbaNdsLinTransmitFrame)).rba_Nds_LinNetworkRef.getComTxIPduGroup()) ->
+    comIPduGroups
+;
+
+private ComIPduGroup getComTxIPduGroup(rba_Nds_LinNetwork rbaNdsLinNetwork):
+    ((Autosar)(rbaNdsLinNetwork.eRootContainer)).com.comConfig.comIPduGroup.selectByKey(rbaNdsLinNetwork.rba_Nds_Name + "_TX").first()
+;
+
+private create ComTxIPdu createComTxIPdu(rba_Nds_LinTransmitFrame rbaNdsLinTransmitFrame):
+    this.fwdShortName(rbaNdsLinTransmitFrame.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_Name) ->
+    this.fwdComTxIPduUnusedAreasDefault(rbaNdsLinTransmitFrame.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_UnusedAreasDefault)
+;
+
+
+private List[rba_Nds_LinReceiveFrame] filterAppRx(List[rba_Nds_LinReceiveFrame] rbaNdsLinRxFrame):
+    rbaNdsLinRxFrame.select(e|e.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION" ||
+                              e.rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef.rba_Nds_PduType == "")
+;
+
+private List[rba_Nds_LinTransmitFrame] filterAppTx(List[rba_Nds_LinTransmitFrame] rbaNdsLinTxFrame):
+    rbaNdsLinTxFrame.select(e|e.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION" ||
+                              e.rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.rba_Nds_PduType == "")
+;

@@ -1,0 +1,1415 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:CHK$
+* $Name______:PduR_Validate_Var1$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *	Plugin Name						:	com.bosch.autosartool.bsw.validator.pdur
+ *	Package/Class Name 	   	        :	templates/pdur/validator/pdur_validate_var1.ext
+ *	Current Version				    :	1.0
+ *	Author(s)	   					:	Sandeepthi B (RBEI/EMT2)
+ *
+ *	This check file contains the PduR Validations for variant 1.
+ */
+ /* Import BSW Modules */
+import bsw;
+import bsw::PduRModule;
+import bsw::CddModule;
+
+/* Include all the following files from the template folder  */
+extension templates::PduR::common::PduR_ValGenUtils_Var1;
+extension templates::PduR::common::PduR_Validate_Val_Msgs;
+extension templates::PduR::common::PduR_GenUtils;
+extension templates::PduR::common::PduR_Model_Constants;
+extension templates::PduR::common::PduR_ValGenUtils_Var2_Var3;
+extension templates::PduR::aspects::PduR_AspectStubs;
+extension templates::PduR::common::PduR_ModelUtils;
+extension templates::PduR::common::PduR_Cdd_ModelUtils;
+extension templates::PduR::common::PduR_GenUtils_If_PBcfg_c;
+extension templates::PduR::common::PduR_GenUtils_TP_PBcfg_c;
+/* to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* If PduR is not found in the input file ,tool should throw error message and stop. */
+context Ecu  ERROR PDUR_VAL_AB() : pduR != null  ;
+
+/**********************  START: Zero Cost Operation   ******************************/
+
+/* If PduR General container  is not found in the input file ,tool should throw error message and stop. */
+context PduR ERROR PDUR_VAL_1()  : pduRGeneral != null ;
+
+/* If variant 1 is selected, Zero Cost Operation in PduR general should be enabled*/
+context PduRGeneral if pduRZeroCostOperation
+ERROR "Both Zero Cost Operation and FrNm Support in PduR General cannot be enabled, only one feature can be enabled at a time" :
+!(this.parent.pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName == "FrNm"))
+;
+
+/* If variant 1 is selected, Zero Cost Operation in PduR general should be enabled*/
+context PduRGeneral if pduRZeroCostOperation
+ERROR "Both Zero Cost Operation and CanNm Support in PduR General cannot be enabled, only one feature can be enabled at a time" :
+!(this.parent.pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName =="CanNm"))
+;
+
+context PduRGeneral
+if pduRZeroCostOperation
+ERROR PDUR_VAL_2() :
+!pduRDevErrorDetect
+;
+
+context PduRGeneral
+if pduRZeroCostOperation
+ERROR PDUR_VAL_38() :
+!(pduRIFGatewayOperation || pduRTPGatewayOperation)
+;
+
+/*context PduRGeneral
+if pduRTPGatewayOperation
+ERROR "Tp Ipdu Gateway operation is not supported in PduR, Please set PduRTPGatewayOperation parameter to false":
+!(pduRTPGatewayOperation)
+;*/
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_UPMOD_AS_LOWERLAYER(this.shortName):
+!(PduR_isUpModConfiguredProperly(this))
+;
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_LOMOD_AS_UPPERLAYER(this.shortName):
+!(PduR_isLoModConfiguredProperly(this))
+;
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_COMMOD_AS_TPMOD(this.shortName):
+!(PduR_isComIfModConfiguredProperly(this))
+;
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_TPMOD_AS_COMMOD(this.shortName):
+!(PduR_isTPModConfiguredProperly(this))
+;
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_TRIGTX_VAL_MSG_TRUE(this.shortName):
+!(PduR_isTrigTxSetToTrue(this))
+;
+
+context PduRBswModules
+if this.shortName != null
+ERROR PDUR_TRIGTX_VAL_MSG_FALSE(this.shortName):
+!(PduR_isTrigTxSetToFalse(this))
+;
+
+context PduRBswModules
+if this.shortName != null && this.shortName == ("IpduM")
+ERROR PDUR_IPDUM_UPMOD_LOMOD():
+PduR_isIpduMConfiguredProperly(this)
+;
+
+context PduRGeneral if pduRZeroCostOperation ERROR PDUR_VAL_40() :
+!pduRSbTxBufferSupport && !pduRFifoTxBufferSupport && !pduRMulticastFromIfSupport
+/* FC_VariationPoint_START */ && !pduRMulticastFromTpSupport
+/* FC_VariationPoint_END */
+;
+
+/*
+PDUR_VAL_41
+For variant 1, PDUR_ZERO_COST_OPERATION is enabled, so any module with PduRUpperModule & PduRLowerModule as TRUE should be disabled
+*/
+context PduRBswModules if this.parent.pduRGeneral.pduRZeroCostOperation ERROR PDUR_VAL_41(this.shortName) :
+!(PduR_allUpModLoModConfigredProperly(this.parent, this.shortName))
+;
+
+/*
+If Zero cost is enabled then there should be valid PduRBswModules configured
+*/
+
+context PduR if (this.pduRGeneral.pduRZeroCostOperation) ERROR PDUR_VAL_4_2() :
+((PduR_getUpIfBswModulesName().exists(e|e != null) && PduR_getLoIfBswModulesName().exists(e|e != null)) ||
+(PduR_getUpTpBswModulesName().exists(e|e != null) && PduR_getLoTpBswModulesName().exists(e|e != null)))
+;
+
+/*
+For variant 1, PDUR_ZERO_COST_OPERATION is enabled, yet more than one LoIf module is configured
+*/
+
+context PduR if (this.pduRGeneral.pduRZeroCostOperation) ERROR PDUR_VAL_42_1() :
+!(PduR_getLoIfBswModulesName().size > 1)
+;
+
+/*
+For variant 1, PDUR_ZERO_COST_OPERATION is enabled, yet more than one UpIf module is configured
+*/
+
+context PduR if (this.pduRGeneral.pduRZeroCostOperation) ERROR PDUR_VAL_42_2() :
+!(PduR_getUpIfBswModulesName().size > 1)
+;
+
+/*
+For variant 1, PDUR_ZERO_COST_OPERATION is enabled, yet more than one UpTp module is configured
+*/
+
+context PduR if (this.pduRGeneral.pduRZeroCostOperation) ERROR PDUR_VAL_42_3() :
+!(PduR_getUpTpBswModulesName().size > 1)
+;
+
+/*
+For variant 1, PDUR_ZERO_COST_OPERATION is enabled, yet more than one LoTp module is configured
+*/
+
+context PduR if (this.pduRGeneral.pduRZeroCostOperation) ERROR PDUR_VAL_42_4() :
+!(PduR_getLoTpBswModulesName().size > 1)
+;
+
+/***********************************************************************************************/
+/* New validation checks to support Zero Cost Operation. */
+
+context PduRRoutingPath
+if PduR_nullCheckforPduRRoutingPath()
+ERROR PDUR_ZEROCOST_ERR_MSG0(this.shortName):
+PduR_isRPathHasMoreThanOneDest()
+;
+
+/***********************************************************************************************/
+
+/**********************  END: Zero Cost Operation   ******************************/
+
+/**********************  START: VAR 2 & VAR 3 Checks  ***********************************/
+
+// PDUR_VAL_07
+// validations for variant 2 and 3 only
+/*
+If variant option specified is 2 or 3 then PduRConfigurationId parameter should be defined else
+tool should thow error message and stop.
+*/
+/*context PduRGlobalConfig  ERROR PDUR_VAL_7() :
+pduRConfigurationId != 0 ;
+*/
+
+
+
+
+
+
+/* Minimum routing has to be configured only for Postbuild configuration, for other configurations it is not allowed*/
+context PduRGeneral  ERROR PDUR_VAL_10_1()  :
+!(PduR_nullCheckforPduRMinimumRoutingUpModule()) && !(PduR_nullCheckforPduRMinimumRoutingLoModule())
+;
+
+//PDUR_VAL_10
+/*
+for  all these parameters
+
+PduRMinimumRoutingLoRxPduId
+PduRMinimumRoutingUpRxPduId
+PduRMinimumRoutingLoTxPduId
+PduRMinimumRoutingUpTxPduId
+
+Value should be positive integer not exceeding INT_MAX(65,000).
+
+*/
+context PduRGeneral  ERROR PDUR_VAL_10() :
+((PduR_getPduRMinimumRoutingLoRxPduId() != null ? PduR_checkRange(PduR_getPduRMinimumRoutingLoRxPduId()) : true) &&
+(PduR_getPduRMinimumRoutingUpRxPduId() != null ? PduR_checkRange(PduR_getPduRMinimumRoutingUpRxPduId()) : true) &&
+(PduR_getPduRMinimumRoutingLoTxPduId() != null ? PduR_checkRange(PduR_getPduRMinimumRoutingLoTxPduId()) : true) &&
+(PduR_getPduRMinimumRoutingUpTxPduId() != null ? PduR_checkRange(PduR_getPduRMinimumRoutingUpTxPduId()): true))
+;
+
+
+/*
+Sum of memory size used for all PDU transmit buffer( sum of each TxBuffer length) plus the memory
+reserved for TP buffers of the PDU router (sum of each TpBuffer length) must not exceed the reserved
+memory for PDU router buffers specified by the pre-compile time configuration parameter PDUR_MEMORY_SIZE
+*/
+context PduR
+if (pduRGeneral != null && ( pduRRoutingTables.pduRTpBufferTable.PduR_nullCheckforPduRTpBufferTable() || pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() ))
+ERROR PDUR_VAL_36() :
+pduRGeneral.pduRMemorySize >=
+(
+(pduRRoutingTables.pduRTpBufferTable.PduR_nullCheckforPduRTpBufferTable() ? PduR_getSumOfBuffLength(pduRRoutingTables.pduRTpBufferTable.pduRTpBuffer.select(e|e.PduR_nullCheckforPduRTpBuffer()).pduRTpBufferLength,0) : 0)
++
+(pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() ? PduR_getSumOfBuffLength(pduRRoutingTables.pduRTxBufferTable.pduRTxBuffer.select(e|e.PduR_nullCheckforPduRTxBuffer()).pduRTxBufferLength,0) : 0)
+)
+;
+
+/*In a Routing Path, Source pdu has to be configured*/
+context PduRRoutingPath
+ERROR "["+ shortName +"]:Source Pdu has to be configured in ["+ shortName +"] routing path" :
+pduRSrcPdu != null
+;
+
+
+//PDUR-VAL-37
+/*
+For a Routingpath, TpChunkSize (PduRRoutingTable/PduRRoutingPath) shall not be greater than
+the length of the largest TP  Buffer (PduRTpBufferTable/PduRTpBuffer)
+*/
+
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_getPduRTpTableFromRoutingPath() != null && pduRDestPdu.get(0).PduR_getPduRTpThreshold() != null)
+ERROR "["+ shortName +"]"+ PDUR_VAL_37() :
+(pduRDestPdu.get(0).PduR_getPduRTpThreshold() <= PduR_getPduRTpTableFromRoutingPath().PduR_getLargestTPBuffer())
+;
+
+/* For PduRDestPdu, PduRTpThreshold should be less than PduLength. */
+context PduRDestPdu
+if PduR_getPduRTpThreshold() != null
+ERROR "For PduRDestPdu ["+ shortName +"] respective routing path ["+ this.parent.shortName +"] PduLength in EcuC PduCollection should be greater than or atleast equal to PduRTpThreshold":
+PduR_getEcuFromPduRDestPdu().ecuC.ecucPduCollection.pdu.selectFirst(e|e.shortName == this.pduRDestPduRef.shortName).pduLength >= PduR_getPduRTpThreshold()
+;
+
+/* For PduRTpBuffer, Same Tpbuffer should not be used across two or more PduRDestPdu's */
+context PduRTpBuffer
+if this.parent.PduR_nullCheckforPduRTpBufferTable() && PduR_nullCheckforPduRTpBuffer()
+ERROR "["+ shortName +"] is used across two or more PduRDestPdu's for gatewaying, Please configure a dedicated buffer to each PduRDestPdu":
+!(((Ecu)(this.eRootContainer)).pduR.pduRRoutingTables.pduRRoutingTable.select(e|e.PduR_nullCheckforPduRRoutingTable()).pduRRoutingPath.select(RP|RP.PduR_nullCheckforPduRRoutingPath() && RP.pduRDestPdu.exists(dest|dest.pduRDestTpBufferRef != null && dest.pduRDestTpBufferRef.shortName == this.shortName)).size > 1)
+;
+
+/* For TxBuffer Depth configured should not be ZERO. */
+context PduRTxBuffer if (PduR_nullCheckforPduRTxBuffer())
+ERROR "For TxBuffer ["+ shortName +"] Depth should be greater than 0.":
+pduRTxBufferDepth> 0
+;
+
+/* For PduRDestPdu, If buffer is configured then buffer size shall be equal to SduLength. */
+context PduRDestPdu
+if PduR_nullCheckforPduRDestTxBufferRef()  && ((Autosar)eRootContainer).ecu.pduR.pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable()
+WARNING "For PduRDestPdu ["+ shortName +"] respective routing path ["+ this.pduRDestPduRef.shortName +"] PduLength in EcuC PduCollection and associated TxBuffer ["+ pduRDestTxBufferRef.shortName +"] Length should be same.":
+PduR_getEcuFromPduRDestPdu().ecuC.ecucPduCollection.pdu.selectFirst(e|e.shortName == this.pduRDestPduRef.shortName).pduLength == PduR_parentOfDestPath().parent.parent.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduRDestTxBufferRef.shortName).pduRTxBufferLength
+;
+
+/* For PduRDestPdu, If DataProvision is DIRECT and buffer is configured then buffer depth shall be greater than 1. */
+context PduRDestPdu
+if (((Autosar)eRootContainer).ecu.pduR.pduRRoutingTables.pduRTxBufferTable.PduR_nullCheckforPduRTxBufferTable() && this.PduR_nullCheckforPduRDestPduDataProvision() && pduRDestPduDataProvision.toString() == "PDUR_DIRECT" &&
+   PduR_nullCheckforPduRDestTxBufferRef())
+ERROR "In routing path ["+ PduR_parentOfDestPath().shortName +"] for PduRDestPdu ["+ shortName +"] if TxBuffer is configured then buffer pduRTxBufferDepth shall be greater than 1 if FIFO is required else TxBuffer shall not be configured. ":
+PduR_parentOfDestPath().parent.parent.pduRTxBufferTable.pduRTxBuffer.selectFirst(e|e.PduR_nullCheckforPduRTxBuffer() && e.shortName == pduRDestTxBufferRef.shortName).pduRTxBufferDepth > 1
+;
+
+/* FC_VariationPoint_START */
+/* For a TP Gateway RoutingPath, Depth of the queue cannot be greater than 2*/
+context PduRRoutingPath
+ERROR "In PduRRoutingPath ["+ shortName +"], the Queue Depth of the PduRRoutingPath cannot be more than 2":
+!(PduR_nullCheckforPduRRoutingPath() && this.pduRTpGatewayQueueDepth != null && this.pduRTpGatewayQueueDepth > 2)
+;
+
+/* For a TP Gateway RoutingPath, Depth of the queue cannot be greater than 2*/
+context PduRRoutingPath
+if PduR_getTpGwQueueDepth() == 2
+ERROR "In PduRRoutingPath ["+ shortName +"], If Tp Queueing is enabled, then PduRDestTpBufferRef should refer to a buffer pool":
+!(this.parent.parent.pduRTpBufferTable.pduRTpBuffer.contains(this.pduRDestPdu.get(0).pduRDestTpBufferRef))
+;
+/* FC_VariationPoint_END */
+
+/* Throw errors if any of the PduRTpBuffer shortName matches with shortName of PduRTpPoolOfBuffers */
+context PduRTpBufferTable
+ERROR "One of the shortName in PduRTpBuffer list is same to one of the shortName in PduRTpBufferPool list. This is not allowed":
+!(this.pduRTpBuffer.shortName.intersect(this.pduRTpBufferPool.shortName).exists(e|e != null))
+;
+// minimum routing validations
+
+/* It is an error if the parameter PduRMinimumRoutingLoModule is defined and
+ PduRMinimumRoutingUpModule is not defined or vice-versa*/
+
+/*
+// PDUR-VAL-09
+PduR Minimum Routing Up Module parameter is defined then the value should be either of COM,
+DCM or  Upper module name
+*/
+
+/*
+PduRMinimumRoutingUpModule is Com or Upper Layer for IF then the PduRMinimumRoutingLoModule
+should be CanIf/FrIf/LinIf
+*/
+
+/*
+PduRMinimumRoutingUpModule is Dcm or Upper Layer for TP then the PduRMinimumRoutingLoModule
+should be CanTp/FrTp/LinTp
+*/
+/*
+For variant 1, CANIF is selected in PduRMinimumRoutingUpModule but CANIF_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForCanIf(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_6() : pduRCanIfSupport
+;
+*/
+/*
+For variant 1, FRIF is selected in PduRMinimumRoutingUpModule but FRIF_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForFrIf(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_7() : pduRFrIfSupport
+;
+*/
+/*
+For variant 1, LINIF is selected in PduRMinimumRoutingUpModule but LINIF_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForLinIf(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_8() : pduRLinIfSupport
+;
+*/
+/*
+For variant 1, CANTP is selected in PduRMinimumRoutingUpModule but CANTP_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForCanTp(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_9() : pduRCanTpSupport
+;
+*/
+/*
+For variant 1, FRTP is selected in PduRMinimumRoutingUpModule but FRTP_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForFrTp(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_10() : pduRFrTpSupport
+;
+*/
+/*
+For variant 1, LINTP is selected in PduRMinimumRoutingUpModule but LINTP_SUPPORT is disabled
+*/
+/*
+context PduRGeneral if (
+ PduR_checkStringForLinTp(PduR_getPduRMinimumRoutingLoModule()) )
+ERROR PDUR_VAL_MINROUTING_11() : pduRLinTpSupport
+;
+*/
+// End: minimum routing validations
+
+
+/* ROUTING PATH VALIDATIONS */
+
+
+/* For the Routing Path, PduR Source Reference is not set */
+
+context PduRSrcPdu  ERROR ((PduRRoutingPath)parent).shortName+PDUR_VAL_30_1() :
+pduRSrcPduRef != null
+;
+
+
+/* For the Routing Path, PduR Destination Reference is not set */
+
+context PduRDestPdu  ERROR ((PduRRoutingPath)parent).shortName+PDUR_VAL_30_2() :
+!(this.pduRDestPduRef == null)
+;
+
+/*
+// The Source and Destination Reference should not be same
+context PduRRoutingPath if(pduRSrcPdu.pduRSrcPduRef != null) ERROR shortName+PDUR_VAL_PATH_REF_SAME() :
+!( pduRDestPdu.exists( e | e.pduRDestPduRef == pduRSrcPdu.pduRSrcPduRef))
+;*/
+
+// Check if the source is Referred in any of the modules
+// PTT-507
+context PduRSrcPdu if(pduRSrcPduRef != null) ERROR ((PduRRoutingPath)parent).shortName+PDUR_VAL_SRC_MODULE() :
+PduR_checkIfSrcPduReferredInModules((PduRRoutingPath)parent)
+;
+
+/* Check if the destination is Referred in any of the modules */
+context PduRRoutingPath if(pduRDestPdu.forAll(e|e.pduRDestPduRef != null)) ERROR shortName+PDUR_VAL_DEST_MODULE() :
+pduRDestPdu.forAll(e|e.pduRDestPduRef != null  && PduR_checkIfDestPduReferredInModules(e.pduRDestPduRef ))
+;
+
+
+/* Com and Dcm should not have same Pdu References as source for Dcm Periodic Type2 configuration */
+context PduRSrcPdu if(pduRSrcPduRef != null) ERROR "Dcm and Com cannot share same Source Pdu when the destination is CanIf/FrIf." :
+!PduR_checkComDcmSrcPdu((PduRRoutingPath)parent)
+;
+
+
+
+
+/* Validations with Invalid Routes */
+/****************************************************************/
+/*
+PDUR-VAL-26
+Routes configured from Com to TP( canTp,LinTp,FrTp) are invalid hence tool should throw
+ error for such type of routes
+*/
+/* RMVD
+context PduRRoutingPath if(PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_26() :
+! invalidRoutesForComToTp()
+;
+*/
+
+/*
+Check for routes configured from Dcm to IF(canIf,LinIf,Frif) are invalid
+
+*/
+/* DCM TO If routes are valid for Dcm PeriodicType 2 configuration */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent() &&
+!Dcm_Aspects_isDcmDslPeriodicTransmissionConfigured()) ERROR shortName+PDUR_VAL_27() :
+! PduR_invalidRoutesForDcmToIf()
+;
+
+
+/* DLT To IF routes are Invalid  */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_28() :
+! PduR_invalidRoutesForDltToIf()
+;
+
+/*
+Routes configured such that routing between TP modules and IF modules are invalid
+hence tool should throw error for such type of routes.
+*/
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_1() :
+!PduR_invalidRoutesForCanIfToTp()
+;
+
+/* Routes configured such that routing between frif modules and TP modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_2() :
+!PduR_invalidRoutesForFrIfToTp()
+;
+
+/* Routes configured such that routing between linif modules and TP modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_3() :
+!PduR_invalidRoutesForLinIfToTp()
+;
+
+context PduRRoutingPath if(PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_7() :
+!PduR_invalidRoutesForRba_Psi5IfToTp()
+;
+
+/* Routes configured such that routing between cantp modules and IF modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_4() :
+!PduR_invalidRoutesForCanTpToIf()
+;
+
+/* Routes configured such that routing between frtp modules and IF modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_5() :
+!PduR_invalidRoutesForFrTpToIf()
+;
+
+/* Routes configured such that routing between lintp modules and IF modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_6() :
+!PduR_invalidRoutesForLinTpToIf()
+;
+
+/* Routes configured such that routing between DoIP modules and IF modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_28_8() :
+!PduR_invalidRoutesForDoIPToIf()
+;
+
+/*
+Routes configured from upper layer to upper layer are invalid hence tool should throw
+  error for such type of routes
+*/
+/* RMVD
+context PduRRoutingPath if(PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_1() :
+! invalidRouteFromComToCom()
+;
+context PduRRoutingPath if(PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_2() :
+! invalidRouteFromComToDcm()
+;
+*/
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_3() :
+!PduR_invalidRouteFromDcmToDcm()
+;
+
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_4() :
+!PduR_invalidRouteFromDltToDlt()
+;
+
+/*
+Routes configured such that routing between TP modules and Ipdum module are invalid
+ hence tool should throw error for such type of routes.
+*/
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_29_1() : !PduR_invalidRouteFromIpduMToTP()
+;
+
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_29_2() : !PduR_invalidRouteFromTPtoIpduM()
+;
+
+
+/*
+Routes configured from Dcm to IpduM are invalid
+*/
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_25_5() : !PduR_invalidRouteFromDcmToIpduM()
+;
+
+/*
+Routes configured from Dlt to IpduM are invalid
+*/
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_26_5() : !PduR_invalidRouteFromDltToIpduM()
+;
+
+/*
+Routes configured from IpduM to Dcm are invalid
+*/
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_25_6() : !PduR_invalidRouteFromIpduMToDcm()
+;
+
+/*
+Routes configured from IpduM to Dlt are invalid
+*/
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_26_6() : !PduR_invalidRouteFromIpduMToDlt()
+;
+
+context PduRRoutingPath if (PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent())
+ERROR shortName+PDUR_VAL_25_7() : !PduR_invalidRouteFromIpduMToIpduM()
+;
+
+/* Validations wrt PduR General Support */
+/****************************************************************/
+
+/*
+If  PduRComSupport parameter is  false but  route exist involving com say unicast/multicast
+then tool should throw error message and stop.
+*/
+context PduRRoutingPath
+if (PduR_getGeneralFromPath() != null && (PduR_checkIfPduPresentInModule(COM())))
+ERROR shortName+PDUR_VAL_11_2() :PduR_isComModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRDcmSupport parameter is  false but  route exist involving dcm say unicast/multicast/
+ then tool should throw error message and stop.
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(DCM()))
+ERROR shortName+PDUR_VAL_12_2() : PduR_isDcmModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(DLT()))
+ERROR shortName+PDUR_VAL_12_3() : PduR_isDltModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+/*
+If  PduRCanIfSupport parameter is  false but  route exist involving canIf say unicast/
+multicast/gateway then tool should throw error message and stop.
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(CANIF()))
+ERROR shortName+PDUR_VAL_13_2() : PduR_isCanIfModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+context PduR if (ecu().cdd != null && ecu().cdd.exists(e|e != null) && ecu().cdd.exists(e|e.Cdd_nullCheckforCddComStackContribution() && e.Cdd_nullCheckforCddPduRLowerLayerContribution()))
+ERROR shortName+PDUR_VAL_14() : PduR_isCddLoModuleConfigured(ecu().cdd, this)
+;
+
+context PduR if (ecu().cdd != null && ecu().cdd.exists(e|e != null) && ecu().cdd.exists(e|e.Cdd_nullCheckforCddComStackContribution() && e.Cdd_nullCheckforCddPduRUpperLayerContribution()))
+ERROR shortName+PDUR_VAL_14_1() : PduR_isCddUpModuleConfigured(ecu().cdd, this)
+;
+
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(RBAPSI5IF()))
+ERROR shortName+PDUR_VAL_19_2() : PduR_isRbaPsi5IfModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+/*
+If  PduRFrIfSupport parameter is  false but  route exist involving frIf say unicast/multicast/gateway/
+ then tool should throw error message and stop.
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(FRIF()))
+ERROR shortName+PDUR_VAL_17_2() : PduR_isFrIfModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRFrIfSupport parameter is  false but  route exist involving frIf say unicast/multicast/gateway/
+ then tool should throw error message and stop.
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(LINIF()))
+ERROR shortName+PDUR_VAL_15_2() : PduR_isLinIfModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRCanTpSupport parameter is  false but  route exist involving canTp say unicast/multicast/gateway/
+then tool should throw error message and stop
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(CANTP()))
+ERROR shortName+PDUR_VAL_14_2() : PduR_isCanTpModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRFrTpSupport parameter is  false but  route exist involving frtp say unicast/multicast/gateway/
+then tool should throw error message and stop
+*/
+context PduRRoutingPath
+if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(FRTP()))
+ERROR shortName+PDUR_VAL_18_2() : PduR_isFrTpModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRLinTpSupport parameter is  false but  route exist involving lintp say unicast/multicast/gateway/
+then tool should throw error message and stop
+*/
+context PduRRoutingPath
+ if (PduR_getGeneralFromPath() != null && (PduR_checkIfPduPresentInModule(LINTP())))
+ERROR shortName+PDUR_VAL_16_2() : PduR_isLinTpModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+context PduRRoutingPath
+ if (PduR_getGeneralFromPath() != null && (PduR_checkIfPduPresentInModule(DOIP())))
+ERROR shortName+PDUR_VAL_20_2() : PduR_isDoIPModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If  PduRIPduMSupport parameter is  false but  route exist involving IPdum say
+unicast/multicast/gateway then tool should throw error message and stop
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_checkIfPduPresentInModule(IPDUM()))
+ERROR shortName+PDUR_VAL_19() : PduR_isIpdumModuleConfigured(PduR_getPduRFromRoutingPath())
+;
+
+
+/*
+If PduRMulticastFromIfSupport parameter  is false but route exist involving canif
+ or linif or frif in multicast then tool should throw error message and stop
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && pduRDestPdu.size > 1 && PduR_isSrcPduFromIf())
+ERROR shortName+PDUR_VAL_20() : PduR_getGeneralFromPath().pduRMulticastFromIfSupport
+;
+
+
+/*
+If PduRMulticastToIfSupport parameter is false but route exist involving com or
+cubas upper layer module with lower layer as IF in multicast then tool should throw error message and
+*/
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && pduRDestPdu.size > 1 && PduR_doesPathHavIfAsDest())
+ERROR shortName+PDUR_VAL_21() : PduR_getGeneralFromPath().pduRMulticastToIfSupport
+;
+
+
+/*
+If a gateway multicast TP is configured in a routing path then throw an validation error
+*/
+
+context PduRRoutingPath
+if (pduRDestPdu.size > 1
+/* FC_VariationPoint_START */ && PduR_getGeneralFromPath().pduRMulticastFromTpSupport
+/* FC_VariationPoint_END */
+)
+ERROR shortName+": Gateway multicast TP routing to Dcm/Dlt/Cdd upper layer is not Supported" :
+!(PduR_isSrcPduFromTp() && pduRDestPdu.exists(e|e.PduR_getUpDestModuleId() != null))
+;
+
+context PduRRoutingPath
+if (pduRDestPdu.size > 1 && PduR_isSrcPduFromTp()) ERROR shortName+": All the PduRDestPdu's in a Gateway multicast TP routing path should refer to the same PduRDestTpBufferRef" :
+(pduRDestPdu.pduRDestTpBufferRef.select(e|e != null).toSet().size == 1)
+;
+
+
+
+/*
+If PduRMulticastToTpSupport parameter is false but route exist involving dcm or
+cubas upper layer module with lower layer as TP in multicast then tool should throw error message and stop
+*/
+context PduRRoutingPath if ( PduR_getGeneralFromPath() != null && pduRDestPdu.size > 1 && PduR_doesPathHavTpAsDest() && (PduR_getPduRFromPduRRP().PduR_getUpTpBswModulesName().exists(e|PduR_getPduRFromPduRRP().PduR_getAllSortedUpTpOwnedSrcPdus(e.shortName).size > 0)) )
+ERROR shortName+PDUR_VAL_23() : PduR_getGeneralFromPath().pduRMulticastToTpSupport
+;
+
+
+/*
+If  pduRIFGatewayOperation parameter is false but route exist invloving canif or linif
+ or frif or Ipdum in gate way then tool should throw error message and stop.
+*/
+context PduRRoutingPath if ( PduR_getGeneralFromPath() != null && PduR_isIfRouteGateway())
+ERROR shortName+PDUR_VAL_24_0() : PduR_getGeneralFromPath().pduRIFGatewayOperation
+;
+
+
+/*
+If  pduRTPGatewayOperation parameter is false but route exist invloving cantp or lintp
+ or frtp or Ipdum in gate way then tool should throw error message and stop.
+*/
+context PduRRoutingPath if ( PduR_getGeneralFromPath() != null && PduR_isTpRouteGateway())
+ERROR shortName+PDUR_VAL_24_1() : PduR_getGeneralFromPath().pduRTPGatewayOperation
+;
+
+
+/*
+For all routes invloving canif as destination ,data provision must be Direct
+(Trigger transmit is not allowed for canif)
+*/
+context PduRRoutingPath if (pduRDestPdu.exists( e|e.pduRDestPduRef != null &&
+	CanIf_Aspects_doesCanIfDestInfoExists(e.pduRDestPduRef)))
+ERROR shortName+PDUR_VAL_33() : !PduR_isCanIfDataProvTT()
+;
+
+
+/*
+For all routes invloving Ipdum as destination ,data provision must be Direct.
+(Trigger transmit is not allowed for Ipdum)
+*/
+/*context PduRRoutingPath if (PduR_isIpduMLoDest())
+ERROR shortName+PDUR_VAL_35() : !PduR_isIpduMDataProvTT()
+; */
+
+/* Validation wrt Duplicate Handle Ids* /
+/****************************************************************/
+
+
+/* For PduRDestPdu, If txbuffer is configured for source PDU which is coming from com/ipdum/upl */
+context PduRDestPdu
+if PduR_nullCheckforPduRDestTxBufferRef()
+ERROR "In routing path ["+ PduR_parentOfDestPath().shortName +"] for PduRDestPdu ["+ shortName +"], the TxBuffer should be configured only for Gateway Routing Path (i.e the Src should not be from com/IPDUM/CDD as Upper Layer). ":
+((this.PduR_parentOfDestPath().PduR_isSrcPduFromIf())||(this.PduR_parentOfDestPath().PduR_isSrcPduFromTp()))
+;
+
+
+
+/* Duplicate src handle Id from Dcm */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),DCM())) ERROR shortName+PDUR_VAL_31_DCM() :
+!PduR_checkDcmSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from CanIf */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),CANIF())) ERROR shortName+PDUR_VAL_31_CANIF() :
+!PduR_checkCanIfSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from FrIf */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),FRIF())) ERROR shortName+PDUR_VAL_31_FRIF() :
+!PduR_checkFrIfSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from LinIf */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),LINIF())) ERROR shortName+PDUR_VAL_31_LINIF() :
+!PduR_checkLinIfSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from CanTp */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),CANTP())) ERROR shortName+PDUR_VAL_31_CANTP() :
+!PduR_checkCanTpSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from FrTp */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),FRTP())) ERROR shortName+PDUR_VAL_31_FRTP() :
+!PduR_checkFrTpSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from LinTp */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),LINTP())) ERROR shortName+PDUR_VAL_31_LINTP() :
+!PduR_checkLinTpSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from DoIP */
+context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)parent),DOIP())) ERROR shortName+PDUR_VAL_31_DOIP() :
+!PduR_checkDoIPSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from IpduM {DONOT USE THIS METHOD} */
+/*context PduRSrcPdu if (PduR_checkIfSrcPduPresentInModule(((PduRRoutingPath)eContainer),IPDUM())) ERROR shortName+PDUR_VAL_31_IPDUM() :
+!PduR_checkIpduMSrcHandleIdForDuplicate(((PduRRoutingPath)eContainer));
+*/
+
+/* Duplicate src handle Id from IpduM Up */
+context PduRSrcPdu if (((PduRRoutingPath)parent).IpduM_Aspects_isOwnedByIpduMUp()) ERROR shortName+PDUR_VAL_31_IPDUM() :
+!PduR_checkIpduMUpSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+/* Duplicate src handle Id from IpduM Lo */
+context PduRSrcPdu if (((PduRRoutingPath)parent).PduR_isIpduMLoSrc()) ERROR shortName+PDUR_VAL_31_IPDUM() :
+!PduR_checkIpduMLoSrcHandleIdForDuplicate(((PduRRoutingPath)parent));
+
+context PduRSrcPdu
+ERROR shortName+" This SrcPdu referres a Pdu which is referred by more than 1 RoutingPath in PduR module.":
+!(PduR_getRPathOwningSrcPdu().size > 1)
+;
+
+/*Validation for Checking Name of Cdd Upper Layer IF module with PduRBswModules*/
+context Cdd
+if (PduR_getEcuFromCdd().pduR.PduR_getUpIfBswModulesName().exists(e|e.shortName.toUpperCase() == this.shortName.toUpperCase()) && this.Cdd_nullCheckforCddComStackContribution() && this.Cdd_nullCheckforCddPduRUpperLayerContribution())
+ERROR "For "+shortName+" module: Cdd module's shortName should be same as that of shortName configured in PduRBswModules":
+(PduR_getEcuFromCdd().pduR.PduR_getUpIfBswModulesName().exists(e|e.shortName == this.shortName))
+;
+
+/*Validation for Checking Name of Cdd Upper Layer TP module with PduRBswModules*/
+context Cdd
+if (PduR_getEcuFromCdd().pduR.PduR_getUpTpBswModulesName().exists(e|e.shortName.toUpperCase() == this.shortName.toUpperCase()) && this.Cdd_nullCheckforCddComStackContribution() && this.Cdd_nullCheckforCddPduRUpperLayerContribution())
+ERROR "For "+shortName+" module: Cdd module's shortName should be same as that of shortName configured in PduRBswModules":
+(PduR_getEcuFromCdd().pduR.PduR_getUpTpBswModulesName().exists(e|e.shortName == this.shortName))
+;
+
+/*Validation for Checking Name of Cdd Lower Layer IF module with PduRBswModules*/
+context Cdd
+if (PduR_getEcuFromCdd().pduR.PduR_getLoIfBswModulesName().exists(e|e.shortName.toUpperCase() == this.shortName.toUpperCase()) && this.Cdd_nullCheckforCddComStackContribution() && this.Cdd_nullCheckforCddPduRLowerLayerContribution())
+ERROR "For "+shortName+" module: Cdd module's shortName should be same as that of shortName configured in PduRBswModules":
+(PduR_getEcuFromCdd().pduR.PduR_getLoIfBswModulesName().exists(e|e.shortName == this.shortName))
+;
+
+/*Validation for Checking Name of Cdd Lower Layer TP module with PduRBswModules*/
+context Cdd
+if (PduR_getEcuFromCdd().pduR.PduR_getLoTpBswModulesName().exists(e|e.shortName.toUpperCase() == this.shortName.toUpperCase()) && this.Cdd_nullCheckforCddComStackContribution() && this.Cdd_nullCheckforCddPduRLowerLayerContribution())
+ERROR "For "+shortName+" module: Cdd module's shortName should be same as that of shortName configured in PduRBswModules":
+(PduR_getEcuFromCdd().pduR.PduR_getLoTpBswModulesName().exists(e|e.shortName == this.shortName))
+;
+
+// PTT-507
+// duplicate Destn Handle Id in Com
+/* RMVD
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)eContainer,COM()))  ERROR shortName+PDUR_VAL_32_COM() :
+!checkComDestnHandleIdForDuplicate((PduRRoutingPath)eContainer);
+*/
+/* duplicate Destn Handle Id in Dcm */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,DCM())) ERROR shortName+PDUR_VAL_32_DCM() :
+!PduR_checkDcmDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in CanIf */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,CANIF())) ERROR shortName+PDUR_VAL_32_CANIF() :
+!PduR_checkCanIfDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in FrIf */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,FRIF())) ERROR shortName+PDUR_VAL_32_FRIF() :
+!PduR_checkFrIfDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in LinIf */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,LINIF()))  ERROR shortName+PDUR_VAL_32_LINIF() :
+!PduR_checkLinIfDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in CanTp */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,CANTP())) ERROR shortName+PDUR_VAL_32_CANTP() :
+!PduR_checkCanTpDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in FrTp */
+context PduRDestPdu  if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,FRTP())) ERROR shortName+PDUR_VAL_32_FRTP() :
+!PduR_checkFrTpDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in LinTp */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,LINTP())) ERROR shortName+PDUR_VAL_32_LINTP() :
+!PduR_checkLinTpDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/* duplicate Destn Handle Id in DoIP */
+context PduRDestPdu if(PduR_checkIfDestPduPresentInModule((PduRRoutingPath)parent,DOIP())) ERROR shortName+PDUR_VAL_32_DOIP() :
+!PduR_checkDoIPDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+
+/* DataProvision as Triggertransmit without TxBuffer in case of IF Gateway Multicast RoutingPaths. */
+context PduRDestPdu
+if(this.PduR_nullCheckforPduRDestPduDataProvision() && pduRDestPduDataProvision.toString() == "PDUR_TRIGGERTRANSMIT") &&
+   this.PduR_parentOfDestPath().PduR_isIfRouteGateway()  &&
+  (
+  	this.pduRDestPduRef.FrIf_Aspects_doesFrIfDestInfoExists() ||
+  	this.pduRDestPduRef.CanIf_Aspects_doesCanIfDestInfoExists() ||
+  	this.pduRDestPduRef.LinIf_Aspects_doesLinIfDestInfoExists() ||
+  	this.PduR_iPduMUpTxPduId()!= null
+  )
+ERROR "In Routing Path "+this.PduR_parentOfDestPath().shortName+" for DestPdu" +shortName+" DataProvision is TRIGGER_TRANSMIT but PduRDestTxBufferRef is not configured for IF Gateways." :
+(this.PduR_nullCheckforPduRDestTxBufferRef())
+;
+
+/* DataProvision as Triggertransmit without TxBuffer in case of TP Gateway Multicast RoutingPaths. */
+context PduRDestPdu
+if(this.PduR_nullCheckforPduRDestPduDataProvision() && pduRDestPduDataProvision.toString() == "PDUR_TRIGGERTRANSMIT") &&
+   this.PduR_parentOfDestPath().PduR_isTpRouteGateway()  && this.PduR_parentOfDestPath().PduR_isDestPduFromTp()
+ERROR "In Routing Path "+this.PduR_parentOfDestPath().shortName+" for DestPdu " +shortName+" DataProvision is TRIGGER_TRANSMIT but PduRDestTxBufferRef is not configured for TP Gateways." :
+(this.PduR_nullCheckforPduRDestTpBufferRef())
+;
+
+/* Tp Gateway is configured without TpBuffer being configured. */
+context PduRDestPdu
+if(this.PduR_parentOfDestPath().PduR_isTpRouteGateway() && this.PduR_parentOfDestPath().PduR_isSrcPduFromTp() && this.PduR_parentOfDestPath().PduR_isDestPduFromTp())
+ERROR "In Routing Path "+this.PduR_parentOfDestPath().shortName+" for DestPdu " +shortName+" PduRDestTpBufferRef is not configured for TP Gateway routing path." :
+(this.PduR_nullCheckforPduRDestTpBufferRef())
+;
+
+/* Tp Gateway is configured without TpThreshold being configured. */
+context PduRDestPdu
+if(this.PduR_parentOfDestPath().PduR_isTpRouteGateway() && this.PduR_parentOfDestPath().PduR_isSrcPduFromTp() && this.PduR_parentOfDestPath().PduR_isDestPduFromTp())
+ERROR "In Routing Path "+this.PduR_parentOfDestPath().shortName+" for DestPdu " +shortName+" PduRTpThreshold is not configured for TP Gateway routing path." :
+(this.PduR_nullCheckforPduRTpThreshold())
+;
+
+/* duplicate Destn Handle Id in IpduMLower layer */
+context PduRDestPdu if(PduR_isIpduMLoLyrDest((PduRRoutingPath)parent)) ERROR shortName+PDUR_VAL_32_IPDUM() :
+!PduR_checkIpduMLoDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+
+/* duplicate Destn Handle Id in IpduMUp layer */
+context PduRDestPdu if(PduR_isIpduMUpLyrDest((PduRRoutingPath)parent)) ERROR shortName+PDUR_VAL_32_IPDUM() :
+!PduR_checkIpduMUpDestnHandleIdForDuplicate((PduRRoutingPath)parent);
+
+/******************COMR30 MODULE CHECKS****************************************/
+
+/* PduR Code Generation and validation to support ComR3.0*/
+
+/* Routes configured such that routing between Com modules and Com modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_1_1() :
+!PduR_invalidRouteFromComR30_ToComR30()
+;
+
+/* Routes configured such that routing between Com modules and Dcm modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_2_1() :
+!PduR_invalidRouteFromComR30_ToDcm()
+;
+
+/* Routes configured such that routing between Com modules and Dlt modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_26_2_1() :
+!PduR_invalidRouteFromCom_ToDlt()
+;
+
+/* Routes configured such that routing between Dcm modules and Com modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_25_4_1() :
+!PduR_invalidRouteFromDcmTo_ComR30()
+;
+
+/* Routes configured such that routing between Dlt modules and Com modules are invalid */
+context PduRRoutingPath if(PduR_nullCheckforPduRRoutingPath() && PduR_checkPathRefPresent()) ERROR shortName+PDUR_VAL_26_4_1() :
+!PduR_invalidRouteFromDltTo_Com()
+;
+
+/* Duplicate src handle Id from Com */
+context PduRRoutingPath if (PduR_checkIfSrcPduPresentInModule(COM())) ERROR shortName+PDUR_VAL_31_COM_1() :
+!PduR_checkComR30_SrcHandleIdForDuplicate();
+/* duplicate Destn Handle Id in Com */
+context PduRRoutingPath if(PduR_checkIfDestPduPresentInModule(COM()))  ERROR shortName+PDUR_VAL_32_COM_1() :
+!PduR_checkComR30_DestnHandleIdForDuplicate();
+
+
+/******************** SDU Length validation added : RCMS00616037 *******************************/
+
+/* Gateway PDU validation added here */
+/* Requirement --- If Route is gateway route then validation should be added to check whether
+SDULENGTH greater than 0 */
+
+context PduRRoutingPath if (PduR_getGeneralFromPath() != null && PduR_isIfRouteGateway() && PduR_isTpRouteGateway()) ERROR sduLenShudBGTZero(shortName) : PduR_getEcuFromRoutingPath().ecuC.ecucPduCollection.pdu.selectFirst(e|e.shortName == this.pduRSrcPdu.pduRSrcPduRef.shortName).pduLength > 0 ;
+
+
+/***********************************************************************************************/
+/**** Validation check for Tx Minimum Routing Path to be present in Normal Routing Paths also. ****/
+
+context PduRGeneral
+if ( PduR_nullCheckforPduRMinimumRoutingLoModule() &&
+     pduRMinimumRoutingLoRxPduId != null &&
+     pduRMinimumRoutingLoTxPduId != null &&
+     PduR_nullCheckforPduRMinimumRoutingUpModule() &&
+     pduRMinimumRoutingUpRxPduId != null &&
+     pduRMinimumRoutingUpTxPduId != null )
+ERROR "If Tx Minimum Routing Path is configured in PduRGeneral then respective Lomodule, UpModule, UpTxPduId, LoTxPduId should be same as anyone of existing normal 1:1 Routing Path from "+pduRMinimumRoutingUpModule.toString()+" to "+pduRMinimumRoutingLoModule.toString()+".":
+PduR_checkTxMinRoutingPathValid()
+;
+
+/**** Validation check for Rx Minimum Routing Path to be present in Normal Routing Paths also. ****/
+context PduRGeneral
+if ( PduR_nullCheckforPduRMinimumRoutingLoModule() &&
+     pduRMinimumRoutingLoRxPduId != null &&
+     pduRMinimumRoutingLoTxPduId != null &&
+     PduR_nullCheckforPduRMinimumRoutingUpModule() &&
+     pduRMinimumRoutingUpRxPduId != null &&
+     pduRMinimumRoutingUpTxPduId != null )
+ERROR "If Rx Minimum Routing Path is configured in PduRGeneral then respective Lomodule, UpModule, LoRxPduId, UpRxPduId should be same as anyone of existing normal 1:1 Routing Path from "+pduRMinimumRoutingLoModule.toString()+" to "+pduRMinimumRoutingUpModule.toString()+".":
+PduR_checkRxMinRoutingPathValid()
+;
+/***********************************************************************************************/
+
+
+/********************  Dem EvenparamRefs validation *********************************************/
+/* Check removed to retain the DemSupport's Provision to choose DEM faults.*/
+/*Validation to display error message when PDUR_E_INIT_FAILED is unconfigured */
+/*
+context PduRRoutingTables if (this.pduRDemEventParameterRefs != null)
+ERROR " PduRDemEventParameterRefs container or PDUR_E_INIT_FAILED is not configured. please configure with correct reference.":
+((this.pduRDemEventParameterRefs != null) && (this.pduRDemEventParameterRefs.pDUR_E_INIT_FAILED !=null))
+;
+
+/*Validation to display error message when PDUR_E_PDU_INSTANCE_LOST is unconfigured */
+/*
+context PduRRoutingTables if (this.pduRDemEventParameterRefs != null)
+ERROR " PduRDemEventParameterRefs container or PDUR_E_PDU_INSTANCE_LOST is not configured. please configure with correct reference.":
+((this.pduRDemEventParameterRefs != null) && (this.pduRDemEventParameterRefs.pDUR_E_PDU_INSTANCE_LOST !=null))
+;
+*/
+/********************  Routing Path group Validations   ******************************************/
+
+/* To check for each PduRRoutingPathGroup: RoutingPathDestination is configured or not. */
+/*
+context PduRRoutingPathGroup
+if (PduRRoutingPathGroup != null)
+ERROR  "For Routing Path Group<"+this.shortName+"> RoutingPathDestination is not present.":
+this.pduRRoutingPathDestination.exists(e|e != null);
+*/
+/* To check RPG configured not to be greater than 65535.( e.g. RPGId <= 65535 is correct) */
+context PduR
+if PduR_isRPGConfigured()
+ERROR  "For Routing Path Group<"+this.pduRRoutingTables.pduRRoutingPathGroup.shortName+"> size should not be greater than 65535.":
+this.pduRRoutingTables.pduRRoutingPathGroup.size <= 65535
+;
+
+context PduR
+if PduR_isRPGConfigured()
+ERROR  "For Routing Path Group, one or more PduRDestPduRef is/are refered more than once in PduRRoutingPathGroup.":
+!(PduR_getListOfRPGDestRef().size > PduR_getListOfRPGDestRef().toSet().size)
+;
+
+/* To check for each RoutingPathDestination: PduRRoutingPathRef is configured or not. */
+/*
+context PduRRoutingPathDestination
+if (PduRRoutingPathGroup != null)
+ERROR  "For Routing Path Destination<"+this.shortName+"> PduRRoutingPathRef is not present.":
+this.pduRRoutingPathRef != null ;
+*/
+
+/* To check for each RoutingPathDestination: PduRDestPduRef is configured or not. */
+/*
+context PduRRoutingPathDestination
+if (PduRRoutingPathGroup != null)
+ERROR  "For Routing Path Destination<"+this.shortName+"> PduRDestPduRef is not present.":
+(this.pduRDestPduRef != null && this.pduRDestPduRef.exists(e|e != null));
+*/
+/* To check for each PduRRoutingPathGroup: PduRDestPduRef is configured or not. */
+
+context PduRRoutingPathGroup
+if (PduRRoutingPathGroup != null)
+ERROR  "For Routing Path Group<"+this.shortName+"> PduRDestPduRef is not present.":
+(this.pduRDestPduRef.exists(e|e != null));
+
+/* To check 1:1 GwIf RoutingPath is not refereed in RoutingPathGroup configuration.  */
+/*
+context PduRRoutingPathDestination
+if (PduRRoutingPathGroup != null)
+ERROR "RoutingPathDestination <"+this.shortName+"> refers to RoutingPath <"+this.pduRRoutingPathRef.shortName+"> having SrcPdu from IpduM module and only 1 DestPdu. This shall not be configured for Routing Control under any RoutingPathGroup." :
+!PduR_isRoutingPathSrcPduFromIpduM(this.pduRRoutingPathRef)
+;
+*/
+context PduRRoutingPathGroup
+if (PduRRoutingPathGroup != null)
+ERROR "PduRDestPduRef refers to one of the RoutingPath having SrcPdu from IpduM module and only 1 DestPdu. This shall not be configured for Routing Control under any RoutingPathGroup." :
+(!(this.pduRDestPduRef.exists(e|e.PduR_parentOfDestPath().PduR_nullCheckforPduRRoutingPath() && e.PduR_parentOfDestPath().PduR_isRoutingPathSrcPduFromIpduM())))
+;
+
+context PduRRoutingPathGroup
+if (PduRRoutingPathGroup != null)
+ERROR "PduRDestPduRef refers to one of the 1:1 RoutingPath having SrcPdu from LO TP module with 1 DestPdu. This shall not be configured for Routing Control under any RoutingPathGroup." :
+!(this.pduRDestPduRef.exists(e|e.PduR_parentOfDestPath().PduR_nullCheckforPduRRoutingPath() && e.PduR_parentOfDestPath().PduR_isRoutingPathSrcPduFromLoTp()))
+;
+
+
+/**** Validation check If user data feature is enabled in PduR, it should be enabled in FrNm also. ****/
+context PduRGeneral
+if this.parent.pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == "FRNM")
+ERROR "If User data feature is enabled in PduR module, it should be enabled in FrNm module also ":
+FrNm_Aspects_checkUserDataSupportInFrNm()
+;
+/***********************************************************************************************/
+
+
+/**** Validation check If user data feature is enabled in PduR and RP is configured for FrNm. ****/
+context PduR
+if pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("FRNM"))
+ERROR "If User data feature is enabled in PduR module, Routing Path should be configured for FrNm ":
+PduR_checkRPConfiguredForFrNm()
+;
+/***********************************************************************************************/
+
+/**** Validation check If user data feature is disabled in PduR and RP is configured for FrNm. ****/
+/*
+context PduR
+if !(pduRGeneral.pduRFrNmSupport)
+ERROR "If User data feature is disabled in PduR module, Routing Path should not be configured for FrNm ":
+!PduR_checkRPConfiguredForFrNm()
+;
+*/
+/***********************************************************************************************/
+
+/**** Validation check If user data feature is disabled in PduR and RP is configured for FrNm. ****/
+//context PduRRoutingPath
+//if !(this.PduR_getPduRFromRoutingPath().pduRGeneral.pduRFrNmSupport)
+//ERROR "If User data feature is disabled in PduR module, Routing Path <"+this.shortName+"> should not be configured for FrNm ":
+//!checkIfDestPduOwnedByNmModule()
+//;
+context PduRRoutingPath
+if !(PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("FRNM")))
+ERROR "If User data feature is disabled in PduR module, Routing Path <"+this.shortName+"> should not be configured for FrNm ":
+!(pduRDestPdu.get(0).PduR_isOwnedByIfModule(FRNM()))
+;
+/***********************************************************************************************/
+
+
+/**** Validation check All routing paths with dest as FrNm should have COM as source. ****/
+
+context PduRRoutingPath
+if (PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("FRNM"))) && pduRDestPdu.get(0).PduR_isOwnedByIfModule(FR_NM())
+ERROR "Routing Path Source  <"+this.pduRSrcPdu.shortName+"> should refer to COM when RoutingPathDestination <"+this.PduR_destPdu().shortName+"> refers to FrNm":
+Com_Aspects_doesComOwnSrPdu(this)
+;
+
+/*************************************************************************************************/
+
+/**** Validation if dest pdu is FrNm, and the Data provision in PduRDestPdu is configured other than TRIGGER_TRANSMIT. ****/
+
+context PduRRoutingPath
+if (PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("FRNM"))) && pduRDestPdu.get(0).PduR_isOwnedByIfModule(FR_NM())
+ERROR "<"+this.shortName+"> Data provision in PduRDestPdu <"+this.PduR_destPdu().shortName+"> is configured other than TRIGGER_TRANSMIT":
+pduRDestPdu.get(0).pduRDestPduDataProvision.toString() == "PDUR_TRIGGERTRANSMIT"
+;
+
+/*************************************************************************************************/
+
+
+/**** Validation check If user data feature is enabled in PduR and RP is configured for CanNm. ****/
+context PduR
+if pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("CANNM"))
+WARNING "If User data feature is enabled in PduR module, Routing Path should be configured for CanNm ":
+PduR_checkRPConfiguredForCanNm()
+;
+/***********************************************************************************************/
+
+/**** Validation check If user data feature is disabled in PduR and RP is configured for CanNm. ****/
+/*
+context PduR
+if !(pduRGeneral.pduRCanNmSupport)
+ERROR "If User data feature is disabled in PduR module, Routing Path should not be configured for CanNm ":
+!PduR_checkRPConfiguredForCanNm()
+;
+*/
+/***********************************************************************************************/
+
+/**** Validation check If user data feature is disabled in PduR and RP is configured for CanNm. ****/
+//context PduRRoutingPath
+//if !(this.PduR_getPduRFromRoutingPath().pduRGeneral.pduRCanNmSupport)
+//ERROR "If User data feature is disabled in PduR module, Routing Path <"+this.shortName+"> should not be configured for CanNm ":
+//!checkIfDestPduOwnedByNmModule()
+//;
+context PduRRoutingPath
+if !(PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.shortName.toUpperCase() == ("CANNM")))
+ERROR "If User data feature is disabled in PduR module, Routing Path <"+this.shortName+"> should not be configured for CanNm ":
+!(pduRDestPdu.get(0).PduR_isOwnedByIfModule(CANNM()))
+;
+/***********************************************************************************************/
+
+
+/**** Validation check All routing paths with dest as UdpNm should have COM as source. ****/
+
+context PduRRoutingPath
+if (PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("UDPNM"))) && pduRDestPdu.get(0).PduR_isOwnedByIfModule(UDP_NM())
+ERROR "Routing Path Source  <"+this.pduRSrcPdu.shortName+"> should refer to COM when RoutingPathDestination <"+this.PduR_destPdu().shortName+"> refers to UdpNm":
+Com_Aspects_doesComOwnSrPdu(this)
+;
+
+/*************************************************************************************************/
+
+
+/**** Validation check If user data feature is enabled in PduR and RP is configured for UdpNm. ****/
+context PduR
+if pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("UDPNM"))
+WARNING "If User data feature is enabled in PduR module, Routing Path should be configured for UdpNm ":
+PduR_checkRPConfiguredForUdpNm()
+;
+/***********************************************************************************************/
+
+context PduRRoutingPath
+if !(PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("UDPNM")))
+ERROR "If User data feature is disabled in PduR module, Routing Path <"+this.shortName+"> should not be configured for UdpNm ":
+!(pduRDestPdu.get(0).PduR_isOwnedByIfModule(UDPNM()))
+;
+/***********************************************************************************************/
+
+
+/**** Validation check All routing paths with dest as UdpNm should have COM as source. ****/
+
+context PduRRoutingPath
+if (PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("UDPNM"))) && pduRDestPdu.get(0).PduR_isOwnedByIfModule(UDP_NM())
+ERROR "Routing Path Source  <"+this.pduRSrcPdu.shortName+"> should refer to COM when RoutingPathDestination <"+this.PduR_destPdu().shortName+"> refers to UdpNm":
+Com_Aspects_doesComOwnSrPdu(this)
+;
+
+/*************************************************************************************************/
+
+
+/**** Validation if dest pdu is UdpNm, and the Data provision in PduRDestPdu is configured other than TRIGGER_TRANSMIT. ****/
+
+context PduRRoutingPath
+if (PduR_destPdu().PduR_nullCheckforPduRDestPduDataProvision() && PduR_getPduRFromPduRRP().pduRBswModules.exists(e|e.PduR_nullCheckforPduRBswModules() && e.shortName.toUpperCase() == ("UDPNM"))) && pduRDestPdu.get(0).PduR_isOwnedByIfModule(UDP_NM())
+ERROR "<"+this.shortName+"> Data provision in PduRDestPdu <"+this.PduR_destPdu().shortName+"> is configured other than TRIGGER_TRANSMIT":
+pduRDestPdu.get(0).pduRDestPduDataProvision.toString() == "PDUR_TRIGGERTRANSMIT"
+;
+
+/*************************************************************************************************/
+/**** Validation check If Change Parameter support is enabled in PduR, it should be disabled as this feature is currently not supported. ****/
+context PduRGeneral
+ERROR "pduRCanTpChangeParameterRequestApi should be disabled in PduR, Currently CanTpChangeParameter feature is not supported ":
+!pduRCanTpChangeParameterRequestApi
+;
+
+/* Uncomment this validation, If Change parameter is supported  */
+/**** Validation check If Change Parameter support is enabled in PduR, it should be enabled in CanTp also. ****/
+/*context PduRGeneral
+if pduRCanTpChangeParameterRequestApi
+ERROR "If Change Parameter support is enabled in PduR, it should be enabled in CanTp also ":
+CanTp_Aspects_checkChangeParameterSupportInCanTp()
+;*/
+/***********************************************************************************************/
+
+/*************************************************************************************************/
+/**** Validation check If FrTp Change Parameter support is enabled in PduR, it should be disabled as this feature is currently not supported. ****/
+context PduRGeneral
+ERROR "pduRFrTpChangeParameterRequestApi should be disabled in PduR, Currently FrTpChangeParameter feature is not supported ":
+!pduRFrTpChangeParameterRequestApi
+;
+
+/* Uncomment this validation, If Change parameter is supported  */
+/**** Validation check If Change Parameter support is enabled in PduR, it should be enabled in FrTp also. ****/
+/*context PduRGeneral
+if pduRFrTpChangeParameterRequestApi
+ERROR "If Change Parameter support is enabled in PduR, it should be enabled in FrTp also ":
+FrTp_Aspects_checkChangeParameterSupportInFrTp()
+;*/
+/***********************************************************************************************/
+
+
+/**********************  END: VAR 2 & VAR 3 Checks  ***********************************/
+
+/***********************************************************************************************/
+/*********************** Validation checks for Cancel Transmit feature ************************/
+
+/* Cancel Transmit can not be TRUE for CanTp if CanTpTc is FALSE or vice versa */
+context PduRBswModules
+if this.shortName == "CanTp"
+ERROR "If Cancel Transmission feature is enabled/disabled in PduRBswModules CanTp, then CanTpTc should be enabled/disabled in CanTp. "+
+"Please refer PduR_Module_ConfigInfo.doc file for more details on this":
+//ERROR "For PduRBswModules CanTp, PduRCancelTransmit should be same as that of CanTpTc parameter in CanTpTxNSdu container":
+(PduR_isCancelTxCanTpTcSame(this))
+;
+
+/* Cancel Transmit can not be TRUE for FrTp if FrTpTransmitCancellation is FALSE or vice versa */
+context PduRBswModules
+if this.shortName == "FrTp"
+ERROR "If Cancel Transmission feature is enabled/disabled in PduRBswModules FrTp, then FrTpTransmitCancellation should be enabled/disabled in FrTp. "+
+"Please refer PduR_Module_ConfigInfo.doc file for more details on this":
+(PduR_isCancelTxFrTpTcSame(this))
+;
+
+/* If Cancel Transmit is enabled then PduRIHCancelTransmit must be configured */
+context PduRBswModules
+if this.pduRCancelTransmit && this.pduRLowerModule
+ERROR "For a lower layer module "+this.shortName+" if PduRCancelTransmit is TRUE then PduRInvalidHandlers container & PduRIHCancelTransmit parameter must be configured":
+(this.pduRInvalidHandlers != null)
+;
+
+context PduRDestPdu
+ERROR "For "+parent.shortName+":If PduRCancelTransmit is enabled for Source Upper Layer Module then it must be enabled for Destination Lower Layer Module"+
+" Please enable PduRCancelTransmit for Lower Layer Module from PduRBswModules":
+!(PduR_IsCancelTxEnabledForBoth())
+;
+
+/**********************  END: Validation checks for Cancel Transmit feature  ***************************/
+
+/*There was an errate when the PduRDatProvision was made DIRECT and still the Frifimmediate was TRIGGERTRANSMIT
+* The below validation is to block such behavior
+*/
+
+context PduRDestPdu
+if 	(parent.PduR_isIfGatewayRoute(this.pduRDestPduRef)) && (FrIf_Aspects_doesFrIfDestInfoExists(this.pduRDestPduRef))
+ERROR ""+parent.shortName+":For the Pdu's with PduRDestPduDataProvision PDUR_DIRECT,the parameter FrIfImmediate should not be false,and viceversa for PduRDestPduDataProvision PDUR_TRIGGERTRANSMIT"+
+" please check the configuration":
+this.PduR_checkIfValidDataProvision(FrIf_Aspects_getFrImmediateForFrIfTxPdu(this.pduRDestPduRef));
+
+/*
+context PduRDestPdu
+if  !((PduR_isIfGatewayRoute(this.pduRDestPduRef)) || (PduR_isTpGatewayRoute(this.pduRDestPduRef)))
+ERROR ""+parent.shortName+":For the Pdu's with PduRDestPduDataProvision PDUR_DIRECT,the parameter FrIfImmediate should not be false,and viceversa for PduRDestPduDataProvision PDUR_TRIGGERTRANSMIT"+
+" please check the configuration":
+this.PduR_checkIfValidDataProvision(FrIf_Aspects_getFrImmediateForFrIfTxPdu(this.pduRDestPduRef))
+;
+*/
+/***********************************************************************************************/
+/*********************** Validation checks for Cancel Reception feature ************************/
+
+/* Cancel Receive can not be enabled for non TP modules */
+context PduRBswModules
+ERROR "For PduRBswModules "+this.shortName+" PduRCancelReceive can not be TRUE if PduRTransportProtocol is FALSE":
+!(this.pduRCancelReceive && !(this.pduRTransportProtocol))
+;
+
+/* If Cancel Receive is enabled then PduRIHCancelReceive must be configured */
+context PduRBswModules
+if this.pduRCancelReceive && this.pduRLowerModule
+ERROR "For a lower layer module "+this.shortName+" if PduRCancelReceive is TRUE then PduRInvalidHandlers container & PduRIHCancelReceive parameter must be configured":
+(this.pduRInvalidHandlers != null)
+;
+
+context PduRDestPdu
+ERROR "For "+parent.shortName+":If PduRCancelReceive is enabled for Destination Upper Layer Module then it must be enabled for Source Lower Layer Module"+
+" Please enable PduRCancelReceive for Lower Layer Module from PduRBswModules":
+!(PduR_IsCancelRxEnabledForBoth())
+;
+
+context PduRRoutingPath
+if Dcm_Aspects_isDcmDslPeriodicTransmissionConfigured() && this.pduRDestPdu.get(0).CanIf_Aspects_doesCanIfMatchPdurDestPdu()
+ERROR "For PduRBswModule Dcm, If it is a RDPI Type 2 configured, then PduRCommunicationInterface has to be set to TRUE":
+let DcmBswModules = PduR_getPduRFromPduRRP().pduRBswModules.selectFirst(e|e.shortName.toUpperCase() == "DCM"):
+DcmBswModules != null ? DcmBswModules.pduRCommunicationInterface : true
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     18.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389;CSCRM00955859
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00835835;CSCRM00774569;CSCRM00797886;CSCRM00813329;CSCRM00788969
+* 
+* AR40.16.1.0; 0     02.02.2015 BSH4KOR
+*   CSCRM00779453	[AEEE-Pro] : *Cfg_BSWMD.arxml not getting registered to 
+*   MetaDataFramework in AEEE-Pro
+*   CSCRM00766318	[PduR] Support for Queueing in PduR
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00759929	[CUBAS_Nm]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00756289	[PduR] Modify current design in PduR to support buffer pool 
+*   and queueing
+*   CSCRM00765399	[ComStd][ComSrv] Update doors specifications for Aspice 
+*   compliant - Part1
+*   CSCRM00754926	[PduR] Support for Buffer Pools in PduR
+*   CSCRM00768952	[PduR 4.0] Fix for the defect CSCRM00756928 (Err4473)
+*   CSCRM00759918	[CUBAS_PduR]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00755480	[PduR] Limitation of gateway multicast tp to upper layers(e.g 
+*   Dcm)
+*   CSCRM00708816	[PduR] Remove the Gateway multicast TP limitation
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

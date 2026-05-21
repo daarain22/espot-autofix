@@ -1,0 +1,1539 @@
+ /**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2015 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *    Module                          :   Can Transceiver Driver (CanTrcv)
+ *    Plugin Name                     :   com.bosch.autosartools.bsw.cantrcv.codegen
+ *    Package/Class Name                    :   templates/CanTrcv/common/CanTrcv_codefile_constants.exp
+ *    Current Version                 :   1.0
+ *  Author(s)                       :   Juergen Schaeffer (CDG-SMT/ESB2)
+ *  Date Created                    :   07-October-2011
+ *
+ *    Description: This is the extend file which contains all the cantrcv module
+ *   related constants
+ *
+ *
+ */
+
+
+import bsw;
+import emf;
+import bsw::CanTrcvModule;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::mathlib;
+
+
+String CODEFILE_FILENAME_CANTRCV_H() :
+    "CanTrcv_cfg.h"
+;
+/*
+This method returns  generator version specified in model properties file
+*/
+String getGeneratorVersion()    : GLOBALVAR gen_ver;
+/*
+    This method returns  Model version specified in global properties file
+*/
+String getModelVersion() : GLOBALVAR model_ver;
+/*
+    This method Editor  generator version specified in global properties file
+*/
+String getEditorVersion() : GLOBALVAR editor_ver;
+
+String SetStdOnOff(boolean val):
+    val == true ? "STD_ON" : "STD_OFF"
+;
+
+String SymbolicNameChange(String name, String autosarVersion, String module, String path):
+if autosarVersion != null then
+(
+ if autosarVersion=="Legacy" then
+ (
+  name
+ )else if autosarVersion=="AR4_0_2" then
+  (
+   (module + "_" + name)
+  )else if autosarVersion=="AR4_0_3" then
+   (
+    (module + "Conf_" + path + "_" + name)
+   )
+   else
+   (
+    name
+   )
+)
+else
+ name
+;
+
+String canTrcv_Get_Variant_String(Autosar a):
+    let val = canTrcv_Get_Variant(a):
+    if (val == 3 ) then (
+        "CANTRCV_VARIANT_POSTBUILD"
+    )else
+        if (val == 2 ) then (
+            "CANTRCV_VARIANT_LINKTIME"
+        )else
+            if (val == 1 ) then (
+                "CANTRCV_VARIANT_PRECOMPILE"
+            )else
+                "CANTRCV_VARIANT_PRECOMPILE    // Tool does not support Postbuild"
+;
+
+// 0 = old tool
+// 1 = Precompile
+// (2 = Linktime   not used)
+// 3 = Postbuild
+Integer canTrcv_Get_Variant(Autosar a):
+    if (getEditorVersion().toString().contains("AEEE") ) then (
+        if( a.canTrcv.exists(e|(e.getImplementationConfigVariant() != null) &&
+                               (e.getImplementationConfigVariant() != "")  &&
+                               (e.getImplementationConfigVariant() != "VARIANT-PRE-COMPILE"))) then
+            3
+        else
+            1
+    )
+    else
+        0
+;
+
+Boolean CanTrcv_SetTrcvProperties(Autosar model):
+    let l = 0:
+    l.setProperty("flag",true)->
+    model.canTrcv.collect(e|
+       if(e.CanTrcv_SetTrcvProperties1() == false) then (
+         l.setProperty("flag",false)
+       )
+    )->
+    ((Boolean)(l.getProperty("flag")))
+;
+
+/* return false if not ok */
+Boolean CanTrcv_SetTrcvProperties1(CanTrcv trcv):
+    let l = 0:
+    let rba_List     ={"TJA1040","TJA1041","TJA1042","TJA1043","TJA1048","TLE6250G","TLE6250GV33","TLE6251","TLE8250GVIO"}:
+    let cy327_List   ={"CY327"}:
+    let ccAsic_List  ={"CS9XX"}:
+    let tja1145_List ={"TJA1145"}:
+
+    l.setProperty("flag",false)->
+    if( rba_List.exists(e| e == trcv.canTrcvGeneral.canTrcvHardwareType)) then (
+        trcv.setProperty("CanTrcv_FctP_tst_Init",             "&CanTrcv_Init_rba")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetOpMode",        "&CanTrcv_SetOpMode_rba")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetOpMode",        "&CanTrcv_GetOpMode_rba")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetBusWuReason",    "&CanTrcv_GetBusWuReason_rba")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetWakeupMode",    "&CanTrcv_SetWakeupMode_rba")->
+        (if(CanTrcv_GetWakeupByBusUsed(trcv) == true) then (
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","&CanTrcv_CheckWakeup_rba")
+        )else(
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","NULL_PTR")
+        ))->
+        l.setProperty("flag",true)
+    )->
+    if( cy327_List.exists(e| e == trcv.canTrcvGeneral.canTrcvHardwareType)) then (
+        trcv.setProperty("CanTrcv_FctP_tst_Init",          "&CanTrcv_Init_CY327")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetOpMode",     "&CanTrcv_SetOpMode_CY327")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetOpMode",     "&CanTrcv_GetOpMode_CY327")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetBusWuReason","&CanTrcv_GetBusWuReason_CY327")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetWakeupMode", "&CanTrcv_SetWakeupMode_CY327")->
+        (if(CanTrcv_GetWakeupByBusUsed(trcv) == true) then (
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","&CanTrcv_CheckWakeup_CY327")
+        )else(
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","NULL_PTR")
+        ))->
+        l.setProperty("flag",true)
+    )->
+    if( ccAsic_List.exists(e| e == trcv.canTrcvGeneral.canTrcvHardwareType)) then (
+        trcv.setProperty("CanTrcv_FctP_tst_Init",          "NULL_PTR")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetOpMode",     "&CanTrcv_SetOpMode_CS9xx")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetOpMode",     "&CanTrcv_GetOpMode_CS9xx")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetBusWuReason","&CanTrcv_GetBusWuReason_CS9xx")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetWakeupMode", "&CanTrcv_SetWakeupMode_CS9xx")->
+        (if(CanTrcv_GetWakeupByBusUsed(trcv) == true) then (
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","&CanTrcv_CheckWakeup_CS9xx")
+        )else(
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","NULL_PTR")
+        ))->
+        l.setProperty("flag",true)
+    )->
+    if( tja1145_List.exists(e| e == trcv.canTrcvGeneral.canTrcvHardwareType)) then (
+        trcv.setProperty("CanTrcv_FctP_tst_Init",          "&CanTrcv_Init_TJA1145")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetOpMode",     "&CanTrcv_SetOpMode_TJA1145")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetOpMode",     "&CanTrcv_GetOpMode_TJA1145")->
+        trcv.setProperty("CanTrcv_FctP_tst_GetBusWuReason","&CanTrcv_GetBusWuReason_TJA1145")->
+        trcv.setProperty("CanTrcv_FctP_tst_SetWakeupMode", "&CanTrcv_SetWakeupMode_TJA1145")->
+        (if(CanTrcv_GetWakeupByBusUsed(trcv) == true) then (
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","&CanTrcv_CheckWakeup_TJA1145")
+        )else(
+            trcv.setProperty("CanTrcv_FctP_tst_CheckWakeup","NULL_PTR")
+        ))->
+        l.setProperty("flag",true)
+    )->
+    if (l.getProperty("flag")==false) then (
+        ("CanTrcv: Error at " + trcv.shortName + " Hardwaretype not implemented in cantrcv_genutils.ext. ").throwError()
+    )->
+
+    ((Boolean)(l.getProperty("flag")))
+;
+
+Object AppendPropWithString(Object obj, String sp, String s):
+    obj.setProperty(sp,obj.getProperty(sp).toString() + s) ->
+    obj.getProperty(sp)
+;
+
+Object CheckAppendPropWithString(Object obj, String sp, Boolean flag, String s):
+    if ( flag == true) then
+        obj.setProperty(sp,obj.getProperty(sp).toString() + s) ->
+    obj.getProperty(sp)
+;
+
+Object IncPropWithInt(Object obj, String sp, Integer i):
+    obj.setProperty(sp, obj.getProperty(sp).toString().asInteger() + i) ->
+    obj.getProperty(sp)
+;
+
+Object CheckIncPropWithInt(Object obj, String sp, Integer i, Boolean flag):
+    if ( flag == true ) then
+        obj.setProperty(sp, obj.getProperty(sp).toString().asInteger() + i) ->
+    obj.getProperty(sp)
+;
+
+Object IncPropWithObj(Object obj, String sp, Object oi):
+    obj.setProperty(sp, obj.getProperty(sp).toString().asInteger() + oi.toString().asInteger()) ->
+    obj.getProperty(sp)
+;
+
+String CanTrcvTja1145RegWrite(String adr, String val):
+    let val1 = if(val.startsWith("0x")) then val.subString(2,val.length) else val:
+    ("0x" + canTrcvLeading0Str(adr.CanTrcvHexToInt().shiftLeftOperand(1).convertToHex(), 2) + canTrcvLeading0Str(val1,2))
+;
+
+String CanTrcvTja1145RegRead(String adr, String val):
+    let val1 = if(val.startsWith("0x")) then val.subString(2,val.length) else val:
+    ("0x" + canTrcvLeading0Str((adr.CanTrcvHexToInt().shiftLeftOperand(1) +1 ).convertToHex(), 2) + canTrcvLeading0Str(val1,2))
+;
+
+String getCanTrcvMC(CanTrcv trcv):
+    let l = 1:
+    l.setProperty("ret", "0x07")->
+    if (trcv.canTrcvChannel.first().canTrcvInitState != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvInitState == "CANTRCV_OP_MODE_SLEEP") then
+            l.setProperty("ret","0x01")->
+        if(trcv.canTrcvChannel.first().canTrcvInitState == "CANTRCV_OP_MODE_STANDBY") then
+            l.setProperty("ret","0x04")
+    )->
+    l.getProperty("ret").toString()
+//    switch(trcv.canTrcvChannel.first().canTrcvInitState)
+//    {
+//     case "CANTRCV_OP_MODE_SLEEP": "0x01"
+//     case "CANTRCV_OP_MODE_STANDBY": "0x04"
+//     default: "0x07"
+//    }
+;
+
+String getCanTrcvSysEvEn(CanTrcv trcv):
+    (CanTrcvHexToInt(getCanTrcvOTWE(trcv)) + CanTrcvHexToInt(getCanTrcvSPIFE(trcv))).Hex()
+;
+
+String getCanTrcvOTWE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145OTWE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145OTWE == true) then
+            "0x04"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+String getCanTrcvSPIFE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145SPIFE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145SPIFE == true) then
+            "0x02"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+String getCanTrcCanCtrl(CanTrcv trcv, Integer i):
+    (CanTrcvHexToInt(getCanTrcvPNCOK(trcv)) + CanTrcvHexToInt(getCanTrcvCPNC(trcv)) + CanTrcvHexToInt(getCanTrcvInitCMC(trcv))).Hex()
+;
+
+Boolean canTrcv_GetPnConfigured(CanTrcv trcv):
+    if ((trcv.canTrcvChannel.canTrcvPartialNetwork != null) &&
+        (trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed != null) &&
+        (trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed == true) &&
+        (trcv.canTrcvChannel.first().canTrcvHwPnSupport != null) &&
+        (trcv.canTrcvChannel.first().canTrcvHwPnSupport == true)) then
+        true
+    else
+        false
+;
+
+String getCanTrcvPNCOK(CanTrcv trcv):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvPNCOK_(trcv)
+    else
+        "0x00"
+;
+String getCanTrcvPNCOK_(CanTrcv trcv):
+    let pnwakeup   = if (trcv.canTrcvChannel.canTrcvPartialNetwork != null) then true else false:
+    let wakeupUsed = if (trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed != null) then (trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed) else false :
+    let wakeupPnEnable = if ((trcv.canTrcvChannel.canTrcvPartialNetwork != null) && (trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnEnabled != null)) then (trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnEnabled) else false :
+
+    if !(((pnwakeup == true ) && (wakeupUsed == true ) && (wakeupPnEnable == true )) ||
+       ((pnwakeup == false) && (wakeupUsed == false) && (wakeupPnEnable == false)))then(
+            "WARNING: CanTrcv Cfg: CanTrcvPartialNetwork, canTrcvWakeupByBusUsed, canTrcvPnEnabled are inconsistent configured.".info()->
+            "getCanTrcvPNCOK:".info()->
+            ("canTrcvPartialNetwork  : "+ pnwakeup.toString()).info()->
+            ("canTrcvWakeupByBusUsed : "+ wakeupUsed.toString()).info()->
+            ("canTrcvPnEnabled       : "+ wakeupPnEnable.toString()).info()
+    )->
+    if((pnwakeup == true) && (wakeupUsed == true) && (wakeupPnEnable == true))then
+        "0x20"
+    else
+        "0x00"
+;
+
+String getCanTrcvCPNC(CanTrcv trcv):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvCPNC_(trcv)
+    else
+        "0x00"
+;
+String getCanTrcvCPNC_(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvPartialNetwork != null) then
+        "0x10"
+    else
+        "0x00"
+;
+
+String getCanTrcvInitCMC(CanTrcv trcv):
+    let l = 1:
+    let initstate = if (trcv.canTrcvChannel.first().canTrcvInitState != null) then trcv.canTrcvChannel.first().canTrcvInitState else "CANTRCV_OP_MODE_NORMAL":
+    let cmc       = if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CMC != null) then trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CMC else false:
+    l.setProperty("ret","0x00")->
+    if ((initstate == "CANTRCV_OP_MODE_SLEEP") &&  (cmc == true)) then
+        l.setProperty("ret","0x00")->
+    if ((initstate == "CANTRCV_OP_MODE_SLEEP") &&  (cmc == false)) then
+        l.setProperty("ret","0x00")->
+    if ((initstate == "CANTRCV_OP_MODE_NORMAL") &&  (cmc == true)) then
+        l.setProperty("ret","0x02")->
+    if ((initstate == "CANTRCV_OP_MODE_NORMAL") &&  (cmc == false)) then
+        l.setProperty("ret","0x01")->
+    if ((initstate == "CANTRCV_OP_MODE_STANDBY") &&  (cmc == true)) then
+        l.setProperty("ret","0x00")->
+    if ((initstate == "CANTRCV_OP_MODE_STANDBY") &&  (cmc == false)) then
+        l.setProperty("ret","0x00")->
+    l.getProperty("ret").toString()
+;
+
+String getCanTrcvCMC(CanTrcv trcv, String mode):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvCMC_(trcv, mode)
+    else
+        "0x01"
+;
+String getCanTrcvCMC_(CanTrcv trcv, String mode):
+    let l = 1:
+    let cmc       = if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CMC != null) then trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CMC else false:
+    l.setProperty("ret","0x00")->
+    if ((mode == "SLEEP") &&  (cmc == true)) then
+        l.setProperty("ret","0x00")->
+    if ((mode == "SLEEP") &&  (cmc == false)) then
+        l.setProperty("ret","0x00")->
+    if ((mode == "NORMAL") &&  (cmc == true)) then
+        l.setProperty("ret","0x02")->
+    if ((mode == "NORMAL") &&  (cmc == false)) then
+        l.setProperty("ret","0x01")->
+    if ((mode == "STANDBY") &&  (cmc == true)) then
+        l.setProperty("ret","0x00")->
+    if ((mode == "STANDBY") &&  (cmc == false)) then
+        l.setProperty("ret","0x00")->
+    l.getProperty("ret").toString()
+;
+
+
+String getCanTrcTrcvEvEn(CanTrcv trcv):
+    (CanTrcvHexToInt(getCanTrcvCBSE(trcv)) + CanTrcvHexToInt(getCanTrcvCFE(trcv)) + CanTrcvHexToInt(getCanTrcvCWE(trcv))).Hex()
+;
+
+String getCanTrcvCBSE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CBSE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CBSE == true) then
+            "0x10"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+String getCanTrcvCFE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CFE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145CFE == true) then
+            "0x02"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+String getCanTrcvCWE(CanTrcv trcv):
+    if(CanTrcv_GetWakeupByBusUsed(trcv) == true) then
+       "0x01"
+    else
+       "0x00"
+;
+
+Boolean CanTrcv_GetWakeupByBusUsed(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvWakeupByBusUsed == true) then
+            true
+        else
+             false
+    )else(
+        false
+    )
+;
+
+String getCanTrcTrcvDataRate(CanTrcv trcv):
+    let l = 1:
+    //"getCanTrcTrcvDataRate".info()->
+    l.setProperty("ret","0x00")->
+    if(trcv.canTrcvChannel.first().canTrcvPartialNetwork != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBaudRate != null) then (
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBaudRate == 125) then
+                l.setProperty("ret","0x02")->
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBaudRate == 250) then
+                l.setProperty("ret","0x03")->
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBaudRate == 500) then
+                l.setProperty("ret","0x05")->
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBaudRate == 1000) then
+                l.setProperty("ret","0x07")
+        )
+    )->
+    if( l.getProperty("ret").toString() == "0x00") then(
+        ("CanTrcv Config error: " + trcv.shortName + " Pn Baudrate not correct configured. Possible Values are 125,250,500,1000 Set to 500KBaud").error()->
+        l.setProperty("ret","0x05")
+    )->
+
+    l.getProperty("ret").toString()
+;
+
+// bits ID07 to ID00 of the extended frame format
+String getCanTrcId0(CanTrcv trcv, String mode):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcId0_(trcv, mode)
+    else
+        "0x00"
+;
+String getCanTrcId0_(CanTrcv trcv, String s):
+    let l  = 0:
+    let id     = if (s == "id") then
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanId)
+                else
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanIdMask):
+    let extId  = getPropBoolDefFalse(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended):
+    l.setProperty("ret","00")->
+    if(extId == false) then
+    (
+        l.setProperty("ret","00") // not used for standard frame
+    )->
+    if(extId == true) then(
+        l.setProperty("ret", id.convertToHex().bitWiseAnd("FF"))
+    )->
+    canTrcvLeading0Str(l.getProperty("ret").toString(), 2)
+;
+
+// bits ID15 to ID08 of the extended frame format
+String getCanTrcId1(CanTrcv trcv, String mode):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcId1_(trcv, mode)
+    else
+        "0x00"
+;
+String getCanTrcId1_(CanTrcv trcv, String s):
+    let l = 0:
+    let extId  = getPropBoolDefFalse(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended):
+    let id     = if (s == "id") then
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanId)
+                else
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanIdMask):
+
+    l.setProperty("ret","00")->
+    if(false == extId) then(
+        l.setProperty("ret","00") // not used for standard frame
+    )->
+    if(true == extId) then(
+        l.setProperty("ret", id.shiftRightOperand(8).convertToHex().bitWiseAnd("FF"))
+    )->
+    canTrcvLeading0Str(l.getProperty("ret").toString(), 2)
+;
+
+// Bit 7:2  ID23:ID18  bits ID23 to ID18 of the extended frame format
+//                     bits ID05 to ID00 of the standard frame format
+// Bit 1:0  ID17:ID16  bits ID17 to ID16 of the extended frame format
+String getCanTrcId2(CanTrcv trcv, String mode):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcId2_(trcv, mode)
+    else
+        "0x00"
+;
+String getCanTrcId2_(CanTrcv trcv, String s):
+    let l = 0:
+    let extId  = getPropBoolDefFalse(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended):
+    let id     = if (s == "id") then
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanId)
+                else
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanIdMask):
+    l.setProperty("ret","00")->
+    if(false == extId) then(
+        l.setProperty("ret", id.convertToHex().bitWiseAnd("3F").CanTrcvHexToInt().shiftLeftOperand(2).convertToHex())    // bits ID05 to ID00 of the standard frame format
+    )->
+    if(true == extId) then(
+        l.setProperty("ret", id.shiftRightOperand(16).convertToHex().bitWiseAnd("FF"))
+    )->
+    canTrcvLeading0Str(l.getProperty("ret").toString(), 2)
+;
+
+// Bit 4:0 ID28:ID24 bits ID28 to ID24 of the extended frame format
+//                   bits ID10 to ID06 of the standard frame format
+String getCanTrcId3(CanTrcv trcv, String mode):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcId3_(trcv, mode)
+    else
+        "0x00"
+;
+String getCanTrcId3_(CanTrcv trcv, String s):
+    let l = 0:
+    let extId  = getPropBoolDefFalse(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended):
+    let id     = if (s == "id") then
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanId)
+                else
+                    getPropIntDef0(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanIdMask):
+    l.setProperty("ret","0x00")->
+    if(false == extId) then(
+        l.setProperty("ret", id.shiftRightOperand(6).convertToHex().bitWiseAnd("1F"))    // bits ID05 to ID00 of the standard frame format
+    )->
+    if(true == extId) then(
+        l.setProperty("ret", id.shiftRightOperand(24).convertToHex().bitWiseAnd("0F"))
+    )->
+    canTrcvLeading0Str(l.getProperty("ret").toString(), 2)
+;
+
+
+
+String getCanTrcFrameCtrl(CanTrcv trcv):
+    (CanTrcvHexToInt(getCanTrcvIDE(trcv)) + CanTrcvHexToInt(getCanTrcvPNDM(trcv)) + CanTrcvHexToInt(getCanTrcvDLC(trcv))).Hex()
+;
+
+String getCanTrcvIDE(CanTrcv trcv):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvIDE_(trcv)
+    else
+        "0x00"
+;
+String getCanTrcvIDE_(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnCanIdIsExtended == true) then
+            "0x80"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+// 0 data length code and data field are ‘don’t care’ for wake-up
+// 1 data length code and data field are evaluated at wake-up
+String getCanTrcvPNDM(CanTrcv trcv):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvPNDM_(trcv)
+    else
+        "0x00"
+;
+String getCanTrcvPNDM_(CanTrcv trcv):
+    if((trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameCanIdMask == null) &&
+       (trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameDlc == null)) then
+        "0x00"
+    else
+        "0x40"
+;
+
+String getCanTrcvDLC(CanTrcv trcv):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcvDLC_(trcv)
+    else
+        "0x00"
+;
+String getCanTrcvDLC_(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameDlc != null) then (
+        trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnFrameDlc.Hex()
+    )else(
+        "0x00"
+    )
+;
+
+String getCanTrcDataMask(CanTrcv trcv, Integer i):
+    if( canTrcv_GetPnConfigured(trcv) == true) then
+        getCanTrcDataMask_(trcv, i)
+    else
+        "0x00"
+;
+String getCanTrcDataMask_(CanTrcv trcv, Integer i):
+    let s = trcv.canTrcvChannel.selectFirst(e|e.canTrcvPartialNetwork != null).canTrcvPartialNetwork.canTrcvPnFrameDataMaskSpec.
+         select(e|e.canTrcvPnFrameDataMaskIndex == i).canTrcvPnFrameDataMask.first():
+
+    if ( s != null) then
+        canTrcvLeading0Str(s.convertToHex(),2)
+    else
+        "0x00"
+;
+
+String getCanTrcWakePinEnable(CanTrcv trcv ):
+    canTrcvLeading0Str((CanTrcvHexToInt(getCanTrcvWPRE(trcv)) + CanTrcvHexToInt(getCanTrcvWPFE(trcv))).convertToHex(),2)
+;
+
+String getCanTrcvWPRE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145WPRE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145WPRE == true) then
+            "0x02"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+/* if configured, return canTrcvCddId as string */
+String canTrcv_getCddId(CanTrcv trcv):
+    let l = 0:
+    l.setProperty("ret","0")->
+    if(trcv.canTrcvChannel.first() != null) then (
+        if(trcv.canTrcvChannel.first() != null) then (
+            if(trcv.canTrcvChannel.first().canTrcvCddId != null) then (
+                if (trcv.canTrcvChannel.first().canTrcvCddId != "") then (
+                    l.setProperty("ret", trcv.canTrcvChannel.first().canTrcvCddId)
+                )
+            )
+        )
+    )->
+    l.getProperty("ret").toString()
+;
+
+String getCanTrcvWPFE(CanTrcv trcv):
+    if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145WPFE != null) then (
+         if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145WPFE == true) then
+            "0x01"
+         else
+            "0x00"
+    )else(
+        "0x00"
+    )
+;
+
+
+
+Boolean CanTrcvTja1145CheckDiag01ModeControl(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag01ModeControl != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag01ModeControl == true) then  true
+        else   false
+    )else  false
+;
+
+Boolean CanTrcvTja1145CheckDiag03MainStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag03MainStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag03MainStatus == true) then  true
+        else  false
+    )else false
+;
+
+Boolean CanTrcvTja1145CheckDiag04SystemEventEnable(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag04SystemEventEnable != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag04SystemEventEnable == true) then  true
+        else  false
+    )else false
+;
+
+Boolean CanTrcvTja1145CheckDiag06Memory0(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag06Memory0 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag06Memory0 == true) then  true
+        else  false
+    )else false
+;
+
+Boolean CanTrcvTja1145CheckDiag07Memory1(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag07Memory1 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag07Memory1 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag08Memory2(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag08Memory2 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag08Memory2 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag09Memory3(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag09Memory3 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag09Memory3 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag0ALockControl(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag0ALockControl != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag0ALockControl == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag20CANControl(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag20CANControl != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag20CANControl == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag22TransceiverStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag22TransceiverStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag22TransceiverStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag23TransceiverEventEnable(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag23TransceiverEventEnable != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag23TransceiverEventEnable == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag26DataRate(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag26DataRate != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag26DataRate == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag27Identifier0(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag27Identifier0 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag27Identifier0 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag28Identifier1(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag28Identifier1 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag28Identifier1 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag29Identifier2(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag29Identifier2 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag29Identifier2 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2AIdentifier3(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2AIdentifier3 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2AIdentifier3 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2BMask0(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2BMask0 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2BMask0 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2CMask1(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2CMask1 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2CMask1 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2DMask2(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2DMask2 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2DMask2 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2EMask3(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2EMask3 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2EMask3 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag2FFrameControl(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2FFrameControl != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag2FFrameControl == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag68DataMask0(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag68DataMask0 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag68DataMask0 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag69DataMask1(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag69DataMask1 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag69DataMask1 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6ADataMask2(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6ADataMask2 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6ADataMask2 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6BDataMask3(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6BDataMask3 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6BDataMask3 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6CDataMask4(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6CDataMask4 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6CDataMask4 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6DDataMask5(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6DDataMask5 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6DDataMask5 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6EDataMask6(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6EDataMask6 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6EDataMask6 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag6FDataMask7(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6FDataMask7 != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag6FDataMask7 == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag4BWakePinStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag4BWakePinStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag4BWakePinStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag4CWakePinEnable(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag4CWakePinEnable != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag4CWakePinEnable == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag60EventCaptureStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag60EventCaptureStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag60EventCaptureStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag61SystemEventStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag61SystemEventStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag61SystemEventStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag63TransceiverEventStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag63TransceiverEventStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag63TransceiverEventStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag64WakePinEventStatus(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag64WakePinEventStatus != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag64WakePinEventStatus == true) then  true
+        else  false
+    )else false
+;
+Boolean CanTrcvTja1145CheckDiag7EIdentification(CanTrcv trcv ):
+    if (trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag7EIdentification != null) then (
+        if(trcv.canTrcvChannel.first().canTrcvTja1145Param.canTrcvTja1145Diag7EIdentification == true) then  true
+        else  false
+    )else false
+;
+
+
+
+Boolean canTrcv_CheckForCS9xxConfigured(Autosar model):
+    model.canTrcv.canTrcvGeneral.canTrcvHardwareType->
+    model.canTrcv.canTrcvGeneral.canTrcvHardwareType.exists(e|e == "CS9XX")
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_CANTRCV_CFG_WU_BY_BUS_AND_PIN(CanTrcv trcv):
+    let val = trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin.select(e|e != ""):
+    if ((val !="") && (val!=null)) then (
+        if(list.exists(e|e != val)) then (
+            "Error in CanTrcv: " + trcv.shortName + " Different CANTRCV_CFG_WU_BY_BUS_AND_PIN are configured in ".error()->
+            trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPin.error()->
+            9    /* value > 1 */
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_FRTRCV_CFG_WU_BY_BUS_AND_POWER_ON(CanTrcv trcv):
+    let val = trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower.select(e|e != ""):
+    if ((val !="") && (val!=null)) then (
+        if(list.exists(e|e != val)) then (
+            "Error in CanTrcv: " + trcv.shortName + " Different FRTRCV_CFG_WU_BY_BUS_AND_POWER_ON are configured in ".error()->
+            trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPower.error()->
+            9    /* value > 1 */
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_FRTRCV_CFG_WU_BY_PIN_AND_POWER_ON(CanTrcv trcv):
+    let val  = trcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower.select(e|e != ""):
+    if ((val !="") && (val!=null)) then (
+        if(list.exists(e|e != val)) then (
+            "Error in CanTrcv: Different FRTRCV_CFG_WU_BY_PIN_AND_POWER_ON are configured in ".error()->
+            trcv.canTrcvGeneral.canTrcvRbWakeupReasonPinAndPower.error()->
+            9    /* value > 1 */
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_FRTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON(CanTrcv trcv):
+    let val  = trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower.select(e|e != ""):
+    if ((val !="") && (val!=null)) then (
+        if(list.exists(e|e != val)) then (
+            "Error in CanTrcv: " + trcv.shortName + " Different FRTRCV_CFG_WU_BY_BUS_AND_PIN_AND_POWER_ON are configured in ".error()->
+            trcv.canTrcvGeneral.canTrcvRbWakeupReasonBusAndPinAndPower.error()->
+            9    /* value > 1 */
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Boolean canTrcv_ChannelIdUniqueCheck(CanTrcv trcv):
+    if(trcv.parent.canTrcv.canTrcvChannel.canTrcvChannelId.select(e|e == trcv.canTrcvChannel.first().canTrcvChannelId).size > 1) then
+        false
+    else
+        true
+;
+
+/* BSWMD generation helper functions */
+Integer CanTrcv_CheckAmountOfDifferent_CanTrcvRbBswmdEnumSize(CanTrcv trcv):
+    let confval = trcv.canTrcvGeneral.canTrcvRbBswmdEnumSize:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbBswmdEnumSize.select(e|e != "").toSet():
+
+    if (confval != "") then (
+        if(list.exists(e|e != confval)) then (
+            ("Error in CanTrcv: Different CanTrcvRbBswmdEnumSize are configured in: " + trcv.shortName).info()->
+            ("Configured value : " + confval.toString()).info()->
+            9
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_CanTrcvRbBswmdSpiSize(CanTrcv trcv):
+    let confval = trcv.canTrcvGeneral.canTrcvRbBswmdSpiSize:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbBswmdSpiSize.select(e|e != "").toSet():
+
+    if (confval != "") then (
+        if(list.exists(e|e != confval)) then (
+            ("Error in CanTrcv: Different canTrcvRbBswmdSpiSize are configured in: " + trcv.shortName).info()->
+            ("Configured value : " + confval.toString()).info()->
+            9
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_CheckAmountOfDifferent_CanTrcvRbBswmdBooleanSize(CanTrcv trcv):
+    let confval = trcv.canTrcvGeneral.canTrcvRbBswmdBooleanSize:
+    let list = trcv.parent.canTrcv.canTrcvGeneral.canTrcvRbBswmdBooleanSize.select(e|e != "").toSet():
+
+    if (confval != "") then (
+        if(list.exists(e|e != confval)) then (
+            ("Error in CanTrcv: Different canTrcvRbBswmdBooleanSize are configured in: " + trcv.shortName).info()->
+            ("Configured value : " + confval.toString()).info()->
+            9
+        )else(
+            1
+        )
+    )else(
+        0
+    )
+;
+
+Integer CanTrcv_Get_CanTrcvRbBswmdEnumSize(Autosar a):
+    let value = a.canTrcv.canTrcvGeneral.canTrcvRbBswmdEnumSize.select(e|e != "").first():
+    if ((value == null) || (value =="")) then
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString("ETHTRCV_BSWMDVALUESIZE_8BIT")
+    else
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString(value)
+;
+
+Integer CanTrcv_Get_CanTrcvRbBswmdSpiSize(Autosar a):
+    let value = a.canTrcv.canTrcvGeneral.canTrcvRbBswmdSpiSize.select(e|e != "").first():
+    if ((value == null) || (value =="")) then
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString("ETHTRCV_BSWMDVALUESIZE_16BIT")
+    else
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString(value)
+;
+
+Integer CanTrcv_Get_CanTrcvRbBswmdBooleanSize(Autosar a):
+    let value = a.canTrcv.canTrcvGeneral.canTrcvRbBswmdBooleanSize.select(e|e != "").first():
+    if ((value == null) || (value =="")) then
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString("ETHTRCV_BSWMDVALUESIZE_8BIT")
+    else
+        CanTrcv_Get_CanTrcvBswmdValueSizeToString(value)
+;
+
+Integer CanTrcv_Get_CanTrcvBswmdValueSizeToString(String input):
+    let loc = 0:
+    loc.setProperty("res", 8)->
+    if(input == "CANTRCV_BSWMDVALUESIZE_1BIT") then (
+        loc.setProperty("res", 1)    // "CANTRCV_BSWMDVALUESIZE_1BIT"
+    )->
+    if(input == "CANTRCV_BSWMDVALUESIZE_8BIT") then (
+        loc.setProperty("res", 8)    // "CANTRCV_BSWMDVALUESIZE_8BIT"
+    )->
+    if(input == "CANTRCV_BSWMDVALUESIZE_16BIT") then (
+        loc.setProperty("res", 16)   // "CANTRCV_BSWMDVALUESIZE_16BIT"
+    )->
+    if(input == "CANTRCV_BSWMDVALUESIZE_32BIT") then (
+        loc.setProperty("res", 32)   // "CANTRCV_BSWMDVALUESIZE_32BIT"
+    )->
+    loc.getProperty("res").toString().asInteger()
+;
+
+Integer CanTrcvHexToInt(String val):
+    if val.startsWith("0x") then
+        val.convertHexToDecimal().asInteger()
+    else
+        ("0x"+val).convertHexToDecimal().asInteger()
+;
+
+Integer getPropIntDef0(Object obj):
+    if (obj != null) then
+        obj.toString().asInteger()
+    else
+        0
+;
+
+Boolean getPropBoolDefFalse(Object obj):
+    if (obj != null) then
+        ((Boolean)obj)
+    else
+        false
+;
+
+String canTrcvLeading0Str(String s, Integer i):
+    ("00000000000000000000000000000000000000000000000000000000000000000000000000".subString(0,i-s.length) + s)
+;
+
+String canTrcv_getWakeupSource(CanTrcv trcv):
+    let l = 0:
+    l.setProperty("ret","0, /* !not configured!, no wakeupinformation is given by CanTrcv_CheckWakeFlag to EcuM! */\n")->
+    if ( trcv.canTrcvChannel.first().canTrcvWakeupSourceRef != null) then (
+        if  (trcv.canTrcvChannel.first().canTrcvWakeupSourceRef.shortName != null) then (
+            l.setProperty("ret", SymbolicNameChange( trcv.canTrcvChannel.first().canTrcvWakeupSourceRef.shortName,
+                                                     trcv.canTrcvGeneral.canTrcvAutosarVersion, "EcuM", "EcuMWakeupSource")
+                                + ", // Wakeupsource\n")
+        )
+    )->
+    l.getProperty("ret").toString()
+;
+
+
+Integer canTrcv_Get_CANTRCV_CFG_SPI_SEQ_MAX(Autosar a):
+    a.canTrcv.canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e != null).size
+;
+
+Boolean canTrcv_Get_CANTRCV_CFG_SPI_USED(Autosar a):
+    if (a.canTrcv.canTrcvChannel.canTrcvAccess.exists(e|e.canTrcvSpiSequence != null)) then
+        true
+    else
+        false
+;
+
+Boolean canTrcv_Get_EcuMUsed(Autosar a):
+// only check availability of ECUM, not if it is configured as otherwise double definition of EcuM_WakeupSourceType could happen
+    if ((Autosar.getProperty("ecuM") != null) ) then
+        true
+    else
+        false
+;
+
+/* check in SPI for internal or extern buffer */
+Boolean canTrcv_Get_SPI_EXTERNBUFFER(Autosar a):
+    if (Autosar.getProperty("spi") != null) then (
+        if (a.spi.spiGeneral.spiChannelBuffersAllowed > 0) then
+            true
+        else
+            false
+    )
+    else
+        false
+;
+
+Boolean canTrcv_Get_CANTRCV_CFG_CS9XX_USED(Autosar a):
+    if(a.canTrcv.exists(e|e.canTrcvGeneral.canTrcvHardwareType == "CS9XX") == true) then
+        true
+    else
+        false
+;
+
+
+Boolean canTrcv_Get_CanTrcvDetEnabled(Autosar a):
+    if (a.canTrcv.canTrcvGeneral.canTrcvDevErrorDetect.exists(e|e==true)) then
+        true
+    else
+        false
+;
+
+Boolean canTrcv_Get_CanTrcvWakeUpSupport(Autosar model):
+    let canTrcvWakeupSupportList = {"TJA1040","TJA1041","TJA1042","TJA1043","TLE6251","CY327","TJA1145"}:
+    model.canTrcv.exists(e| (canTrcvWakeupSupportList.exists(i|i == e.canTrcvGeneral.canTrcvHardwareType)) && (e.canTrcvChannel.canTrcvWakeupByBusUsed.exists(e|e==true)))
+;
+
+
+
+Integer canTrcv_Get_CANTRCV_CFG_NUMBER_OF_CANTRCV(Autosar model):
+    model.canTrcv.size
+;
+
+Integer CanTrcv_get_CANTRCV_CFG_TJA1145_MAX(Autosar model):
+    model.canTrcv.canTrcvGeneral.canTrcvHardwareType.select(e|e=="TJA1145").size
+;
+
+
+//«REM»File Block«ENDREM»
+//«DEFINE canTrcv_Tja1145_SetProperties(CanTrcv trcv) FOR CanTrcv»
+Integer canTrcv_Tja1145_SetProperties(CanTrcv trcv):
+
+    trcv.setProperty("CanTrcv_SpiArray_ast","")->
+    trcv.setProperty("CanTrcv_PnTrcv_st","")->
+
+    trcv.setProperty("CanTrcv_CfgSpiChannel_ao","")->
+    trcv.setProperty("CanTrcv_SpiPos",trcv.parent.getProperty("CanTrcv_TJA1145_SpiArrayPos"))->     //«REM» this property is also used to generate CANTRCV_CFG_SPI_DATA_MAX «ENDREM»
+    trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX",0)->
+    trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",0)->
+
+    if (trcv.canTrcvGeneral.canTrcvHardwareType == "TJA1145") then (
+        let sequence = trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence.canTrcvSpiSequenceName:
+        let channel = sequence.spiJobAssignment.first().spiChannelList.first().spiChannelAssignment:
+
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "    {       // Tja1145 " + trcv.shortName    + "\n")->
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + trcv.getProperty("CANTRCV_CFG_TJA1145_No".toString()) + ",\n")->
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + SymbolicNameChange(channel.shortName.toString(),  trcv.canTrcvGeneral.canTrcvAutosarVersion, "Spi", "SpiChannel")   +  ",      // SpiChannel   Spi_ChannelType     Channel\n")->
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + SymbolicNameChange(sequence.shortName.toString(), trcv.canTrcvGeneral.canTrcvAutosarVersion, "Spi", "SpiSequence")  +  ",      //  Sequence     Spi_SequenceType    Sequence\n")->
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + canTrcv_getWakeupSource(trcv))->
+        //«REM» Init «ENDREM»
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + trcv.getProperty("CanTrcv_SpiPos").toString() +",  // Starpos for init\n")->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    // Tja1145 " + trcv.shortName + "\n")->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x0A","0x00") +",   // Reg:0x0A Lock control. Spi write access enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x01",getCanTrcvMC(trcv))      +",   // Reg 1 Mode control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x04",getCanTrcvSysEvEn(trcv)) +",   // Reg 4 System event enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x23",getCanTrcTrcvEvEn(trcv)) +",   // Reg 23 Transceiver event enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x26",getCanTrcTrcvDataRate(trcv))  +",   // Reg 26 Data rate\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x27",getCanTrcId0(trcv,"id")) +",   // Reg 27 Identifier 0\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x28",getCanTrcId1(trcv,"id")) +",   // Reg 28 Identifier 1\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x29",getCanTrcId2(trcv,"id")) +",   // Reg 29 Identifier 2\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2A",getCanTrcId3(trcv,"id")) +",   // Reg 2A Identifier 3\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2B",getCanTrcId0(trcv,"mask")) +",   // Reg 2B Mask0\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2C",getCanTrcId1(trcv,"mask")) +",   // Reg 2C Mask1\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2D",getCanTrcId2(trcv,"mask")) +",   // Reg 2D Mask2\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2E",getCanTrcId3(trcv,"mask")) +",   // Reg 2E Mask3\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x2F",getCanTrcFrameCtrl(trcv)) +",   // Reg 2F Frame control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x68",getCanTrcDataMask(trcv, 0)) +",   // Reg 68 Data Mask0\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x69",getCanTrcDataMask(trcv, 1)) +",   // Reg 69 Data Mask1\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6A",getCanTrcDataMask(trcv, 2)) +",   // Reg 6A Data Mask2\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6B",getCanTrcDataMask(trcv, 3)) +",   // Reg 6B Data Mask3\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6C",getCanTrcDataMask(trcv, 4)) +",   // Reg 6C Data Mask4\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6D",getCanTrcDataMask(trcv, 5)) +",   // Reg 6D Data Mask5\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6E",getCanTrcDataMask(trcv, 6)) +",   // Reg 6E Data Mask6\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x6F",getCanTrcDataMask(trcv, 7)) +",   // Reg 6F Data Mask7\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x4C",getCanTrcWakePinEnable(trcv)) +",   // Reg 4C WAKE pin enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x61","0x00") +",   // Reg 61 Not clear register and old errors\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x63","0x00") +",   // Reg 63 Not clear register and old errors\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x60","0x00") +",   // Reg 60 Not clear register and old errors\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x0A","0x7F") +",   // Reg:0x0A Lock control. Spi write access disable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x20",getCanTrcCanCtrl(trcv,0))  +",   // Reg 20 CAN control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x0A","0x00") +",   // Reg:0x0A Lock control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_INIT_MAX",1)->
+
+        //REM Commands ENDREM
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + trcv.getProperty("CanTrcv_SpiPos").toString() +",  // Startpos for Control Reg\n")->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    // Startpos for Control Reg\n")->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x0A","0x00")                  + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg:0x0A Lock control. Spi write access enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG0A_A",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x60","0x00")                       + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 60 Event capture status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG60",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x61","0x00")                        + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 61 System event status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG61",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x63","0x00")                        + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 63 Transceiver event status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG63",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x20",getCanTrcCanCtrl(trcv,0))  + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 20 CAN control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG20",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+
+        // First switch off CanController mode. Otherwise inconsistence value could occur:
+        //     SBC mode is set to off but read back as on. As result CanCtr is switched off. On writing CanCtrMode read back is already off -> standby is detected but never reached
+        //     If first CanCtr is off, SBC mode is not changed. So No inconsistence is read back.
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x01",getCanTrcvMC(trcv))      + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 1 Mode control\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG01",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x4C",getCanTrcWakePinEnable(trcv)) + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 4C WAKE pin enable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG4C",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x03",getCanTrcWakePinEnable(trcv)) + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 03 Main status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG03",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x22","0x00")                       + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 22 Transceiver status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG22",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x4b","0x00")                        + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 4b WAKE pin status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG4B",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x64","0x00")                        + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 64 WAKE pin event status\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG64",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegWrite("0x0A","0x7F")                       + ",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg:0x0A Lock control. Spi write access disable\n")->
+        IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_REG0A_E",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+        IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+        // add a temp Register for debugging
+        // Code is not removed for easier adding different debug-registers
+        //AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    " + CanTrcvTja1145RegRead("0x23","0x00")                        + ",   // " +
+        //        trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 23 Transceiver event enable\n")->
+        //IncPropWithInt(trcv,"CanTrcv_SpiPos",1)->
+        //IncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1)->
+
+        trcv.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_RW_MAX",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+
+
+        //REM Diag ENDREM
+        // REM AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + trcv.getProperty("CanTrcv_SpiPos").toString() +",  // Startpos for Diag Reg\n")    ENDREM
+        AppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", "    // Startpos for Diag Reg\n")->
+
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag01ModeControl(trcv), "    " + CanTrcvTja1145RegRead("0x01","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 01 ModeControl\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag01ModeControl(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag01ModeControl(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag03MainStatus(trcv), "    " + CanTrcvTja1145RegRead("0x03","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 03 MainStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag03MainStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag03MainStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag04SystemEventEnable(trcv), "    " + CanTrcvTja1145RegRead("0x04","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 04 SystemEventEnable\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag04SystemEventEnable(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag04SystemEventEnable(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag06Memory0(trcv), "    " + CanTrcvTja1145RegRead("0x06","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 06 Memory0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag06Memory0(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag06Memory0(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag07Memory1(trcv), "    " + CanTrcvTja1145RegRead("0x07","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + "Reg 07 Memory0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag07Memory1(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag07Memory1(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag08Memory2(trcv), "    " + CanTrcvTja1145RegRead("0x08","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 08 Memory0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag08Memory2(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag08Memory2(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag09Memory3(trcv), "    " + CanTrcvTja1145RegRead("0x09","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 09 Memory0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag09Memory3(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag09Memory3(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag0ALockControl(trcv), "    " + CanTrcvTja1145RegRead("0x0A","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 0A LockControl\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag0ALockControl(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag0ALockControl(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag20CANControl(trcv), "    " + CanTrcvTja1145RegRead("0x20","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 20 CANControl\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag20CANControl(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag20CANControl(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag22TransceiverStatus(trcv), "    " + CanTrcvTja1145RegRead("0x22","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 22 TransceiverStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag22TransceiverStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag22TransceiverStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag23TransceiverEventEnable(trcv), "    " + CanTrcvTja1145RegRead("0x23","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 23 TransceiverEventEnable\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag23TransceiverEventEnable(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag23TransceiverEventEnable(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag26DataRate(trcv), "    " + CanTrcvTja1145RegRead("0x26","0x00")  +",   // "+
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 26 DataRate\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag26DataRate(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag26DataRate(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag27Identifier0(trcv), "    " + CanTrcvTja1145RegRead("0x27","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 27 Identifier0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag27Identifier0(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag27Identifier0(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag28Identifier1(trcv), "    " + CanTrcvTja1145RegRead("0x28","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 28 Identifier1\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag28Identifier1(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag28Identifier1(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag29Identifier2(trcv), "    " + CanTrcvTja1145RegRead("0x29","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 29 Identifier2\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag29Identifier2(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag29Identifier2(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2AIdentifier3(trcv), "    " + CanTrcvTja1145RegRead("0x2a","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2A Identifier3\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2AIdentifier3(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2AIdentifier3(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2BMask0(trcv), "    " + CanTrcvTja1145RegRead("0x2b","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2B Mask0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2BMask0(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2BMask0(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2CMask1(trcv), "    " + CanTrcvTja1145RegRead("0x2c","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2C Mask1\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2CMask1(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2CMask1(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2DMask2(trcv), "    " + CanTrcvTja1145RegRead("0x2d","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2D Mask2\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2DMask2(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2DMask2(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2EMask3(trcv), "    " + CanTrcvTja1145RegRead("0x2e","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2E Mask0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2EMask3(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2EMask3(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag2FFrameControl(trcv), "    " + CanTrcvTja1145RegRead("0x2f","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 2F FrameControl\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag2FFrameControl(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag2FFrameControl(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag68DataMask0(trcv), "    " + CanTrcvTja1145RegRead("0x68","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 68 DataMask0\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag68DataMask0(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag68DataMask0(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag69DataMask1(trcv), "    " + CanTrcvTja1145RegRead("0x69","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 69 DataMask1\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag69DataMask1(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag69DataMask1(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6ADataMask2(trcv), "    " + CanTrcvTja1145RegRead("0x6a","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6a DataMask2\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6ADataMask2(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6ADataMask2(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6BDataMask3(trcv), "    " + CanTrcvTja1145RegRead("0x6b","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6b DataMask3\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6BDataMask3(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6BDataMask3(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6CDataMask4(trcv), "    " + CanTrcvTja1145RegRead("0x6c","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6c DataMask4\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6CDataMask4(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6CDataMask4(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6DDataMask5(trcv), "    " + CanTrcvTja1145RegRead("0x6d","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6d DataMask5\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6DDataMask5(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6DDataMask5(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6EDataMask6(trcv), "    " + CanTrcvTja1145RegRead("0x6e","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6e DataMask6\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6EDataMask6(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6EDataMask6(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag6FDataMask7(trcv), "    " + CanTrcvTja1145RegRead("0x6f","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 6f DataMask7\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag6FDataMask7(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag6FDataMask7(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag4BWakePinStatus(trcv), "    " + CanTrcvTja1145RegRead("0x4b","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 4B WakePinStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag4BWakePinStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag4BWakePinStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag4CWakePinEnable(trcv), "    " + CanTrcvTja1145RegRead("0x4c","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 4C WakePinEnable\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag4CWakePinEnable(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag4CWakePinEnable(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag60EventCaptureStatus(trcv), "    " + CanTrcvTja1145RegRead("0x60","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 60 EventCaptureStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag60EventCaptureStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag60EventCaptureStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag61SystemEventStatus(trcv), "    " + CanTrcvTja1145RegRead("0x61","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 61 SystemEventStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag61SystemEventStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag61SystemEventStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag63TransceiverEventStatus(trcv), "    " + CanTrcvTja1145RegRead("0x63","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 63 TransceiverEventStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag63TransceiverEventStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag63TransceiverEventStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag64WakePinEventStatus(trcv), "    " + CanTrcvTja1145RegRead("0x64","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 64 WakePinEventStatus\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag64WakePinEventStatus(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag64WakePinEventStatus(trcv))->
+        CheckAppendPropWithString(trcv,"CanTrcv_CfgSpiChannel_ao", CanTrcvTja1145CheckDiag7EIdentification(trcv), "    " + CanTrcvTja1145RegRead("0x7e","0x00")  +",   // " +
+                trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString() + " Reg 7E Identification\n")->
+        CheckIncPropWithInt(trcv,"CanTrcv_SpiPos",1,CanTrcvTja1145CheckDiag7EIdentification(trcv))->
+        CheckIncPropWithInt(trcv,"CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",1,CanTrcvTja1145CheckDiag7EIdentification(trcv))->
+
+        AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "        " + trcv.getProperty("CanTrcv_SpiPos").toString() +"   // Endpos for Control Reg\n")->
+
+
+        // Always write CanTrcv_PnTrcv_st. If no PN is configured, then fill with default values
+        AppendPropWithString(trcv,"CanTrcv_PnTrcv_st", "    {       // Tja1145 " + trcv.shortName    + "\n")->
+        trcv.setProperty("CanTrcvBusErrFlag" ,"FALSE")->
+        trcv.setProperty("CanTrcvPnEnabled"  ,"FALSE")->
+        trcv.setProperty("CanTrcvPowerOnFlag","FALSE")->
+
+        if (trcv.canTrcvChannel.first().canTrcvPartialNetwork != null) then(
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvBusErrFlag == true) then (
+                trcv.setProperty("CanTrcvBusErrFlag" ,"TRUE")
+            )->
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPnEnabled  == true) then (
+                trcv.setProperty("CanTrcvPnEnabled"  ,"TRUE")
+            )->
+            if(trcv.canTrcvChannel.first().canTrcvPartialNetwork.canTrcvPowerOnFlag == true) then (
+                trcv.setProperty("CanTrcvPowerOnFlag","TRUE")
+            )
+        )->
+        AppendPropWithString(trcv,"CanTrcv_PnTrcv_st", "        " + trcv.getProperty("CanTrcvBusErrFlag".toString())  + ",  // CanTrcvBusErrFlag\n")->
+        AppendPropWithString(trcv,"CanTrcv_PnTrcv_st", "        " + trcv.getProperty("CanTrcvPnEnabled".toString())   + ",  // CanTrcvPnEnabled\n")->
+        AppendPropWithString(trcv,"CanTrcv_PnTrcv_st", "        " + trcv.getProperty("CanTrcvPowerOnFlag".toString()) + "  // CanTrcvPowerOnFlag\n")->
+
+        if ( trcv == trcv.parent.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId).select(e|e.canTrcvGeneral.canTrcvHardwareType == "TJA1145").last() ) then (
+            AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "    }\n")->
+            AppendPropWithString(trcv,"CanTrcv_PnTrcv_st",    "    }\n")
+        )
+        else(
+            AppendPropWithString(trcv,"CanTrcv_SpiArray_ast", "    },\n")->
+            AppendPropWithString(trcv,"CanTrcv_PnTrcv_st",    "    },\n")
+        )->
+    ""
+    )-> //«ENDIF»
+
+    if ( trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX").toString().asInteger() >
+                   trcv.parent.getProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX").toString().asInteger() ) then (
+            trcv.parent.setProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_INIT_MAX"))
+    )->
+
+    if ( trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString().asInteger() >
+                  trcv.parent.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX").toString().asInteger() ) then (
+            trcv.parent.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_MAX"))->
+            trcv.parent.setProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_RW_MAX",trcv.getProperty("CANTRCV_CFG_TJA1145_SPI_CTRL_RW_MAX"))
+    )->
+
+    trcv.parent.setProperty("CanTrcv_TJA1145_SpiArrayPos",trcv.getProperty("CanTrcv_SpiPos"))->
+    trcv.parent.setProperty("CanTrcv_SpiPos",trcv.getProperty("CanTrcv_SpiPos"))->
+    trcv.getProperty("CanTrcv_SpiPos").toString().asInteger()
+;

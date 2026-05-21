@@ -1,0 +1,340 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Nds$
+* $Class_____:EXT$
+* $Name______:rba_Nds_PduEcuUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+extension rba_Nds_Util_Priv;
+extension rba_Nds_EcuUtil;
+extension rba_Nds_ReferencedUtil;
+extension rba_Nds_Util;
+extension rba_ComScl_DgsUtil;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/*********************************************************************************************************************/
+/*                  Private functions                                                                                */
+/*********************************************************************************************************************/
+/** From a list of ReceivePdus return only those whose PduType is APPLICATION
+/*  This function is also working for TransmitPdu, if the same function with a different input type is written an
+/*  error appears in the oaw editor.
+*/
+private cached List[rba_Nds_ReceivePdu] filterApp(List[rba_Nds_ReceivePdu] this):
+    this.select(e| e != null && e.rba_Nds_PduRef != null && e.rba_Nds_PduRef.rba_Nds_PduType == "APPLICATION")
+;
+
+/*********************************************************************************************************************/
+/*                  Public functions                                                                                 */
+/*********************************************************************************************************************/
+
+/** Return the ReceivePdus from Can/FlexRay/LinConnectors
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdus(rba_Nds this):
+    let receivePduList = {}:
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusCan(this)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusFlexRay(this)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusLin(this))
+;
+
+/** Return the ReceivePdus from the CanConnectors
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusCan(rba_Nds this):
+    rba_Nds_getCanConnectors(this).rba_Nds_CanReceiveFrame.select(e| e.rba_Nds_CanReceivePduLinkage != null).
+        rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus from the FlexRayConnectors
+/*  Workaround for issue in the importer: it shall be checked if the ReceivePduRef is configured.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusFlexRay(rba_Nds this):
+    rba_Nds_getFlexRayConnectors(this).rba_Nds_FlexRayReceiveFrame.select(e| e.rba_Nds_FlexRayReceivePduLinkage != null).
+        rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.select(e| e != null && e.rba_Nds_PduRef != null).sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus from the LinConnectors
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusLin(rba_Nds this):
+    rba_Nds_getLinConnectors(this).rba_Nds_LinReceiveFrame.select(e| e.rba_Nds_LinReceivePduLinkage != null).
+        rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from Can/FlexRay/LinConnectors
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdus(rba_Nds this):
+    let transmitPduList = {}:
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusCan(this))->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusFlexRay(this)) ->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusLin(this))
+;
+
+/** Return the TransmitPdus from the CanConnectors
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusCan(rba_Nds this):
+    rba_Nds_getCanConnectors(this).rba_Nds_CanTransmitFrame.select(e| e.rba_Nds_CanTransmitPduLinkage != null).
+        rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from the FlexRayConnectors
+/*  Workaround for issue in the importer: it shall be checked if the TransmitPduRef is configured.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusFlexRay(rba_Nds this):
+    rba_Nds_getFlexRayConnectors(this).rba_Nds_FlexRayTransmitFrame.select(e| e.rba_Nds_FlexRayTransmitPduLinkage != null).
+        rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.select(e| e != null && e.rba_Nds_PduRef != null).sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from the LinConnectors
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusLin(rba_Nds this):
+    rba_Nds_getLinConnectors(this).rba_Nds_LinTransmitFrame.select(e| e.rba_Nds_LinTransmitPduLinkage != null).
+        rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.sortBy(e|e.shortName)
+;
+
+/** Return ReceivePdus from EcuPdus
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getReceivePdus(rba_Nds_FlexRayReceiveFrame this):
+    (this.rba_Nds_FlexRayReceivePduLinkage != null) ? (
+        this.rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.select(e| e != null && e.rba_Nds_PduRef != null)
+    ): (
+        {}
+    )
+;
+
+
+cached List[rba_Nds_ReceivePdu] rba_Nds_getReceivePdus(rba_Nds this):
+    let ecuPdus = rba_Nds_getEcuPdus(this):
+    ecuPdus != null ? (
+        ecuPdus.rba_Nds_ReceivePdu.select(e|e.rba_Nds_PduRef != null).sortBy(e|e.shortName)
+    ): (
+        {}
+    )
+;
+
+/** Return TransmitPdus from EcuPdus
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getTransmitPdus(rba_Nds this):
+    let ecuPdus = rba_Nds_getEcuPdus(this):
+    ecuPdus != null ? (
+        ecuPdus.rba_Nds_TransmitPdu.select(e|e.rba_Nds_PduRef != null).sortBy(e|e.shortName)
+    ): (
+        {}
+    )
+;
+
+cached List[rba_Nds_TransmitPdu] rba_Nds_getTransmitPdus(rba_Nds_FlexRayTransmitFrame this):
+    (this.rba_Nds_FlexRayTransmitPduLinkage != null) ? (
+        this.rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.select(e| e != null && e.rba_Nds_PduRef != null)
+    ): (
+        {}
+    )
+;
+
+/** Return the ReceivePdus from Can/FlexRay/Lin Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusApp(rba_Nds this):
+    let receivePduList = {}:
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusCanApp(this)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusFlexRayApp(this)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusLinApp(this)) ->
+    ((List[rba_Nds_ReceivePdu])receivePduList).sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus from Can Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusCanApp(rba_Nds this):
+    this.rba_Nds_getEcuReceivePdusCan().filterApp()
+;
+
+/** Return the ReceivePdus from FlexRay Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusFlexRayApp(rba_Nds this):
+    this.rba_Nds_getEcuReceivePdusFlexRay().filterApp()
+;
+
+/** Return the ReceivePdus from Lin Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusLinApp(rba_Nds this):
+    this.rba_Nds_getEcuReceivePdusLin().filterApp()
+;
+
+/** Return the ReceivePdus from Can/FlexRay/Lin Connectors of PduType APPLICATION and from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusAppTransmitter(rba_Nds this, String transmitter):
+    let receivePduList = {}:
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusCanAppTransmitter(this, transmitter)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusFlexRayAppTransmitter(this, transmitter)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusLinAppTransmitter(this, transmitter))
+;
+
+/** Return the ReceivePdus from Can Connectors of PduType APPLICATION and from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusCanAppTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getEcuReceivePdusCanTransmitter(transmitter).filterApp()
+;
+
+/** Return the ReceivePdus from FlexRay Connectors of PduType APPLICATION and from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusFlexRayAppTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getEcuReceivePdusFlexRayTransmitter(transmitter).filterApp()
+;
+
+/** Return the ReceivePdus from Lin Connectors of PduType APPLICATION and from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusLinAppTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getEcuReceivePdusLinTransmitter(transmitter).filterApp()
+;
+
+/** Return the ReceivePdus from Can/FlexRay/Lin Connectors from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusTransmitter(rba_Nds this, String transmitter):
+    let receivePduList = {}:
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusCanTransmitter(this, transmitter)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusFlexRayTransmitter(this, transmitter)) ->
+    receivePduList.addAll(rba_Nds_getEcuReceivePdusLinTransmitter(this, transmitter))
+;
+
+/** Return the ReceivePdus from Can Connectors from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusCanTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getCanConnectors().rba_Nds_CanReceiveFrame.select(e|
+        (e.rba_Nds_CanFrameTriggeringRef.rba_Nds_Transmitter == transmitter) ||
+        e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).
+        rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus from FlexRay Connectors from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusFlexRayTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getFlexRayConnectors().rba_Nds_FlexRayReceiveFrame.select(e|
+        e.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_Transmitter == transmitter ||
+         e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).
+        rba_Nds_FlexRayReceivePduLinkage.rba_Nds_ReceivePduRef.select(e|e!=null).sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus from Lin Connectors from the given transmitter.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_getEcuReceivePdusLinTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getLinConnectors().rba_Nds_LinReceiveFrame.select(e|
+        e.rba_Nds_LinFrameTriggeringRef.rba_Nds_Transmitter == transmitter ||
+        e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter)).
+        rba_Nds_LinReceivePduLinkage.rba_Nds_ReceivePduRef.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from Can/FlexRay/Lin Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusApp(rba_Nds this):
+    let transmitPduList = {}:
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusCanApp(this)) ->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusFlexRayApp(this)) ->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusLinApp(this)) ->
+    ((List[rba_Nds_TransmitPdu])transmitPduList).sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from Can Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusCanApp(rba_Nds this):
+    this.rba_Nds_getEcuTransmitPdusCan().filterApp()
+;
+
+/** Return the TransmitPdus from FlexRay Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusFlexRayApp(rba_Nds this):
+    this.rba_Nds_getEcuTransmitPdusFlexRay().filterApp()
+;
+
+/** Return the TransmitPdus from Lin Connectors of PduType APPLICATION.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusLinApp(rba_Nds this):
+    this.rba_Nds_getEcuTransmitPdusLin().filterApp()
+;
+
+/** Return the TransmitPdus from Can/FlexRay/Lin Connectors from the given transmitter.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusTransmitter(rba_Nds this, String transmitter):
+    let transmitPduList = {}:
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusCanTransmitter(this, transmitter)) ->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusFlexRayTransmitter(this, transmitter)) ->
+    transmitPduList.addAll(rba_Nds_getEcuTransmitPdusLinTransmitter(this, transmitter))
+;
+
+/** Return the TransmitPdus from Can Connectors from the given transmitter.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusCanTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getCanConnectors().rba_Nds_CanTransmitFrame.select(e|
+        (e.rba_Nds_CanFrameTriggeringRef.rba_Nds_Transmitter == transmitter) ||
+        e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter.debug())).
+        rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from FlexRay Connectors from the given transmitter.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusFlexRayTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getFlexRayConnectors().rba_Nds_FlexRayTransmitFrame.select(e|
+        e.rba_Nds_getReferencedFlexRayFrameTriggering().rba_Nds_Transmitter == transmitter ||
+        e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter.debug())).
+        rba_Nds_FlexRayTransmitPduLinkage.rba_Nds_TransmitPduRef.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitPdus from Lin Connectors from the given transmitter.
+*/
+cached List[rba_Nds_TransmitPdu] rba_Nds_getEcuTransmitPdusLinTransmitter(rba_Nds this, String transmitter):
+    this.rba_Nds_getLinConnectors().rba_Nds_LinTransmitFrame.select(e|
+        e.rba_Nds_LinFrameTriggeringRef.rba_Nds_Transmitter == transmitter ||
+        e.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().contains(transmitter.debug())).
+        rba_Nds_LinTransmitPduLinkage.rba_Nds_TransmitPduRef.sortBy(e|e.shortName)
+;
+
+/** Return the ReceivePdus which have assigned the required ReceiveProcess.
+/*  The ReceivePdus without a EcuReceiveProcessRef are by default assigned to the 10ms process.
+/*  The ecuRxProcess is recognized as the 10ms process, if 10ms is contained in its Name or shortName.
+*/
+cached List[rba_Nds_ReceivePdu] rba_Nds_filterReceivePdusByProcess(List[rba_Nds_ReceivePdu] rxPduList, rba_Nds_EcuReceiveProcess ecuRxProcess):
+    let isDefaultProcess = (ecuRxProcess == rba_Nds_getDefaultEcuReceiveProcess(ecuRxProcess.rba_Nds_getNdsRoot())):
+    // if this ecuRxProcess is default rx process, also add pdus with process == null
+    let result = rxPduList.select(e|e.rba_Nds_EcuReceiveProcessRef == ecuRxProcess ||
+                                   (e.rba_Nds_EcuReceiveProcessRef == null && isDefaultProcess)):
+    result.sortBy(e|e.rba_Nds_PduRef.rba_Nds_Name)
+;
+
+cached List[rba_Nds_TransmitPdu] rba_Nds_filterTransmitPdusByProcess(List[rba_Nds_TransmitPdu] txPduList, rba_Nds_EcuTransmitProcess ecuTxProcess):
+    let isDefaultProcess = (ecuTxProcess == rba_Nds_getDefaultEcuTransmitProcess(ecuTxProcess.rba_Nds_getNdsRoot())):
+    // if this ecuTxProcess is default tx process, also add pdus with process == null
+    let result = txPduList.select(e|e.rba_Nds_EcuTransmitProcessRef == ecuTxProcess ||
+                                   (e.rba_Nds_EcuTransmitProcessRef == null && isDefaultProcess)):
+    result.sortBy(e| ((rba_Nds_TransmitPdu)e).rba_Nds_PduRef.rba_Nds_Name)
+;
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

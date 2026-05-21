@@ -1,0 +1,112 @@
+	import system::cancommunication;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::cantopology;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector::rba_Nds_CanReceiveFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector::rba_Nds_CanReceiveFrame::rba_Nds_CanReceivePduLinkage;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector::rba_Nds_CanTransmitFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_CanConnector::rba_Nds_CanTransmitFrame::rba_Nds_CanTransmitPduLinkage;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_EcuPdus;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+
+/***************************************************************************************************/
+/* CAN          creates the NDS Can Connectors container based on AUTOSAR system                   */
+/***************************************************************************************************/
+
+create rba_Nds_CanConnector createRbaNdsCanConnector(PhysicalChannel PhysicalChannel_AR):
+
+    let AllFrameTriggerings = getFrameTriggeringList_x(PhysicalChannel_AR):
+    let RxFrameTriggering_NDS = AllFrameTriggerings.select(e|e.framePorts.communicationDirection.toString().contains("IN")):
+    let TxFrameTriggering_NDS = AllFrameTriggerings.select(e|e.framePorts.communicationDirection.toString().contains("OUT")):
+
+	/* set short name to NDS controller */
+    this.setShortName(getShortNamePreFix("CanConnector") + PhysicalChannel_AR.shortName) ->
+    this.setContainerReference("rba_Nds_CanControllerRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_Controllers.rba_Nds_CanControllers, "CanController", (String)(PhysicalChannel_AR.commConnectors.communicationConnector.commController.first().shortName)))->
+    this.setContainerReference("rba_Nds_CanNetworkRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks, "CanNetwork", (String)(PhysicalChannel_AR.shortName)))->
+
+	/* add all the CAN network elements to the NDS model */
+    this.rba_Nds_CanReceiveFrames.addAll(RxFrameTriggering_NDS.createRbaNdsCanRxFrame())->
+    this.rba_Nds_CanTransmitFrames.addAll(TxFrameTriggering_NDS.createRbaNdsCanTxFrame())->
+    null
+;
+
+/***************************************************************************************************/
+/* CAN                 creates the CAN Receive Frame container                                     */
+/***************************************************************************************************/
+
+create rba_Nds_CanReceiveFrame createRbaNdsCanRxFrame(FrameTriggering RxFrameTriggering_AR):
+
+	let RxFrameConn_NDS	= RxFrameTriggering_AR:
+	let CurrentNoOfFramePduObjects = (Integer)getProperty("GlobalFramePduCounter","GlobalFramePduCounterCurrent"):
+
+    setProperty("GlobalFramePduCounter", "GlobalFramePduCounterCurrent", CurrentNoOfFramePduObjects + 1)->
+
+	/* set short name of CAN controller */
+    this.setShortName(getShortNamePreFix("RxCon") + RxFrameTriggering_AR.shortName) ->
+    this.setAttributeReference("rba_Nds_FrameProcessingMode", "POLLING")->
+    this.setContainerReference("rba_Nds_CanFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks.rba_Nds_CanFrameTriggerings, "CanFrameTriggering", (String)(RxFrameConn_NDS.shortName)))->
+
+    /* Testzweck: temporary solution as currently PDU triggerings are not available in AR model -> MyPduTrgrList */
+    this.setRba_Nds_CanReceivePduLinkage(RxFrameConn_NDS.createRbaNdsCanReceivePduLinkage())->
+    null
+;
+
+// creates the CAN receive Pdu reference
+   /* Testzweck: Modify if PduTriggering is available                   PduTriggering */
+create rba_Nds_CanReceivePduLinkage createRbaNdsCanReceivePduLinkage(FrameTriggering RxPduTriggering_AR):
+
+   /* fixed ShortName for CAN */
+   this.setShortName("rba_Nds_CanReceivePduLinkage")->
+   this.setContainerReference("rba_Nds_CanPduTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks.rba_Nds_CanPduTriggerings, "CanPduTriggering", (String)(RxPduTriggering_AR.shortName)))->
+   /* Testzweck: Modify if PduTriggering is available */
+// this.setContainerReference("rba_Nds_ReceivePduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_ReceivePdus, "ReceivePdu", RxPduTriggering_AR.iPdu.shortName))->
+   this.setContainerReference("rba_Nds_ReceivePduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_ReceivePdus, "ReceivePdu", (String)(RxPduTriggering_AR.frame.pduToFrameMappings.first().pdu.shortName)))->
+   null
+;
+
+/***************************************************************************************************/
+/* CAN                    creates the CAN Transmit Frame container                                 */
+/***************************************************************************************************/
+
+create rba_Nds_CanTransmitFrame createRbaNdsCanTxFrame(FrameTriggering TxFrameTriggering_AR):
+
+	let TxFrameConn_NDS	= TxFrameTriggering_AR:
+	let CurrentNoOfFramePduObjects = (Integer)getProperty("GlobalFramePduCounter","GlobalFramePduCounterCurrent"):
+
+    setProperty("GlobalFramePduCounter", "GlobalFramePduCounterCurrent", CurrentNoOfFramePduObjects + 1)->
+
+	/* set short name of CAN controller */
+    this.setShortName(getShortNamePreFix("TxCon") + TxFrameConn_NDS.shortName) ->
+    this.setAttributeReference("rba_Nds_FrameProcessingMode", "POLLING")->
+    this.setContainerReference("rba_Nds_CanFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks.rba_Nds_CanFrameTriggerings, "CanFrameTriggering", (String)(TxFrameConn_NDS.shortName)))->
+
+    /* Testzweck: temporary solution as currently PDU triggerings are not available in AR model -> MyPduTrgrList */
+    this.setRba_Nds_CanTransmitPduLinkage(TxFrameConn_NDS.createRbaNdsCanTransmitPduLinkage())->
+    null
+;
+
+// creates the CAN transmit Pdu reference
+   /* Testzweck: Modify if PduTriggering is available                    PduTriggering */
+create rba_Nds_CanTransmitPduLinkage createRbaNdsCanTransmitPduLinkage(FrameTriggering TxPduTriggering_AR):
+
+   /* fixed ShortName for CAN */
+   this.setShortName("rba_Nds_CanTransmitPduLinkage")->
+   this.setContainerReference("rba_Nds_CanPduTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks.rba_Nds_CanPduTriggerings, "CanPduTriggering", (String)(TxPduTriggering_AR.shortName)))->
+   /* Testzweck: Modify if PduTriggering is available */
+// this.setContainerReference("rba_Nds_TransmitPduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_TransmitPdus, "TransmitPdu", TxPduTriggering_AR.iPdu.shortName))->
+   this.setContainerReference("rba_Nds_TransmitPduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_TransmitPdus, "TransmitPdu", (String)(TxPduTriggering_AR.frame.pduToFrameMappings.first().pdu.shortName)))->
+   null
+;

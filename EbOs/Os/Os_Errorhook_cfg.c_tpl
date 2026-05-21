@@ -1,0 +1,155 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2011 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Os$
+* $Class_____:C_TPL$
+* $Name______:Os_Errorhook_cfg$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/*
+**********************************************************************************************************************
+* Includes
+**********************************************************************************************************************
+*/
+#include "Os_Errorhook_cfg.h"
+#include "Det.h"
+#include "Dem_Main.h"
+#include "Dem_EventFHandling.h"
+/*
+**********************************************************************************************************************
+* Defines/Macros
+**********************************************************************************************************************
+*/
+
+/*
+**********************************************************************************************************************
+* Type definitions
+**********************************************************************************************************************
+*/
+
+/*
+**********************************************************************************************************************
+* Variables
+**********************************************************************************************************************
+*/
+
+/*
+**********************************************************************************************************************
+* Extern declarations
+**********************************************************************************************************************
+*/
+/*********************************************************************************************************************
+* Function name    : ErrorHook
+* Syntax           : void ErrorHook(StatusType Error)
+
+* Description      : This Function is called by OS whenever it come across any error condition
+* Parameter        : Error:What type of error has been identified by OS
+* Return value     : None
+********************************************************************************************************************/
+void ErrorHook(StatusType Error)
+{
+    ISRType CurrentISRID = (ISRType)0;
+    ISRType RunningISR = (ISRType)0;
+    TaskType CurrentTaskID = (TaskType)0;
+    TaskType RunningTaskID = (TaskType)0;
+    TaskType FailedTask = (TaskType)0;
+    OSServiceIdType ServiceID = (OSServiceIdType)0;
+    AlarmType FailedAlarm = (AlarmType)0;
+    uint8 ResourceLocked_u8=0;
+
+
+    /* Is an ISR running? */
+    CurrentISRID = GetISRID();
+    if ( CurrentISRID != INVALID_ISR )
+    {
+        //Check for all the ISRs configured
+        //if (CurrentISRID == ISR1)
+
+        //{
+               /* Work out which ISR */
+               // RunningISR=ISR1;
+
+	    //}
+    }
+    else
+    {
+	//Get the Id of currently running Task
+        GetTaskID(&CurrentTaskID);
+    //Check for all the Tasks configured
+	//if ( CurrentTaskID == Task1 )
+
+        //{
+              /* Work out which task */
+	      //RunningTaskID=Task1;
+
+        //}
+    }
+    //Get the OS servise Id
+    ServiceID = OSErrorGetServiceId();
+    if (OS_DEV_ERROR_DETECT==STD_ON)
+    {
+        //Raise the Developement error
+        Det_ReportError(OS_MODULE_ID, 0, ServiceID, Error);
+    }
+
+
+    switch (ServiceID)
+    {
+        case OSServiceId_ActivateTask:
+   	    FailedTask = OSError_ActivateTask_TaskID();
+        break;
+
+        /* Alarm related errors:*/
+        case OSServiceId_SetRelAlarm:
+            FailedAlarm = OSError_SetRelAlarm_AlarmID();
+        break;
+        case OSServiceId_CancelAlarm:
+            FailedAlarm = OSError_CancelAlarm_AlarmID();
+        break;
+        case OSServiceId_GetAlarm:
+            FailedAlarm = OSError_GetAlarm_AlarmID();
+        break;
+
+        //Errors detected when an ISR exits with resources or interrupts locked
+        case OSServiceId_None:
+
+            ResourceLocked_u8=0x01;
+        break;
+        default:
+            break;
+    }
+    switch (Error)
+    {
+        case E_OS_LIMIT:
+            //Raise the DEM error
+            Dem_ReportErrorStatus(OS_E_LIMIT_ERROR,DEM_EVENT_STATUS_FAILED);
+		break;
+        case E_OS_NOFUNC:
+        case E_OS_ID:
+        case E_OS_VALUE:
+        case E_OS_STATE:
+        default:
+            //For all other error hooks, default DEM code is used.Individual DEM codes can be assigned, if we want to
+            //handle different hooks
+            Dem_ReportErrorStatus(OS_E_ALL_ERROR,DEM_EVENT_STATUS_FAILED);
+        break;
+
+
+    }
+}
+/*<BASDKey>
+**********************************************************************************************************************
+* $History__:$
+**********************************************************************************************************************
+</BASDKey>*/

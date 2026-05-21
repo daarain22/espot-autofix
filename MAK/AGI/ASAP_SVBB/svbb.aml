@@ -1,0 +1,151 @@
+/*******************************************************************************************/
+/*                                                                                         */
+/*   ASAP2 Meta description for Service Based Bypass                                       */
+/*   ETAS GmbH                                                                             */
+/*                                                                                         */
+/*  History                                                                                */
+/*  -------                                                                                */
+/*  10.11.2008 Kgr (V1.0.0) first released version                                         */
+/*                                                                                         */
+/*  06.03.2009 Wb  (V2.0.0) provide separate array for enable / disable function execution */
+/*                          this version is not compatible with version 1.0.0!             */
+/*                                                                                         */
+/*  22.01.2010 Wb  (V3.0.0) provide the Execution Clustering mechanism                     */
+/*                          to reduce the resource consumption                             */
+/*  06.05.2010 Wb           changed from EXECUTION_CLUSTER to SP_CLUSTER                   */
+/*                          and SP_CLUSTER_GROUP                                           */
+/*  25.08.2010 Wb           added IMPLEMENTED_SBB_VERSIONS block                           */
+/*                          to separate AML and SBB version                                */
+/*  26.08.2010 Wb           removed erroneous SERVICE_AML_VERSION_2_0_0 enum entry         */
+/*                                                                                         */
+/*  12.04.2012 Wb  (V3.1.0) replaced TRIGGER_ETK by DISTAB 17 compatible                   */
+/*                              DATA_ACQUISITION and TRIGGER_CFG definitions               */
+/*                          added optional HOOKED attribute to SERVICE_POINT definition    */
+/*                                                                                         */
+/*******************************************************************************************/
+
+"SERVICE_BASED_BYPASS" struct {
+
+    taggedstruct {
+        block "SERVICES" struct {
+            enum { /* current ServiceAmlVersion */
+                "SERVICE_AML_VERSION_3_1_0" = 30100
+            };
+            uchar;     /* BaseOffsetValue: added to the Hooked Service Point and Hooked Based Bypass signal's Offset Label Value */
+                       /* 0 and 8 supported for DISTAB 13 and 16 */
+                       /* 0 and 4 is supported for DISTAB 17 */
+                       /* This entry will be removed in a future AML version. */
+                       /* Please use BASE_OFFSET_VALUE definition in the ASAP1B_Bypass AML instead. */
+            uint;      /* NumSrvPts: number of implemented Service Points */
+            char[256]; /* SrvPtResId: name of the CHARACTERISTIC array */
+                       /* where the resource Id incremented by 1 for each service point is stored. */
+                       /* The number of the service point serves as index into this array. */
+            char[256]; /* SrvPtEnabled: name of the Characteristic array which holds the enable flag for all used Service Points */
+                       /* The resource ID of the service point serves as index into this array. */
+            char[256]; /* TimeOutMaxPre: name of the Characteristic array which holds the maximum time out value for all used Service Points' pre-raster */
+                       /* The resource ID of the service point serves as index into this array. */
+            char[256]; /* TimeOutMaxPost: name of the Characteristic array which holds the maximum time out value for all used Service Points' post-raster */
+                       /* The resource ID of the service point serves as index into this array. */
+            enum {     /* DblBufUsed: does the DisTab utilize double buffer scheme, which may not be required */
+                "DOUBLE_BUFFERING_NOT_USED" = 0x0,
+                "DOUBLE_BUFFERING_USED" = 0x1       /* this is currently the only supported value */
+            };
+            char[256]; /* DisableFctExec: name of the CHARACTERISTIC array */
+                       /* where the flag for disabling the execution of the original function of the Service Point is defined. */
+                       /* The number of the service point serves as index into this array. */
+            taggedstruct {
+                block "IMPLEMENTED_SBB_VERSIONS" taggedstruct  {
+                    /* Select the subset of SBB versions, which the ECU implements. It is mandatory to define at least one version. */
+                    "SBB_V2_0"; /* supported with DISTAB 13/16 */
+                    "SBB_V3_0"; /* supported with DISTAB 13/16 */
+                    "SBB_V3_1"; /* supported with DISTAB 17 */
+                };
+            };
+
+            taggedstruct {
+                "RESOURCE_IDS_SERVICE_POINT" char[256]; /* ResIdSrvPt: optional name of the CHARACTERISTIC array */
+            };                                          /* where the service point number for each */
+                                                        /* resource ID is stored. This is the reverse table of SERVICE_POINTS_RESOURCE_ID */
+                                                        /* and serves as lookup table for Measurement&Calibration applications. */
+
+            taggedstruct { /* List of service points provided by the ECU */
+                (block "SERVICE_POINT" struct {
+                    int;                                /* Number: Service Point's number; counted from 1 */
+                    char[256];                          /* Name: Service Point's name */
+                    taggedstruct {
+                        "PRIORITY" uint;                /* service point priority: a number 0..0xFFFF defining the priority of this service point to be taken into account when assigning trigger ressources. The higher the number, the higher the priority. High priority service point will be triggered by high priority triggers. */
+                        "SP_CLUSTER" uint;              /* service point cluster: all service points with the same number here are assumed to be executed with the same priority in the ECU and with other priority than all other service points. This enables automatic optimizations allocating resources to this service point. */
+                                                        /* number range 0..0xFFFF */
+                        "SP_CLUSTER_GROUP" uint;        /* service point cluster group: all service points with the same number here are assumed to be executed concurrently in the ECU and all other service points can not interfere with these from this group. This enables automatic optimizations allocating resources to this service point. */
+                                                        /* number range 0..0xFFFF */
+                        "HOOKED";                       /* If defined, the ECU has implemented hooked MEASUREMENTs for this service point. */
+                                                        /* Can be used from SBB_V3_1 on. */
+                    };
+                })*;
+            };
+
+            taggedstruct { /* Future versions may also provide SBB_PRECONFIGURED_STRUCTURE; it is possible, that an ECU implements multiple modes. */
+                "SBB_DYNAMIC_STRUCTURE" struct {								
+                    uint;       /* SBBDynStrucVer: SBB dynamic structure version is independent from SERVICE_VERSION_X_Y */
+                                /* with DISTAB 13/16 only version 1 is supported */
+                                /* with DISTAB 17 only version 2 is supported */
+                    ulong;      /* ResWorkArea: resource working area address, where resource blocks and address and data tables are allocated. Located e.g. in ETK FLASH for all ETK types  */
+                    ulong;      /* ResWorkAreaLength: length of the resource working area in bytes */
+                    ulong;      /* EcuWrtblResWorkArea: where RAM resource blocks and data tables are allocated. Located e.g. in ETK RAM for parallel ETKs and ECU RAM for serial ETKs */
+                    ulong;      /* EcuWrtblResWorkAreaLength: length of the ECU writable resource working area in bytes */
+
+                    /* List of triggers provided by the ECU for services */
+                    taggedunion {
+                        /* this variant has to be used for DISTAB 13, i.e. SBB V2 and V3.0 */
+                        block "TRIGGER_COMBINED_WITH_CHANNEL" taggedstruct {
+                            (block "TRIGGER_ETK" struct {
+                                uint;         /* TRG_NBR: the number of the hardware trigger (1..32) */
+                                uint;         /* RSTR_PRIO: raster priority (1..32), higher number = higher priority */
+                                taggedunion { /* TRG_TYPE: trigger type */
+                                    "DIRECT";
+                                    "INDIRECT";
+                                };
+                                taggedstruct {
+                                  "ETK_XETK_REF" (ulong)*; /* reference to ETKs if used together with an ETK_XETK AML*/
+                                };
+                            })*;
+                        };
+
+                        /* this variant has to be used from DISTAB 17 on, i.e. from SBB V3.1 on */
+                        block "TRIGGER_SEPARATED_FROM_CHANNEL" taggedstruct {
+                            (block "TRIGGER_CFG" struct {
+                                taggedstruct {
+                                    ("TRIGGER" struct {
+                                        ulong;        /* TRG_NBR: the number of the hardware trigger (1..32) */
+                                        taggedunion { /* TRG_TYPE: trigger type */
+                                            "DIRECT";
+                                            "INDIRECT";
+                                        };
+                                        taggedstruct {
+                                            "ECU_ID" struct {
+                                                uint; /* ECU_ID, optional, to be used to define the trigger for the ECU driver (0..0xFFFF) */
+                                            };
+                                        };
+                                    })*;
+                                    "ETK_XETK_REF" (ulong)*; /* references to used ETKs if used together with an ETK_XETK AML */  
+                                };
+                            })*;
+
+                            /* List of data acquisition channels provided by the ECU for services */
+                            (block "DATA_ACQUISITION" struct {
+                                taggedstruct {
+                                    ("PRIORITY_RANGE" struct {
+                                        ulong;  /* first priority (1..32), higher number = higher priority */
+                                        ulong;  /* last priority  (1..32), higher number = higher priority */
+                                                /* first priority <= last priority                         */
+                                    })*;
+                                    "ETK_XETK_REF" (ulong)*; /* references to used ETKs if used together with an ETK_XETK AML */  
+                                };
+                            })*;
+                        };
+                    };
+                };
+            };
+        };
+    };
+};

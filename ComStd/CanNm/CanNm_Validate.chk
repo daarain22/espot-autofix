@@ -1,0 +1,507 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanNm$
+* $Class_____:CHK$
+* $Name______:CanNm_Validate$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/* This file contains error and warning notifications */
+/* Import the following bsw modules */
+import bsw;
+import bsw::NmModule;
+import bsw::CanNmModule;
+import bsw::EcuCModule;
+
+
+
+
+extension templates::CanNm::common::CanNm_Validate_Error_Messages;
+extension templates::CanNm::common::CanNm_Validate_Val_GenUtils;
+extension templates::CanNm::common::CanNm_GenerateGenUtils;
+extension templates::CanNm::common::aspects::CanNm_AspectStubs;
+extension templates::CanNm::common::CanNm_Model_Constants;
+extension org::eclipse::xtend::util::stdlib::io; // to print debug info
+
+context Ecu
+    ERROR CanNm_NOT_CONFIGURED() :
+    canNm != null
+;
+
+context CanNm
+    ERROR CanNm_CANNMGLOBALCONFIG_NOT_CONFIGURED() :
+    canNmGlobalConfig != null
+;
+
+context CanNmGlobalConfig
+    ERROR CanNm_NUM_CHANNELS_OUT_OF_RANGE() :
+    CanNm_validateNumberOfChannels()
+;
+
+context CanNmChannelConfig
+    if ((CanNmGlobalConfig)parent).canNmRemoteSleepIndEnabled
+     WARNING CanNm_RMT_SLP_IND_TIME_ZERO() :
+    canNmRemoteSleepIndTime > 0
+;
+context CanNmChannelConfig
+    WARNING shortName + CanNm_RPT_MSG_TIME_ZERO():
+    canNmRepeatMessageTime > 0
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_IMMEDIATE_RESTART_ENABLED() :
+    CanNm_validateImmediateRestartFeature()
+;
+
+context CanNmChannelConfig
+    if (canNmImmediateNmTransmissions > 0 )
+    ERROR shortName + CanNm_INCT_MSG_TIME_ZERO():
+    CanNm_CheckImmediateNmCycleTime() && (canNmImmediateNmCycleTime > 0)
+;
+
+context CanNmChannelConfig
+    if (canNmImmediateNmTransmissions > 0 )
+    ERROR CanNm_INCT_MSG_TIME_LESS_THAN_MSGCYCTIME():
+    (CanNm_CheckImmediateNmCycleTime() && (canNmImmediateNmCycleTime < canNmMsgCycleTime))
+;
+
+context CanNmChannelConfig
+    if ((canNmImmediateNmTransmissions > 0) && (CanNm_CheckImmediateNmCycleTime()) && (canNmImmediateNmCycleTime > 0))
+    ERROR CanNm_TINCT_NOT_LESS_THAN_REPEATMSGTIME() :
+    CanNm_validateTotalImmediateNmCycleTime()
+;
+
+context CanNmChannelConfig
+    WARNING CanNm_TIMEOUTTIME_NOT_MULTIPLE_OF_MSGCYCTIME() :
+     CanNm_validateTimeoutTime()
+;
+
+context CanNmChannelConfig
+    WARNING CanNm_REPEATMSGTIME_NOT_MULTIPLE_OF_MSGCYCTIME() :
+    CanNm_validateRepeatMsgTime()
+;
+
+context CanNmChannelConfig
+    if ((CanNmGlobalConfig)parent).canNmRemoteSleepIndEnabled
+    WARNING CanNm_REMOTESLEEPTIME_NOT_MULTIPLE_OF_MSGCYCTIME() :
+    CanNm_validateRemoteSleepTime()
+;
+
+context CanNmChannelConfig
+    if !(((CanNmGlobalConfig)parent).canNmPassiveModeEnabled)
+    ERROR CanNm_MSGCYCOFF_LESS_THAN_MSGCYCTIME() :
+    CanNm_validateCycleOffset()
+;
+
+context CanNmChannelConfig
+    if(CanNm_isBusLoadReductionFeatureEnabled())
+    ERROR CanNm_MSGREDUCEDTIME_WRONG_CONDITION(this) :
+    CanNm_validateMsgReducedTime()
+;
+
+context CanNmChannelConfig
+    if !(((CanNmGlobalConfig)parent).canNmPassiveModeEnabled)
+    WARNING CanNm_MSGTIMEOUTTIME_CONFIGURED_WRONG(this) :
+     CanNm_validateMessageTimeout()
+;
+
+context CanNmChannelConfig
+    if ((!(parent.canNmPassiveModeEnabled)) && (parent.canNmNodeDetectionEnabled))
+    ERROR CanNm_NODEID_CONFIGURED_WRONG() :
+    canNmNodeId >= 0
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_WRONG_USERDATA_LEN() :
+    CanNm_validateUserDataLen()
+;
+
+context CanNmChannelConfig
+    if( CanNm_IsCanNmUserDataEnabled(parent))
+     ERROR CanNm_ZERO_USERDATA_LEN() :
+        (canNmUserDataLength != 0)
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_NIDCBV_EQUAL_POS() :
+    CanNm_validateStandardBytes("SAME_POSITION")
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_WRONG_NID_POS() :
+    CanNm_validateStandardBytes("WRONG_NID_POSITION")
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_WRONG_CBV_POS() :
+    CanNm_validateStandardBytes("WRONG_CBV_POSITION")
+;
+
+context CanNmChannelConfig
+    if !CanNm_getPassiveMode()
+    ERROR CanNm_MISSING_TXPDU_CONFIG() :
+    (canNmTxPdu != null)
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_MISSING_RXPDU_CONFIG() :
+    (canNmRxPdu != null)
+;
+
+context CanNmTxPdu
+    if !CanNm_getPassiveMode()
+    ERROR CanNm_MISSING_PDUREF(this):
+    (canNmTxPduRef != null)
+;
+
+context CanNmTxPdu
+    if !CanNm_getPassiveMode()
+    ERROR CanNm_ORPHAN_PDUREF(this):
+    CanNm_isTxPduRefOrphan(canNmTxPduRef)
+;
+
+context CanNmRxPdu
+    ERROR CanNm_MISSING_PDUREF(this):
+    (canNmRxPduRef != null)
+;
+
+context CanNmRxPdu
+    ERROR CanNm_ORPHAN_PDUREF(this):
+    CanNm_isRxPduRefOrphan(canNmRxPduRef)
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_BUSLOADRED_ERROR(this) :
+    !(canNmBusLoadReductionActive && !parent.canNmBusLoadReductionEnabled)
+;
+
+context CanNmChannelConfig
+    WARNING CanNm_BUSLOADRED_WARNING(this) :
+    !((!canNmBusLoadReductionActive) && (parent.canNmBusLoadReductionEnabled))
+;
+
+context CanNmGlobalConfig
+    ERROR CanNm_PASSIVE_MODE_ON(this):
+    !canNmPassiveModeEnabled
+;
+
+context CanNmGlobalConfig
+    if(!canNmPassiveModeEnabled)
+    ERROR CanNm_REMOTE_SLEEP_INDICATION_MISMATCH(this) :
+    CanNm_getNmGlobalFeatures().nmRemoteSleepIndEnabled == canNmRemoteSleepIndEnabled
+;
+
+context CanNmGlobalConfig
+    if(canNmPassiveModeEnabled)
+    ERROR CanNm_REMOTE_SLEEP_INDICATION_CONFIGURED(this) :
+    !canNmRemoteSleepIndEnabled
+;
+context CanNmGlobalConfig
+    ERROR CanNm_COM_CONTROL_ENABLED_MISMATCH(this) :
+    CanNm_getNmGlobalFeatures().nmComControlEnabled == canNmComControlEnabled
+;
+
+context CanNmGlobalConfig
+    ERROR CanNm_USERDATA_ENABLED_MISMATCH(this) :
+    CanNm_getNmGlobalFeatures().nmUserDataEnabled == canNmUserDataEnabled
+;
+
+
+/* Validations for CanNmComUserDataSupport */
+
+context CanNmGlobalConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_USERDATA_OFF(this) :
+    canNmUserDataEnabled
+;
+
+context CanNmGlobalConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_NM_USERDATA_OFF(this) :
+    CanNm_getNmGlobalFeatures().nmComUserDataSupport
+;
+
+context CanNmChannelConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_MISSING_PDU(this) :
+    CanNm_CheckUserDataTxPdu()
+;
+
+context CanNmChannelConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_WRONG_PDULENGTH_COM(this) :
+    (CanNm_CheckUserDataTxPdu() && (canNmUserDataTxPdu.canNmTxUserDataPduRef != null)) ?
+      canNmUserDataLength == canNmUserDataTxPdu.canNmTxUserDataPduRef.pduLength : true
+;
+
+context CanNmChannelConfig
+    if(!CanNm_isCanNmComUserDataSupported())
+    WARNING CanNm_COM_USERDATA_EXTRA_PDU(this) :
+    !CanNm_CheckUserDataTxPdu()
+;
+
+context CanNmChannelConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_MISSING_PDUREF(this):
+    CanNm_CheckUserDataTxPdu() ? (canNmUserDataTxPdu.canNmTxUserDataPduRef != null) : true
+;
+
+context CanNmChannelConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_MISSING_ROUTING_PATH(this):
+    (CanNm_CheckUserDataTxPdu() && (canNmUserDataTxPdu.canNmTxUserDataPduRef != null)) ?
+    PduR_Aspect_isRoutingPathConfigured() : true
+;
+
+
+context CanNmGlobalConfig
+    if(CanNm_isCanNmComUserDataSupported())
+    ERROR CanNm_COM_USERDATA_PDUR_SUPPORT_OFF(this) :
+    PduR_Aspect_isPduRCanNmSupport()
+;
+
+
+context CanNmGlobalConfig
+    ERROR CanNm_COORD_SYNC_UNSUPPORTED(this) :
+    !canNmCoordinatorSyncSupport
+;
+
+
+context CanNmChannelConfig
+    ERROR CanNm_PDU_CBV_POSITION_NOT_CONFIGURED(this) :
+    (canNmPduCbvPosition != null && canNmPduCbvPosition.toString().length != 0)
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_PDU_NID_POSITION_NOT_CONFIGURED(this) :
+    (canNmPduNidPosition != null && canNmPduNidPosition.toString().length != 0)
+;
+
+context CanNmGlobalConfig
+    if (!CanNm_getPassiveMode())
+    ERROR CanNm_NODE_DETECTION_ENABLED_MISMATCH(this) :
+    canNmNodeDetectionEnabled == CanNm_getNmGlobalFeatures().nmNodeDetectionEnabled
+;
+
+context CanNmGlobalConfig
+    if (!CanNm_getPassiveMode())
+    ERROR CanNm_REPEAT_MSG_IND_ENABLED_MISMATCH(this) :
+    canNmRepeatMsgIndEnabled == CanNm_getNmGlobalFeatures().nmRepeatMsgIndEnabled
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_NO_COMM_NETWORK_HANDLE_REF(this):
+    (canNmComMNetworkHandleRef != null)
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_COMM_NETWORK_HANDLE_REF_NM_MISMATCH(this) :
+    CanNm_getNmComMNetworkHandleRef()
+;
+
+context CanNmGlobalConfig
+    ERROR CanNm_UNIQUE_COMM_NETWORK_HANDLE_REF(this) :
+    canNmChannelConfig.canNmComMNetworkHandleRef.size == canNmChannelConfig.canNmComMNetworkHandleRef.toSet().size
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_COMM_NETWORK_HANDLE_REF_BUSTYPE_MISMATCH(this) :
+    canNmComMNetworkHandleRef.comMBusType == "COMM_BUS_TYPE_CAN"
+;
+
+context CanNmGlobalConfig
+    if(canNmPassiveModeEnabled)
+    ERROR CanNm_BUSLOAD_REDUCTION_PASSIVE_MODE_ON(this) :
+    !canNmBusLoadReductionEnabled
+;
+
+context CanNmGlobalConfig
+    if(canNmPassiveModeEnabled)
+    ERROR CanNm_IMMEDIATE_RESTART_PASSIVE_MODE_ON(this) :
+    !canNmImmediateRestartEnabled
+;
+
+context CanNmGlobalConfig
+    if(canNmPassiveModeEnabled)
+    ERROR CanNm_PASSIVE_MODE_ON_BUS_SYNC_ON(this) :
+    !canNmBusSynchronizationEnabled
+;
+
+context CanNmGlobalConfig
+    if(!canNmPassiveModeEnabled)
+    ERROR CanNm_CANNM_NM_BUS_SYNC_MISMATCH(this) :
+    canNmBusSynchronizationEnabled == CanNm_getNmGlobalFeatures().nmBusSynchronizationEnabled
+;
+
+//PN related validations
+
+context CanNmChannelConfig
+    if(CanNm_getPnHandleMultipleNetworkRequests())
+    ERROR CanNm_PN_HANDLE_MULTIPLE_NETWORK_REQUEST():
+      canNmImmediateNmTransmissions != null && canNmImmediateNmTransmissions != 0
+;
+
+context CanNmChannelConfig
+    if(CanNm_getPnHandleMultipleNetworkRequests())
+    ERROR CanNm_PN_NOT_ENABLED_PN_HANDLE_ENABLED():
+    CanNm_getPnEnabledStatus()
+;
+
+context CanNmChannelConfig
+    if((canNmTxPdu.canNmTxPduRef != null) && (canNmRxPdu.canNmRxPduRef != null))
+    ERROR CanNm_VALIDATE_PDU_LENGTH():
+    canNmTxPdu.canNmTxPduRef.pduLength == canNmRxPdu.canNmRxPduRef.pduLength
+;
+
+context CanNmChannelConfig
+    if(CanNm_getPnEnabledStatus())
+    ERROR CanNm_PN_NO_CBV():
+    canNmPduCbvPosition != CanNm_getPduOff()
+;
+
+//PnInfo bytes should fall within the CanNm Pdu
+context CanNmChannelConfig
+    if(CanNm_getPnEnabledStatus())
+    ERROR CanNm_WRONG_PNINFO_CONFIG():
+    CanNm_getPnInfoLastByte() < CanNm_getPduLength()
+;
+
+//PnInfo start byte should start after the standard bytes
+context CanNmChannelConfig
+    if(CanNm_getPnEnabledStatus())
+    ERROR CanNm_WRONG_PNINFO_START_BYTE():
+    CanNm_getPnInfoOffset() >= CanNm_getNumOfStandardBytes()
+;
+
+context CanNmGlobalConfig
+    if (CanNm_getPnEnabledStatus())
+    ERROR CanNm_PNINFO_NOT_CONFIGURED():
+    CanNm_CheckPnInfoStatus()
+;
+
+context CanNmPnInfo
+    if(parent.CanNm_getPnEnabledStatus() && parent.CanNm_CheckPnInfoStatus())
+    ERROR CanNm_PN_FILTER_MASK_BYTE_NOT_CONFIGURED():
+    CanNm_CheckPnFilterMaskByte()
+;
+context CanNmPnInfo
+    if((parent.CanNm_getPnEnabledStatus()) && CanNm_CheckPnFilterMaskByte())
+    ERROR CanNm_PNINFOLEGTH_MISMATCH():
+    canNmPnFilterMaskByte.size == canNmPnInfoLength
+;
+
+context CanNmPnInfo
+    if((parent.CanNm_getPnEnabledStatus()) && CanNm_CheckPnFilterMaskByte())
+    ERROR CanNm_PNMASK_NOT_CONFIGURED():
+    CanNm_validatePnInfo()
+;
+
+context CanNmGlobalConfig
+    if CanNm_getEiraCalculationEnabledStatus()
+    ERROR CanNm_COM_USERDATA_NOT_CONFIGURED():
+    canNmComUserDataSupport
+;
+
+context CanNmGlobalConfig
+    if  CanNm_getEiraCalculationEnabledStatus() || CanNm_getEraCalculationEnabledStatus()
+    ERROR CanNm_PN_NOT_ENABLED_EIRA_ERA():
+     CanNm_getPnEnabledStatus()
+;
+
+
+context CanNmGlobalConfig
+    if CanNm_getEiraCalculationEnabledStatus()
+    ERROR CanNm_EIRA_REF_NOT_CONFIGURED():
+    PduR_Aspect_EiraPduRefExists()
+;
+
+context CanNmChannelConfig
+    if CanNm_getEraEnabledStatus() && canNmPnEraCalcEnabled
+    ERROR CanNm_ERA_REF_NOT_CONFIGURED() :
+    PduR_Aspect_EraPduRefExists()
+;
+
+
+context CanNmGlobalConfig
+    if ((CanNm_getEiraCalculationEnabledStatus())&& (CanNm_CheckPnEiraRxNSduRef()))
+    ERROR CanNm_PN_INFO_LENGTH_NOT_MATCHING_EIRA() :
+    canNmPnEiraRxNSduRef.pduLength == CanNm_getPnInfoLength()
+;
+
+context CanNmChannelConfig
+    if CanNm_getEraEnabledStatus() && canNmPnEraCalcEnabled && CanNm_CheckPnEraRxNSduRef()
+    ERROR CanNm_PN_INFO_LENGTH_NOT_MATCHING_ERA():
+    canNmPnEraRxNSduRef.pduLength == CanNm_getPnInfoLength()
+;
+
+context CanNmGlobalConfig
+    if CanNm_getEiraCalculationEnabledStatus() || CanNm_getEraCalculationEnabledStatus()
+    ERROR CanNm_PN_RESET_TIME_NOT_MULTIPLE_OF_MAIN_FUNCTION_PERIOD():
+     CanNm_CheckPnResetTime() && CanNm_IsDivisibleByMainfunctionPeriod(canNmPnResetTime)
+;
+
+context CanNmGlobalConfig
+    if CanNm_getEiraCalculationEnabledStatus() || CanNm_getEraCalculationEnabledStatus()
+    ERROR CanNm_WRONG_PN_RESET_TIME():
+    (CanNm_getMaximumCycleTime() <canNmPnResetTime  && canNmPnResetTime<  CanNm_getMinimumTimeoutTime() && CanNm_CheckPnResetTime())
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_RXPDU_SHORT_NAME_MISMATCH():
+    CanNm_checkRxPduShortName()
+;
+
+context CanNmChannelConfig
+    ERROR CanNm_TXPDU_SHORT_NAME_MISMATCH():
+    CanNm_checkTxPduShortName()
+;
+
+context CanNmChannelConfig
+    if CanNm_CheckUserDataTxPdu()
+    ERROR CanNm_USER_DATA_TXPDU_SHORT_NAME_MISMATCH():
+    CanNm_checkUserDataShortName()
+;
+
+// Validation checks for active wakeup feature
+context CanNmChannelConfig
+    if CanNm_getActiveWakeupBitStatus()
+    ERROR CanNm_ACTIVE_WAKEUP_BIT_NO_CBV() :
+    canNmPduCbvPosition != CanNm_getPduOff()
+;
+
+context CanNmChannelConfig
+    if CanNm_getActiveWakeupBitStatus()
+    ERROR CanNm_ACTIVE_WAKEUP_BIT_PASSIVE_MODE() :
+    !(parent.canNmPassiveModeEnabled)
+;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782244;CSCRM00881944;CSCRM00881975;CSCRM00882019;CSCRM00893937;CSCRM0
+*   0902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00855633;CSCRM00878621;CSCRM00874726;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00855712;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

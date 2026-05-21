@@ -1,0 +1,374 @@
+/**
+ Importing of AUTOSAR System Packages name spaces
+**/
+
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+import system::flexraycommunication;
+import system::flexraytopology;
+import system::fibexcore::coretopology;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import fibexcore::corecommunication::timing;
+
+/**
+ Importing of AUTOSAR BSW Packages namespace based on
+ Parameter definition files defined in project.
+**/
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::crossref;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension templates::mathlib;
+extension templates::ConvertUtil;
+
+/***************************************************************************************************/
+/*                                   Helpers for pre- and postfix activities                       */
+/***************************************************************************************************/
+
+String getShortNamePreFix():
+  "rba_Nds_"
+;
+
+String getShortNamePreFix(String AddOnText):
+  getShortNamePreFix() + AddOnText + "_"
+;
+
+/***************************************************************************************************/
+/*                            Helpers for setting proper container references                      */
+/***************************************************************************************************/
+
+// get NDS root path
+cached rba_Nds getRbaNdsRootPath():
+  let MyRbaNdsRoot = getMap(rba_Nds, "MapRbaNdsRoot"):
+//  let MyRbaNdsRoot = getGlobalVar("GlobalRbaNdsRoot"):
+  MyRbaNdsRoot
+;
+
+// Prefix only
+//assign the correct element based on a specific reference pool of rba_Nds_Root
+Object getRbaNdsKeyRef(List[arpackage::ARElement] ReferencePoolSelection, String ShortNamePrefix, String Input4Ref):
+    let MyShortName = getShortNamePreFix(ShortNamePrefix) + Input4Ref:
+    let MyFoundReference = ReferencePoolSelection.reject(e|e==null).selectFirst(e|e.shortName == MyShortName):
+    /* these lines may be enabled to create debug possibility */
+//    setProperty("DebugNdsRefKey_Input4Ref", "DebugNdsRefKey_Input4RefCurrent", MyShortName)->
+//    setProperty("DebugNdsRefKey_ReferencePoolSelection", "DebugNdsRefKey_ReferencePoolSelectionCurrent", ReferencePoolSelection)->
+//    setProperty("DebugNdsRefKey_FoundRef", "DebugNdsRefKey_FoundRefCurrent", MyFoundReference)->
+    /* put */
+//    debug(getProperty("DebugNdsRefKey_Input4Ref", "DebugNdsRefKey_Input4RefCurrent"))->
+//    debug(getProperty("DebugNdsRefKey_ReferencePoolSelection", "DebugNdsRefKey_ReferencePoolSelectionCurrent"))->
+//    debug(getProperty("DebugNdsRefKey_FoundRef", "DebugNdsRefKey_FoundRefCurrent"))->
+   /* after the comtainer reference that you want to examine */
+    MyFoundReference
+;
+
+// Pre- and Postfix
+//assign the correct element based on a specific reference pool of rba_Nds_Root
+Object getRbaNdsKeyRef(List[arpackage::ARElement] ReferencePoolSelection, String ShortNamePrefix, String Input4Ref, String ShortNamePostfix):
+    let MyShortName = getShortNamePreFix(ShortNamePrefix) + Input4Ref + ShortNamePostfix:
+    let MyFoundReference = ReferencePoolSelection.selectFirst(e|e.shortName == MyShortName):
+    /* these lines may be enabled to create debug possibility */
+//    setProperty("DebugNdsRefKey_Input4Ref", "DebugNdsRefKey_Input4RefCurrent", getShortNamePreFix(ShortNamePrefix) + Input4Ref)->
+//    setProperty("DebugNdsRefKey_ReferencePoolSelection", "DebugNdsRefKey_ReferencePoolSelectionCurrent", ReferencePoolSelection)->
+    /* put */
+//    debug(getProperty("DebugNdsRefKey_Input4Ref", "DebugNdsRefKey_Input4RefCurrent"))->
+//    debug(getProperty("DebugNdsRefKey_ReferencePoolSelection", "DebugNdsRefKey_ReferencePoolSelectionCurrent"))->
+   /* after the comtainer reference that you want to examine */
+    MyFoundReference
+;
+
+Object getMatchedKeyRef(List[arpackage::ARElement] ReferencePoolSelection, String ShortNamePrefix, String Input4Ref):
+    let MyFoundReference = ((ReferencePoolSelection.selectFirst(e|e.shortName.matches(ShortNamePrefix + Input4Ref)))):
+    MyFoundReference
+;
+
+
+/***************************************************************************************************/
+/*                                   Helpers for easy model access                                 */
+/***************************************************************************************************/
+
+/******************/
+/*    System      */
+/******************/
+
+//get iPduPorts based on EcuInstance reference
+cached List[FramePort] getFramePorts4Ecu(EcuInstance ecu):
+  ecu.connectors.ecuCommPortInstances.typeSelect(FramePort)
+;
+
+//get iPduPorts based on EcuInstance reference
+cached List[IPduPort] getIPduPorts4Ecu(EcuInstance ecu):
+  ecu.connectors.ecuCommPortInstances.typeSelect(IPduPort)
+;
+
+//get list of PhysicalChannel based on EcuInstance reference
+List [PhysicalChannel] getPhysicalChannel_Ecu(EcuInstance ecu):
+  let CommunicationConnector = ecu.connectors.toList():
+  let MyPhysicalChannel = CommunicationConnector.getReferencingObjects().typeSelect(CommunicationConnectorRefConditional).physicalChannel:
+  MyPhysicalChannel
+;
+
+List [FlexrayClusterConditional] getCommunicationCluster_FlxrComCtrl(FlexrayCommunicationController FlexrayCommunicationController_AR):
+  let MyCommunicationConnection = FlexrayCommunicationController_AR.getReferencingObjects().typeSelect(FlexrayCommunicationConnector):
+  let MyPhysChannel = MyCommunicationConnection.getReferencingObjects().typeSelect(CommunicationConnectorRefConditional).physicalChannel:
+  let MyCommunicationCluster = MyPhysChannel.first().eContainer:
+  MyCommunicationCluster
+;
+
+List [CommunicationClusterContent] getCommunicationCluster_ComCtrl(CommunicationController CommunicationController_AR):
+  let MyCommunicationConnection = CommunicationController_AR.getReferencingObjects().typeSelect(CommunicationConnector):
+  let MyPhysicalChannel = MyCommunicationConnection.getReferencingObjects().typeSelect(CommunicationConnectorRefConditional).physicalChannel:
+  let MyCommunicationCluster = MyPhysicalChannel.first().communicationClusterContent:
+  MyCommunicationCluster
+;
+
+//get list of PduTriggering of Multiplex Pdu´s based on FrameTriggering reference
+List [PduTriggering] getPduTriggeringsMultiplex(List[PhysicalChannel] MyPhysicalChannel):
+
+  let MyMuxPduTriggerings2IPdu = MyPhysicalChannel.pduTriggerings:
+  let MyMuxPduTriggerings = MyMuxPduTriggerings2IPdu.select(e|e.iPdu.metaType == MultiplexedIPdu):
+  MyMuxPduTriggerings
+;
+
+List [PduTriggering] getPduTriggeringsNonMultiplex(List[PhysicalChannel] MyPhysicalChannel):
+  let MyMuxPduTriggerings2IPdu = MyPhysicalChannel.pduTriggerings:
+  let MyNonMuxPduTriggerings = MyMuxPduTriggerings2IPdu.reject(e|e.iPdu.metaType == MultiplexedIPdu):
+  MyNonMuxPduTriggerings
+;
+
+/******************/
+/*    Network     */
+/******************/
+
+/* Pysical Channel input */
+
+//get list of FrameTriggering based on PhysicalChannel reference
+List[FrameTriggering] getFrameTriggeringList_x(PhysicalChannel MyPhysicalChannel):
+  let MyFrameTriggering = {}:
+  MyFrameTriggering.addAll(MyPhysicalChannel.frameTriggerings)->
+  MyFrameTriggering
+;
+
+/* FrameTriggering input */
+
+//get list of Frame based on FrameTriggering reference
+List[Frame] getCanFrameList_x(FrameTriggering MyFrameTriggering):
+  let MyFrames = {}:
+  MyFrames.add(MyFrameTriggering.frame)->
+  MyFrames
+;
+
+//get list of iPdu based on FrameTriggering reference
+List[Pdu] getPduList_FrameTriggering(FrameTriggering canFrameTriggering_AR):
+    let PduToFrameMapping = canFrameTriggering_AR.frame.pduToFrameMappings.toList():
+    let MyPdu = {}:
+    MyPdu.addAll(PduToFrameMapping.pdu)->
+    MyPdu
+;
+
+// check whether FrameTriggering is Rx
+Boolean isUsedByEcu4Rx(FrameTriggering FrameTriggering_AR , EcuInstance ecu):
+
+  FrameTriggering_AR.framePorts.select(e|getFramePorts4Ecu(ecu).contains(e)).communicationDirection.exists(e|e.toString().toUpperCase() == "IN")
+;
+
+// check whether FrameTriggering is Tx
+Boolean isUsedByEcu4Tx(FrameTriggering FrameTriggering_AR , EcuInstance ecu):
+
+  FrameTriggering_AR.framePorts.select(e|getFramePorts4Ecu(ecu).contains(e)).communicationDirection.exists(e|e.toString().toUpperCase() == "OUT")
+;
+
+/* Frame input */
+
+//get list of ISignalIPdu based on Frame reference
+List[ISignalIPdu] getISignalIPduList_Frame(Frame MyFrame):
+  let MyPduToFrameMapping = MyFrame.pduToFrameMappings.toList():
+  let MyISignalIPdu = {}:
+  MyISignalIPdu.addAll(MyPduToFrameMapping.pdu.typeSelect(ISignalIPdu))->
+  MyISignalIPdu
+;
+
+//get list of NmPdus based on Frame reference
+List[NmPdu] getNmPduList_Frame(Frame MyFrame):
+  let MyPduToFrameMapping = MyFrame.pduToFrameMappings.toList():
+  let MyNmPduList = {}:
+  MyNmPduList.addAll(MyPduToFrameMapping.pdu.typeSelect(NmPdu))->
+  MyNmPduList
+;
+
+//get list of DcmIPdu based on Frame reference
+List[DcmIPdu] getDcmIPduList_Frame(Frame MyFrame):
+  let MyPduToFrameMappings = MyFrame.pduToFrameMappings.toList():
+  let MyDcmIPduList = {}:
+  MyDcmIPduList.addAll(MyPduToFrameMappings.pdu.typeSelect(DcmIPdu))->
+  MyDcmIPduList
+;
+
+//get list of NPdu based on Frame reference
+List[NPdu] getNPduList_Frame(Frame MyFrame):
+  let MyPduToFrameMappings = MyFrame.pduToFrameMappings.toList():
+  let MyNPduList = {}:
+  MyNPduList.addAll(MyPduToFrameMappings.pdu.typeSelect(NPdu))->
+  MyNPduList
+;
+
+//get list of XcpPdu based on Frame reference
+List[XcpPdu] getXcpPduList_Frame(Frame MyFrame):
+  let MyPduToFrameMappings = MyFrame.pduToFrameMappings.toList():
+  let MyXcpPduList = {}:
+  MyXcpPduList.addAll(MyPduToFrameMappings.pdu.typeSelect(XcpPdu))->
+  MyXcpPduList
+;
+
+//get list of MultiplexedIPdus based on Frame reference
+List[MultiplexedIPdu] getMultiplexedIPdu_Frame(Frame MyFrame):
+  let MyPduToFrameMapping = MyFrame.pduToFrameMappings.toList():
+  let MyMultiplexedIPduList = {}:
+  MyMultiplexedIPduList.addAll(MyPduToFrameMapping.pdu.typeSelect(MultiplexedIPdu))->
+  MyMultiplexedIPduList
+;
+
+//get list of iSignals based on Frame reference
+List[ISignal] getISignalList_Frame(Frame canFrame_AR):
+  let MyISignalIPdu = canFrame_AR.pduToFrameMappings.pdu.typeSelect(ISignalIPdu):
+  let ISignals_AR = {}:
+  ISignals_AR.addAll(MyISignalIPdu.iSignalToPduMappings.iSignal.select(e|e!=null))->
+  ISignals_AR
+;
+
+
+//get list of iSignals based on Frame reference
+List[ISignal] getAllSignalList_Frame(Frame canFrame_AR):
+  let MyISignalIPdu = canFrame_AR.pduToFrameMappings.pdu.typeSelect(ISignalIPdu).reject(e|e==null):
+  let MyMultiplexedIpdu = canFrame_AR.pduToFrameMappings.pdu.typeSelect(MultiplexedIPdu):
+
+  let ISignals_AR = {}:
+  ISignals_AR.addAll(MyISignalIPdu.iSignalToPduMappings.iSignal.reject(e|e==null))->
+  ISignals_AR.addAll(MyMultiplexedIpdu.dynamicParts.dynamicPartAlternatives.iPdu.iSignalToPduMappings.iSignal.select(e|e!=null))->
+  ISignals_AR.addAll(MyMultiplexedIpdu.staticParts.iPdu.iSignalToPduMappings.iSignal.select(e|e!=null))
+;
+
+//get list of ISignalGroups based on Frame reference
+List[ISignalGroup] getAllSignalGroupList_Frame(Frame Frame_AR):
+  let MyISignalIPdu = Frame_AR.pduToFrameMappings.pdu.typeSelect(ISignalIPdu).reject(e|e==null):
+  let MyMultiplexedIpdu = Frame_AR.pduToFrameMappings.pdu.typeSelect(MultiplexedIPdu):
+
+  let ISignalGroups_AR = {}:
+  ISignalGroups_AR.addAll(MyISignalIPdu.iSignalToPduMappings.iSignalGroup.select(e|e!=null))->
+//  debug("MyISignalIPdu: " + MyISignalIPdu)->
+//  debug("iSignalToPduMappings: " + MyISignalIPdu.iSignalToPduMappings)->
+//  debug("ISignalGroups_AR: " + ISignalGroups_AR)->
+  ISignalGroups_AR.addAll(MyMultiplexedIpdu.dynamicParts.dynamicPartAlternatives.iPdu.iSignalToPduMappings.iSignalGroup.select(e|e!=null))->
+  ISignalGroups_AR.addAll(MyMultiplexedIpdu.staticParts.iPdu.iSignalToPduMappings.iSignalGroup.select(e|e!=null))->
+  /* signal groups are only a virtual element and might be duplicated without toSet() activity */
+  ISignalGroups_AR.toSet()
+;
+
+/* PduTriggering input */
+
+//get list of ISignalIPdu based on PduTriggering reference
+List[ISignalIPdu] getISignalIPduList_PduTriggering(List[PduTriggering] MyPduTriggering):
+    let MyISignalIPdu = MyPduTriggering.iPdu.typeSelect(ISignalIPdu):
+    MyISignalIPdu.reject(e|e==null)
+;
+//get list of iSignals based on Pdu reference
+List[ISignal] getISignalList_PduTriggering(PduTriggering PduTriggering_AR):
+    let ISignals_AR = {}:
+    PduTriggering_AR.iPdu.metaType == ISignalIPdu ? ISignals_AR.addAll(((ISignalIPdu)(PduTriggering_AR.iPdu)).iSignalToPduMappings.iSignal.select(e|e!=null)) : null ->
+    ISignals_AR.toSet()
+;
+//get list of ISignalToIPduMapping based on Pdu reference for all mapped iSignals
+List[ISignalToIPduMapping] getISignalToIPduMapping4ISignals_PduTriggering(PduTriggering PduTriggering_AR):
+    let ISignalToIPduMapping_AR = {}:
+    PduTriggering_AR.iPdu.metaType == ISignalIPdu ? ISignalToIPduMapping_AR.addAll(((ISignalIPdu)(PduTriggering_AR.iPdu)).iSignalToPduMappings.select(e|e.iSignal!=null)) : null ->
+    ISignalToIPduMapping_AR
+;
+//get list of ISignalToIPduMapping based on Pdu reference for all mapped iSignalGroups
+List[ISignalToIPduMapping] getISignalToIPduMapping4ISignalGroups_PduTriggering(PduTriggering PduTriggering_AR):
+    let ISignalToIPduMapping_AR = {}:
+    PduTriggering_AR.iPdu.metaType == ISignalIPdu ? ISignalToIPduMapping_AR.addAll(((ISignalIPdu)(PduTriggering_AR.iPdu)).iSignalToPduMappings.select(e|e.iSignalGroup!=null)) : null ->
+    ISignalToIPduMapping_AR
+;
+//get list of iSignalGroups based on Pdu reference
+List[ISignalGroup] getISignalGroupList_PduTriggering(PduTriggering PduTriggering_AR):
+    let ISignalGroups_AR = {}:
+    PduTriggering_AR.iPdu.metaType == ISignalIPdu ? ISignalGroups_AR.addAll(((ISignalIPdu)(PduTriggering_AR.iPdu)).iSignalToPduMappings.iSignalGroup.select(e|e!=null)) : null ->
+    ISignalGroups_AR
+;
+// check whether PduTriggering is Rx
+Boolean isUsedByEcu4Rx(PduTriggering PduTriggering_AR, EcuInstance ecu):
+
+  PduTriggering_AR.iPduPorts.select(e|getIPduPorts4Ecu(ecu).contains(e)).communicationDirection.exists(e|e.toString().toUpperCase() == "IN")
+;
+// check whether PduTriggering is Tx
+Boolean isUsedByEcu4Tx(PduTriggering PduTriggering_AR, EcuInstance ecu):
+
+  PduTriggering_AR.iPduPorts.select(e|getIPduPorts4Ecu(ecu).contains(e)).communicationDirection.exists(e|e.toString().toUpperCase() == "OUT")
+;
+
+/* Pdu input */
+
+//get list of iSignals based on Pdu reference
+List[ISignal] getISignalList_ISignalIPdu(ISignalIPdu ISignalIPdu_AR):
+    ISignalIPdu_AR.iSignalToPduMappings.iSignal
+;
+//get list of iSignalsGroups based on Pdu reference
+List[ISignalGroup] getISignalGroupList_ISignalIPdu(ISignalIPdu ISignalIPdu_AR):
+    ISignalIPdu_AR.iSignalToPduMappings.iSignalGroup
+;
+
+//get list of the dynamic ISignalIPdu based on MultiplexedIPdu reference
+List[ISignalIPdu] getISignalIPdu_MultiplexedIPduList(List[MultiplexedIPdu] MultiplexedIPdu):
+    let ISignalIPdu = {}:
+    ISignalIPdu.addAll(MultiplexedIPdu.dynamicParts.dynamicPartAlternatives.iPdu)->
+    ISignalIPdu
+;
+
+/***************************************************************************************************/
+/*                                   Helpers for model calculation                                 */
+/***************************************************************************************************/
+
+// Max value out of a integer list
+Integer GetMaxValue(List[Integer] MyUnsortedList):
+    let MySorted = MyUnsortedList.sortBy(e | e - 2 * e):
+    MySorted.first()
+;
+
+// Min value out of a integer list
+Integer GetMinValue(List[Integer] MyUnsortedList):
+    let MySorted = MyUnsortedList.sortBy(e | e - 2 * e):
+    MySorted.last()
+;
+
+String RecalcNetValue_PhysValue(String PhysVal, List[String] NumeratorList, List[String] DenominatorList, ISignal ISignal_AR):
+
+     /* PhysVal = N0/D0 + N1/D1 * NetValue                            */
+
+     /*   Calculate                                                   */
+     /*   D1/N1 * ( PhysVal -  N0/D0 )                                */
+     /*   to get the respective network value based on physical value */
+
+
+     if ((DenominatorList.size == 1 || DenominatorList.size == 2) &&  NumeratorList.size == 2 && PhysVal != null && PhysVal != "null")  then
+     (
+         if (DenominatorList.size == 2) then
+         (
+            (DenominatorList.last().toReal() / NumeratorList.last().toReal() * ( PhysVal.toReal() - (NumeratorList.first().toReal() / DenominatorList.first().toReal()))).toString()
+         )
+         else
+         (
+            (1 / NumeratorList.last().toReal() * ( PhysVal.toReal() - (NumeratorList.first().toReal() / DenominatorList.first().toReal()))).toString()
+         )
+     )
+     else
+     (
+//         error("ISignal " +  ISignal_AR + ": No Min/Max PhysicalValue or unsupported size of numerator [2]: " +  NumeratorList.size + ", denominator: [1,2] " + DenominatorList.size)->
+         ("no PhysValue on-hand")
+     )
+;

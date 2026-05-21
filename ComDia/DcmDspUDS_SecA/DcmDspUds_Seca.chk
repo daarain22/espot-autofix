@@ -1,0 +1,109 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Seca$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_seca::DcmDspUds_Seca_ValUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_seca::DcmDspUds_Seca_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspuds::dcmdspuds_seca::DcmDspUds_Seca_ValGen_Utils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+
+/* DcmDspUds_Val_56*/
+context DcmDspSecurityRow ERROR securityLevelZero(shortName) : !isSecurityLevelZero(dcmDspSecurityLevel)
+;
+/* DcmDspUds_Val_57*/
+context DcmDspSecurityRow if (dcmDspSecurityNumAttLock > 0) ERROR numAttDelayGrThanLock(shortName) :
+							!isAttDelayGrThanLock(this)
+;
+/* DcmDspUds_Val_01*/
+context DcmDsp if(isSecurityFuncConfigInService())
+		ERROR securityCantBConfigured(): dcmDspSecurity != null && dcmDspSecurity.dcmDspSecurityRow.size > 0
+;
+
+/* Session Reference and Seca Session References Validations DSC_SECA_Val */
+/* DcmDspUds_Val_37*/
+context DcmDspSecurityRow ERROR SecuritySessionInvalid() : isSessionLevelValid()
+;
+
+/* Security Access  service 0x27 should not  be configured in Default session */
+context	DcmDsdService if this.dcmDsdSidTabServiceId == 39 	WARNING is27inNonDefSess():ChkServiceInNonDefSession()
+;
+
+/*  DcmDspUds_val_143*/
+/*  ShortName of Security Level  0x01 if configured should be DCM_SEC_LEV_L1 */
+context DcmDspSecurityRow if(this.dcmDspSecurityLevel==1)  WARNING  ShortNameForSec01() :IsShortNameForSec01()
+;
+
+
+/* SecurityAccessService R port Shortname Size Limit */
+context DcmDspSecurity if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEsupport WARNING "The R port name configured for SecurityAccess Service should be less than 31 characters. The shortname for the container DcmDspSecurityRow should be within 15 characters." : this.shortName.length < 15? true : false;
+
+/* SECA service(0x27) should be configured in all security levels */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 39) && (!(this.dcmDsdSidTabSecurityLevelRef.isEmpty))) WARNING "INFO:ISO 14229-1 recommends configuring Security Access Service(0x27) in all security levels." : ChkAllSecurityInSECA();
+
+/* Validation to check if the short names are shared between DcmDspSecurityRow and DcmDslProtocolRow */
+context DcmDspSecurity
+if (!((DcmDsp)this.parent).SecurityProtTabShortNameCheck())
+ERROR "The shortnames entered for DcmDspSecurityRow and DcmDslProtocolRow should be unique" :false;
+/* Validation to check if the short names are shared between DcmDspSecurityRow and DcmDsdServiceTable */
+context DcmDspSecurity
+if (!((DcmDsp)this.parent).SecurityServiceTabShortNameCheck())
+ERROR "The shortnames entered for DcmDspSecurityRow and DcmDsdServiceTable should be unique" :false;
+
+context DcmDspSecurityRow if this.dcmDspSecurityUsePort.contains("SYNCH_FNC") ERROR
+"If USE_SYNCH_FNC or USE_ASYNCH_FNC, then DcmDspSecurityGetSeedFnc and DcmDspSecurityCompareKeyFnc has to be entered" :
+(this.dcmDspSecurityCompareKeyFnc==null || this.dcmDspSecurityGetSeedFnc==null)?false:true;
+
+context DcmDspSecurity if ((((Autosar)this.eRootContainer).dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) ||
+						  (((Autosar)this.eRootContainer).dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))
+ERROR "USE_ASYNCH_CLIENT_SERVER should not be configured in dcmdspsecurityuseport if RTE3.2.0 or AR3.1.4 is configured" :
+this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_CLIENT_SERVER")==0).size>0?false:true;
+
+/*Validation to check if DcmDspSecurityDelayTimerMonitor is configured */
+context DcmDspSecurity ERROR"Kindly configure DcmDsp->DcmDspSecurity->DcmDspSecurityDelayTimerMonitor": this.dcmDspSecurityDelayTimerMonitor.matches("REQUEST_SEED")||this.dcmDspSecurityDelayTimerMonitor.matches("SEND_KEY")?true:false;
+
+/*Validation to check if DcmDspSecurityDelayTimerMonitor is configured */
+context DcmDspSecurity ERROR"Kindly configure DcmDsp->DcmDspSecurity->DcmDspSecurityNRCExceedNoOfAttempt": this.dcmDspSecurityNRCExceedNoOfAttempt.contains("NumAt")?true:false;
+
+/*Validation to check if DcmDspSecurityUsePort is configured */
+context DcmDspSecurityRow ERROR"Kindly configure DcmDspSecurityUsePort for DcmDspSecurityRow "+this.shortName+".":this.dcmDspSecurityUsePort.contains("USE_")?true:false;
+/* Validation to check whether user functions are shared  between dcmDspSecurityCompareKeyFnc and  dcmDspSecurityGetSeedFnc of Seca service*/
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size >0 && !this.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty && !this.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty) ERROR "User functions are shared  between dcmDspSecurityGetSeedFnc and dcmDspSecurityCompareKeyFnc  operations  in container DcmDspSecurityRow"+
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet())):
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0 || e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet())).size>0?false:true;
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous dcmDspSecurityGetSeedFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty ) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspSecurityGetSeedFnc  of Security access  service"+
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet())):
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet()).size >0)?false:true;
+/* Validation to check whether user functions are shared between  Synchronous and Asynchronous dcmDspSecurityCompareKeyFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty) ERROR "User functions are shared between  Synchronous and Asynchronous dcmDspSecurityCompareKeyFnc  of Security access  service" +
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet())):
+(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().intersect(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet()).size >0)?false:true;
+/* Validation to check whether user functions are shared between  Synchronous  dcmDspSecurityCompareKeyFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty) WARNING "User functions are shared between  synchronous dcmDspSecurityCompareKeyFnc  of Security access  service":(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toList().size) > (this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().size)?false:true;
+/* Validation to check whether user functions are shared between  Asynchronous  dcmDspSecurityCompareKeyFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityCompareKeyFnc.isEmpty) WARNING "User functions are shared between  Asynchronous dcmDspSecurityCompareKeyFnc  of Security access  service":(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toList().size) > (this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityCompareKeyFnc!=null).dcmDspSecurityCompareKeyFnc.toSet().toList().size)?false:true;
+/* Validation to check whether user functions are shared between  Synchronous  dcmDspSecurityGetSeedFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty) WARNING "User functions are shared between  synchronous dcmDspSecurityGetSeedFnc  of Security access  service":(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toList().size) > (this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_SYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList().size)?false:true;
+/* Validation to check whether user functions are shared between  Asynchronous  dcmDspSecurityGetSeedFnc  operations  */
+context DcmDspSecurity if (!this.dcmDspSecurityRow.isEmpty && this.dcmDspSecurityRow.size > 0 && !this.dcmDspSecurityRow.dcmDspSecurityGetSeedFnc.isEmpty) WARNING "User functions are shared between  Asynchronous dcmDspSecurityGetSeedFnc  of Security access  service":(this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toList().size) > (this.dcmDspSecurityRow.select(e|e.dcmDspSecurityUsePort.compareTo("USE_ASYNCH_FNC")==0).select(e|e.dcmDspSecurityGetSeedFnc!=null).dcmDspSecurityGetSeedFnc.toSet().toList().size)?false:true;

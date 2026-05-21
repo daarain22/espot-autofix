@@ -1,0 +1,87 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspObd_Mode8$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::DcmModule;
+import bsw::DemModule;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode8::DcmDspObd_Mode8_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValGen_Utils;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Model_Constants;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode8::DcmDspObd_Mode8_GenUtils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+
+/* OBD mode8 validation */
+
+/* DcmDspOBD_Val_13*/
+context DcmDspRequestControl ERROR Mode8TIDIsAlreadyConfigured(this): IsMode8TIDAlreadyConfigured(this)
+;
+/* DcmDspOBD_Val_14*/
+context DcmDsdServiceTable	if(this.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 8)&&(GetServiceHandler(e).contains("Dcm_DcmObdMode08"))).size>0)
+	ERROR Mode8WithoutaTID(): DoesMode8HaveTID(this)
+;
+/* DcmDspOBD_Val_15*/
+context DcmDspRequestControl if((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspRequestControl.dcmDspRequestControlTestId.size >=1
+	WARNING TIDWithoutMode8(this): DoesTIDHaveMode8(this)
+;
+/* DcmDspOBD_Val_16*/
+context DcmDspRequestControl ERROR SpecialOBDMode8TID(this): if(this.dcmDspRequestControlTestId == 0 ||
+										this.dcmDspRequestControlTestId == 32 ||
+										this.dcmDspRequestControlTestId == 64 ||
+										this.dcmDspRequestControlTestId == 96 ||
+										this.dcmDspRequestControlTestId == 128 ||
+										this.dcmDspRequestControlTestId == 160 ||
+										this.dcmDspRequestControlTestId == 192 ||
+										this.dcmDspRequestControlTestId == 224 ) then false else true
+;
+/* DcmDspOBD_Val_17*/
+context DcmDspRequestControl ERROR InBufferExceedsLimit(this): IsInBufferWithinLimits(this)
+;
+/* DcmDspOBD_Val_18*/
+context DcmDspRequestControl ERROR OutBufferExceedsLimit(this): IsOutBufferWithinLimits(this)
+;
+
+
+
+/* Error if dcmDspRequestControlUsePort is false and dcmDspRequestControlFnc is empty */
+context DcmDspRequestControl if(this.dcmDspRequestControlUsePort == false ) ERROR "Please configure valid callback function in DcmDspRequestControlFnc.":
+																isEmpty(this.dcmDspRequestControlFnc) ? false : true
+;
+/* Error if dcmDspRequestControlFnc is configured with NULL, null or NULL_PTR */
+context DcmDspRequestControl if(this.dcmDspRequestControlUsePort == false ) ERROR "Please configure valid callback function in DcmDspRequestControlFnc.":
+															   	if(this.dcmDspRequestControlFnc == "NULL_PTR" ||
+																this.dcmDspRequestControlFnc == "NULL" ||
+																this.dcmDspRequestControlFnc == "null" ) then false else true
+;
+
+/* Warning if dcmDspRequestControlUsePort is configured true and dcmDspRequestControlFnc is not empty */
+
+context DcmDspRequestControl if(this.dcmDspRequestControlUsePort == true) WARNING "Since DcmDspRequestControlUsePort is TRUE so callback function "+this.dcmDspRequestControlFnc+" configured in DcmDspRequestControlFnc will be ignored.":
+																isEmpty(this.dcmDspRequestControlFnc.toString()) ? true : false
+;
+
+/* RequestControl Service R port Shortname Size Limit if AR40 RTE interface is chosen */
+context DcmDspRequestControl if  ((((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 ) && this.dcmDspRequestControlUsePort) WARNING "The R port name configured for RequestControl Service should be less than 128 characters. The shortname for the container DcmDspRequestControl should be within "+CheckAllowedLength("Rte_Call_RequestControlServices_"+this.shortName+"_RequestControl",this.shortName) +" characters. " : ("Rte_Call_RequestControlServices_"+this.shortName+"_RequestControl").toString().length.toInteger()<=128?true:false;
+
+/* RequestControl Service R port Shortname Size Limit if AR32 RTE interface is chosen */
+context DcmDspRequestControl if  ((((DcmConfigSet)((DcmDsp)this.parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 ) && this.dcmDspRequestControlUsePort)WARNING "The R port name configured for RequestControl Service should be less than 31 characters. The shortname for the container DcmDspRequestControl should be within 7 characters. " : this.shortName.length < 7? true : false;
+
+/* OBD mode8 validation ends here */

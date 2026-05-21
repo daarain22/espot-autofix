@@ -1,0 +1,453 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Rc$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_rc::DcmDspUds_Rc_ValUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_rc::DcmDspUds_Rc_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspuds::dcmdspuds_rc::DcmDspUds_Rc_ValGen_Utils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+
+
+
+/* Routine Control - Validations Start */
+
+/* DcmDspUds_Val_03*/
+context DcmDspRoutine ERROR RIDNotUnique() : isRIDUnique()
+;
+/* DcmDspUds_Val_04*/
+context DcmDspRoutine ERROR routineInfoRefNotCfg() : dcmDspRoutineInfoRef != null
+;
+/* DcmDspUds_Val_06*/
+context DcmDspRoutineInfo ERROR routineAuthNotCfg(): dcmDspRoutineAuthorization != null
+;
+
+/* DcmDspUds_Val_21*/
+context DcmDspRoutine ERROR RoutineIDLimit() : isRoutineIDLimit()
+;
+
+/* Validation to check if atleast one subfunction is supported per Routine */
+context DcmDspRoutine ERROR " Atleast one of the subfunctions(Start/Stop/RequestResults) should be supported for a Routine":
+((this.dcmDspStartRoutineSupported==null || this.dcmDspStartRoutineSupported!=false)|| (this.dcmDspStopRoutineSupported!=false)||(this.dcmDspRequestResultsRoutineSupported!=false))?true:false
+;
+
+context DcmDspStartRoutineInSignal ERROR "SignalType cannot be left blank, please update dcmDspRoutineSignalType for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalType!=null;
+
+context DcmDspStartRoutineOutSignal ERROR "SignalType cannot be left blank, please update dcmDspRoutineSignalType for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalType!=null;
+
+context DcmDspRoutineStopInSignal ERROR "SignalType cannot be left blank, please update dcmDspRoutineSignalType for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalType!=null;
+
+context DcmDspRoutineStopOutSignal ERROR "SignalType cannot be left blank, please update dcmDspRoutineSignalType for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalType!=null;
+
+context DcmDspRoutineRequestResOutSignal ERROR "SignalType cannot be left blank, please update dcmDspRoutineSignalType for Signal "+this.shortName.toString() :this.dcmDspRoutineSignalType!=null;
+
+/* DcmDspUds_Val_22*/
+context DcmDspRoutine if this.dcmDspRoutineUsePort WARNING "Configured DcmDspStartRoutineFnc shall not be used as DcmDspRoutineUsePort is set to True for Routine "+this.shortName.toString() : isRoutineStartFunc()
+;
+/* DcmDspUds_Val_23*/
+context DcmDspRoutine if this.dcmDspRoutineUsePort WARNING "Configured DcmDspStopRoutineFnc shall not be used as DcmDspRoutineUsePort is set to True for Routine "+this.shortName.toString() : isRoutineStopFunc()
+;
+/* DcmDspUds_Val_24*/
+context DcmDspRoutine if this.dcmDspRoutineUsePort WARNING "Configured DcmDspRequestResultsRoutineFnc shall not be used as DcmDspRoutineUsePort is set to True for Routine "+this.shortName.toString() : isRoutineRequestResultsFunc()
+;
+
+context DcmDspRoutine if ((this.dcmDspRoutineUsePort==false)&&(this.dcmDspRequestResultsRoutineSupported!=false)) ERROR "Use Port is configured as FALSE, thus dcmDspRequestResultsRoutineFnc cannot be blank for Routine "+this.shortName.toString() : (this.dcmDspRequestResultsRoutineFnc != null );
+
+context DcmDspRoutine if ((this.dcmDspRoutineUsePort==false)&&(this.dcmDspStopRoutineSupported!=false)) ERROR "Use Port is configured as FALSE, thus dcmDspStopRoutineFnc cannot be blank for Routine "+this.shortName.toString() : (this.dcmDspStopRoutineFnc != null );
+
+context DcmDspRoutine if ((this.dcmDspRoutineUsePort==false)&&(this.dcmDspStartRoutineSupported==null || this.dcmDspStartRoutineSupported!=false)) ERROR "Use Port is configured as FALSE, thus dcmDspStartRoutineFnc cannot be blank for Routine "+this.shortName.toString() : (this.dcmDspStartRoutineFnc != null)?true:false;
+
+/* Validation to check if Start function is not configured if Start subfunction is not supported for the Routine */
+context DcmDspRoutine if ((this.dcmDspRoutineUsePort==false)&&(this.dcmDspStartRoutineSupported!=null && this.dcmDspStartRoutineSupported==false))
+ERROR "DcmDspStartRoutineFnc should not be configured for the Routine "+ this.shortName+" as Start subfunction is not supported for the Routine Identifier":
+(this.dcmDspStartRoutineFnc != null )?false:true
+;
+
+
+context DcmDspRoutine
+if ((dcmDspRoutineIdentifier >=65283 && dcmDspRoutineIdentifier <=65535)||
+    (dcmDspRoutineIdentifier >=58112 && dcmDspRoutineIdentifier <=61439)||
+    (dcmDspRoutineIdentifier >=0 && dcmDspRoutineIdentifier <=255))
+WARNING "INFO:The RoutineIdentifier configured are ISOSAEReserved. ISOSAEReserved RoutineIdentifiers are from the range (0000 - 00FF),(E300 - EFFF)and(FF03 - FFFF) for Routine"+this.shortName.toString() : false;
+
+/* RC - DcmDspRoutine container should be configured if RC service (0x31) is configured in service table */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 49) && (this.GetServiceHandler().contains("Dcm_DcmRoutineControl"))) ERROR "Routine Control service(0x31) is configured.Please configure DcmDspRoutine container." : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspRoutine.size > 0 ? true :false;
+
+/* RC - DcmDspRoutineInfo container should be configured if RC service(0x31) is configured in service table */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 49) && (this.GetServiceHandler().contains("Dcm_DcmRoutineControl"))) ERROR "Routine Control service(0x31) is configured.Please configure DcmDspRoutineInfo container." : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspRoutineInfo.size > 0 ? true :false;
+
+context DcmDspStartRoutineInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspStartRoutineInSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspStartRoutineInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0 && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0) && this.dcmDspRoutineSignalLength != null) WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+context DcmDspStartRoutineOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspStartRoutineOutSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspStartRoutineOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0&& (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )&& (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0 ) && this.dcmDspRoutineSignalLength != null) WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+context DcmDspRoutineStopInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspRoutineStopInSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspRoutineStopInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0 && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0)&& (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0) && this.dcmDspRoutineSignalLength != null) WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+context DcmDspRoutineStopOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspRoutineStopOutSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0)) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspRoutineStopOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0 &&(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 )&& (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0 ) && this.dcmDspRoutineSignalLength != null) WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+
+context DcmDspRoutineRequestResInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspRoutineRequestResInSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspRoutineRequestResInSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0 && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0) && this.dcmDspRoutineSignalLength != null)   WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+
+
+
+context DcmDspRoutineRequestResOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) ERROR "Signal of type VARIABLE_LENGTH should also have dcmDspRoutineSignalLength configured, it is required to add this parameter and provide the length for Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength != null;
+
+context DcmDspRoutineRequestResOutSignal if ( ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") == 0 ) && this.dcmDspRoutineSignalLength!= null ) ERROR "Signal shall not have length configured as zero, Configure a non-zero value as length for Signal "+this.shortName.toString() : this.dcmDspRoutineSignalLength!=0;
+
+context DcmDspRoutineRequestResOutSignal if ( this.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH") != 0 && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0) && (((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0) && this.dcmDspRoutineSignalLength != null)   WARNING
+"Signal of type UINT8/UINT16/UINT32/SINT8/SINT16/SINT32/BOOLEAN shall not have dcmDspRoutineSignalLength configured as the length is fixed for this Signal - "+this.shortName.toString() : this.dcmDspRoutineSignalLength == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn.dcmDspRoutineRequestResInSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == false ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut!=null)) ERROR "Only the last signal within a Routine with Fixed length as false can be configured to have the signal Type VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.sortBy(e|e.dcmDspRoutineSignalPos).withoutLast().select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == true ) && (this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn!=null)) ERROR "Routine with fixed length as TRUE cannot have signals configured with TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == true ) && (this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut!=null)) ERROR "Routine with fixed length as TRUE cannot have signals configured with TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == true ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut!=null)) ERROR "Routine with fixed length as TRUE cannot have signals configured with TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == true ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn!=null)) ERROR "Routine with fixed length as TRUE cannot have signals configured with TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if ((this.dcmDspRoutineFixedLength == true ) && (this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut!=null)) ERROR "Routine with fixed length as TRUE cannot have signals configured with TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.select(e|e.dcmDspRoutineSignalType.compareTo("VARIABLE_LENGTH")==0).size == 0;
+
+context DcmDspRoutine if (this.dcmDspRoutineFixedLength == false) ERROR "Routine which is configured for fixed length false should have at least one signal within StartIn/StartOut/StopIn/StopOut/RequestResultsIn/RequestResultsOut to have TYPE: VARIABLE_LENGTH for Routine "+this.shortName.toString() : NoOfSignalsWithVLinRoutine(this) > 0;
+
+context DcmDspStartRoutineInSignal ERROR "Signals are overlapping, change either dcmDspRoutineSignalPos or dcmDspRoutineSignalLength accordingly for this signal to avoid this error for Signal"+this.shortName.toString() :
+((DcmDspRoutineInfo)this.parent.parent).dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.select(e|(((this.dcmDspRoutineSignalPos>e.dcmDspRoutineSignalPos) && (this.dcmDspRoutineSignalPos>=(e.dcmDspRoutineSignalPos+e.getLengthOfSignal())))||
+                                                                         ((this.dcmDspRoutineSignalPos<e.dcmDspRoutineSignalPos) && ((this.dcmDspRoutineSignalPos+this.getLengthOfSignal())<=e.dcmDspRoutineSignalPos)))).size
+                                                                         == ((DcmDspStartRoutineIn)this.parent).dcmDspStartRoutineInSignal.size-1;
+
+context DcmDspStartRoutineOutSignal ERROR "Signals are overlapping, change either dcmDspRoutineSignalPos or dcmDspRoutineSignalLength accordingly for this signal to avoid this error for Signal"+this.shortName.toString() :
+((DcmDspRoutineInfo)this.parent.parent).dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.select(e|(((this.dcmDspRoutineSignalPos>e.dcmDspRoutineSignalPos) && (this.dcmDspRoutineSignalPos>=(e.dcmDspRoutineSignalPos+e.getLengthOfSignal())))||
+                                                                         ((this.dcmDspRoutineSignalPos<e.dcmDspRoutineSignalPos) && ((this.dcmDspRoutineSignalPos+this.getLengthOfSignal())<=e.dcmDspRoutineSignalPos)))).size
+                                                                         == ((DcmDspStartRoutineOut)this.parent).dcmDspStartRoutineOutSignal.size-1;
+
+context DcmDspRoutineStopOutSignal ERROR "Signals are overlapping, change either dcmDspRoutineSignalPos or dcmDspRoutineSignalLength accordingly for this signal to avoid this error for Signal"+this.shortName.toString() :
+((DcmDspRoutineInfo)this.parent.parent).dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.select(e|(((this.dcmDspRoutineSignalPos>e.dcmDspRoutineSignalPos) && (this.dcmDspRoutineSignalPos>=(e.dcmDspRoutineSignalPos+e.getLengthOfSignal())))||
+                                                                         ((this.dcmDspRoutineSignalPos<e.dcmDspRoutineSignalPos) && ((this.dcmDspRoutineSignalPos+this.getLengthOfSignal())<=e.dcmDspRoutineSignalPos)))).size
+                                                                         == ((DcmDspRoutineStopOut)this.parent).dcmDspRoutineStopOutSignal.size-1;
+
+context DcmDspRoutineStopInSignal ERROR "Signals are overlapping, change either dcmDspRoutineSignalPos or dcmDspRoutineSignalLength accordingly for this signal to avoid this error for Signal"+this.shortName.toString() :
+((DcmDspRoutineInfo)this.parent.parent).dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.select(e|(((this.dcmDspRoutineSignalPos>e.dcmDspRoutineSignalPos) && (this.dcmDspRoutineSignalPos>=(e.dcmDspRoutineSignalPos+e.getLengthOfSignal())))||
+                                                                         ((this.dcmDspRoutineSignalPos<e.dcmDspRoutineSignalPos) && ((this.dcmDspRoutineSignalPos+this.getLengthOfSignal())<=e.dcmDspRoutineSignalPos)))).size
+                                                                         == ((DcmDspRoutineStopIn)this.parent).dcmDspRoutineStopInSignal.size-1;
+
+context DcmDspRoutineRequestResOutSignal ERROR "Signals are overlapping, change either dcmDspRoutineSignalPos or dcmDspRoutineSignalLength accordingly for this signal to avoid this error for Signal"+this.shortName.toString() :
+((DcmDspRoutineInfo)this.parent.parent).dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.select(e|(((this.dcmDspRoutineSignalPos>e.dcmDspRoutineSignalPos) && (this.dcmDspRoutineSignalPos>=(e.dcmDspRoutineSignalPos+e.getLengthOfSignal())))||
+                                                                         ((this.dcmDspRoutineSignalPos<e.dcmDspRoutineSignalPos) && ((this.dcmDspRoutineSignalPos+this.getLengthOfSignal())<=e.dcmDspRoutineSignalPos)))).size
+                                                                         == ((DcmDspRoutineRequestResOut)this.parent).dcmDspRoutineRequestResOutSignal.size-1;
+
+context DcmDsp if !this.dcmDspRoutine.isEmpty ERROR "All existing DcmDspRoutineInfo containers are expected to be referred within DcmDspRoutine, delete all the unreferenced Routine Info containers within DcmDsp" : this.dcmDspRoutine.dcmDspRoutineInfoRef.shortName.toSet().toList().size == this.dcmDspRoutineInfo.size;
+
+/* All signals except ones which have type as BOOLEAN is expected to start at Byte boundaries */
+/* Signals of type VARIABLE_LENGTH should have the total length also as multiple of 8 to ensure that we have the complete Byte used up by that Signal */
+
+/* Request Results */
+context DcmDspRoutineRequestResOutSignal if(this.dcmDspRoutineSignalType!=null && !this.dcmDspRoutineSignalType.toUpperCase().matches("BOOLEAN"))
+ERROR "DcmDspRoutineSignalPos should always be configured as 0 OR in multiples of 8 for "+((DcmDspRoutineInfo)((DcmDspRoutineRequestResOut)this.parent).parent).shortName+" >DcmDspRoutineRequestResOut >"+this.shortName:
+(this.dcmDspRoutineSignalPos!=null && this.dcmDspRoutineSignalPos.RemainderOf(8)==0);
+
+context DcmDspRoutineRequestResOutSignal if(this.dcmDspRoutineSignalType!=null && this.dcmDspRoutineSignalType.toUpperCase().matches("VARIABLE_LENGTH"))
+ERROR "DcmDspRoutineSignalLength size should always be aligned to Byte boundary (multiple of 8) for "+((DcmDspRoutineInfo)((DcmDspRoutineRequestResOut)this.parent).parent).shortName+" >DcmDspRoutineRequestResOut >"+this.shortName:
+(this.dcmDspRoutineSignalLength!=null && this.dcmDspRoutineSignalLength.RemainderOf(8)==0);
+
+/* Stop In Signals */
+context DcmDspRoutineStopInSignal if(this.dcmDspRoutineSignalType!=null && !this.dcmDspRoutineSignalType.toUpperCase().matches("BOOLEAN"))
+ERROR "DcmDspRoutineSignalPos should always be configured as 0 OR in multiples of 8 for "+((DcmDspRoutineInfo)((DcmDspRoutineStopIn)this.parent).parent).shortName+" >DcmDspRoutineStopIn >"+this.shortName:
+(this.dcmDspRoutineSignalPos!=null && this.dcmDspRoutineSignalPos.RemainderOf(8)==0);
+
+context DcmDspRoutineStopInSignal if(this.dcmDspRoutineSignalType!=null && this.dcmDspRoutineSignalType.toUpperCase().matches("VARIABLE_LENGTH"))
+ERROR "DcmDspRoutineSignalLength size should always be aligned to Byte boundary (multiple of 8) for "+((DcmDspRoutineInfo)((DcmDspRoutineStopIn)this.parent).parent).shortName+" >DcmDspRoutineStopIn >"+this.shortName:
+(this.dcmDspRoutineSignalLength!=null && this.dcmDspRoutineSignalLength.RemainderOf(8)==0);
+
+/* Stop Out Signals */
+context DcmDspRoutineStopOutSignal if(this.dcmDspRoutineSignalType!=null && !this.dcmDspRoutineSignalType.toUpperCase().matches("BOOLEAN"))
+ERROR "DcmDspRoutineSignalPos should always be configured as 0 OR in multiples of 8 for "+((DcmDspRoutineInfo)((DcmDspRoutineStopOut)this.parent).parent).shortName+" >DcmDspRoutineStopOut >"+this.shortName:
+(this.dcmDspRoutineSignalPos!=null && this.dcmDspRoutineSignalPos.RemainderOf(8)==0);
+
+context DcmDspRoutineStopOutSignal if(this.dcmDspRoutineSignalType!=null && this.dcmDspRoutineSignalType.toUpperCase().matches("VARIABLE_LENGTH"))
+ERROR "DcmDspRoutineSignalLength size should always be aligned to Byte boundary (multiple of 8) for "+((DcmDspRoutineInfo)((DcmDspRoutineStopOut)this.parent).parent).shortName+" >DcmDspRoutineStopOut >"+this.shortName:
+(this.dcmDspRoutineSignalLength!=null && this.dcmDspRoutineSignalLength.RemainderOf(8)==0);
+
+/* Start In Signals */
+context DcmDspStartRoutineInSignal if(this.dcmDspRoutineSignalType!=null && !this.dcmDspRoutineSignalType.toUpperCase().matches("BOOLEAN"))
+ERROR "DcmDspRoutineSignalPos should always be configured as 0 OR in multiples of 8 for "+((DcmDspRoutineInfo)((DcmDspStartRoutineIn)this.parent).parent).shortName+" >DcmDspRoutineStopIn >"+this.shortName:
+(this.dcmDspRoutineSignalPos!=null && this.dcmDspRoutineSignalPos.RemainderOf(8)==0);
+
+context DcmDspStartRoutineInSignal if(this.dcmDspRoutineSignalType!=null && this.dcmDspRoutineSignalType.toUpperCase().matches("VARIABLE_LENGTH"))
+ERROR "DcmDspRoutineSignalLength size should always be aligned to Byte boundary (multiple of 8) for "+((DcmDspRoutineInfo)((DcmDspStartRoutineIn)this.parent).parent).shortName+" >DcmDspRoutineStopIn >"+this.shortName:
+(this.dcmDspRoutineSignalLength!=null && this.dcmDspRoutineSignalLength.RemainderOf(8)==0);
+
+/* Start Out Signals */
+context DcmDspStartRoutineOutSignal if(this.dcmDspRoutineSignalType!=null && !this.dcmDspRoutineSignalType.toUpperCase().matches("BOOLEAN"))
+ERROR "DcmDspRoutineSignalPos should always be configured as 0 OR in multiples of 8 for "+((DcmDspRoutineInfo)((DcmDspStartRoutineOut)this.parent).parent).shortName+" >DcmDspStartRoutineOut >"+this.shortName:
+(this.dcmDspRoutineSignalPos!=null && this.dcmDspRoutineSignalPos.RemainderOf(8)==0);
+
+context DcmDspStartRoutineOutSignal if(this.dcmDspRoutineSignalType!=null && this.dcmDspRoutineSignalType.toUpperCase().matches("VARIABLE_LENGTH"))
+ERROR "DcmDspRoutineSignalLength size should always be aligned to Byte boundary (multiple of 8) for "+((DcmDspRoutineInfo)((DcmDspStartRoutineOut)this.parent).parent).shortName+" >DcmDspStartRoutineOut >"+this.shortName:
+(this.dcmDspRoutineSignalLength!=null && this.dcmDspRoutineSignalLength.RemainderOf(8)==0);
+
+/*Validation error to ensure DcmDspRoutineRequestResIn should not be configured incase RTE is enabled*/
+context DcmDspRoutine if this.dcmDspRequestResultsRoutineSupported && this.dcmDspRoutineUsePort ERROR "DcmDspRoutineRequestResIn should not be configured for Routine  "+this.shortName+" because the useport is configured as TRUE ie RTE is enabled":(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null )?false:true;
+/*Validation error to ensure DcmDspRoutineRequestResIn should not be configured incase RTE interface is configured as AR3.2.1/AR3.1.4 */
+context DcmDspRoutine if ((this.dcmDspRequestResultsRoutineSupported && this.dcmDspRoutineUsePort==false )  &&((((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0) || ( ((DcmConfigSet)this.parent.parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))) ERROR "DcmDspRoutineRequestResIn should not be configured for Routine  "+this.shortName+" as AR3.2.1/AR3.1.4 RTE Interface is chosen":(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null )?false:true;
+
+/*Validation warning to inform user that DcmDspRoutineRequestResIn is configured which  is not according to ISO and AR*/
+context DcmDspRoutine if this.dcmDspRequestResultsRoutineSupported WARNING "DcmDspRoutineRequestResIn is configured for Routine  "+this.shortName+"  and this is not inline with ISO/AR ":(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null )?false:true;
+
+/*Validation Error to ensure  that DcmDspRoutineRequestResIn should not be configured when dcmDspRequestResultsRoutineSupported is disabled */
+context DcmDspRoutine if (!this.dcmDspRequestResultsRoutineSupported) ERROR "DcmDspRoutineRequestResIn should not be configured for Routine  "+this.shortName+"  since RoutineRequestResult support is disabled":(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null )?false:true;
+
+/*Validation Error to ensure that if DcmDspRoutineRequestResIn is  configured then there should be atlease one signal configured under it. */
+context DcmDspRoutine if (this.dcmDspRequestResultsRoutineSupported && this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn!=null) ERROR "Atleast one signal should be configured  under DcmDspRoutineRequestResIn for  Routine  "+this.shortName+".":(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResIn.dcmDspRoutineRequestResInSignal.isEmpty )?false:true;
+
+
+/* Validation to check for gaps between signals and staring position of signal */
+context DcmDspStartRoutineInSignal ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspStartRoutineIn" :checkStartRoutineInGaps();
+context DcmDspStartRoutineOutSignal  ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspStartRoutineOut" :checkStartRoutineOutGaps();
+context DcmDspRoutineStopInSignal  ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspRoutineStopIn" :checkStopRoutineInGaps();
+context DcmDspRoutineStopOutSignal  ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspRoutineStopOut" :checkStopRoutineOutGaps();
+context DcmDspRoutineRequestResInSignal  ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspRoutineRequestResIn" :checkReqResRoutineInGaps();
+context DcmDspRoutineRequestResOutSignal  ERROR "DcmDspRoutineSignalPos for a set of signals should start with 0 and gaps between signals are not allowed for DcmDspRoutineRequestResOut" :checkReqResRoutineOutGaps();
+/*  [Dcm] Support AR3.2 RTE Interfaces (selectable AR3.2 / AR4.0 Interface) */
+
+
+/* Validation to check if DcmDspRoutineSignalLength is configured as multiple of 8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineInSignal */
+context DcmDspStartRoutineInSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspRoutineSignalLength should always be greater than 0 and  multiple of 8 if AR3.2 /AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalLength>0 &&  this.dcmDspRoutineSignalLength.RemainderOf(8)==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalLength is configured as multiple of 8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineOutSignal */
+context DcmDspStartRoutineOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspRoutineSignalLength should always be greater than 0 and  multiple of 8 if AR3.2 /AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalLength>0 &&  this.dcmDspRoutineSignalLength.RemainderOf(8)==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalLength is configured as multiple of 8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopInSignal */
+context DcmDspRoutineStopInSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspRoutineSignalLength should always be greater than 0 and  multiple of 8 if AR3.2 /AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalLength>0 &&  this.dcmDspRoutineSignalLength.RemainderOf(8)==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalLength is configured as multiple of 8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopOutSignal */
+context DcmDspRoutineStopOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspRoutineSignalLength should always be greater than 0 and  multiple of 8 if AR3.2 /AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalLength>0 &&  this.dcmDspRoutineSignalLength.RemainderOf(8)==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalLength is configured as multiple of 8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineRequestResOutSignal */
+context DcmDspRoutineRequestResOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR "DcmDspRoutineSignalLength should always be greater than 0 and  multiple of 8 if AR3.2 /AR 3.1 RTE interface is chosen" :this.dcmDspRoutineSignalLength>0 &&  this.dcmDspRoutineSignalLength.RemainderOf(8)==0?true:false
+;
+/* Validation to check if DcmDspStartRoutineIn has only  1 DcmDspStartRoutineInSignal configured if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspStartRoutineIn if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  ERROR "If AR 3.2 / AR 3.1 RTE interface is chosen,DcmDspStartRoutineIn should have only 1 dcmDspStartRoutineInSignal configured under it ": this.dcmDspStartRoutineInSignal.size==1?true:false;
+
+/* Validation to check if DcmDspStartRoutineOut has only  1 DcmDspStartRoutineOutSignal configured if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspStartRoutineOut if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  ERROR "If AR 3.2/AR 3.1 RTE interface is chosen,DcmDspStartRoutineOut should have only 1 dcmDspStartRoutineOutSignal configured under it ": this.dcmDspStartRoutineOutSignal.size==1?true:false;
+
+/* Validation to check if DcmDspStopRoutineOut has only  1 DcmDspRoutineStopInSignal configured if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspRoutineStopIn if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  ERROR "If AR 3.2/AR 3.1 RTE interface is chosen,DcmDspRoutineStopIn should have only 1 dcmDspRoutineStopInSignal configured under it ": this.dcmDspRoutineStopInSignal.size==1?true:false;
+
+/* Validation to check if DcmDspStopRoutineOut has only  1 DcmDspRoutineStopOutSignal configured if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspRoutineStopOut if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  ERROR "If AR 3.2/AR 3.1 RTE interface is chosen,DcmDspRoutineStopOut should have only 1 dcmDspRoutineStopOutSignal configured under it ": this.dcmDspRoutineStopOutSignal.size==1?true:false;
+
+/* Validation to check if DcmDspRoutineRequestRes has only  1 DcmDspRoutineRequestResOutSignal configured if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspRoutineRequestResOut if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  ERROR "If AR 3.2/AR 3.1 RTE interface is chosen,DcmDspRoutineRequestResOut should have only 1 dcmDspRoutineRequestResOutSignal configured under it ": this.dcmDspRoutineRequestResOutSignal.size==1?true:false;
+
+
+/* Validation to check if dcmDspRoutineSignalType is configured as UINT8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineInSignal */
+context DcmDspStartRoutineInSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " dcmDspRoutineSignalType should always be uint8 if AR3.2 /AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalType.toUpperCase().compareTo("UINT8")==0?true:false
+;
+/* Validation to check if dcmDspRoutineSignalType is configured as UINT8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineOutSignal*/
+context DcmDspStartRoutineOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " dcmDspRoutineSignalType should always be uint8 if AR3.2/AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalType.toUpperCase().compareTo("UINT8")==0?true:false
+;
+/* Validation to check if dcmDspRoutineSignalType is configured as UINT8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopInSignal */
+context DcmDspRoutineStopInSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " dcmDspRoutineSignalType should always be uint8 if AR3.2/AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalType.toUpperCase().compareTo("UINT8")==0?true:false
+;
+/* Validation to check if dcmDspRoutineSignalType is configured as UINT8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopOutSignal */
+context DcmDspRoutineStopOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " dcmDspRoutineSignalType should always be uint8 if AR3.2/AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalType.toUpperCase().compareTo("UINT8")==0?true:false
+;
+/* Validation to check if dcmDspRoutineSignalType is configured as UINT8 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineRequestResOutSignal */
+context DcmDspRoutineRequestResOutSignal  if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " dcmDspRoutineSignalType should always be uint8 if AR3.2/AR 3.1 RTE interface is chosen" : this.dcmDspRoutineSignalType.toUpperCase().compareTo("UINT8")==0?true:false
+;
+
+
+/* Validation to check if DcmDspRoutineSignalPos is configured as 0 if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineInSignal */
+context DcmDspRoutine if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) && (this.dcmDspStartRoutineSupported==null || this.dcmDspStartRoutineSupported==true) && this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn != null) ERROR " DcmDspRoutineSignalPos should always be 0 if AR3.2/AR3.1 RTE interface is chosen" : this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.first().dcmDspRoutineSignalPos.toInteger()==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalPos is configured as 0  if AR3.2/AR3.1 RTE interface is chosen for DcmDspStartRoutineOutSignal*/
+context DcmDspRoutine if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) && (this.dcmDspStartRoutineSupported==null || this.dcmDspStartRoutineSupported==true) && this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut != null ) ERROR "DcmDspRoutineSignalPos should always be 0 if AR3.2/AR3.1 RTE interface is chosen" :  this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.first().dcmDspRoutineSignalPos.toInteger()==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalPos is configured as 0 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopInSignal */
+context DcmDspRoutine if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) &&  this.dcmDspStopRoutineSupported==true && this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn != null) ERROR "DcmDspRoutineSignalPos should always be 0 if AR3.2/AR3.1 RTE interface is chosen" :  this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.first().dcmDspRoutineSignalPos.toInteger()==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalPos is configured as 0 if AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineStopOutSignal */
+context DcmDspRoutine if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) && this.dcmDspStopRoutineSupported==true && this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut != null) ERROR "DcmDspRoutineSignalPos should always be 0 if AR3.2/AR3.1 RTE interface is chosen" :  this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.first().dcmDspRoutineSignalPos.toInteger()==0?true:false
+;
+/* Validation to check if DcmDspRoutineSignalPos is configured as 0 AR3.2/AR3.1 RTE interface is chosen for DcmDspRoutineRequestResOutSignal */
+context DcmDspRoutine if(((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0))  && this.dcmDspRequestResultsRoutineSupported==true && this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut != null) ERROR "DcmDspRoutineSignalPos should always be 0 if AR3.2/AR3.1 RTE interface is chosen" : this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.first().dcmDspRoutineSignalPos.toInteger()==0?true:false
+;
+
+/* Validation to check if DcmDspRoutineFixedLength is configured as true if AR3.2/AR3.1 RTE interface is chosen */
+context DcmDspRoutine if((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)) ERROR " DcmDspRoutineFixedLength should always be TRUE if AR3.2/AR3.1 RTE interface is chosen" : this.dcmDspRoutineFixedLength==true?true:false
+;
+
+/* Validation to check if length is configured for DcmDspStartRoutineInSignal if RTE interface is chosen as AR3.2/AR3.1  for Routine*/
+context DcmDspRoutine   if ((this.dcmDspStartRoutineSupported==null ||this.dcmDspStartRoutineSupported==true) && this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn !=null && this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.size>0  &&((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)))
+                        ERROR "DcmDspStartRoutineIn->DcmDspStartRoutineInSignal->DcmDspRoutineSignalLength should be configured as a non zero value if AR3.2 /AR 3.1 RTE interface is chosen and DcmDspStartRoutineInSignal is configured for Routine "+this.shortName+"." :
+                        this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.first().dcmDspRoutineSignalLength!=null && this.dcmDspRoutineInfoRef.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.first().dcmDspRoutineSignalLength>0?true:false
+;
+/* Validation to check if length is configured for DcmDspStartRoutineOutSignal if RTE interface is chosen as AR3.2/AR3.1  for Routine*/
+context DcmDspRoutine  if((this.dcmDspStartRoutineSupported==null ||this.dcmDspStartRoutineSupported==true) && this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut !=null && this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.size>0  &&((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)))
+                        ERROR "DcmDspStartRoutineOut->DcmDspStartRoutineOutSignal->DcmDspRoutineSignalLength should be configured as a non zero value if AR3.2 /AR 3.1 RTE interface is chosen and DcmDspStartRoutineOutSignal is configured for Routine "+this.shortName+"." :
+                       this.dcmDspRoutineInfoRef.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.first().dcmDspRoutineSignalLength>0?true:false
+;
+/* Validation to check if length is configured for DcmDspRoutineStopIn if RTE interface is chosen as AR3.2/AR3.1  for Routine*/
+context DcmDspRoutine  if(this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn !=null && this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.size>0  && ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)))
+                        ERROR "DcmDspRoutineStopIn->DcmDspRoutineStopInSignal->DcmDspRoutineSignalLength should be configured as a non zero value if AR3.2 /AR 3.1 RTE interface is chosen and DcmDspRoutineStopInSignal is configured for Routine "+this.shortName+"." :
+                        this.dcmDspRoutineInfoRef.dcmDspRoutineStopIn.dcmDspRoutineStopInSignal.first().dcmDspRoutineSignalLength>0?true:false
+;
+/* Validation to check if length is configured for DcmDspRoutineStopOut if RTE interface is chosen as AR3.2/AR3.1  for Routine*/
+context DcmDspRoutine  if(this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut !=null && this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.size>0  && ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)))
+                        ERROR "DcmDspRoutineStopOut->DcmDspRoutineStopOutSignal->DcmDspRoutineSignalLength should be configured as a non zero value if AR3.2 /AR 3.1 RTE interface is chosen and DcmDspRoutineStopOutSignal is configured for Routine "+this.shortName+"." :
+                        this.dcmDspRoutineInfoRef.dcmDspRoutineStopOut.dcmDspRoutineStopOutSignal.first().dcmDspRoutineSignalLength>0?true:false
+;
+/* Validation to check if length is configured for DcmDspRoutineRequestResOut if RTE interface is chosen as AR3.2/AR3.1  for Routine*/
+context DcmDspRoutine  if(this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut !=null && this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.size>0 && ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0)||(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0)))
+                        ERROR "DcmDspRoutineRequestResOut->DcmDspRoutineRequestResOutSignal->DcmDspRoutineSignalLength should be configured as a non zero value if AR3.2 /AR 3.1 RTE interface is chosen and  DcmDspRoutineRequestResOutSignal is configured for Routine "+this.shortName+"." :
+                       this.dcmDspRoutineInfoRef.dcmDspRoutineRequestResOut.dcmDspRoutineRequestResOutSignal.first().dcmDspRoutineSignalLength>0?true:false
+;
+
+
+
+/* Validations to check if dcmDspRoutineSignalType is configured for DcmDspRoutineRequestResOutSignal,DcmDspRoutineStopInSignal,DcmDspRoutineStopOutSignal,DcmDspStartRoutineInSignal,DcmDspStartRoutineOutSignal,DcmDspRoutineRequestResInSignal */
+context DcmDspRoutineRequestResOutSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspRoutineRequestResOutSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+context DcmDspRoutineStopInSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspRoutineStopInSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+context DcmDspRoutineStopOutSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspRoutineStopOutSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+context DcmDspStartRoutineInSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspStartRoutineInSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+context DcmDspStartRoutineOutSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspStartRoutineOutSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+context DcmDspRoutineRequestResInSignal ERROR"Please configure dcmDspRoutineSignalType for DcmDspRoutineRequestResInSignal "+this.shortName+" for DcmDspRoutineInfo "+this.parent.parent.shortName+".":
+                                         this.dcmDspRoutineSignalType.contains("INT")||this.dcmDspRoutineSignalType.matches("BOOLEAN")||this.dcmDspRoutineSignalType.matches("VARIABLE_LENGTH")?true:false;
+
+
+/*Validations to check whether the same function is configured for DcmDspRequestResultsRoutineFnc/DcmDspStartRoutineFnc/DcmDspStopRoutineFnc for routines having different DcmDspRoutineInfoRef . */
+context DcmDspRoutine if ((this.dcmDspStartRoutineSupported==null || this.dcmDspStartRoutineSupported==true) && (this.dcmDspStartRoutineFnc!=null) && (!this.dcmDspRoutineUsePort)) WARNING"DcmDspStartRoutineFnc of Routine "+this.shortName+" is used as DcmDspRequestResultsRoutineFnc/DcmDspStartRoutineFnc/DcmDspStopRoutineFnc. DcmDspStartRoutineFnc of a routine can be same as DcmDspStartRoutineFnc of another routine which share the same DcmDspRoutineInfoRef.
+                                                               If DcmDspStartRoutineFnc is shared by multiple routine identifiers,then its the responsibility of the project to make sure that the signal info (IN and OUT signals of configured for DcmDspStartRoutineFnc )configured using the reference parameter DcmDspRoutine->DcmDspRoutineInfoRef are same for different routines which share the same function.":
+                                                         this.parent.dcmDspRoutine.select(e|e.shortName.compareTo(this.shortName)!=0 && !e.dcmDspRoutineUsePort && e.dcmDspRoutineInfoRef.shortName.compareTo(this.dcmDspRoutineInfoRef.shortName)!=0)
+                                                                                                                                            .select(e|(e.dcmDspRequestResultsRoutineSupported && e.dcmDspRequestResultsRoutineFnc!=null && e.dcmDspRequestResultsRoutineFnc.compareTo(this.dcmDspStartRoutineFnc)==0) ||
+                                                                                                                                                      (e.dcmDspStopRoutineSupported && e.dcmDspStopRoutineFnc!=null && e.dcmDspStopRoutineFnc.compareTo(this.dcmDspStartRoutineFnc)==0)||
+                                                                                                                                                      ((e.dcmDspStartRoutineSupported==null || e.dcmDspStartRoutineSupported==true) && e.dcmDspStartRoutineFnc!=null && e.dcmDspStartRoutineFnc.compareTo(this.dcmDspStartRoutineFnc)==0)).size>0?false:true;
+
+context DcmDspRoutine if this.dcmDspStopRoutineSupported && this.dcmDspStopRoutineFnc!=null && !this.dcmDspRoutineUsePort WARNING"DcmDspStopRoutineFnc of Routine "+this.shortName+" is used as DcmDspRequestResultsRoutineFnc/DcmDspStartRoutineFnc/DcmDspStopRoutineFnc. DcmDspStopRoutineFnc of a routine can be same as DcmDspStopRoutineFnc of another routine which share the same DcmDspRoutineInfoRef.  If DcmDspStopRoutineFnc is shared by multiple
+                                                     routines,then its the responsibilty of project to make sure that the signal info (IN and OUT signals of configured for DcmDspStopRoutineFnc )configured using the reference parameter DcmDspRoutine->DcmDspRoutineInfoRef are same for different routines which share the same function.": this.parent.dcmDspRoutine.select(e|e.shortName.compareTo(this.shortName)!=0 && !e.dcmDspRoutineUsePort &&
+                                                         e.dcmDspRoutineInfoRef.shortName.compareTo(this.dcmDspRoutineInfoRef.shortName)!=0).select(e|(e.dcmDspRequestResultsRoutineSupported && e.dcmDspRequestResultsRoutineFnc!=null && e.dcmDspRequestResultsRoutineFnc.compareTo(this.dcmDspStopRoutineFnc)==0) ||
+                                                                                                                                                      (e.dcmDspStopRoutineSupported && e.dcmDspStopRoutineFnc!=null && e.dcmDspStopRoutineFnc.compareTo(this.dcmDspStopRoutineFnc)==0)||
+                                                                                                                                                      ((e.dcmDspStartRoutineSupported==null || e.dcmDspStartRoutineSupported==true) && e.dcmDspStartRoutineFnc!=null && e.dcmDspStartRoutineFnc.compareTo(this.dcmDspStopRoutineFnc)==0)).size>0?false:true;
+
+
+context DcmDspRoutine if this.dcmDspRequestResultsRoutineSupported && this.dcmDspRequestResultsRoutineFnc!=null && !this.dcmDspRoutineUsePort WARNING"DcmDspRequestResultsRoutineFnc of Routine "+this.shortName+" is used as DcmDspRequestResultsRoutineFnc/DcmDspStartRoutineFnc/DcmDspStopRoutineFnc. DcmDspRequestResultsRoutineFnc of a routine can be same as DcmDspRequestResultsRoutineFnc of another routine which share the same dcmDspRequestResultsRoutineFnc.
+                                                       If dcmDspRequestResultsRoutineFnc is shared by multiple routine identifiers,then its the responsibility of project to make sure that the signal info (IN and OUT signals of configured for DcmDspRequestResultsRoutineFnc )configured using the reference parameter DcmDspRoutine->DcmDspRoutineInfoRef are same for different routines which share the same function.": this.parent.dcmDspRoutine.select(e|e.shortName.compareTo(this.shortName)!=0 && !e.dcmDspRoutineUsePort &&
+                                                         e.dcmDspRoutineInfoRef.shortName.compareTo(this.dcmDspRoutineInfoRef.shortName)!=0).select(e|(e.dcmDspRequestResultsRoutineSupported && e.dcmDspRequestResultsRoutineFnc!=null && e.dcmDspRequestResultsRoutineFnc.compareTo(this.dcmDspRequestResultsRoutineFnc)==0) ||
+                                                                                                                                                      (e.dcmDspStopRoutineSupported && e.dcmDspStopRoutineFnc!=null && e.dcmDspStopRoutineFnc.compareTo(this.dcmDspRequestResultsRoutineFnc)==0)||
+                                                                                                                                                      ((e.dcmDspStartRoutineSupported==null || e.dcmDspStartRoutineSupported==true) && e.dcmDspStartRoutineFnc!=null && e.dcmDspStartRoutineFnc.compareTo(this.dcmDspRequestResultsRoutineFnc)==0)).size>0?false:true;
+/* Validation to check whether user functions are shared  between dcmDspStartRoutineFnc and  dcmDspStopRoutineFnc of Routine Control */
+context DcmDsp if (!this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && !this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty && !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty) ERROR "User functions are shared  among dcmDspStartRoutineFnc and dcmDspStopRoutineFnc  operations  in container DcmDspRoutine" +
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet())).toList():
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet())).toList().size > 0? false:true;
+/* Validation to check whether user functions are shared  between dcmDspStartRoutineFnc and  dcmDspRequestResultsRoutineFnc of Routine Control */
+context DcmDsp if (!this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && !this.dcmDspRoutine.dcmDspStartRoutineFnc.isEmpty && !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty) ERROR "User functions are shared  among dcmDspStartRoutineFnc and dcmDspRequestResultsRoutineFnc  operations  in container DcmDspRoutine"+
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet())).toList():
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStartRoutineFnc!=null).dcmDspStartRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet())).toList().size>0?false:true;
+/* Validation to check whether user functions are shared  between dcmDspRequestResultsRoutineFnc and  dcmDspStopRoutineFnc of Routine Control */
+context DcmDsp if (!this.dcmDspRoutine.isEmpty && this.dcmDspRoutine.size >0 && !this.dcmDspRoutine.dcmDspStopRoutineFnc.isEmpty && !this.dcmDspRoutine.dcmDspRequestResultsRoutineFnc.isEmpty)  ERROR "User functions are shared  among dcmDspRequestResultsRoutineFnc and dcmDspStopRoutineFnc  operations  in container DcmDspRoutine"+
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet())).toList():
+(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspStopRoutineFnc!=null).dcmDspStopRoutineFnc.toSet().intersect(this.dcmDspRoutine.select(e|!e.dcmDspRoutineUsePort).select(e|e.dcmDspRequestResultsRoutineFnc!=null).dcmDspRequestResultsRoutineFnc.toSet())).toList().size>0?false:true;
+
+
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspRoutine if (this.dcmDspRoutineFixedLength)
+WARNING "INFO:RIDs" +this.shortName+ " is configured with signals of fixed length type, no default endianness parameter DcmGeneral---->DcmDspDataDefaultEndianness is configured, Projects have to exercise caution to ensure they configure endianness for all the fixed length type RID for which endianness conversion is necessary." :
+!(((DcmConfigSet)this.parent.parent).dcmGeneral.dcmDspDataDefaultEndianness!=null) ? false:true
+;
+
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspRoutineRequestResOutSignal if (this.dcmDspRoutineSignalType != "VARIABLE_LENGTH")
+WARNING "INFO:RIDs " +((DcmDspRoutineInfo)this.parent.parent).shortName+ "----->" +((DcmDspRoutineRequestResOut)this.parent).shortName+ " is configured with fixed length type data (dcmDspRoutineSignalType), projects have to exercise caution to ensure if they need to configure endianness conversion parameter(dcmDspRoutineSignalEndianness), if they need this feature" :
+!(this.dcmDspRoutineSignalEndianness!=null) ?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspRoutineStopInSignal if (this.dcmDspRoutineSignalType != "VARIABLE_LENGTH")
+WARNING "INFO:RIDs " +((DcmDspRoutineInfo)this.parent.parent).shortName+ "----->" +((DcmDspRoutineStopIn)this.parent).shortName+ " is configured with fixed length type data (dcmDspRoutineSignalType), projects have to exercise caution to ensure if they need to configure endianness conversion parameter(dcmDspRoutineSignalEndianness), if they need this feature" :
+!(this.dcmDspRoutineSignalEndianness!=null)?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspRoutineStopOutSignal if (this.dcmDspRoutineSignalType != "VARIABLE_LENGTH")
+WARNING "INFO:RIDs " +((DcmDspRoutineInfo)this.parent.parent).shortName+ "----->" +((DcmDspRoutineStopOut)this.parent).shortName+ " is configured with fixed length type data (dcmDspRoutineSignalType), projects have to exercise caution to ensure if they need to configure endianness conversion parameter(dcmDspRoutineSignalEndianness), if they need this feature" :
+!(this.dcmDspRoutineSignalEndianness!=null) ?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspStartRoutineInSignal if (this.dcmDspRoutineSignalType != "VARIABLE_LENGTH")
+WARNING "INFO:RIDs " +((DcmDspRoutineInfo)this.parent.parent).shortName+ "----->" +((DcmDspStartRoutineIn)this.parent).shortName+ " is configured with fixed length type data (dcmDspRoutineSignalType), projects have to exercise caution to ensure if they need to configure endianness conversion parameter(dcmDspRoutineSignalEndianness), if they need this feature" :
+!(this.dcmDspRoutineSignalEndianness!=null) ?false:true
+;
+
+/* Warning to indicate that the signal endianness is not configured for RID's of fixed type */
+context DcmDspStartRoutineOutSignal if (this.dcmDspRoutineSignalType != "VARIABLE_LENGTH")
+WARNING "INFO:RIDs " +((DcmDspRoutineInfo)this.parent.parent).shortName+ "----->" +((DcmDspStartRoutineOut)this.parent).shortName+ " is configured with fixed length type data (dcmDspRoutineSignalType), projects have to exercise caution to ensure if they need to configure endianness conversion parameter(dcmDspRoutineSignalEndianness), if they need this feature" :
+!(this.dcmDspRoutineSignalEndianness!=null) ?false:true
+;
+
+/* Routine Control - Validations End */
+

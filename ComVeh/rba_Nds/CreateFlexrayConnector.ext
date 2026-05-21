@@ -1,0 +1,107 @@
+import system::cancommunication;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::cantopology;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector::rba_Nds_FlexRayReceiveFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector::rba_Nds_FlexRayReceiveFrame::rba_Nds_FlexRayReceivePduLinkage;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector::rba_Nds_FlexRayTransmitFrame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Connectors::rba_Nds_FlexRayConnector::rba_Nds_FlexRayTransmitFrame::rba_Nds_FlexRayTransmitPduLinkage;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_FlexRayNetwork::rba_Nds_ChannelA::rba_Nds_FlexRayPduTriggering;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_EcuPdus;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension transformation::NDSUtils::NDSHelpers;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+
+/***************************************************************************************************/
+/* Flexray          creates the NDS Flexray Connectors container based on AUTOSAR system           */
+/***************************************************************************************************/
+
+create rba_Nds_FlexRayConnector createRbaNdsFlexrayConnector(PhysicalChannel PhysicalChannel_AR, EcuInstance ecu):
+
+    let AllFrameTriggerings = getFrameTriggeringList_x(PhysicalChannel_AR):
+    let RxFrameTriggerings_NDS = AllFrameTriggerings.select(e|e.isUsedByEcu4Rx(ecu)):
+    let TxFrameTriggerings_NDS = AllFrameTriggerings.select(e|e.isUsedByEcu4Tx(ecu)):
+
+	/* set short name to NDS controller */
+    this.setShortName(getShortNamePreFix("FlexRayConnector") + PhysicalChannel_AR.shortName) ->
+    this.setContainerReference("rba_Nds_FlexRayControllerRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_Controllers.rba_Nds_FlexRayControllers, "FlexRayController", (String)(PhysicalChannel_AR.commConnectors.communicationConnector.commController.first().shortName)))->
+    this.setContainerReference("rba_Nds_FlexRayNetworkRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_CanNetworks, "FlexRayNetwork", (String)(PhysicalChannel_AR.shortName)))->
+
+	/* add all the Flexray network elements to the NDS model */
+    this.rba_Nds_FlexRayReceiveFrames.addAll(RxFrameTriggerings_NDS.createRbaNdsFlexrayRxFrame(PhysicalChannel_AR, ecu))->
+    this.rba_Nds_FlexRayTransmitFrames.addAll(TxFrameTriggerings_NDS.createRbaNdsFlexrayTxFrame(PhysicalChannel_AR, ecu))->
+    null
+;
+
+/***************************************************************************************************/
+/* Flexray                 creates the Flexray Receive Frame container                             */
+/***************************************************************************************************/
+
+create rba_Nds_FlexRayReceiveFrame createRbaNdsFlexrayRxFrame(FrameTriggering RxFrameTriggering_AR, PhysicalChannel PhysicalChannel_AR, EcuInstance ecu):
+
+    let MyFlexrayPduTriggerings = PhysicalChannel_AR.pduTriggerings:
+    let MyPduTrgrList = RxFrameTriggering_AR.pduTriggerings.pduTriggering.select(e|e.isUsedByEcu4Rx(ecu)):
+
+    /* set short name of Flexray controller */
+    this.setShortName(getShortNamePreFix("FlexRayReceiveFrame") + RxFrameTriggering_AR.shortName) ->
+    /*  align the frame triggering reference */
+    this.setContainerReference("rba_Nds_FlexRayFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_FlexRayNetworks.rba_Nds_ChannelA.rba_Nds_FlexRayFrameTriggerings, "FlexRayFrameTriggering", (String)(RxFrameTriggering_AR.shortName)))->
+
+//    info("Rx PhysCh_PduTrig " + MyFlexrayPduTriggerings)->
+//    info("Rx FrameTrig_PduTrig " + MyPduTrgrList)->
+    /* create PduLinkages */
+    this.rba_Nds_FlexRayReceivePduLinkages.addAll(MyPduTrgrList.createRbaNdsFlexRayReceivePduLinkage())->
+    null
+;
+
+// creates the Flexray receive Pdu reference
+create rba_Nds_FlexRayReceivePduLinkage createRbaNdsFlexRayReceivePduLinkage(PduTriggering RxPduTriggering_AR):
+
+   this.setShortName(getShortNamePreFix("FlexRayReceivePduLinkage") + RxPduTriggering_AR.shortName)->
+   this.setContainerReference("rba_Nds_FlexRayPduTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_FlexRayNetworks.rba_Nds_ChannelA.rba_Nds_FlexRayPduTriggerings, "FlexRayPduTriggering", (String)(RxPduTriggering_AR.shortName)))->
+   this.setContainerReference("rba_Nds_ReceivePduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_ReceivePdus, "ReceivePdu", (String)(RxPduTriggering_AR.iPdu.shortName)))->
+   null
+;
+
+/***************************************************************************************************/
+/* Flexray                 creates the Flexray Transmit Frame container                             */
+/***************************************************************************************************/
+
+create rba_Nds_FlexRayTransmitFrame createRbaNdsFlexrayTxFrame(FrameTriggering TxFrameTriggering_AR, PhysicalChannel PhysicalChannel_AR, EcuInstance ecu):
+
+    let MyFlexrayPduTriggerings = PhysicalChannel_AR.pduTriggerings:
+    let MyPduTrgrList = TxFrameTriggering_AR.pduTriggerings.pduTriggering.select(e|e.isUsedByEcu4Tx(ecu)):
+
+    /* set short name of Flexray controller */
+    this.setShortName(getShortNamePreFix("TxCon") + TxFrameTriggering_AR.shortName) ->
+    /*  align the frame triggering reference */
+    this.setContainerReference("rba_Nds_FlexRayFrameTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_FlexRayNetworks.rba_Nds_ChannelA.rba_Nds_FlexRayFrameTriggerings, "FlexRayFrameTriggering", (String)(TxFrameTriggering_AR.shortName)))->
+
+//    info("Tx PhysCh_PduTrig " + MyFlexrayPduTriggerings)->
+//    info("Tx FrameTrig_PduTrig " + MyPduTrgrList)->
+    /* create PduLinkages */
+    this.rba_Nds_FlexRayTransmitPduLinkages.addAll(MyPduTrgrList.createRbaNdsFlexRayTransmitPduLinkage())->
+    null
+;
+
+// creates the Flexray transmit Pdu reference
+create rba_Nds_FlexRayTransmitPduLinkage createRbaNdsFlexRayTransmitPduLinkage(PduTriggering TxPduTriggering_AR):
+
+   this.setShortName(getShortNamePreFix("FlexRayTransmitPduLinkage") + TxPduTriggering_AR.shortName)->
+   this.setContainerReference("rba_Nds_FlexRayPduTriggeringRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Networks.rba_Nds_FlexRayNetworks.rba_Nds_ChannelA.rba_Nds_FlexRayPduTriggerings, "FlexRayPduTriggering", (String)(TxPduTriggering_AR.shortName)))->
+   this.setContainerReference("rba_Nds_TransmitPduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Ecu.rba_Nds_EcuPdus.rba_Nds_TransmitPdus, "TransmitPdu", (String)(TxPduTriggering_AR.iPdu.shortName)))->
+   null
+;

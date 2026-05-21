@@ -1,0 +1,387 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:CHK$
+* $Name______:Com_Validate_ComGroupSignal_Var1$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ /**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.validator.com_r30
+ *  Package/Class Name              :   templates/com/validator/com_validate_comgroupsignal_var1.chk
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Jagadeesh Panchakshari (RBIN/EMT2)
+ *  Date Created                    :   15 March 2008
+ *  Modifications                   :
+ *
+ *
+ *
+ */
+import bsw;
+import bsw::ComModule;
+
+/* Include the following files */
+extension templates::Com::common::Com_Validate_ValMsgs;
+extension templates::Com::common::Com_ModelUtils;
+extension templates::Com::common::Com_Validate_Constraints;
+extension templates::Com::common::Com_Validate_ValUtils;
+extension templates::Com::common::Com_GenUtils;
+extension templates::Com::common::Com_Validate_Guards;
+extension templates::Com::common::Com_ModelConstants;
+
+// PTT482_VAL_74
+/* Validatons checks related to Group Signals are done here */
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalNameCheck():
+        Com_GroupSignalNameCheck()
+        ;
+
+
+// PTT482_VAL_75
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalEndianessCheck():
+        Com_GroupSignalEndianessCheck()
+        ;
+
+// PTT482_VAL_76
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalLengthCheck():
+        Com_GroupSignalLengthCheck()
+        ;
+
+// PTT482_VAL_77
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalTypeCheck():
+        Com_GroupSignalTypeCheck()
+        ;
+
+// PTT482_VAL_73
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalSizeCheck():
+        Com_GroupSignalSizeCheck()
+        ;
+
+// PTT482_VAL_72
+context ComGroupSignal
+    ERROR Com_valMessagesGroupSignalBitPositionCheck():
+        Com_GroupSignalBitPositionCheck()
+        ;
+
+context ComGroupSignal
+    if Com_groupTypeRx() && (Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue))
+        WARNING Com_valMessagesGroupSignalDataInvalidAction():
+            (Com_fetchComSignalGroup().Com_GetComDataInvalidAction() == Com_MODEL_NOTIFY()||
+              Com_fetchComSignalGroup().Com_GetComDataInvalidAction()== Com_MODEL_REPLACE())
+                ;
+
+/* FC_VariationPoint_START */
+// PTT482_VAL_74
+// removed for 160 release
+/*
+context ComGroupSignal
+    if Com_GroupSignalNameCheck()
+        ERROR Com_valMessagesGroupSignalNameValid():
+            comGroupSignalNameValid();
+*/
+// PTT482_VAL_79
+
+/* FC_VariationPoint_END */
+context ComGroupSignal
+    if Com_getIPduForThisGroupSignal() != null &&
+            Com_getIPduForThisGroupSignal().Com_IPduDirectionCheck()
+                && Com_endianessNotBigEndian(comSignalEndianness.toString())
+        ERROR Com_valMessagesGroupSignalBitPosNSizeLessIPduSize():
+            ((comBitPosition + Com_CalculateBitSize(this))-1)  <= ((Com_getIPduForThisGroupSignal().Com_getIPduSize() * 8)-1)
+            ;
+
+/* bitposition based on endianess */
+context ComGroupSignal
+    if Com_getIPduForThisGroupSignal() != null &&
+            Com_getIPduForThisGroupSignal().Com_IPduDirectionCheck() &&
+                comSignalEndianness.toString() == Com_MODEL_BIG_ENDIAN()
+    ERROR "ComGroupSignal [ "+shortName+" ] : The LSb("+Com_getLsb()+") of this comSignal exceeds the IPdu Size":
+        Com_checkWhetherLSBIsWithingIPduSize(comBitPosition, Com_CalculateBitSize(this))
+            < Com_getIPduForThisGroupSignal().Com_getIPduSize()*8
+;
+
+// PTT482_VAL_81
+context ComGroupSignal
+    if Com_groupSignalTypeUInt8N()
+        ERROR Com_valMessagesGroupSignalOpaque():
+             Com_endianessTypeOpaque()
+             ;
+
+// PTT482_VAL_82
+context ComGroupSignal
+    if Com_groupSignalTypeUInt8N()
+        ERROR Com_valMessagesGroupSignalBitPositionUINT8NCheck():
+             Com_GroupSignalBitPositionCheck(8) == 0
+             ;
+//  PTT482_VAL_83
+context ComGroupSignal
+    if Com_endianessTypeOpaque()
+        ERROR Com_valMessagesGroupSignalBitPosNotZero():
+            Com_GroupSignalBitPositionOpaqueCheck() == 0
+            ;
+
+/* FC_VariationPoint_START */
+// PTT482_VAL_85
+/* FC_VariationPoint_END */
+context ComGroupSignal
+    if Com_getIPduForThisGroupSignal() != null &&
+            Com_getIPduForThisGroupSignal().Com_IPduDirectionCheck()
+        ERROR Com_valMessagesGroupSignalBitSizeLessIPduSize():
+    this.Com_CalculateBitSize() <= Com_getIPduForThisGroupSignal().Com_getIPduSize()*8
+    ;
+
+//  PTT482_VAL_86
+context ComGroupSignal
+    if Com_getIPduForThisGroupSignal() != null &&
+            Com_getIPduForThisGroupSignal().Com_IPduDirectionCheck()
+        ERROR Com_valMessagesGroupSignalBitPosLessIPduSize():
+            comBitPosition < Com_getIPduForThisGroupSignal().Com_getIPduSize()*8
+            ;
+
+/* FC_VariationPoint_START */
+// PTT482_VAL_89
+// removed for 160 and further. required for comfilteroneeveryn algorithm only
+/*
+context ComGroupSignal
+    if comFilter != null
+        ERROR Com_valMessagesGroupSignalFilterOffsetLessPeriodicFact():
+            comFilterOffsetLessThanPeriodicFact();
+*/
+// PTT482_VAL_91
+/* FC_VariationPoint_END */
+context ComGroupSignal
+    if Com_getIPduForThisGroupSignal() != null &&
+            Com_getIPduForThisGroupSignal().Com_IPduDirectionCheck()
+        ERROR Com_valMessagesGroupSignalLenLessIPduSize():
+            this.Com_CalculateBitSize() <= Com_getIPduForThisGroupSignal().Com_getIPduSize() *8
+            ;
+// PTT482_VAL_92
+// removed after 160B
+// to be removed for 160 release
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured()
+        ERROR Com_valMessagesGroupSignalFilterAtt():
+            comFilter.Com_GroupSignalFilterAttributes()
+            ;
+
+/* validations in comfilter */
+
+// PTT482_VAL_123
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() && comFilter.Com_GroupSignalmaskx()
+        ERROR Com_valMessagesAttributesOfMaskX():
+            comFilter.Com_checkGroupSignalAttributesWithMaskX()
+            ;
+
+// PTT482_VAL_124
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() && comFilter.Com_GroupSignalfilterMaskdNewDiffersOld()
+        ERROR Com_valMessagesAttributesMaskNewOld():
+            comFilter.Com_checkGroupSignalAttributesWithMaskNewOld()
+            ;
+
+// PTT482_VAL_125
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() &&
+        (comFilter.Com_GroupSignalfilterNewIsOutside() ||
+            comFilter.Com_GroupSignalfilterNewIsWithin())
+                ERROR Com_valMessagesAttributesMaskNewRange():
+                   Com_checkForAttributesWithMaskNewRange()
+                   ;
+
+context ComGroupSignal
+    if ((ComSignalGroup)parent).Com_isReceiveSignal_SigGrp()
+    ERROR  Com_valMessagesAttributesRxGrpSig():
+    (comFilter == null || comFilter.Com_GroupSignalfilterAlways())
+    ;
+
+
+// PTT482_VAL_126
+
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured()&&
+        comFilter.Com_GroupSignaloneeveryn()
+            ERROR "ComGroupSignal [ " +shortName+ "] : For the ComFilter "+
+                "OneEveryN, comFilterOffset and comFilterPeriodFactor must be configured "+
+                    "i.e., must be greater than -1":
+                comFilter.Com_checkGroupSignalAttributesWithOneEveryN()
+                ;
+
+// PTT482_VAL_128
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() &&
+        comFilter.Com_GroupSignaloneeveryn() &&
+            comFilter.Com_checkGroupSignalAttributesWithOneEveryN()
+            ERROR Com_valMessagesAttributesOneEveryN():
+                comFilter.Com_compareGroupSignalOffsetNPeriodFactor()
+                ;
+
+// PTT482_VAL_127
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() &&
+        Com_guardComSignalTypeBoolean()
+            ERROR Com_valMessagesAllowedFiltersForBoolean():
+                comFilter.Com_allowedGroupSignalFiltersForBoolean()
+                ;
+
+// PTT482_VAL_129
+context ComGroupSignal
+    if comFilter.Com_CheckGroupSignalFilterConfigured() &&
+        Com_guardComSignalTypeUInt8N()
+                ERROR Com_valMessagesAllowedFiltersForUInt8N():
+                    comFilter.Com_allowedGroupSignalFiltersForUINT8N()
+                    ;
+
+// PTT482_VAL_133
+
+context ComGroupSignal
+    if Com_groupTypeRx() && ((ComSignalGroup)parent).Com_GetComRxDataTimeoutAction() == Com_MODEL_REPLACE()
+        ERROR Com_valMessagesGroupSignalInitValueConfigured():
+            (Com_CheckInitInvalidValueConfigured(comSignalInitValue))
+            ;
+
+// PTT482_VAL_136
+
+context ComGroupSignal
+/*FC_VariationPoint_START */
+    if comSignalType != null && comSignalType.toString().length != 0 &&
+    (Com_CheckInitInvalidValueConfigured(comSignalInitValue)) && (!Com_isGroupSignalTypeFloat())
+    /*FC_VariationPoint_END */
+        ERROR Com_valMessagesInitValueNotWithInBoundsGroupSignal():
+            Com_checkWhetherInitValIsWithinBounds()
+            ;
+
+context ComGroupSignal
+/*FC_VariationPoint_START */
+    if comSignalType != null && comSignalType.toString().length != 0
+            && (Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue)) && (!Com_isGroupSignalTypeFloat())
+            /*FC_VariationPoint_END */
+        ERROR Com_valMessagesInvalidValueNotWithInBoundsGroupSignal():
+            Com_checkWhetherInvalidValIsWithinBounds()
+            ;
+
+
+context ComGroupSignal
+    if comSignalType != null && comSignalType.toString().length != 0 &&
+            (Com_CheckInitInvalidValueConfigured(comSignalInitValue)) && comSignalType.Com_isDatatypeUINT8_N()
+        WARNING Com_valMessagesInitValUINT8NSignal():
+            Com_checkUINT8NInitValIsOver4Bytes()
+            ;
+
+context ComGroupSignal
+    if comSignalType != null && comSignalType.toString().length != 0 &&
+            (Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue)) && comSignalType.Com_isDatatypeUINT8_N()
+        WARNING Com_valMessagesInvalidValUINT8NSignal():
+            Com_checkUINT8NInvalidValIsOver4Bytes()
+            ;
+
+/* FC_VariationPoint_START */
+//context ComGroupSignal
+//  if comSignalInitValue > Com_defaultForInitValue() && comSignalDataInvalidValue > Com_defaultForInitValue()
+//      ERROR " ComGroupSignal [ " +shortName+ "] : The ComSignalInitValue and ComSignalDataInvalidValue must not be equal":
+//          comSignalInitValue != comSignalDataInvalidValue;
+
+// signal length consistency with datatype
+// validations written after 160
+
+// PTT666_VAL_5
+// PTT666_VAL_6
+/* FC_VariationPoint_END */
+context ComGroupSignal
+    if comSignalType.toString().length != 0
+        ERROR "ComGroupSignal [ "+ shortName+" ] The ComGroupSignal BitSize is not compatible with the data type":
+            Com_typeCompatibilityWithBitSize()
+            ;
+
+
+context ComGroupSignal
+    if (comFilter != null)
+        ERROR Com_valMessagesFilterNull():
+        (comFilter.comFilterAlgorithm.toString().length != 0)
+        ;
+
+context ComGroupSignal
+    if Com_endianessTypeOpaque()
+        ERROR Com_valMessagesOpaqueConfigured():
+        Com_groupSignalTypeUInt8N()
+        ;
+
+context ComGroupSignal
+    if     Com_getIPduForThisGroupSignal() != null &&
+     Com_getIPduForThisGroupSignal().Com_CollectGrpSignalsUnderThisIpdu(this).size>0
+        WARNING Com_valMessagesGrpSignalsOverlapping():
+        Com_getIPduForThisGroupSignal().Com_CollectGrpSignalsUnderThisIpdu(this)
+        .forAll(grpSignal|grpSignal.Com_AreGrpSignalsOverlapping
+        (comBitPosition, Com_CalculateBitSize(), comSignalEndianness.toString()))
+        ;
+
+context ComGroupSignal
+    ERROR "ComGroupSignal ["+shortName+"]:" + "cannot be Configured with transfer property TRIGGERED":
+    Com_getComTransferProperty() != Com_MODEL_TRIGGERED()
+    ;
+
+context ComGroupSignal
+    ERROR "ComGroupSignal ["+shortName+"]:" + "signal type cannot be UINT8_DYN":
+    comSignalType.toString() != Com_MODEL_UINT8_DYN()
+    ;
+context ComGroupSignal
+   if  Com_isGroupSignalTypeFloat()
+    ERROR "ComGroupSignal ["+shortName+"]:" + "ComFilter should not be configured for Group Signals with ComSignalType FLOAT32/ FLOAT64":
+    (!comFilter.Com_CheckGroupSignalFilterConfigured())
+    ;
+
+context ComGroupSignal
+    if Com_isGroupSignalTypeFloat()
+        ERROR "ComGroupSignal ["+shortName+"]:" + "A "+comSignalType.toString()+" group signal must have a bit size as per its type.FLOAT32 -> 32, FLOAT64 ->64":
+            Com_CheckFloatBitSizeForGrpSignal()
+            ;
+context ComGroupSignal
+    if  Com_IsGroupSignalFloat64()
+        ERROR "ComGroupSignal ["+shortName+"]:" + "It is not allowed to configure ComSignalDataInvalidValue to a Float64 group signal":
+            Com_performInvalidCheckforFloat64GrpSignal()
+            ;
+context ComGroupSignal
+    if  Com_IsGroupSignalFloat64()
+    ERROR "ComGroupSignal ["+shortName+"]:" + " of ComSignalType FLOAT64 cannot be Configured with transfer property TRIGGERED_ON_CHANGE":
+    Com_getComTransferProperty() != Com_MODEL_TRIGGERED_ON_CHANGE()
+    ;
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

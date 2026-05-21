@@ -1,0 +1,297 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Nm$
+* $Class_____:XPT$
+* $Name______:Nm_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM» /**
+ * <copyright>
+ *
+ * Copyright (c) 2009, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.nm
+ *  Package/Class Name              :   templates/nm_cfg_c.xpt
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sameer Kulkarni (RBEI/EEC1)
+ *  Date Created                    :   4-November-2008
+ *
+ *  Description: This Template is to generate .c code for printing  AUTOSAR NM Interface module
+ *  nm_cfg_c.xpt is called from nm_generate.oaw to generate the hex file nm_cfg.c
+ *  uses the extensuion nm_generatecodefile_constants and mathutils.
+ *  nm_generate.oaw ->|
+ *                       |
+ *                       |------>nm_cfg_c.xpt
+ *                                    |uses
+ *                                    |----->nm_generatecodefile_constants.ext
+ *                                    |----->mathutils.ext
+ *
+ * --------------------------------------------------------------------------
+ *  Modifications      :
+ *    Date             Version      Author         Description
+ * ----------------------------------------------------------------------------
+ *
+ *
+ */
+«ENDREM»
+«REM» Required imports and inclusion files «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::NmModule»
+«EXTENSION templates::Nm::common::Nm_GenerateCodeFile_Constants»
+«EXTENSION templates::Nm::common::Nm_ValGen_Utils»
+«EXTENSION templates::Nm::common::Nm_Validate_ValUtils»
+«EXTENSION templates::Nm::common::aspects::Nm_AspectStubs»
+«EXTENSION templates::mathlib»
+«REM» Define a routine «ENDREM»
+«DEFINE Generate FOR Autosar»
+«REM» calls to definition of xPandNm «ENDREM»
+«EXPAND xPandNm FOR ecu»
+«ENDDEFINE»
+
+«DEFINE xPandNm FOR Ecu»
+«REM» Inclusion into file «ENDREM»
+«FILE Nm_CODEFILE_NM_CFG_C() -»
+«REM» calls for respective definition «ENDREM»
+«EXPAND templates::Nm::common::Nm_CopyRight::copyrightDefine FOR this -»
+«EXPAND xPandIncludes FOR nm»
+«EXPAND templates::Nm::Nm_Functions::NmDummyFunctions FOR nm -»
+«EXPAND dataStructures FOR nm -»
+«ENDFILE»
+«ENDDEFINE»
+
+
+«DEFINE xPandIncludes FOR Nm»
+«REM» C code directly written in the file «ENDREM»
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+/* Nm interface main header file */
+#include "Nm.h"
+/* Nm interface private header file */
+#include "Nm_Priv.h"
+«IF nmGlobalConfig.Nm_isHeaderCallbackConfigured() -»
+#include "«nmGlobalConfig.nmGlobalConstants.nmRxCallbackHeader»"
+«ELSE -»
+«ENDIF -»
+«ENDDEFINE»
+
+«REM» data structure definition «ENDREM»
+«DEFINE dataStructures FOR Nm»
+«EXPAND confData FOR this -»
+«EXPAND ramData FOR this»
+«EXPAND busNmApi FOR this»
+«EXPAND userCallbacks FOR this»
+«EXPAND NmHandleTable FOR this»
+
+«ENDDEFINE»
+
+«DEFINE confData FOR Nm»
+#define NM_START_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+CONST(Nm_ConfigType, NM_CONST) Nm_ConfData_cs[NM_NUMBER_OF_CHANNELS] =
+{
+    «FOREACH Nm_getNmChannels() AS nmChannel ITERATOR i SEPARATOR ",\n" -»
+    // Channel «i.counter0»
+    {
+        «nmChannel.Nm_getShutdownDelay() -»,             // Shutdown delay time
+#if (NM_STATE_REPORT_ENABLED != STD_OFF)
+        «IF Nm_isNmStateReportEnabled(nmChannel) -»
+        «REM»NMS report enabled -> generate the signal handle id«ENDREM»
+        «(nmChannel.Nm_isNmStateReportSigRef()!= false)? nmChannel.nmStateReportSignalRef.comHandleId : "NM_NMS_REPORT_DISABLED" -», // Handle of the NMS signal
+        «ELSE -»
+        NM_NMS_REPORT_DISABLED,                            // NMS report not used for the channel
+        «ENDIF -»
+#endif
+        «nmChannel.Nm_getNmBusType()»,     // BusNm Type
+        0,                             // Index of the cluster this channel belongs to
+        «Nm_getComMChannelId(nmChannel)»               // Handle of the ComM channel
+    }«ENDFOREACH»
+};
+#define NM_STOP_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE ramData FOR Nm»
+#define NM_START_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Nm_MemMap.h"
+VAR(Nm_NetworkRamType, NM_VAR) Nm_CoordData_s[NM_NUMBER_OF_CHANNELS];
+#define NM_STOP_SEC_VAR_CLEARED_UNSPECIFIED
+#include "Nm_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE busNmApi FOR Nm»
+/* APIs of BusNm */
+
+#define NM_START_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+CONST(Nm_BusNmApiType, NM_CONST) Nm_BusNmApi[] =
+{
+    «FOREACH Nm_getNmBusList() AS BusType SEPARATOR ",\n" -»
+    {
+        &«Nm_getApiNetworkRelease(BusType)»,
+        &«Nm_getApiNetworkRequest(BusType)»,
+        &«Nm_getApiPassiveStartUp(BusType)»,
+        &«Nm_getApiRequestBusSync(BusType)»,
+        &«Nm_getApiCheckRemoteSleepInd(BusType)»,
+        &«Nm_getApiDisableComm(BusType)»,
+        &«Nm_getApiEnableComm(BusType)»,
+        &«Nm_getApiGetLocalNodeId(BusType)»,
+        &«Nm_getApiGetNodeId(BusType)»,
+        &«Nm_getApiGetPduData(BusType)»,
+        &«Nm_getApiGetState(BusType)»,
+        &«Nm_getApiGetUserData(BusType)»,
+        &«Nm_getApiRepeatMessageReq(BusType)»,
+        &«Nm_getApiSetUserData(BusType)»
+    }«
+    ENDFOREACH»
+};
+#define NM_STOP_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE userCallbacks FOR Nm»
+/* Call-back functions called by Nm, defined by User application */
+
+#define NM_START_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+CONST(Nm_UserCallbackType, NM_CONST) Nm_UserCallbacks =
+{
+   /* PduRxIndication */
+«IF nmGlobalConfig.Nm_isRxCallbackConfigured() -»
+    &«nmGlobalConfig.nmGlobalConstants.nmRxIndicationCallback»,
+«ELSE -»
+    NULL_PTR,
+«ENDIF»
+    //RemoteSleepCancel
+«IF nmGlobalConfig.Nm_IsRemoteSleepCancelCallbackConfigured() -»
+    &«nmGlobalConfig.nmGlobalConstants.nmRemoteSleepCancelCallback»,
+«ELSE -»
+    NULL_PTR,
+«ENDIF»
+    //RemoteSleepInd
+«IF nmGlobalConfig.Nm_isRemoteSleepIndCallbackConfigured() -»
+    &«nmGlobalConfig.nmGlobalConstants.nmRemoteSleepIndCallback»,
+«ELSE -»
+    NULL_PTR,
+«ENDIF»
+    //StateChangeInd
+«IF nmGlobalConfig.Nm_isStateChangeIndCallbackConfigured() -»
+    &«nmGlobalConfig.nmGlobalConstants.nmStateChangeIndCallback»
+«ELSE -»
+    NULL_PTR
+«ENDIF»
+};
+#define NM_STOP_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+«ENDDEFINE»
+
+«DEFINE NmHandleTable FOR Nm»
+«IF  !Nm_isNmComMLinear()-»
+/* Array to map the internal NmChannel structure index to the ComMChannelIds */
+#define NM_START_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+CONST(NetworkHandleType, NM_CONST) Nm_HandleTable[NM_MAPPING_TABLE_SIZE] =
+{«FOREACH Nm_getComMChannels().select(e|e.comMChannelId <= Nm_getMaxNmChannelId()) AS SortedChannels ITERATOR i SEPARATOR "," -»
+«LET Nm_getNmHandleId(i.counter0) AS HandleId -»
+«HandleId != 255 ? HandleId : "NM_INVALID_HANDLE" -»
+«ENDLET»
+«ENDFOREACH -»
+};
+#define NM_STOP_SEC_CONST_UNSPECIFIED
+#include "Nm_MemMap.h"
+«ENDIF -»
+«ENDDEFINE»
+
+
+
+«REM»
+<BASDKey>
+*********************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782245;CSCRM00881943;CSCRM00882000;CSCRM00882018;CSCRM00893792;CSCRM0
+*   0893937;CSCRM00902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00878620
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   CSCRM00719184	[ComStd][Nm] Adapt Nm to support UdpNm AR 4 0 2 version info
+*   CSCRM00721506	[CUBAS] ComSrv:EcucParamDef improvements regarding 
+*   PostBuildSelectable support, only AR4.0
+*   CSCRM00706970	[ComStd]ComSrv: New postfixes for workflowfiles  
+*   [COMPname]_Generate.oaw/.mwe
+* 
+* AR40.14.0.0; 0     02.07.2014 KHS4KOR
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+*   CSCRM00629084	[EthStd][Nm] Handle Version check fo UdpNm with AUTOSAR 
+*   Version 4.1.1
+*   CSCRM00677304	[Nm Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code
+* 
+* AR40.10.0.0; 0     29.10.2013 KHS4KOR
+*   CSCRM00580079	[ComStd]Provide function-reference of BSW-diagnostics to 
+*   support DSM calibration approach (SHIFTVIEW)
+*   CSCRM00582043	[Nm AR40] Provide a MemMap header for each COMP (AR4.0.x) with
+*    default configuration for TC27/JDP57
+*   CSCRM00580078	[ComStd]Provide function-reference of BSW-diagnostics to 
+*   support DSM MULTICORE concept (call-context)
+*   CSCRM00582138	CUBAS COMStack: Structure padding should be taken care for all
+*    comstack Modules for better resource Optimisation
+* 
+* AR40.7.0.0; 1     25.03.2013 KHS4KOR
+*   CSCRM00503699 [ComStd 4.0] Doxygen based API documentation.
+*   CSCRM00489805 All SchM_xxx files should have a possibility to distinguish 
+*   between different resources
+*   CSCRM00512749 [ComStd] : provide comstd package for March baseline.
+* 
+* AR40.7.0.0; 0     30.01.2013 KHS4KOR
+*   CSCRM00485418 [NmStack 40] Null evaluation for all the parameters with lower
+*    multiplicity zero - 1
+* 
+* AR40.6.0.0; 0     26.12.2012 KNA1COB
+*   Variant name changed to 
+*   AR40.6.0.0.
+*   for AWB 1.6.0 templates are updated.
+*   CSCRM00476593 : Integration of freeCUBAS changes(Hex Neutral) into CUBAS 
+*   development line.
+* 
+* AR40.6_2012-11; 0     04.12.2012 VHE4KOR
+*   CSCRM00471559 : Oaw renaming as per cdg guidelines.
+* 
+* $
+*********************************************************************************************************
+</BASDKey>
+«ENDREM»

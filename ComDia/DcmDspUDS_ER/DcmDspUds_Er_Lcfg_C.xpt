@@ -1,0 +1,165 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspUds_Er_Lcfg_C$
+* $Variant___:AR40.10.0.0$
+* $Revision__:2$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_er::DcmDspUds_Er_GenUtils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«DEFINE expandEcu FOR Ecu»
+«IF this.dcm != null-»
+	«EXPAND ERConfig FOR dcm»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE ERConfig FOR Dcm»
+
+«EXPAND expandEcuReset FOR dcmConfigSet»
+«IF dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 || dcmConfigSet.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")==0»
+«EXPAND expandEcuResetRowStructure FOR dcmConfigSet.dcmDsp»
+«ENDIF»
+«ENDDEFINE»
+
+«DEFINE expandEcuResetRowStructure FOR DcmDsp»
+«IF !this.dcmDspEcuReset.isEmpty && this.dcmDspEcuReset.size > 0 »
+
+#if (((DCM_CFG_RTE_VERSION_USED==DCM_PRV_AR_3_2_1)||(DCM_CFG_RTE_VERSION_USED==DCM_PRV_AR_3_1_4)) && (DCM_CFG_DSP_ECURESET_RTE_ENABLED != DCM_CFG_OFF))
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Initialization of the port array for ecu reset service */
+VAR(Dcm_Rte_EcuResetCtl, DCM_CONST) Dcm_Dsp_EcuRPorts_a[DCM_CFG_DSP_ECUR_NUM_PORTS] =
+{
+«FOREACH this.dcmDspEcuReset.shortName AS EcuReset SEPARATOR ",\r\n"»
+	/* ResetService ports to check reset permission */
+	&Rte_Call_ResetService_«EcuReset»_EcuReset«ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+#endif
+«ENDIF-»
+«ENDDEFINE»
+
+
+«DEFINE expandEcuReset FOR DcmConfigSet»
+«IF this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).size>0 -»
+/**
+ ***************************************************************************************************
+            Ecu Reset (ER) Service
+ ***************************************************************************************************
+*/
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Initialization of the parameters for the supported Reset Types */
+CONST(Dcm_DspEcuReset_tst, DCM_CONST) Dcm_DspEcuResetType_cast[DCM_CFG_DSP_NUMRESETTYPE] =
+{«EXPAND expandDcmDspResetType FOR this»};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE expandDcmDspResetType FOR DcmConfigSet»
+«FOREACH this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).shortName.toSet() AS resettype SEPARATOR ",\r\n"»
+	{
+		«IF this.dcmGeneral.dcmRTEsupport && this.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 &&
+			this.dcmGeneral.dcmRTEsupport && this.dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_1_4")!=0 -»
+		«IF !(this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId>3 && this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabFnc != null && e.dcmDsdSidTabFnc.contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId<6) -»
+		RTE_MODE_DcmEcuReset_«getResetNameForRTEMode(this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first())»,    		/* DcmEcuReset Mode  for the ResetType */
+		«ELSE-»
+		RTE_MODE_DcmModeRapidPowerShutDown_«getResetNameForRTEMode(this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first())»,  /* DcmEcuReset Mode  for the ResetType */
+		«ENDIF-»
+		«ENDIF-»
+		«Hex(this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId)»,						 		/* ResetType */
+		«IF this.dcmDsp.dcmDspEcuResetRow.size>0-»
+			«IF this.dcmDsp.dcmDspEcuResetRow.dcmDspEcuResetType.contains(this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).toString().contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId)-»
+		«IF this.dcmDsp.dcmDspEcuResetRow.selectFirst(e|this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).toString().contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId == e.dcmDspEcuResetType).dcmDspResetForBoot == "DCM_OEM_BOOT"-»
+		DCM_RESET_OEM_BOOT
+		«ELSEIF this.dcmDsp.dcmDspEcuResetRow.selectFirst(e|this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).toString().contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId == e.dcmDspEcuResetType).dcmDspResetForBoot == "DCM_SYS_BOOT"-»
+		DCM_RESET_SYS_BOOT
+		«ELSEIF this.dcmDsp.dcmDspEcuResetRow.selectFirst(e|this.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).toString().contains("Dcm_DcmEcuReset")).dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId).select(e|e.shortName.toString().compareTo(resettype)==0).first().dcmDsdSubServiceId == e.dcmDspEcuResetType).dcmDspResetForBoot == "DCM_DRIVE_TO_DRIVE"-»
+		DCM_RESET_DRIVE_TO_DRIVE
+		«ELSE-»
+		DCM_RESET_NO_BOOT
+		«ENDIF-»
+			«ELSE-»
+        	DCM_RESET_NO_BOOT
+			«ENDIF-»
+		«ELSE-»
+		DCM_RESET_NO_BOOT
+		«ENDIF-»
+
+	}«
+ENDFOREACH»
+«ENDDEFINE»
+
+«ENDREM»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 2     01.07.2015 GET1COB
+*   CSCRM00788438
+* 
+* AR40.10.0.0; 1     01.07.2015 GET1COB
+*   CSCRM00688177
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.8.0.0; 0     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.7.0.0; 3     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 2     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* AR40.7.0.0; 1     20.10.2013 HNH2ABT
+*   CSCRM00583641
+* 
+* AR40.7.0.0; 0     23.08.2013 MER3KOR
+*   CSCRM00560870:[Dcm] Provide a MemMap header for each diagnosis component, 
+*   introduction of memmap acc. to coding guidelines
+* 
+* AR40.6.0.0; 4     05.07.2013 GET1COB
+*   CSCRM00540370,CSCRM00545952,CSCRM00544820,CSCRM00540950,CSCRM00546803
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»

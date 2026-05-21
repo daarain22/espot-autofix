@@ -1,0 +1,131 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import system::fibexcore::coretopology;
+import system::fibexcore::corecommunication;
+
+import AUTOSAR_Com::EcucModuleDefs;
+
+extension templates::EcuExtractor;
+
+extension Com_CreateComGeneral;
+extension Com_CreateComConfig;
+extension org::eclipse::xtend::util::stdlib::io;
+
+createCom(EcuInstance ecu):
+	ComCreation(ecu)
+;
+
+/*
+  creates the Com Container
+  */
+create Com this ComCreation(EcuInstance ecu):
+    setComConfig(createComConfig(ecu))->
+    setComGeneral(ComGeneralCreation())
+    ;
+
+//BCT-5307 To import only the RX mapped signals to selected ECU when the RX Frame is imported.
+//This method collects all the Receive Signals(Port Direction:IN) in a List
+Void collectReceivedSignals(ISignalTriggering iSignalTriggering):
+	let iSignalPortsList = iSignalTriggering.iSignalPorts:
+	let connectorPortList = getMap(ISignalPort, "ISignalPorts"):
+	let signalPort = getISignalPort(iSignalPortsList, connectorPortList):
+	if(signalPort != null) then
+	(
+		      if (signalPort.isSetCommunicationDirection() && signalPort.communicationDirection.toString() == "IN") then
+		      (
+			     if(iSignalTriggering.iSignal != null) then (
+			         ((List[ISignal])getMap(List[ISignal],"RxSignalList")).add(iSignalTriggering.iSignal)
+			     )
+			     else if(iSignalTriggering.iSignalGroup != null) then (
+			         ((List[ISignalGroup])getMap(List[ISignalGroup],"RxSignalGroupList")).add(iSignalTriggering.iSignalGroup)
+			     )
+		      )
+	)
+;
+
+private ISignalPort getISignalPort(List[ISignalPort] iSignalPortsList,List[ISignalPort] connectorPortList):
+    if!(iSignalPortsList.isEmpty && !connectorPortList.isEmpty) then
+    (
+        iSignalPortsList.selectFirst(e|e.checkSignalPorts(connectorPortList))
+    )
+;
+
+private Boolean checkSignalPorts(ISignalPort iSignalPort, List[ISignalPort] connectorPortList ):
+    (connectorPortList.selectFirst(e|iSignalPort.shortName == e.shortName) != null)
+;
+
+Void initializeReceiveSignalList():
+    setMap(List[ISignal], "RxSignalList", {})
+;
+
+Void collectSignalTrigerrings(ISignalTriggering iSignalTriggering):
+    ((List[ISignalTriggering])getMap(List[ISignalTriggering],"SignalTriggering")).add(iSignalTriggering)
+;
+
+//Void collectReceivedSignalGroups(ISignalTriggering iSignalTriggering):
+//let iSignalPortsList=iSignalTriggering.iSignalPorts:
+//	if(!(iSignalPortsList.isEmpty))
+//	then
+//	(
+//		if(iSignalPortsList.first().isSetCommunicationDirection() && iSignalPortsList.first().communicationDirection.toString()=="IN")
+//		then
+//			(
+//			((List[ISignalGroup])getMap(List[ISignalGroup],"RxSignalGroupList")).add(iSignalTriggering.iSignalGroup)
+//			)
+//	)
+//;
+
+Void initializeReceiveSignalGroupList():
+setMap(List[ISignalGroup],"RxSignalGroupList",{})
+;
+
+Void collectSignalPorts(ISignalTriggering iSignalTriggering):
+
+    if(iSignalTriggering.iSignal != null) then(
+      setMap(ISignalPort , iSignalTriggering.iSignal.shortName, iSignalTriggering.iSignalPorts.first())
+    )->
+    if(iSignalTriggering.iSignalGroup != null) then(
+    setMap(ISignalPort, iSignalTriggering.iSignalGroup.shortName,iSignalTriggering.iSignalPorts.first())
+    )
+;
+
+
+Boolean checkMethod(ISignalGroup iSignalGroup):
+
+    if(iSignalGroup.iSignals.selectFirst(e|e.checkSignalMethod()==true) != null) then
+    (
+		true
+	)
+    else
+    (
+		false
+	)
+;
+
+Boolean checkSignalMethod(ISignal iSignal):
+    let rxSignalList = ((List[ISignal])getMap(List[ISignal],"RxSignalList")):
+    if(rxSignalList.contains(iSignal)) then
+    (
+            true
+    )
+    else
+    (
+           false
+    )
+;
+String returnErrorMessage(Object ARsysparamclassName, String ARSysparentclassName, Object ARSysparentInstName,
+                                    Object bswParameterClassname, String bswParentClassName, Object bswParentInstName):
+
+    let systemParentClass = ARSysparentclassName.split("::"):
+    let bswParentClass = bswParentClassName.split("::"):
+
+    error("The " + ARsysparamclassName + " in " + (!(systemParentClass.isEmpty)?systemParentClass.last():systemParentClass) +" "+"'"+ ARSysparentInstName +"'"+
+        " in AUTOSAR system is not configured so that the " + bswParameterClassname + " in " + (!(bswParentClass.isEmpty)?bswParentClass.last():bswParentClass) +" "+"'"+ bswParentInstName+"'"+
+        " is empty")
+
+;
+
+
+
+

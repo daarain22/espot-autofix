@@ -1,0 +1,471 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanIf$
+* $Class_____:EXT$
+* $Name______:CanIf_GenerateId_Id$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+/* Import Block to Define the model */
+import bsw;
+import bsw::CanIfModule;
+import bsw::EcuCModule;
+/* End of Import Block */
+
+/* Extension Block to include the following files */
+extension templates::generateid::CanIf::CanIf_GenerateId_IdConstants;
+extension templates::common::CanIf::CanIf_GenUtils;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+
+/* to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+/* End of Extension Block */
+
+/* This generates all the Ids */
+Void generate(Autosar this):
+    (ecu.canIf != null ? CanIf_generateCanIf() : null )
+;
+
+Void PushRxPduId(Integer i,CanIfRxPduCfg this):
+this.setCanIfRxPduId(i)
+;
+
+private Void CanIf_generateCanIf(Autosar this):
+    let canIfRxPduId = ecu.canIf.canIfInitCfg.canIfRxPduCfg :
+    let canIfRxPduId_ShrtName = ecu.canIf.canIfInitCfg.canIfRxPduCfg.shortName.toSet():
+    let CanIfRxPduId_Temp = {} :
+
+    let canIfInitConfigList = ecu.canIf.canIfInitCfg :
+    /* Get the list of all Tx Static Pdu's */ /* List contains TxPdu's for all Config sets */
+    let canIfTxpdus = ecu.canIf.CanIf_getCanIfTxStatPduCfg():
+    let canIfTrcvCfgList = (this.canIf.canIfTrcvDrvCfg!= null && this.canIf.canIfTrcvDrvCfg.size>0)?
+    ecu.canIf.canIfTrcvDrvCfg.get(0).canIfTrcvCfg : {} :
+
+
+/*
+JIRA - CBE-78
+    Requirement: The CanIfRxPduIds for the RxPdus have to be assigned in the order of the HRHs.
+i.e. the Ids for the Pdus of HRH0 will be assigned first, then for HRH1 and then HRH2 and so on.
+  The order of HRH is from the CanIfHrhCfg container. e.g.
+
+RxPdu         CanIfRxPduIds               HRH
+
+Pdu0                  0                   HRH0
+Pdu1                  1                   HRH0
+Pdu2                  4                   HRH1
+Pdu3                  6                   HRH2
+Pdu4                  2                   HRH0
+Pdu5                  5                   HRH1
+Pdu6                  3                   HRH0
+ */
+
+
+    setProperty(Integer, "counter", 0)->
+    setProperty(Integer, "counter_Rx", 0)->
+
+
+    ( if( (canIf.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(canIf.parent, "EcuC")) && (canIf.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) ) then
+    (
+    canIfRxPduId_ShrtName.select(e|e.setProperty("counterRx_PB", CanIf_RxReadId())) ->
+
+    canIfRxPduId_ShrtName.select(e|e.getProperty("counterRx_PB")) ->
+    canIfRxPduId.forAll(e1|(((Integer)(canIfRxPduId_ShrtName.selectFirst(e2|(e1.shortName == e2)).getProperty("counterRx_PB"))).PushRxPduId(e1)->true))
+    )
+    else (if (canIfRxPduId!=null) then canIf.canIfInitCfg.CanIf_hohConfigList(canIfRxPduId)) )->
+
+
+
+    /*
+JIRA - CBE-161
+    Requirement: The CanIfTxPduIds for the TxPdus have to be assigned in the order of the HTHs.
+i.e. the Ids for the Pdus of HTH0 will be assigned first, then for HTH1 and then HTH2 and so on.
+  The order of HTH is from the CanIfHThConfig container. e.g.
+
+TxPdu         CanIfTxPduIds               HTH
+
+Pdu0                  0                   HTH0
+Pdu1                  1                   HTH0
+Pdu2                  4                   HTH1
+Pdu3                  6                   HTH2
+Pdu4                  2                   HTH0
+Pdu5                  5                   HTH1
+Pdu6                  3                   HTH0
+ */
+    setProperty(Integer, "counterTx", 0)->
+    setProperty(Integer, "counterTx_PB", 0)->
+
+    /* FC_VariationPoint_START */
+    this.canIf.canIfInitCfg.forAll(e|e.setCanIfInitCfgNumberOfTxBuffers(e.canIfTxPduCfg.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.select(e1|e1.canHandleType == "BASIC").size)->true)->
+    /* FC_VariationPoint_END */
+    /*This way of generating CanIfTxPduId is when PB is disabled*/
+    if (canIfTxpdus != null && this.canIf.CanIf_WhichVariant()==1) then canIf.canIfInitCfg.CanIf_hohConfigListForTxPdus(canIfTxpdus)->
+    /*This way of generating CanIfTxPduId is only when PB is enabled*/
+    if(canIfTxpdus != null && this.canIf.CanIf_WhichVariant()>1) then canIf.CanIf_GenTxIdBasedOnEcuCRef()->
+    setProperty(Integer, "counterTx_PB", 0)->
+
+    /*This part will be executed only if Post-build is enabled*/ /* for upper layers for which there is no Traget Pdu ID Example:- CDD, USER */
+    if ((this.canIf.CanIf_WhichVariant()>1)) then this.canIf.canIfInitCfg.forAll(e|e.CanIf_hohConfigListForTxPdus_ForPB(e.canIfTxPduCfg.select(e1|e1.canIfTxPduType == CANIF_STATIC()))->true)->
+    CanIf_generateCanIfTargetPduId()->
+    if canIfTrcvCfgList != null && canIfTrcvCfgList.size > 0 then
+    canIfTrcvCfgList.forAll(e|CanIf_generateCanIfTrcvIds((CanIfTrcvCfg)e,canIfTrcvCfgList))
+;
+
+
+
+/* Unique RxPduID for all shortnames of both the configsets */
+private Integer CanIf_RxReadId():
+if(getProperty(Integer, "counter_Rx") == 0)
+then {setProperty(Integer,"counter_Rx", (((Integer)(getProperty(Integer, "counter_Rx")))+1)) -> 0}
+else setProperty(Integer,"counter_Rx", (((Integer)(getProperty(Integer, "counter_Rx")))+1))->
+{((Integer)(getProperty(Integer, "counter_Rx"))) - 1}
+;
+
+/* to traverse each hoh configs and get the Hrh configuration list */
+private Boolean CanIf_hohConfigList(CanIfInitCfg initConfig, List[CanIfRxPduCfg] canIfRxPduId) :
+    initConfig.canIfInitHohCfg.size > 0 && initConfig.canIfInitHohCfg.get(0).canIfHrhCfg.size>0 && initConfig.canIfInitHohCfg.forAll(e|e.CanIf_getHrhConfigList(canIfRxPduId))->
+    setProperty(Integer, "counter", 0)->
+true
+;
+
+/* to traverse each hoh configs and get the Hth configuration list (PRE-COMPILE)*/
+private Boolean CanIf_hohConfigListForTxPdus(CanIfInitCfg initConfig, List[CanIfTxPduCfg] canIfTxPdus) :
+    initConfig.canIfInitHohCfg.size > 0 && initConfig.canIfInitHohCfg.get(0).canIfHthCfg.size>0 && initConfig.canIfInitHohCfg.forAll(e|e.CanIf_getHthConfigList(canIfTxPdus))->
+    initConfig.CanIf_generateCanIfTxStatDynPduId()->
+    true
+;
+
+/* to traverse each hoh configs and get the Hth configuration list (POST-BUILD)*/
+private Boolean CanIf_hohConfigListForTxPdus_ForPB(CanIfInitCfg this, List[CanIfTxPduCfg] canIfTxPdus) :
+    this.canIfInitHohCfg.size > 0 && this.canIfInitHohCfg.get(0).canIfHthCfg.size>0 && this.canIfInitHohCfg.forAll(e|e.CanIf_getHthConfigList_ForPB(canIfTxPdus))->
+    this.CanIf_generateCanIfTxStatDynPduId_ForPB()->
+    setProperty(Integer, "counterTx_PB", 0)->
+    true
+;
+
+/* to traverse each HRH configs */
+private Boolean CanIf_getHrhConfigList(CanIfInitHohCfg hohConfig, List[CanIfRxPduCfg] canIfRxPduId):
+    hohConfig.canIfHrhCfg.forAll(e|e.CanIf_findMatch(canIfRxPduId))->
+true
+;
+
+/* to traverse each HTH configs */
+private Boolean CanIf_getHthConfigList(CanIfInitHohCfg hohConfig, List[CanIfTxPduCfg] canIfTxPdus):
+    hohConfig.canIfHthCfg.forAll(e|e.CanIf_findMatchForTx(canIfTxPdus))->
+    true
+;
+
+private Boolean CanIf_getHthConfigList_ForPB(CanIfInitHohCfg hohConfig, List[CanIfTxPduCfg] canIfTxPdus):
+    hohConfig.canIfHthCfg.forAll(e|e.CanIf_findMatchForTx_ForPB(canIfTxPdus))->
+    true
+;
+
+/* get list of Rx pdus refering current hrh and sort it */
+private Boolean CanIf_findMatch(CanIfHrhCfg hrh, List[CanIfRxPduCfg] canIfRxPduId):
+    let generateIdList = {}:
+
+    canIfRxPduId.forAll(e| e.CanIf_populateGenerateIdList(hrh , generateIdList))->
+    if generateIdList.size > 0 then  generateIdList.sortBy(e|((CanIfRxPduCfg)e)
+    .canIfRxPduCanId).forAll(e|((CanIfRxPduCfg)e).CanIf_setId())->
+true
+;
+
+
+/* get list of Tx pdus refering current hth and sort it (PRE-COMPILE)*/
+private Boolean CanIf_findMatchForTx(CanIfHthCfg hth, List[CanIfTxPduCfg] canIfTxpdus):
+    let generateIdListForTx = {}:
+    canIfTxpdus.forAll(e|e.CanIf_populateGenerateIdListForTx(hth, generateIdListForTx))->
+    if generateIdListForTx.size > 0 then
+    generateIdListForTx.sortBy(e|((CanIfTxPduCfg)e).canIfTxPduCanId).forAll(e|((CanIfTxPduCfg)e).CanIf_setIdForTx())->
+    true
+;
+
+/* get list of Tx pdus refering current hth and sort it (POST-BUILD)*/
+private Boolean CanIf_findMatchForTx_ForPB(CanIfHthCfg hth, List[CanIfTxPduCfg] canIfTxpdus):
+    let generateIdListForTx = {}:
+    canIfTxpdus.forAll(e|e.CanIf_populateGenerateIdListForTx_ForPB(hth, generateIdListForTx))->
+    if generateIdListForTx.size > 0 then
+    generateIdListForTx.sortBy(e|((CanIfTxPduCfg)e).canIfTxPduCanId).forAll(e|((CanIfTxPduCfg)e).CanIf_setIdForTx_ForPB())->
+    true
+;
+
+/* generates list of RxPdus refering current hrh */
+private cached Boolean CanIf_populateGenerateIdList(CanIfRxPduCfg e, CanIfHrhCfg hrh, List[CanIfRxPduCfg] generateIdList):
+
+if (e.canIfRxPduHrhIdRef != null && e.canIfRxPduHrhIdRef.size > 0 &&
+e.canIfRxPduHrhIdRef.get(0) == hrh) then generateIdList.add(e)->
+true
+;
+
+/* generates list of TxPdus refering current hth (PRE-COMPILE)*/
+private cached Boolean CanIf_populateGenerateIdListForTx(CanIfTxPduCfg e, CanIfHthCfg hth,
+List[CanIfTxPduCfg] generateIdListForTx):
+if(e.canIfTxPduHthIdRef != null && e.canIfTxPduHthIdRef == hth) then generateIdListForTx.add(e)->
+true
+;
+
+/* generates list of TxPdus refering current hth (POST-BUILD)*/
+private Boolean CanIf_populateGenerateIdListForTx_ForPB(CanIfTxPduCfg e, CanIfHthCfg hth,
+List[CanIfTxPduCfg] generateIdListForTx):
+if(e.canIfTxPduHthIdRef != null && e.canIfTxPduHthIdRef == hth) then generateIdListForTx.add(e)->
+true
+;
+
+
+/* Set Ids for RxPdus */
+private Boolean CanIf_setId(CanIfRxPduCfg rxPdu):
+    rxPdu.setCanIfRxPduId((Integer)(getProperty(Integer, "counter")))->
+    setProperty(Integer,"counter",(((Integer)(getProperty(Integer, "counter")))+1))->
+true
+;
+
+/* Set Ids for TxPdus, (sorted based on which HTH they belong to and then their CanIds)(PRE-COMPILE)*/
+private Boolean CanIf_setIdForTx(CanIfTxPduCfg txPdu):
+    txPdu.setCanIfTxPduId((Integer)(getProperty(Integer,"counterTx")))->
+    setProperty(Integer,"counterTx",((Integer)(getProperty(Integer,"counterTx")))+1)->
+    true
+;
+
+/* Set Ids for TxPdus, (sorted based on which HTH they belong to and then their CanIds)(POST-BUILD)*/
+private Boolean CanIf_setIdForTx_ForPB(CanIfTxPduCfg txPdu):
+    txPdu.setCanIfTxPduCustId((Integer)(getProperty(Integer,"counterTx_PB")))->
+    setProperty(Integer,"counterTx_PB",(((Integer)(getProperty(Integer,"counterTx_PB")))+1))->
+    true
+;
+
+
+
+/* Calculate 1. Dynamic Pdu Id values
+             2. Number of Tx Buffers
+*/
+
+    private Boolean CanIf_generateCanIfTxStatDynPduId(CanIfInitCfg this) :
+    let canIfTxDynPduId = this.CanIf_getCanIfTxDynPduCfg() :
+     canIfTxDynPduId.forAll(e|e.CanIf_generateCanIfDynTxPduId((Integer)(getProperty(Integer, "counterTx")))->true)->
+     true
+     ;
+
+     private Boolean CanIf_generateCanIfTxStatDynPduId_ForPB(CanIfInitCfg this) :
+    let canIfTxDynPduId = this.CanIf_getCanIfTxDynPduCfg_ForPB() :
+     canIfTxDynPduId.forAll(e|e.CanIf_generateCanIfDynTxPduId_ForPB((Integer)(getProperty(Integer, "counterTx_PB")))->true)->
+     true
+     ;
+
+/* Make a copy of list of statically configured TxPdu's */
+private  cached List[CanIfTxPduCfg] CanIf_getCanIfTxStatPduCfgforCfgSet(CanIfInitCfg this) :
+    this.canIfTxPduCfg.select(e|e.canIfTxPduType == CANIF_STATIC())
+;
+
+
+/* Generate CanIfTxTargetPduId and CanIfRxTargetPduId for Pdu User type - USER (blank)
+For PRE-COMPILE: CanIfTxPduTargetId = CanIfTxPduId
+For POST-BUILD:  CanIfTxPduTargetId = CanIfTxPduCustId*/
+private Void CanIf_generateCanIfTargetPduId(Autosar this) :
+     let canIfRxTrgEmpty = ecu.canIf. CanIf_getRxPduUserByType(CanIf_EMPTY()) :
+     let canIfTxTrgEmpty = ecu.canIf.CanIf_getTxPduUserByType(CanIf_EMPTY()) :
+     let canIfTxTrgCdd = ecu.canIf.CanIf_getTxPduUserByType("CDD") :
+     let canIfRxTrgCdd = ecu.canIf. CanIf_getRxPduUserByType("CDD") :
+     let canIfRxTrgJ1939 = ecu.canIf. CanIf_getRxPduUserByType("J1939") :
+
+     canIfRxTrgEmpty.CanIf_generateCanIfRxTrgtPduIdForNone()->
+     canIfTxTrgEmpty.CanIf_generateCanIfTxTrgtPduIdForNone()->
+     canIfTxTrgCdd.CanIf_generateCanIfTxTrgtPduIdForNone()->
+     canIfRxTrgCdd.CanIf_generateCanIfRxTrgtPduIdForNone()->
+     canIfRxTrgJ1939.CanIf_generateCanIfRxTrgtPduIdForNone()
+;
+
+/* generate RxIPduHandleId */
+private Void CanIf_generateCanIfRxPduId(CanIfRxPduCfg this,List[CanIfRxPduCfg] canRxPdu) :
+     this.setCanIfRxPduId(CanIf_indexOfCanIfRxPdu(canRxPdu))
+;
+
+private Integer CanIf_indexOfCanIfRxPdu(CanIfRxPduCfg this,List[CanIfRxPduCfg] canRxPdu) :
+    canRxPdu.indexOf(this)
+;
+
+/* Make a copy of list of statically configured TxPdu's */
+private  cached List[CanIfTxPduCfg] CanIf_getCanIfTxStatPduCfg(CanIf this) :
+    this.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduType == CANIF_STATIC())
+;
+
+/* Make a copy of list of Dynamically configured TxPdu's (PRE-COMPILE)*/
+private  cached List[CanIfTxPduCfg] CanIf_getCanIfTxDynPduCfg(CanIfInitCfg this) :
+    this.canIfTxPduCfg.select(e|e.canIfTxPduType == CANIF_DYNAMIC())
+;
+
+/* Make a copy of list of Dynamically configured TxPdu's (POST-BUILD)*/
+private  cached List[CanIfTxPduCfg] CanIf_getCanIfTxDynPduCfg_ForPB(CanIfInitCfg this) :
+    this.canIfTxPduCfg.select(e|e.canIfTxPduType == CANIF_DYNAMIC())
+;
+
+
+/* generate CanIf dynamically configured Pdu Id's (PRE-COMPILE)*/
+private Boolean CanIf_generateCanIfDynTxPduId(CanIfTxPduCfg this,Integer stLen) :
+    this.setCanIfTxPduId(stLen)->
+    setProperty(Integer,"counterTx",(((Integer)(getProperty(Integer, "counterTx")))+1))->
+    true
+;
+
+/* generate CanIf dynamically configured Pdu Id's (POST-BUILD)*/
+private Boolean CanIf_generateCanIfDynTxPduId_ForPB(CanIfTxPduCfg this,Integer stLen) :
+    this.setCanIfTxPduCustId(stLen)->
+    setProperty(Integer,"counterTx_PB",(((Integer)(getProperty(Integer, "counterTx_PB")))+1))->
+    true
+;
+
+private Integer CanIf_indexOfCanIfTxPdu(CanIfTxPduCfg this,List[CanIfTxPduCfg] canTxPdu) :
+    canTxPdu.indexOf(this)
+;
+Void CanIf_generateCanIfRxTrgtPduIdForNone(CanIfRxPduCfg this)    :
+    setCanIfRxPduTargetPduId(this.canIfRxPduId)
+;
+
+/*For PRE-COMPILE, CanIfTxPduTargetPduId = canIfTxPduId
+  For POST-BUILD, CanIfTxPduTargetPduId = canIfTxPduCustId*/
+Void CanIf_generateCanIfTxTrgtPduIdForNone(CanIfTxPduCfg this)    :
+    (CanIf_getCanIfFromAnywhere(this).CanIf_WhichVariant()==1)? setCanIfTxPduTargetPduId(this.canIfTxPduId):
+    setCanIfTxPduTargetPduId(this.canIfTxPduCustId)
+;
+
+/*  Make a copy of list of Receive Pdu Users by type*/
+private  cached List[CanIfRxPduCfg]  CanIf_getRxPduUserByType(CanIf this,String mod) :
+    switch(mod){
+    case CanIf_EMPTY() : canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL == null ||
+    e.canIfRxPduUserRxIndicationUL == CanIf_EMPTY())
+    case "CDD" : canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL != null &&
+    e.canIfRxPduUserRxIndicationUL == "CDD")
+    case "J1939" : canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL != null &&
+    e.canIfRxPduUserRxIndicationUL == "J1939")
+    default : null
+    }
+;
+/* Make a copy of list of Transmit Pdu Users by type */
+private  cached List[CanIfTxPduCfg] CanIf_getTxPduUserByType(CanIf this,String mod) :
+    switch(mod){
+    case CanIf_EMPTY() : canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduUserTxConfirmationUL == null ||
+    e.canIfTxPduUserTxConfirmationUL == CanIf_EMPTY())
+    case "CDD" : canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduUserTxConfirmationUL != null &&
+    e.canIfTxPduUserTxConfirmationUL == "CDD")
+    default : null
+    }
+;
+
+/*Generate CAN transceiver Ids*/
+private Boolean CanIf_generateCanIfTrcvIds(CanIfTrcvCfg this, List[CanIfTrcvCfg] CanIfTrcvCfgList):
+    this.setCanIfTrcvId(CanIf_idxOfTrcv(CanIfTrcvCfgList))->true
+;
+
+private Integer CanIf_idxOfTrcv(CanIfTrcvCfg this,List[CanIfTrcvCfg] CanIfTrcvCfgList) :
+    CanIfTrcvCfgList.indexOf(this)
+;
+
+/*this generates the canIfTxPduId based on the Tx path referred in EcuC*/
+private Boolean CanIf_GenTxIdBasedOnEcuCRef(CanIf this):
+let AllTxPdusWithRef = this.canIfInitCfg.canIfTxPduCfg.select(e2|e2.canIfTxPduRef != null).sortBy(e1|e1.canIfTxPduRef.shortName):
+/* List of all EcuC Pdu Ref */
+let AllTxPduRefs = this.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduRef!=null).canIfTxPduRef.toSet():
+/* This case is not allowed anymore as the multiplicity of the ref is 1:1, the BCT shall give error if it is not configured */
+/* Dead Code */
+let AllTxPdusWithoutRef = this.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduRef == null):
+
+AllTxPduRefs.forAll(e|CanIf_GetTxPduIdBasedOnRef(AllTxPdusWithRef.select(e1|e1.canIfTxPduRef == e))->true)->
+
+/* This case is not allowed anymore as the multiplicity of the ref is 1:1, the BCT shall give error if it is not configured */
+/* Dead Code */
+AllTxPdusWithoutRef.forAll(e3|e3.CanIf_GetTxPduIdForNoRefs()->true)->
+true
+;
+
+Void CanIf_GetTxPduIdBasedOnRef(List[CanIfTxPduCfg] txPdus):
+txPdus.forAll(e|e.setCanIfTxPduId((Integer)(getProperty(Integer,"counterTx_PB")))->true)->
+setProperty(Integer,"counterTx_PB",(((Integer)(getProperty(Integer,"counterTx_PB")))+1))
+;
+
+Void CanIf_GetTxPduIdForNoRefs(CanIfTxPduCfg this):
+this.setCanIfTxPduId((Integer)(getProperty(Integer,"counterTx_PB")))->
+setProperty(Integer,"counterTx_PB",(((Integer)(getProperty(Integer,"counterTx_PB")))+1))
+;
+
+
+/* FC_VariationPoint_START */
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00893279;CSCRM00835761;CSCRM00878627;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00699825;CSCRM00850625;CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     01.04.2015 BSH4KOR
+*   CSCRM00823532;CSCRM00782054;CSCRM00774551;CSCRM00797886;CSCRM00835835
+* 
+* AR40.16.0.0; 0     07.01.2015 KHS4KOR
+*   CSCRM00763718	[CanIf & Xcp] CanIf_Xcp_Aspects.ext file shall be updated.
+*   CSCRM00762010	[ComStd][CanIf]: "null evaluation" error for optional enum 
+*   values in AEEE-Pro tool
+*   CSCRM00723839	[ComStd][CanIf] change DEM errors to DET according to AR4.0.3
+*   CSCRM00766604	[ComStd4.0_CanIf_CanSm]: Fix all the BCT errors & warnings in 
+*   Problems Log for ComSrv modules
+*   CSCRM00759288	[ComStd][CanIf]: Data output declaration in BAMF
+*   CSCRM00752755	[ComStd][CanIf] INPUT_VALIDATION fails for not generated Id's
+*   CSCRM00752781	[ComStd][CanIf 4.0] - PDU for XCP shall have no DLC check --> 
+*   Validator
+*   CSCRM00766092	[CanIf 4.0]Stack overflow of BCT happens during code 
+*   generation when the CanId range exceeds the value of 1052
+*   CSCRM00637819	[ComStd][CanIf] validation error missing for CanIds
+*   CSCRM00763480	[ComStd][CanIf] Update doors specifications for Aspice 
+*   compliant
+*   CSCRM00766065	[CanIf 4.0] rba_ArxmlGen_validate throws error when 
+*   calibration is supported
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00732313	[CUBAS] Optimisation of oAW performance. Also, migrate to AEEE
+*    and modify oAW scripts to support generators for Enum values.
+*   CSCRM00614662	[CanIf Ar40]Optimize OAW Scripts to accelerate generation of 
+*   C-Code. Also, migrate to AEEE and modify oAW scripts to support generators 
+*   for Enum values.
+* 
+* AR40.14.0.0; 0     01.07.2014 KHS4KOR
+*   CSCRM00670223	[ComStd][CanIf][AR40]Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration ans measurement data in A2L
+*   CSCRM00669664	[CUBAS][CanIf] CDG-SMT identification in BAMF
+*   CSCRM00671602	[CanIf AR40]Updating J1939Tp_CanIf_Aspects.ext file
+*   CSCRM00686084	[ComStd][CanIf]Ignore the CanFD bit in CanIf
+*   CSCRM00672759	[ComStd]EcuCValues of ComStd development project shall be use 
+*   the correct structure according the Coding Guidelines
+*   CSCRM00641079	[ComStd 4.0]: Compatibility check for Multiple configurations 
+*   in ESB1 project
+*   CSCRM00679941	[ComSrv] activation of PlausibilityCheck "BCT Error"
+*   CSCRM00679939	[ComSrv] CDG-SMT identification in BAMF
+*   CSCRM00679943	[ComSrv Ar40] ARXML files must using the correct encoding.
+*   CSCRM00673977	Integration of COMASSO contributed sources(Q2'2014) - having 
+*   Hex neutral changes to upcoming CUBAS release_2014.7
+*   CSCRM00684184	EcuCValues change short names according to CodingGuidelines
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+
+/* FC_VariationPoint_END */

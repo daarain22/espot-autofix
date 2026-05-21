@@ -1,0 +1,229 @@
+************************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+************************************************************************************************************************
+
+[%
+    my $line_1 = "+DIO Signals------------+-----------------------+";
+    my $line_2 = "| NAME                  | CustSpecName (Alias)  |";
+    my $line_3 = "+-----------------------+-----------------------+";
+    foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+    {
+        $line_1 .= "--------------------------------+";
+        $line_2 .= sprintf ("%31s |",$cfg_obj->getName );
+        $line_3 .= "--------------------------------+";
+    }
+    $self_ph->code( $line_1 );
+    $self_ph->code( $line_2 );
+    $self_ph->code( $line_3 );
+
+    if( 0 != $self_ph->getDb->getNumSuperDio )
+    {
+        foreach my $Name_s ( sort keys %{$self_ph->getDb->getSuperDios})
+        {
+            my $line_s = sprintf("| [%d]%-18s |" ,$self_ph->getDb->getSuperDios->{$Name_s} , $Name_s );
+  
+            my $CustSpecName_s = "";
+            foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+            {
+                # check if the signal is used in this config set
+                if( getObj( [$cfg_obj->getDios] , "SigName", $Name_s ))
+                {
+                    my $stg_obj = getObj( [$cfg_obj->getDios]    , "SigName", $Name_s );
+                    $CustSpecName_s = $stg_obj->getCustSpecName;
+                    last;
+                }
+            }
+            $line_s .= sprintf(" %-21s |" , $CustSpecName_s );
+  
+            foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+            {
+                # check if the signal is used in this config set
+                if( getObj( [$cfg_obj->getDios] , "SigName", $Name_s ))
+                {
+                    my $stg_obj = getObj( [$cfg_obj->getDios]    , "SigName", $Name_s );
+                    my $dev_obj = getObj( [$cfg_obj->getDevices] , "Name",    $stg_obj->getDevChSeq );
+                    $line_s .= sprintf(" [%d]%-12s -> [%d]%-4s     |" , $dev_obj->getIdx , $stg_obj->getDevChSeq , $stg_obj->getIdxRel , $stg_obj->getStage );
+                }
+                else
+                {
+                    $line_s .= " not used                       |";
+                }
+            }
+            $self_ph->code( $line_s );
+        }
+    }
+%]
+[%
+    my $line_1 = "+PWM Signals------------+-----------------------+";
+    my $line_2 = "| NAME                  | CustSpecName (Alias)  |";
+    my $line_3 = "+-----------------------+-----------------------+";
+    foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+    {
+        $line_1 .= "--------------------------------+";
+        $line_2 .= sprintf ("%31s |",$cfg_obj->getName );
+        $line_3 .= "--------------------------------+";
+    }
+    $self_ph->code( $line_1 );
+    $self_ph->code( $line_2 );
+    $self_ph->code( $line_3 );
+
+    if( 0 != $self_ph->getDb->getNumSuperPwm )
+    {
+        foreach my $Name_s (sort {$self_ph->getDb->getSuperPwms->{$a} <=> $self_ph->getDb->getSuperPwms->{$b}} keys %{$self_ph->getDb->getSuperPwms})
+        {
+            my $line_s = sprintf("| [%d]%-18s |" ,$self_ph->getDb->getSuperPwms->{$Name_s} , $Name_s );
+
+            my $CustSpecName_s = "";
+            foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+            {
+                # check if the signal is used in this config set
+                if( getObj( [$cfg_obj->getPwms] , "SigName", $Name_s ))
+                {
+                    my $stg_obj = getObj( [$cfg_obj->getPwms]    , "SigName", $Name_s );
+                    $CustSpecName_s = $stg_obj->getCustSpecName;
+                    last;
+                }
+            }
+            $line_s .= sprintf(" %-21s |" , $CustSpecName_s );
+
+            foreach my $cfg_obj ( $self_ph->getDb->getCfgs )
+            {
+                # check if the signal is used in this config set
+                if( getObj( [$cfg_obj->getPwms] , "SigName", $Name_s ))
+                {
+                    my $stg_obj = getObj( [$cfg_obj->getPwms]    , "SigName", $Name_s );
+                    my $dev_obj = getObj( [$cfg_obj->getDevices] , "Name",    $stg_obj->getDevChSeq );
+                    $line_s .= sprintf(" [%d]%-12s -> [%d]%-4s     |" , $dev_obj->getIdx , $stg_obj->getDevChSeq , $stg_obj->getIdxRel , $stg_obj->getStage );
+                }
+                else
+                {
+                    $line_s .= " not used                       |";
+                }
+            }
+            $self_ph->code( $line_s );
+        }
+    }
+%]
+[%
+    my $idxPb = 0;
+    foreach my $cfg_obj ($self_ph->getCfgs)
+    {
+        $self_ph->code("+---------------------------------------------------");
+        $self_ph->code("|[".$idxPb++."]" .$cfg_obj->getName);
+        $self_ph->code("|   NumDios : ".$cfg_obj->getNumDios);
+        $self_ph->code("|   NumPwms : ".$cfg_obj->getNumPwms);
+        $self_ph->code("|   NumDevs : ".$cfg_obj->getNumDevices);
+
+        foreach my $dev_obj ($cfg_obj->getDevices)
+        {
+            $self_ph->code("|   +-----------------------------------------------");
+            $self_ph->code("|   |[".$dev_obj->getIdx."]". $dev_obj->getName . " - ".
+                                   ($dev_obj->getNumDios + $dev_obj->getNumPwms + $dev_obj->getNumAdcs).
+                                 " function blocks" );
+            $self_ph->code("|   |   NumDios : ".$dev_obj->getNumDios) if ($dev_obj->getNumDios != 0);
+            $self_ph->code("|   |   NumPwms : ".$dev_obj->getNumPwms) if ($dev_obj->getNumPwms != 0);
+            $self_ph->code("|   |   NumAdcs : ".$dev_obj->getNumAdcs) if ($dev_obj->getNumAdcs != 0);
+
+            foreach my $stg_obj ($dev_obj->getStages)
+            {
+                if($stg_obj->getType =~ m/DIO/)
+                {
+                    $self_ph->code("|   |   +-------------------------------------------");
+                    $self_ph->code("|   |   | ".$stg_obj->getType);
+                    $self_ph->code("|   |   |   DIO-Name   : [".$self_ph->getDb->getSuperDios->{$stg_obj->getSigName}."]".$stg_obj->getSigName."--Alias:".$stg_obj->getCustSpecName );
+                    $self_ph->code("|   |   |   SPS-Name   : [".$stg_obj->getIdxRel."]".$stg_obj->getSpsName);
+                    $self_ph->code("|   |   |   Connect    : ".$stg_obj->getConnector    );
+                    $self_ph->code("|   |   |   Stage      : ".$stg_obj->getStage        );
+                    if("BIT" ne $stg_obj->getControl)
+                    {
+                    $self_ph->code("|   |   |   Control    : ".$stg_obj->getControl." -> eMGS-Pin[".$stg_obj->getPin."]" );
+                    }
+                    else
+                    {
+                    $self_ph->code("|   |   |   Control    : ".$stg_obj->getControl." -> ctrl_reg mask[".sprintf("0x%02X",1<< $stg_obj->getIdxRel)."]" );
+                    }
+                    $self_ph->code("|   |   |   Ini        : ".$stg_obj->getInitState    );
+                    $self_ph->code("|   |   |   Link       : ".$stg_obj->getLink         );
+                    $self_ph->code("|   |   |   Sense      : ".$stg_obj->getSense        );
+                    if($stg_obj->getStage =~ m/ls/i)
+                    {
+                    $self_ph->code("|   |   |   TestPulse  : on :".$stg_obj->getDiagTestPulseDurActive."us  off:".$stg_obj->getDiagTestPulseDurIdle."us + ".$stg_obj->getIdleThresVdsSettle."ns" );
+                    }
+                    else
+                    {
+                    $self_ph->code("|   |   |   TestPulse  : on :".$stg_obj->getDiagTestPulseDurActive."us  off:".$stg_obj->getDiagTestPulseDurIdle."us" );
+                    }
+                    $self_ph->code("|   |   |   AutoDiag   : dis:".$stg_obj->getAdDsblWin."ns - Filter:".$stg_obj->getAdFilterLen."ns" );
+                    $self_ph->code("|   |   +-------------------------------------------");
+                }
+                elsif ($stg_obj->getType =~ m/PWM/)
+                {
+                    $self_ph->code("|   |   +-------------------------------------------");
+                    $self_ph->code("|   |   | ".$stg_obj->getType);
+                    $self_ph->code("|   |   |   PWM-Name   : [".$self_ph->getDb->getSuperPwms->{$stg_obj->getSigName}."]".$stg_obj->getSigName."--Alias:".$stg_obj->getCustSpecName );
+                    $self_ph->code("|   |   |   SPS-Name   : [".$stg_obj->getIdxRel."]".$stg_obj->getSpsName );
+                    $self_ph->code("|   |   |   Connect    : ".$stg_obj->getConnector    );
+                    $self_ph->code("|   |   |   Stage      : ".$stg_obj->getStage        );
+                    if("BIT" ne $stg_obj->getControl)
+                    {
+                    $self_ph->code("|   |   |   Control    : ".$stg_obj->getControl." -> eMGS-Pin[".$stg_obj->getPin."]" );
+                    }
+                    else
+                    {
+                    $self_ph->code("|   |   |   Control    : ".$stg_obj->getControl." -> ctrl_reg mask[".sprintf("0x%02X",1<< $stg_obj->getIdxRel)."]" );
+                    }
+                    $self_ph->code("|   |   |   IdleState  : ".$stg_obj->getIdleState    );
+                    $self_ph->code("|   |   |   InitDuty   : ".$stg_obj->getInitDutyCycle);
+                    $self_ph->code("|   |   |   IdlePeriod : ".$stg_obj->getInitPeriod   );
+                    $self_ph->code("|   |   |   Link       : ".$stg_obj->getLink         );
+                    $self_ph->code("|   |   |   Sense      : ".$stg_obj->getSense        );
+                    if($stg_obj->getStage =~ m/ls/i)
+                    {
+                    $self_ph->code("|   |   |   TestPulse  : on :".$stg_obj->getDiagTestPulseDurActive."us  off:".$stg_obj->getDiagTestPulseDurIdle."us + ".$stg_obj->getIdleThresVdsSettle."ns" );
+                    }
+                    else
+                    {
+                    $self_ph->code("|   |   |   TestPulse  : on :".$stg_obj->getDiagTestPulseDurActive."us  off:".$stg_obj->getDiagTestPulseDurIdle."us" );
+                    }
+                    $self_ph->code("|   |   |   AutoDiag   : dis:".$stg_obj->getAdDsblWin."ns - Filter:".$stg_obj->getAdFilterLen."ns" );
+                    $self_ph->code("|   |   +-------------------------------------------");
+                }
+                else
+                {
+                    $self_ph->code("|   |   +-------------------------------------------");
+                    $self_ph->code("|   |   |[".$stg_obj->getIdxRel."]".$stg_obj->getSpsName." - [-]".$stg_obj->getType.":".$stg_obj->getSigName);
+                    $self_ph->code("|   |   +-------------------------------------------");
+                }
+            }
+
+            foreach my $adc_obj ($dev_obj->getAdcs)
+            {
+                    my $share_s = "";
+                    if ( defined $dev_obj->getAOutCoopDev )
+                    {
+                        $share_s .= " shared with ".$dev_obj->getAOutCoopDev->getSense." on ".$dev_obj->getAOutCoopDev->getDevChSeq;
+                    }
+
+                    $self_ph->code("|   |   +-------------------------------------------");
+                    $self_ph->code("|   |   | ADC ");
+                    $self_ph->code("|   |   |   Sense      : ".$adc_obj->getSense." -> ".$dev_obj->getAOut . $share_s);
+                    $self_ph->code("|   |   |   stages     : ".join(" ",$adc_obj->getStgNames));
+                    $self_ph->code("|   |   |   Gain       : ".$adc_obj->getAOutGain );
+                    $self_ph->code("|   |   |   SwitchDelay: ".$adc_obj->getAOutSwitchDelay."ns" );
+                    $self_ph->code("|   |   |   Interval   : ".$adc_obj->getIntervalMeas."ns" );
+                    $self_ph->code("|   |   +-------------------------------------------");
+            }
+            $self_ph->code("|   |");
+            $self_ph->code("|   +-----------------------------------------------");
+            $self_ph->code("|");
+        }
+        $self_ph->code("+---------------------------------------------------");
+        $self_ph->code("");
+    }
+%]
+

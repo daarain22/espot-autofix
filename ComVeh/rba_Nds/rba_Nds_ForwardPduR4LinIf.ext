@@ -1,0 +1,131 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension rba_Nds_ForwardEcuC4LinIf;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_PduEcuUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardPduR4LinIf(Autosar model):
+if(model.rba_Nds != null) then (
+    isPduRModelAvailable(model) ? (
+        let pduRRoutingPaths = model.pduR.pduRRoutingTables.pduRRoutingTable.first().pduRRoutingPath:
+        pduRRoutingPaths.fwdAll(model.rba_Nds.rba_Nds_getEcuReceivePdusLinApp().createRxPduRRoutingPaths()) ->
+        pduRRoutingPaths.fwdAll(model.rba_Nds.rba_Nds_getEcuTransmitPdusLinApp().createTxPduRRoutingPaths())
+    ) : (
+        info("") ->
+        info(">>> PduR model not available. Forwarding not executed. <<<") ->
+        info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isPduRModelAvailable(Autosar this):
+    // check if module is available
+    Autosar.getProperty("pduR") != null
+;
+
+/************************/
+/* PduRRoutingPath (RX) */
+/************************/
+private List[Pdu] createRxPduRRoutingPaths(List[rba_Nds_Pdu] rbaNdsPdus):
+    let pdus = {}:
+    pdus.addAll(rbaNdsPdus.createRxPduRRoutingPath()) ->
+    pdus
+;
+
+private create PduRRoutingPath createRxPduRRoutingPath(rba_Nds_ReceivePdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_PduRef.getPduRRoutingPathRxName()) ->
+    this.fwdPduRSrcPdu(rbaNdsPdu.rba_Nds_PduRef.createRxPduRSrcPdu()) ->
+    this.pduRDestPdu.fwdAll(rbaNdsPdu.rba_Nds_PduRef.createRxPduRDestPdus())
+;
+
+String getPduRRoutingPathRxName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + "_LinRx"
+;
+
+/*******************/
+/* PduRSrcPdu (RX) */
+/*******************/
+private create PduRSrcPdu createRxPduRSrcPdu(rba_Nds_Pdu rbaNdsPdu):
+    //smm3si this.fwdShortName("PduRSrcPdu") ->
+    this.fwdShortName(rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduRSourcePduHandleId(counterGet("PduRSourcePduHandleId").toInteger()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getLinIfRxPduName()).first()) ->
+    counterInc("PduRSourcePduHandleId")
+;
+
+/********************/
+/* PduRDestPdu (RX) */
+/********************/
+private List[PduRDestPdu] createRxPduRDestPdus(rba_Nds_Pdu rbaNdsPdu):
+    let pduRDestPdu = {}:
+    pduRDestPdu.add(rbaNdsPdu.createRxPduRDestPdu()) ->
+    pduRDestPdu
+;
+
+private create PduRDestPdu createRxPduRDestPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("PduRDestPdu_Rx_"  + rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduRDestPduHandleId(counterGet().toInteger()) ->
+    counterInc() ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComRxPduName()).first())
+;
+
+/************************/
+/* PduRRoutingPath (TX) */
+/************************/
+private List[Pdu] createTxPduRRoutingPaths(List[rba_Nds_Pdu] rbaNdsPdus):
+    let pdus = {}:
+    pdus.addAll(rbaNdsPdus.createTxPduRRoutingPath()) ->
+    pdus
+;
+
+private create PduRRoutingPath createTxPduRRoutingPath(rba_Nds_TransmitPdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.rba_Nds_PduRef.getPduRRoutingPathTxName()) ->
+    this.fwdPduRSrcPdu(rbaNdsPdu.rba_Nds_PduRef.createTxPduRSrcPdu()) ->
+    this.pduRDestPdu.fwdAll(rbaNdsPdu.rba_Nds_PduRef.createTxPduRDestPdus())
+;
+
+String getPduRRoutingPathTxName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + "_LinTx"
+;
+
+/*******************/
+/* PduRSrcPdu (TX) */
+/*******************/
+private create PduRSrcPdu createTxPduRSrcPdu(rba_Nds_Pdu rbaNdsPdu):
+    //smm3si this.fwdShortName("PduRSrcPdu") ->
+    this.fwdShortName(rbaNdsPdu.EcuC_getComTxPduName()) ->
+    this.fwdPduRSourcePduHandleId(counterGet("PduRSourcePduHandleId").toInteger()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComTxPduName()).first()) ->
+    counterInc("PduRSourcePduHandleId")
+;
+
+/********************/
+/* PduRDestPdu (TX) */
+/********************/
+private List[PduRDestPdu] createTxPduRDestPdus(rba_Nds_Pdu rbaNdsPdu):
+    let pduRDestPdu = {}:
+    pduRDestPdu.add(rbaNdsPdu.createTxPduRDestPdu()) ->
+    pduRDestPdu
+;
+
+private create PduRDestPdu createTxPduRDestPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("PduRDestPdu_TX_" + rbaNdsPdu.rba_Nds_Name) ->
+    this.fwdPduRDestPduDataProvision("PDUR_DIRECT") ->
+    this.fwdPduRDestPduHandleId(counterGet().toInteger()) ->
+    counterInc() ->
+    this.fwdPduRTransmissionConfirmation(true) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getLinIfTxPduName()).first())
+;

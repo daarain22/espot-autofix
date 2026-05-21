@@ -1,0 +1,50 @@
+import com.bosch.blueworx.lws.api.interfaces.*
+
+def catalog = lwsapi.getCatalog(catalog)
+LwsApi.getInstance()
+
+//get delib container
+def criteria = new SearchCriteria();
+criteria.setSingleName(container);
+criteria.addClass(containerclass);
+def cont = catalog.findByCriteria(catalog.getRootArtifact(), criteria);
+
+
+//get files related to lib part
+def artifact_properties = new SearchCriteria();
+artifact_properties.addClass("TDOC")
+artifact_properties.addClass("PIC-G")
+artifact_properties.addClass("PIC-I")
+artifact_properties.addClass("PIC-E")
+artifact_properties.addClass("PIC-SRC")
+artifact_properties.addClass("XDIDOC")
+def files = catalog.findByCriteria(cont, artifact_properties)
+
+def strings = new ArrayList<String>()
+//strings.add("MODULE;CLASS;NAME;PATH");
+for(file in files){
+	// only allow non-temp files
+	if (!file.getState().toString().equals("TEMPORARY")){
+		
+		//further skip files which are pic-src but not axl
+		if (file.getArtifactClass().equals("PIC-SRC") && !file.getPath(true).contains("axl")) continue;
+		
+		//determine parent FC/SC to push only related content to the lib parts
+		def parentfc = catalog.findContainersOfArtifact(file)[0];
+		//println parentfc;
+		while (!(parentfc.getArtifactClass().equals("FC") || parentfc.getArtifactClass().equals("SC"))){
+			//println "wrong class " + parentfc.getArtifactClass() + ", going one level higher";
+			parentfc = catalog.findContainersOfArtifact(parentfc)[0];
+			//println parentfc;
+		}
+		
+		//add file information
+		strings.add( parentfc.getName() + ";" + file.getArtifactClass() + ";" + file.getName() + ";" + file.getPath(true)) 
+	}
+}
+//write filelist
+filelistWriter.writeFilelist(strings, outfile)
+
+
+
+

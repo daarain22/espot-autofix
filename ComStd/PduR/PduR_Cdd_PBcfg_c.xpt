@@ -1,0 +1,316 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Cdd_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»Define model/workspace«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CddModule»
+«IMPORT bsw::PduRModule»
+«REM»Include the following files from templates folder«ENDREM»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+
+«REM»UPPER LAYER STRUCTURES«ENDREM»
+
+«REM»The main xPand in this template. Called in Pdur_PBcfg_c.xpt
+generates the structures -
+1.cddtolo
+2.mccddtolo
+«ENDREM»
+«REM»Define block for Cddif and CddTp to Lo«ENDREM»
+«DEFINE Xpand_Cdd_body FOR Ecu -»«
+FOREACH cdd AS cdd_e -»«IF PduR_checkCddIfConfigInPdurBswMod(cdd_e.shortName)»«
+EXPAND cdd_if_to_lo(cdd_e) FOR this.pduR -»«
+EXPAND mc_cddIfToLo(cdd_e) FOR this.pduR -»«ENDIF
+»«IF PduR_checkCddTpConfigInPdurBswMod(cdd_e.shortName)»«
+EXPAND cdd_tp_to_lo(cdd_e) FOR this.pduR -»«
+EXPAND mc_cddTpToLo(cdd_e) FOR this.pduR -»«ENDIF-»«
+ENDFOREACH»«
+ENDDEFINE»
+
+«REM»Structures for CDD_IF_TO_LO BEGINS«ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+«DEFINE cdd_if_to_lo(Cdd cdd) FOR PduR -»
+«LET PduR_getAllSortedCddIfOwnedSrcPdus(cdd) AS CddIfPduList -»«
+IF  CddIfPduList.exists(e|e != null) -»«
+LET cdd.shortName AS cddModName -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this»
+#if defined(PDUR_CONFIG_SINGLE_IFTX_LO)
+#define PduR_«cddModName»ToLo NULL_PTR
+#else
+static CONST(PduR_RT_UpToLo,PDUR_CONST ) PduR_«cddModName»ToLo[] = { «
+	FOREACH CddIfPduList AS routingPath ITERATOR iter -»«
+		IF routingPath.PduR_calculateCddIfPadder(cdd) != null -»«
+			EXPAND addInvalidHandler(routingPath.shortName,routingPath.PduR_calculateCddIfPadder(cdd),cddModName)»«
+		ENDIF»«
+		IF routingPath.PduR_isMulticastRouteExists() || routingPath.PduR_isRPathUnderAnyRPGroupDestRPathRef()»
+		«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_MF_"+cddModName+"_Transmit_Func")) -»«
+		IF this.pduRBswModules.exists(e|e.shortName == cddModName && e.pduRCancelTransmit) -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_MF_"+cddModName+"_CancelTransmit_Func")) -»
+	{ «routingPath.PduR_indexFromMcCddIfToLo(cdd)», (PduR_loTransmitFP)PduR_MF_«cddModName»_Transmit, (PduR_loCancelTransmitFP)PduR_MF_«cddModName»_CancelTransmit }«
+	ELSE -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+    { «routingPath.PduR_indexFromMcCddIfToLo(cdd)», (PduR_loTransmitFP)PduR_MF_«cddModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+	ENDIF -»«
+		ELSE -»«
+		LET PduR_getDestModuleName(routingPath.PduR_destPdu()) AS loModName»«
+			IF loModName != "" »
+			«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+loModName+"_Transmit_Func")) -»«
+	IF this.pduRBswModules.exists(e|e.shortName == loModName && e.PduR_checkCancelTxForLoMod()) -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_RF_"+loModName+"_CancelTransmit_Func")) -»
+    { «PduR_getDestModuleId(routingPath.PduR_destPdu(),loModName)», (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_RF_«loModName»_CancelTransmit }«
+    ELSE»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{ «PduR_getDestModuleId(routingPath.PduR_destPdu(),loModName)» ,(PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+	ENDIF»«
+			ENDIF»«
+		ENDLET»«
+		ENDIF»«
+		IF iter.lastIteration -»
+	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ELSE -»
+,	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ENDIF»«
+ENDFOREACH»
+};
+#endif /* PDUR_CONFIG_SINGLE_IFTX_LO */
+«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk»«
+ENDLET»«ENDIF»«ENDLET»«
+ENDDEFINE»
+«REM»Structures for CDD_IF_TO_LO ENDS«ENDREM»
+
+«REM»This Define block is used to insert the Invalid Handlers. The number of IHs added is equal to
+Source handle Id of Current path - Src Handle Id of previous path«ENDREM»
+«DEFINE addInvalidHandler(String rp, Integer index,String cddModName) FOR Object»
+«IF index < 0-»«ERROR "RP -> "+ rp+" PDUR_IH_"+cddModName+"Transmit -> "+index»«ELSEIF index > 0 -»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PDUR_IH_"+cddModName+"_Transmit_Func")) -»
+«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{  0,(PduR_loTransmitFP)PDUR_IH_«cddModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit },«
+	EXPAND addInvalidHandler(rp, index-1,cddModName) FOR this -»«
+ENDIF»«
+ENDDEFINE»
+
+
+
+«REM»Structures for CDD_TP_TO_LO BEGINS«ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+«DEFINE cdd_tp_to_lo(Cdd cdd) FOR PduR -»«
+IF  PduR_getAllSortedCddTpOwnedSrcPdus(cdd).exists(e|e != null) -»«
+LET cdd.shortName AS cddModName -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this»
+#if defined(PDUR_CONFIG_SINGLE_TPTX_LO)
+#define PduR_«cddModName»ToLo NULL_PTR
+#else
+static CONST(PduR_RT_UpToLo,PDUR_CONST ) PduR_«cddModName»ToLo[] = { «
+	FOREACH PduR_getAllSortedCddTpOwnedSrcPdus(cdd) AS routingPath ITERATOR iter -»«
+		IF routingPath.PduR_calculateCddTpPadder(cdd) != null -»«
+			EXPAND addInvalidHandler(routingPath.shortName, routingPath.PduR_calculateCddTpPadder(cdd),cddModName)»«
+		ENDIF»«
+		IF routingPath.PduR_isMulticastRouteExists() || routingPath.PduR_isRPathUnderAnyRPGroupDestRPathRef()»
+		«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_MF_"+cddModName+"_Transmit_Func")) -»«
+        IF this.pduRBswModules.exists(e|e.shortName == cddModName && e.pduRCancelTransmit) -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_MF_"+cddModName+"_CancelTransmit_Func")) -»
+    { «routingPath.PduR_indexFromMcCddTpToLo(cdd)», (PduR_loTransmitFP)PduR_MF_«cddModName»_Transmit, (PduR_loCancelTransmitFP)PduR_MF_«cddModName»_CancelTransmit }«
+    ELSE -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+    { «routingPath.PduR_indexFromMcCddTpToLo(cdd)», (PduR_loTransmitFP)PduR_MF_«cddModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+    ENDIF -»«
+		ELSE -»«
+		LET PduR_getDestModuleName(routingPath.PduR_destPdu()) AS loModName»«
+			IF loModName != ""»
+			«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+loModName+"_Transmit_Func")) -»«
+    IF this.pduRBswModules.exists(e|e.shortName == loModName && e.PduR_checkCancelTxForLoMod()) -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_RF_"+loModName+"_CancelTransmit_Func")) -»
+    { «PduR_getDestModuleId(routingPath.PduR_destPdu(),loModName)», (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_RF_«loModName»_CancelTransmit }«
+    ELSE -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+    { «PduR_getDestModuleId(routingPath.PduR_destPdu(),loModName)» ,(PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+    ENDIF -»«
+			ENDIF»«
+		ENDLET»«
+		ENDIF»«
+		IF iter.lastIteration -»
+	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ELSE -»
+,	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ENDIF»«
+ENDFOREACH»
+};
+#endif /* PDUR_CONFIG_SINGLE_TPTX_LO */
+«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk»«
+ENDLET»«ENDIF»
+«ENDDEFINE»
+«REM»Structures for CDD_TP_TO_LO ENDS«ENDREM»
+
+
+
+«REM»Structures for CDD_TP_MC_TO_LO BEGINS«ENDREM»
+
+«DEFINE mc_cddTpToLo(Cdd cdd) FOR PduR -»«
+IF PduR_getCddTpMCRoutes(cdd).exists(e|e != null) -»«
+LET PduR_cddShortName(cdd) AS cddModName -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+static CONST(PduR_MT_UpToLo,PDUR_CONST ) PduR_mc«cddModName»ToLo[] = {
+«FOREACH PduR_getCddTpMCRoutes(cdd).PduR_sortOnSrcHandleId() AS mcRoutingPath -»
+«REM»Get all Dest Pdus whose source is CddTp«ENDREM»«
+FOREACH mcRoutingPath.pduRDestPdu  AS pduRDest -»«
+	LET PduR_getDestModuleName(pduRDest) AS loModName»«
+		IF loModName != "" -»
+		«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+loModName+"_Transmit_Func")) -»«
+    IF this.pduRBswModules.exists(e|e.shortName == loModName && e.PduR_checkCancelTxForLoMod()) -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_RF_"+loModName+"_CancelTransmit_Func")) -»
+    { {  «PduR_getDestModuleId(pduRDest,loModName)» , (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_RF_«loModName»_CancelTransmit}«PduR_getRPGIndex(this,pduRDest)» ,«PduR_getCddTpMCIndex(mcRoutingPath,cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME },«
+    ELSE -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{ {  «PduR_getDestModuleId(pduRDest,loModName)» , (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit}«PduR_getRPGIndex(this,pduRDest)» ,«PduR_getCddTpMCIndex(mcRoutingPath,cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME },«
+	ENDIF -»«
+	 	ENDIF»«
+	 ENDLET»«
+	"/*SrcPdu:"+pduRDest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName+  "DestPdu:"+ pduRDest.shortName +"*/" »
+«ENDFOREACH -»
+«ENDFOREACH -»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("NULL_PTR_LOTRANSMIT")) -»
+	{ { 0, (PduR_loTransmitFP) NULL_PTR_LOTRANSMIT, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«PduR_getRPGIndex_Max(this)» ,«PduR_getMCIndexForCddTpNP(cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME }
+};
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk»
+«ENDLET»«ENDIF»«
+ENDDEFINE»
+
+«REM»Structures for CDD_IF_MC_TO_LO  ENDS«ENDREM»
+«DEFINE mc_cddIfToLo(Cdd cdd) FOR PduR -»«
+IF PduR_getCddIfMCRoutes(cdd).exists(e|e != null) -»«
+LET PduR_cddShortName(cdd) AS cddModName -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+static CONST(PduR_MT_UpToLo,PDUR_CONST ) PduR_mc«cddModName»ToLo[] = {
+«FOREACH PduR_getCddIfMCRoutes(cdd).PduR_sortOnSrcHandleId() AS mcRoutingPath -»
+«FOREACH mcRoutingPath.pduRDestPdu  AS pduRDest -»«
+LET PduR_getDestModuleName(pduRDest) AS loModName»«
+		IF loModName != "" -»
+		«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+loModName+"_Transmit_Func")) -»«
+    IF this.pduRBswModules.exists(e|e.shortName == loModName && e.PduR_checkCancelTxForLoMod()) -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_RF_"+loModName+"_CancelTransmit_Func")) -»
+    { {  «PduR_getDestModuleId(pduRDest,loModName)» , (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_RF_«loModName»_CancelTransmit}«PduR_getRPGIndex(this,pduRDest)» ,«PduR_getCddIfMCIndex(mcRoutingPath,cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME },«
+    ELSE -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+    { {  «PduR_getDestModuleId(pduRDest,loModName)» , (PduR_loTransmitFP)PduR_RF_«loModName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit}«PduR_getRPGIndex(this,pduRDest)» ,«PduR_getCddIfMCIndex(mcRoutingPath,cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME },«
+    ENDIF -»«
+		ENDIF»«
+		ENDLET»«
+	"/*SrcPdu:"+pduRDest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName+  "DestPdu:"+ pduRDest.shortName +"*/" »
+«ENDFOREACH -»
+«ENDFOREACH -»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("NULL_PTR_LOTRANSMIT"))-»
+	{ {  0, (PduR_loTransmitFP) NULL_PTR_LOTRANSMIT, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«PduR_getRPGIndex_Max(this)» , «PduR_getMCIndexForCddIfNP(cdd)», PDUR_NULL_PDUID , PDUR_NULL_BSWMODNAME }
+
+};
+«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk  »
+«ENDLET»«ENDIF»«
+ENDDEFINE»
+«REM»Structures for CDD_IF_MC_TO_LO  ENDS«ENDREM»
+
+«REM»STRUCTURE FOR UpperLCfg - «ENDREM»
+«DEFINE PduR_CddCfg FOR Ecu -»«
+IF ((PduR_getCddIfConfigMod().exists(e|e != null)) || (PduR_getCddTpConfigMod().exists(e|e != null))) -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static CONST( PduR_CddConfig, PDUR_CONST ) PduR_CddCfg[] = {«
+  FOREACH PduR_getCddUpConfigMod(this) AS cdd_e ITERATOR iter -»«
+  LET cdd_e.shortName AS PduR_cddShortName»«
+  IF  PduR_checkCddIfConfigInPdurBswMod(this,PduR_cddShortName.toUpperCase()) »
+  {
+    «IF  pduR.PduR_getAllSortedCddIfOwnedSrcPdus(cdd_e).exists(e|e != null) -»
+    PduR_«PduR_cddShortName»ToLo,     /* «PduR_cddShortName» */«
+    ELSE -»
+    NULL_PTR,       /* «PduR_cddShortName» */«
+    ENDIF»
+    «IF pduR.PduR_getCddIfMCRoutes(cdd_e).exists(e|e != null) -»
+    PduR_mc«PduR_cddShortName»ToLo,       /* mc«PduR_cddShortName»ToLo */«
+    ELSE -»
+    NULL_PTR,       /* mc«PduR_cddShortName»ToLo */«
+    ENDIF»
+    «REM»Get the sorted CddIf owned source Pdus«ENDREM»«
+    IF pduR.PduR_getAllSortedCddIfOwnedSrcPdus(cdd_e).exists(e|e != null) -»
+    «pduR.PduR_sizeOfCddIfToLo(cdd_e).toString()-»        /* «PduR_cddShortName» */«
+    ELSE -»
+    0   /* «PduR_cddShortName» */«
+    ENDIF»«
+    IF iter.lastIteration»
+    }«
+    ELSE»
+      },«
+      ENDIF»«
+      ENDIF»«
+  IF  PduR_checkCddTpConfigInPdurBswMod(this,PduR_cddShortName.toUpperCase())»
+  {
+    «IF  pduR.PduR_getAllSortedCddTpOwnedSrcPdus(cdd_e).exists(e|e != null) -»
+    PduR_«PduR_cddShortName»ToLo,     /* «PduR_cddShortName» */«
+    ELSE -»
+    NULL_PTR,       /* «PduR_cddShortName» */«
+    ENDIF»
+    «IF pduR.PduR_getCddTpMCRoutes(cdd_e).exists(e|e != null) -»
+    PduR_mc«PduR_cddShortName»ToLo,       /* mc«PduR_cddShortName»ToLo */«
+    ELSE -»
+    NULL_PTR,       /* mc«PduR_cddShortName»ToLo */«
+    ENDIF»
+    «IF pduR.PduR_getAllSortedCddTpOwnedSrcPdus(cdd_e).exists(e|e != null) -»
+    «pduR.PduR_sizeOfCddTpToLo(cdd_e).toString()-»        /* «PduR_cddShortName» */«
+    ELSE -»
+    0   /* «PduR_cddShortName» */«
+    ENDIF»«
+    IF iter.lastIteration»
+    }«
+    ELSE»
+      },«
+      ENDIF»«
+      ENDIF»
+«ENDLET»«
+  ENDFOREACH»
+  };
+ «EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ ENDIF»«
+ENDDEFINE»
+
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

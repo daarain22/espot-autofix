@@ -1,0 +1,849 @@
+***************************************************************************************************
+*
+* (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+*
+***************************************************************************************************
+*
+*    __   __   ___  ___
+*   /_ / /  / /__  /    /__/
+*  /__/ /__/ __ / /__  /  /
+*
+*
+***************************************************************************************************
+*
+* FscProVlv_Main
+* ==============
+*
+* Entry point for microcode
+*
+***************************************************************************************************
+
+*------------------------------------------------------------------------------------------------ *
+*
+*    I   N   N   I  TTTTT
+*    I   NN  N   I    T
+*    I   N N N   I    T
+*    I   N  NN   I    T
+*    I   N   N   I    T
+*
+*------------------------------------------------------------------------------------------------ *
+
+                        *---------------------------------------------------------------------------
+                        * SPI register initialization:
+                        * - Voltage thresholds for HS-Vds, HS-Vsrc and LS-Vds were set to the values
+                        *   for idle diagnosis
+                        *---------------------------------------------------------------------------
+
+                        *-------------------------------------
+                        * The following reset values are used:
+                        *-------------------------------------
+
+                        * No automatic interrupt return request
+                        * iconf   none;
+                        * Take SPI address from register
+                        * slsa    reg;
+                        * ADC mode is off
+                        * stadc   off sssc;
+                        * Arithmetic logic: overflow / positive
+                        * stal    al3;
+                        * DAC access mode: 8 bits of dac/dac4h value, no no offset register
+                        * stdm    dac;
+                        * DRAM read mode: word
+                        * stdrm   word;
+                        * End of actuation mode is disabled
+                        * steoa   nomask off;
+                        * No automatic freewheeling
+                        * stfw    manual;
+                        * No interrupt request
+                        * stirq   high;
+                        * Slew rate is controlled by SPI register
+                        * stslew  normal;
+                        * Use dedicated register for DRAM offset
+                        * slab    reg;
+
+                        *-----------------------
+                        * Not used reset values:
+                        *-----------------------
+
+                        * Channel communication register is not used to exchange data
+                        * stcrt   sssc;
+                        * DCDC control not used
+                        * stdcctl sync;
+
+                        *---------------------------------------------------------
+                        * Initialize settings which are not changed during runtime
+                        *---------------------------------------------------------
+
+                        * Switch on HS bias source
+FscProVlv_Main:         bias    FSCPROVLV_CONST_</SIGIDX/>_OUT_HS on;
+
+                        * Switch on LS bias source
+                        bias    FSCPROVLV_CONST_</SIGIDX/>_OUT_LS on;
+
+                        * Select configured pin for HS Vds feedback
+                        slfbk   FSCPROVLV_CONST_</SIGIDX/>_REFVDS_HS keep;
+
+                        * Set gain for current measurement
+                        stgn    FSCPROVLV_CONST_</SIGIDX/>_CURRCOMPGAIN FscProVlv_DAC;
+
+                        * Start offset compensation
+                        stoc    on FscProVlv_DAC;
+
+                        * Set output shortcuts
+                        dfsct   FSCPROVLV_CONST_</SIGIDX/>_OUT_HS FSCPROVLV_CONST_</SIGIDX/>_OUT_LS undef;
+
+                        * If the upper and lower current level of the PLP data set are identical
+                        * a fast decay is performed when PLP is requested
+                        stcrb   high FscProVlv_crb_PlpFastDecay;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET1_CURH             reg_GPR0 _ofs;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET1_FWLNGTH_EOC_CURL reg_GPR1 _ofs;
+                        ldirl   FFh rst;
+                        and     reg_GPR1;
+                        sub     reg_GPR0 reg_GPR1 reg_GPR0;
+                        jarr    2 acc_Zeroflag;
+                        stcrb   low FscProVlv_crb_PlpFastDecay;
+
+                        * Enable auto diagnosis for HS-Vds and LS-Vds
+                        * (only active when respective FET is on)
+                        endiags on off on keep;
+
+                        * Start delay for idle phase (settling of bias voltage)
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_HI _rst;
+                        ldca    rst keep keep reg_GPR5 c3;
+
+                        * row1: Wait for delay of idle phase
+                        cwer    FscProVlv_Idle tc3 row1;
+                        wait    row1;
+
+*------------------------------------------------------------------------------------------------ *
+*
+*    I   DDDD     L       EEEEE         MM   MM    OOOO    DDDD     EEEEE
+*    I   D   D    L       E             M M M M   O    O   D   D    E
+*    I   D    D   L       EEE           M  M  M   O    O   D    D   EEE
+*    I   D   D    L       E             M     M   O    O   D   D    E
+*    I   DDDD     LLLLL   EEEEE         M     m    OOOO    DDDD     EEEEE
+*
+*------------------------------------------------------------------------------------------------ *
+
+                        *------------------------------------
+                        * Check bias voltage feedback signals
+                        *------------------------------------
+FscProVlv_Idle:         jocr    FscProVlv_Idle_Dia_0xx cc_Sc1VdsFbkLo;  * xxx
+                        jocr    FscProVlv_Idle_Dia_OK  cc_Sc2VdsFbkHi;  * 1xx (-> OK  if 1x1)
+                        jocr    FscProVlv_Idle_Dia_SCG cc_Sc1SrcFbkLo;  * 1x0 (-> SCG if 100)
+FscProVlv_Idle_Dia_OL:  stsrb   high FscProVlv_srb_IdleDiag_OL;         * 110, 010 (OL)
+                        jmpr    FscProVlv_Idle_ChkAct;
+FscProVlv_Idle_Dia_SCG: stsrb   high FscProVlv_srb_IdleDiag_SCG;        * 100 (SCG)
+                        jmpr    FscProVlv_Idle_ChkAct;
+FscProVlv_Idle_Dia_0xx: jocr    FscProVlv_Idle_Dia_OK  cc_Sc1SrcFbkLo;  * 0xx (-> OK if 00x)
+                        jocr    FscProVlv_Idle_Dia_OL  cc_Sc2VdsFbkLo;  * 01x (-> OL if 010)
+FscProVlv_Idle_Dia_SCB: stsrb   high FscProVlv_srb_IdleDiag_SCB;        * 011 (SCB)
+                        jmpr    FscProVlv_Idle_ChkAct;
+FscProVlv_Idle_Dia_OK:  stsrb   high FscProVlv_srb_IdleDiag_OK;
+
+                        * Check actuation request
+FscProVlv_Idle_ChkAct:  load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_STACTIVE reg_GPR0 _ofs;
+                        subi    reg_GPR0 0 reg_GPR0;
+                        jarr    FscProVlv_Idle acc_Zeroflag;
+
+                        * Actuation requested -> FscProVlv_Actu
+
+*------------------------------------------------------------------------------------------------ *
+*
+*        A      CCCC  TTTTT  U    U      A     TTTTT   I    OOOO    N   N
+*       A A    C        T    U    U     A A      T     I   O    O   NN  N
+*      AAAAA   C        T    U    U    AAAAA     T     I   O    O   N N N
+*     A     A  C        T    U    U   A     A    T     I   O    O   N  NN
+*    A       A  CCCC    T     UUUU   A       A   T     I    OOOO    N   N
+*
+*------------------------------------------------------------------------------------------------ *
+
+* Register usage in current control mode
+* reg_GPR0 MEASMT_IMAXFALL_IMAXRISE
+* reg_GPR1 MEASMT_TIFW_EOC_IMIN
+* reg_GPR2 MEASMT_TIFALL
+* reg_GPR3 MEASMT_TIRISE
+* reg_GPR4 MEASMT_CNT
+* reg_GPR5 Scratch register
+* reg_GPR6 Counter value of last LS-off test
+* reg_GPR7 EOC value for maximum HS-on time
+
+* Wait table entries
+* row1     Wait for current level
+* row2     Wait for timeout
+* row3     Condition for switching data set
+*          If DSET0 is active cc_</SIGNAME/>_PlpRequest     -> FscProVlv_Plp_Hi / FscProVlv_Plp_FD
+*          If DSET1 is active cc_</SIGNAME/>_PlpRequest_neg -> FscProVlv_Plp_Lo
+* row4     Not used
+* row5     Wait for additional freewheeling time
+*          Wait for LS disable window in cyclic LS-off test
+
+* Counters
+* c1       LS disable window in cyclic LS-off test
+* c2       Not used
+* c3       Measurement off current rise time / current fall time
+* c4       Maximum HS-on time / HS-off time
+*          Additional freewheeling time
+
+*------------------------------------------------------------------------------------------------ *
+*    PPPP   RRRR   EEEE  RRRR   U   U  NN   N
+*    P   P  R   R  EEE   R   R  U   U  N N  N
+*    PPPP   RRRR   E     RRRR   U   U  N  N N
+*    P      R   R  EEEE  R   R   UUU   N   NN
+*------------------------------------------------------------------------------------------------ *
+
+                        * Stop offset compensation before actuation
+FscProVlv_Actu:         stoc    off FscProVlv_DAC;
+
+                        * Start pre-run delay (safe termination of offset compensation)
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_OFFSCOMP_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_OFFSCOMP_EOC_HI _rst;
+                        ldca    rst keep keep reg_GPR5 c3;
+
+                        * Set voltage thresholds to values for auto-diagnosis
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS  RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_LS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_HS  RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_HS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVSRC_HS;
+
+                        * row1: Wait for termination of offset compensation
+                        cwer    FscProVlv_Actu_Start tc3 row1;
+                        wait    row1;
+
+*------------------------------------------------------------------------------------------------ *
+*     SSSS  TTTTT   A    RRRR   TTTTT
+*    SSS      T    A A   R   R    T
+*      SSS    T   A A A  RRRR     T
+*    SSSS     T   A   A  R   R    T
+*------------------------------------------------------------------------------------------------ *
+
+                        *------------------------------------------------------------------------ *
+                        *   L      SSSS         OOO   N  N
+                        *   L     SSS          O   O  NN N
+                        *   L       SSS  ====  O   O  N NN
+                        *   LLLL  SSSS          OOO   N  N
+                        *------------------------------------------------------------------------ *
+
+                        * Switch on LS-FET
+FscProVlv_Actu_Start:   stos    off on keep;
+
+                        * Minimum LS->HS switch-on delay of 1us is guaranteed by code runtime
+
+                        * Select normal data set by address base
+                        stab    0;
+                        * Set wait table entries for switching data set by PLP flag
+                        ldjr1   FscProVlv_Plp_Hi;
+                        jcrr    2 FscProVlv_crb_PlpFastDecay low;
+                        ldjr1   FscProVlv_Plp_FD;
+                        cwef    jr1 cc_</SIGNAME/>_PlpRequest row3;
+
+                        * Load maximum HS-on time
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_MAXHSONTIM_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_MAXHSONTIM_EOC_HI _rst;
+                        cp      reg_GPR5 reg_GPR7;
+                        jmpr    2;
+
+                        * Entry point for HS-off timeout
+FscProVlv_Actu_HsOffTo: stsrb   high FscProVlv_srb_HsOffTo;
+
+                        * No data from last HS-off cycle are available for measurement
+                        stcrb   high FscProVlv_crb_MeasmtInvld;
+
+                        * Set DAC to 0 (don't wait for Imin in first HS-on cycle)
+                        ldirl   0 rst;
+                        cp      reg_GPR5 FscProVlv_DACReg;
+
+                        *------------------------------------------------------------------------ *
+                        *   H  H   SSSS         OOO   N  N
+                        *   H  H  SSS          O   O  NN N
+                        *   HHHH    SSS  ====  O   O  N NN
+                        *   H  H  SSSS          OOO   N  N
+                        *------------------------------------------------------------------------ *
+
+                        * Switch on HS-FET and start timer for maximum HS-on time
+FscProVlv_Actu_HsOn:    ldca    rst on on reg_GPR7 c4;
+
+                        * Set wait table entries
+                        cwer    FscProVlv_Actu_Irise FscProVlv_CurFbkHi row1;
+                        ldjr1   FscProVlv_LimpH_HsOnTo;
+                        cwef    jr1 tc4 row2;
+
+                        * row1: I > Imin      -> Start counter for rising period
+                        * row2: HS-on timeout -> Limp home mode
+                        wait    row12;
+
+                        * Start timer for measurement of rising period
+FscProVlv_Actu_Irise:   ldca    rst keep keep reg_GPR7 c3;
+
+                        * Set DAC value for upper current level of active data set
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_CURH FscProVlv_DACReg ofs;
+                        * Save Imax in low byte
+                        cp      FscProVlv_DACReg reg_GPR5;
+                        or      reg_GPR0;
+
+                        * Check if data from last HS-off cycle are available
+                        jcrr    FscProVlv_Actu_HsOnEnd FscProVlv_crb_MeasmtInvld high;
+
+                        * Data available
+
+                        * This was a normal HS-off phase (no errors, LS always on)
+                        * -> Set OK-bit for HS-off phase
+                        stsrb  high FscProVlv_srb_HsOff_OK;
+
+
+                        * Set HS-on state (needed for PLP request)
+FscProVlv_Actu_HsOnEnd: stcrb   high FscProVlv_crb_HsOn;
+
+                        * Enable auto diagnosis for HS-Vsrc (only active when HS-FET is off)
+                        endiag  FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS diagon;
+
+                        * Load maximum HS-off time
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_MAXHSOFFTIM_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_MAXHSOFFTIM_EOC_HI _rst;
+
+                        * Set wait table entry for I > Imax
+                        cwer    FscProVlv_Actu_HsOff FscProVlv_CurFbkHi row1;
+
+                        * row1: I > Imax            -> HS off
+                        * row2: HS-on timeout       -> Limp home mode
+                        * row3: Change of PLP flag  -> Switch data set
+                        wait    row123;
+
+                        *------------------------------------------------------------------------ *
+                        *   H  H   SSSS         OOO   FFFF  FFFF
+                        *   H  H  SSS          O   O  F     F
+                        *   HHHH    SSS  ====  O   O  FFF   FFF
+                        *   H  H  SSSS          OOO   F     F
+                        *------------------------------------------------------------------------ *
+
+                        * Switch off HS-FET and start timer for maximum HS-off time
+FscProVlv_Actu_HsOff:   ldca    rst off on reg_GPR5 c4;
+
+                        * Get rising period between Imin and Imax
+                        cp      cnt3 reg_GPR3;
+
+                        * Set wait table entries
+                        cwer    FscProVlv_Actu_Ifall FscProVlv_CurFbkLo row1;
+                        ldjr1   FscProVlv_Actu_HsOffTo;
+                        cwef    jr1 tc4 row2;
+
+                        * row1: I < Imax       -> Start counter for falling period
+                        * row2: HS-off timeout -> New HS-on period
+                        wait    row12;
+
+                        * Start timer for measurement of falling period
+FscProVlv_Actu_Ifall:   ldca    rst keep keep reg_GPR5 c3;
+
+                        * Get lower current level and additional freewheeling time
+                        * of active data set atomically
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_FWLNGTH_EOC_CURL reg_GPR5 ofs;
+                        * Set DAC value for lower current level
+                        cp      reg_GPR5 FscProVlv_DACReg;
+
+                        * Set OK-bit for HS-on phase
+                        stsrb   high FscProVlv_srb_HsOn_OK;
+
+                        * Count number of control cycles
+                        addi    reg_GPR4 1 reg_GPR4;
+
+                        * Check if measurement data have been read since last storage
+                        jsrr    FscProVlv_Actu_Save FscProVlv_srb_MeasmtDone high;
+
+                        * Measurement data have been read
+                        * => Check if HS-off data of last cycle are valid
+                        jcrr    FscProVlv_Actu_Save FscProVlv_crb_MeasmtInvld high;
+
+                        *------------------------------
+                        * Storage of measurement values
+                        *------------------------------
+
+                        * -> Store Imax1 and Imax2 (GPR0 high and low byte) -> IMAXFALL_IMAXRISE
+                        * -> Store Tfw and Imin (GPR1 high and low byte)    -> TIFW_EOC_IMIN
+                        * -> Store falling period (GPR2)                    -> TIFALL
+                        * -> Store rising period (GPR3)                     -> TIRISE
+                        * -> Store cycle counter (GPR4)                     -> CNT
+FscProVlv_Actu_Store:   store   reg_GPR0 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_MEASMT_IMAXFALL_IMAXRISE _ofs;
+                        store   reg_GPR1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_MEASMT_TIFW_EOC_IMIN     _ofs;
+                        store   reg_GPR2 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_MEASMT_TIFALL            _ofs;
+                        store   reg_GPR3 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_MEASMT_TIRISE            _ofs;
+                        store   reg_GPR4 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_MEASMT_CNT               _ofs;
+                        * Signal that there are new measurement values
+                        stsrb   high FscProVlv_srb_MeasmtDone;
+
+
+                        * Save Imax where current HS-off phase started from in high byte
+FscProVlv_Actu_Save:    shl8    reg_GPR0;
+                        * Save Imin and additional freewheeling time
+                        cp      reg_GPR5 reg_GPR1;
+
+                        * Signal that HS-off data are valid
+                        stcrb   low FscProVlv_crb_MeasmtInvld;
+
+                        * Set HS-off state (needed for PLP request)
+                        stcrb   low FscProVlv_crb_HsOn;
+
+                        * Check if LS-off is requested and if actuation shall be stopped
+                        ldjr1   FscProVlv_CycChk;
+                        jtsf    jr1;
+
+                        * Shift EOC of additional freewheeling time to low byte
+                        cp      reg_GPR1 reg_GPR5;
+                        shr8    reg_GPR5;
+
+                        * Load address of HS-on phase
+                        ldjr1   FscProVlv_Actu_HsOn;
+
+                        * Set wait table entries for I < Imin and additional freewheeling time
+                        cwer    FscProVlv_Actu_HsOffFw FscProVlv_CurFbkLo row1;
+                        cwef    jr1 tc4 row5;
+
+                        * row1: I < Imin            -> additional freewheeling time
+                        * row2: HS-off timeout      -> New HS-on period
+                        * row3: Change of PLP flag  -> Switch data set
+                        wait    row123;
+
+                        *-----------------------------
+                        * Additional freewheeling time
+                        *-----------------------------
+
+                        * Start timer for additional freewheeling time
+FscProVlv_Actu_HsOffFw: ldca    rst keep keep reg_GPR5 c4;
+
+                        * Get falling period between Imax and Imin
+                        cp      cnt3 reg_GPR2;
+
+                        * Wait for additional freewheeling time
+                        * row1: Add. FW-time expired -> HS-on
+                        wait    row5;
+
+
+*------------------------------------------------------------------------------------------------ *
+*     SSSS  TTTTT  OOO   PPPP
+*    SSS      T   O   O  P   P
+*      SSS    T   O   O  PPPP
+*    SSSS     T    OOO   P
+*------------------------------------------------------------------------------------------------ *
+                        * Disable auto diagnosis for HS-Vsrc
+FscProVlv_Actu_Stop:    endiag  FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS diagoff;
+
+                        * Switch off LS as well and start fast decay timer
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_HI _rst;
+                        ldca    rst off off reg_GPR5 c3;
+
+                        * Set voltage thresholds to values for idle-diagnosis
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS  RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_LS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_HS  RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_HS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVSRC_HS;
+
+                        * Wait for fast decay before entering idle mode
+                        ldjr1   FscProVlv_Idle;
+                        cwef    jr1 tc3 row1;
+                        wait    row1;
+
+
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+* C Y C L I C   C H E C K S   I N   H S - O F F   P H A S E                                       *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+
+                        * Store counter value of last LS-off cycle
+FscProVlv_CycChk_Set:   cp      reg_GPR4 reg_GPR6;
+FscProVlv_CycChk_Ret:   rfs;
+
+
+                        * Check if the actuation is still requested (STACTIVE != 0)
+FscProVlv_CycChk:       load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_STACTIVE reg_GPR5 _ofs;
+                        subi    reg_GPR5 0 reg_GPR5;
+                        ldjr1   FscProVlv_Actu_Stop;
+                        jarf    jr1 acc_Zeroflag;
+
+                        * Check if LS shall be switched off this cycle
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_CYCLSOFF reg_GPR5 _ofs;
+                        * There shall be no LS-off phase if the period is set to 0 cycles
+                        subi    reg_GPR5 0 reg_GPR5;
+                        jarr    FscProVlv_CycChk_Set acc_Zeroflag;
+
+                        * Calculate number of cycles since last LS-off
+                        sub     reg_GPR4 reg_GPR6 reg_GPR2;
+                        * Return if number of cycles for next LS-off has not been reached
+                        sub     reg_GPR2 reg_GPR5 reg_GPR2;
+                        jarr    FscProVlv_CycChk_Ret acc_UnderflowUnsigned;
+
+                        *-----------------
+                        * New LS-off cycle
+                        *-----------------
+
+                        * Disable auto diagnosis for HS-Vsrc
+                        endiag  FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS diagoff;
+
+                        * Switch off LS and start disable window
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_DSBLWINLS_EOC rst;
+                        ldca    rst off off reg_GPR5 c1;
+
+                        * Change threshold for fault detection
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_LSOFFTHRESVDS_LS;
+
+                        * Store counter value of LS-off cycle
+                        cp      reg_GPR4 reg_GPR6;
+
+                        * Data from this HS-off cycle will not be available for measurement
+                        stcrb   high FscProVlv_crb_MeasmtInvld;
+
+                        * Wait until LS disable window has elapsed
+                        cwer    FscProVlv_CycChk_Fbk tc1 row5;
+                        wait    row5;
+
+                        * Check LS-Vds feedback
+FscProVlv_CycChk_Fbk:   jocr    FscProVlv_CycChk_Fault cc_Sc2VdsFbkLo;
+
+                        * LS-Vds above threshold
+
+                        *------------------
+                        * No fault detected
+                        *------------------
+
+                        * Restore threshold for auto diagnosis
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_LS;
+
+                        * Turn on LS FET again and start timer for disable window
+                        ldca    rst off on reg_GPR5 c1;
+
+                        * Set OK-bit for LS-off phase
+                        stsrb   high FscProVlv_srb_LsOff_OK;
+
+                        * Wait until LS disable window has elapsed before returning to HS-off phase
+                        * (full current flow through LS shunt is necessary for I<Imax check)
+                        cwer    2 tc1 row5;
+                        wait    row5;
+
+                        * Return to current control if limp home mode is not active
+                        * HS-Vsrc autodiagnosis will be enabled next HS-on phase
+                        jcrr    FscProVlv_CycChk_Ret1 FscProVlv_crb_LimpHome low;
+
+                        * Limp home mode is active
+                        * -> Leave limp home mode and restart normal current control
+                        stcrb   low FscProVlv_crb_LimpHome;
+                        ldjr1   FscProVlv_Actu_Start;
+                        jmpf    jr1;
+
+                        *------------------------------------------------------------------------ *
+
+                        * LS-Vds below threshold
+
+                        *---------------
+                        * Fault detected
+                        *---------------
+
+                        * Restore threshold for auto diagnosis
+FscProVlv_CycChk_Fault: chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS RBA_IOEXTFSCSRV_</SIGNAME/>_ADTHRESVDS_LS;
+
+                        * Turn on LS FET again
+                        stos    off on keep;
+
+                        * Start limp home mode if not already active
+                        jcrr    FscProVlv_LimpH FscProVlv_crb_LimpHome low;
+
+                        * Reset limp home bit before returning to limp home mode to signal that
+                        * the LS-off test detected a fault in the last HS-off phase
+                        stcrb   low FscProVlv_crb_LimpHome;
+
+                        * Return
+
+FscProVlv_CycChk_Ret1:  rfs;
+
+
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+* L I M P   H O M E
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+
+* Register usage in limp home mode
+* reg_GPR0 Not used
+* reg_GPR1 Not used
+* reg_GPR2 Not used
+* reg_GPR3 Not used
+* reg_GPR4 Counter for current regulation cycles
+* reg_GPR5 Scratch register
+* reg_GPR6 Counter value of last LS-off test
+* reg_GPR7 Not used
+
+* Wait table entries
+* row1     Wait HS-on period:  tc3 -> FscProVlv_LimpH_HsOff
+* row2     Wait HS-off period: tc3 -> FscProVlv_LimpH_HsOn
+* row3     Condition for switching data set
+*          If DSET0 is active cc_</SIGNAME/>_PlpRequest     -> FscProVlv_PlpLh_Hi / FscProVlv_PlpLh_FD
+*          If DSET1 is active cc_</SIGNAME/>_PlpRequest_neg -> FscProVlv_PlpLh_Lo
+* row4     Not used
+* row5     Wait for LS disable window in cyclic LS-off test
+*
+* Counters
+* c1       LS disable window in cyclic LS-off test
+* c2       Not used
+* c3       HS-on / HS-off period
+* c4       Not used
+
+                        * Count number of control cycles
+FscProVlv_LimpH_HsOnTo: addi    reg_GPR4 1 reg_GPR4;
+                        stsrb   high FscProVlv_srb_HsOnTo;
+
+                        * Select normal data set by address base
+FscProVlv_LimpH:        stab    0;
+                        * Set wait table entries
+                        * row3: switch data set by PLP flag in limp home mode
+                        * row2: HS-off period
+                        * row1: HS-on period
+                        ldjr1   FscProVlv_PlpLh_Hi;
+                        jcrr    2 FscProVlv_crb_PlpFastDecay low;
+                        ldjr1   FscProVlv_PlpLh_FD;
+
+                        cwef    jr1 cc_</SIGNAME/>_PlpRequest row3;
+                        cwer    FscProVlv_LimpH_HsOn  tc3 row2;
+                        cwer    FscProVlv_LimpH_HsOff tc3 row1;
+
+                        *------------------------------------------------------------------------ *
+
+                        * Switch off HS-FET and start HS-off timer
+FscProVlv_LimpH_HsOff:  ldcd    rst ofs off on RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_LHOFF_EOC c3;
+
+                        * Check if limp home mode has just been entered
+                        jcrr    FscProVlv_LimpH_OffEnd FscProVlv_crb_LimpHome low;
+
+                        * Limp home was active before
+                        * -> Last HS-on phase in limp home mode was OK
+                        stsrb   high FscProVlv_srb_HsOn_OK;
+
+                        * Count number of control cycles
+                        addi    reg_GPR4 1 reg_GPR4;
+
+                        * Check if LS-off is requested
+                        ldjr1   FscProVlv_CycChk;
+                        jtsf    jr1;
+
+                        * Set HS-off state (needed for PLP request)
+FscProVlv_LimpH_OffEnd: stcrb   low FscProVlv_crb_HsOn;
+
+                        * Enable auto diagnosis for HS-Vsrc
+                        endiag  FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS diagon;
+
+                        * row2: End of HS-off period -> HS-on
+                        * row3: Change of PLP flag   -> Switch data set
+                        wait    row23;
+
+                        *------------------------------------------------------------------------ *
+
+                        * Switch on HS-FET and start timer for HS-on period
+FscProVlv_LimpH_HsOn:   ldcd    rst ofs on on RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_LHON_EOC c3;
+
+                        * Check if limp home mode has just been entered before
+                        jcrr    FscProVlv_LimpH_OnEnd FscProVlv_crb_LimpHome high;
+                        * - > Set limp home state
+                        stcrb   high FscProVlv_crb_LimpHome;
+                        * Set SCG-LS fault after first HS-off cycle in limp home mode
+                        * (OL can be excluded)
+                        stsrb   high FscProVlv_srb_LsOffDiag_SCGLS;
+
+                        * Last HS-off cycle in limp home mode was OK
+FscProVlv_LimpH_OnEnd:  stsrb   high FscProVlv_srb_HsOff_OK;
+
+                        * Set HS-on state (needed for PLP request)
+                        stcrb   high FscProVlv_crb_HsOn;
+
+                        * row1: End of HS-on period -> HS-off
+                        * row3: Change of PLP flag  -> Switch data set
+                        wait    row13;
+
+
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+* P L P   R E Q U E S T
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+*------------------------------------------------------------------------------------------------ *
+
+                        * Normal current regulation mode
+
+                        * State signal is high => Select special data set (PLP request)
+FscProVlv_Plp_Hi:       stab    4;
+                        * Generate wait table entry for state signal = low
+                        cwer    FscProVlv_Plp_Lo cc_</SIGNAME/>_PlpRequest_neg row3;
+                        * Check phase of actuation (HS-on or HS-off)
+                        jcrr    FscProVlv_Plp_HsOn FscProVlv_crb_HsOn high;
+
+                        * HS-off => Set DAC value for lower current level
+FscProVlv_Plp_HsOff:    load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_FWLNGTH_EOC_CURL reg_GPR5 ofs;
+                        cp      reg_GPR5 FscProVlv_DACReg;
+                        * Shift EOC of additional freewheeling time to low byte
+                        cp      reg_GPR5 reg_GPR1;
+                        shr8    reg_GPR5;
+                        * No data from this HS-off cycle are available for measurement
+                        stcrb   high FscProVlv_crb_MeasmtInvld;
+                        * row1: Current below threshold -> additional freewheeling time
+                        * row2: HS-off timeout          -> HS-on
+                        wait    row12;
+
+                        *------------------------------------------------------------------------ *
+
+                        * State signal is low => Select normal data set
+FscProVlv_Plp_Lo:       stab    0;
+                        * Generate wait table entry for state signal = high
+                        cwer    FscProVlv_Plp_Hi cc_</SIGNAME/>_PlpRequest row3;
+                        * Check phase of actuation (HS-on or HS-off)
+                        jcrr    FscProVlv_Plp_HsOff FscProVlv_crb_HsOn low;
+
+                        * HS-on => Set DAC value for upper current level
+FscProVlv_Plp_HsOn:     load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_CURH FscProVlv_DACReg ofs;
+                        cp      FscProVlv_DACReg reg_GPR0;
+                        * No data from this HS-off/on cycle are available for measurement
+                        stcrb   high FscProVlv_crb_MeasmtInvld;
+                        * row1: Current above threshold -> HS off
+                        * row2: HS-on timeout           -> HS off
+                        wait    row12;
+
+
+*------------------------------------------------------------------------------------------------ *
+
+                        * Limp home mode
+
+                        * State signal is high => Select special data set (PLP request)
+FscProVlv_PlpLh_Hi:     stab    4;
+                        * Generate wait table entry for state signal = low
+                        cwer    FscProVlv_PlpLh_Lo cc_</SIGNAME/>_PlpRequest_neg row3;
+                        * Check phase of actuation (HS-on or HS-off)
+                        jcrr    FscProVlv_PlpLh_HsOn FscProVlv_crb_HsOn high;
+
+                        * HS-off => Set EOC of HS-off period
+FscProVlv_PlpLh_HsOff:  load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_LHOFF_EOC eoc3 ofs;
+                        * row2: End of HS-off period -> HS-on
+                        wait    row2;
+
+                        *------------------------------------------------------------------------ *
+
+                        * State signal is low => Select normal data set
+FscProVlv_PlpLh_Lo:     stab    0;
+                        * Generate wait table entry for state signal = high
+                        cwer    FscProVlv_PlpLh_Hi cc_</SIGNAME/>_PlpRequest row3;
+                        * Check phase of actuation (HS-on or HS-off)
+                        jcrr    FscProVlv_PlpLh_HsOff FscProVlv_crb_HsOn low;
+
+                        * HS-on => Set EOC of HS-on period
+FscProVlv_PlpLh_HsOn:   load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_DSET0_LHON_EOC eoc3 ofs;
+                        * row1: End of HS-on period -> HS-off
+                        wait    row1;
+
+
+*------------------------------------------------------------------------------------------------ *
+
+                        * Fast decay
+
+FscProVlv_PlpLh_FD:     ldjr1   FscProVlv_LimpH;
+                        jmpr    2;
+
+FscProVlv_Plp_FD:       ldjr1   FscProVlv_Actu_Start;
+
+                        * Switch HS off and start HS-LS switch-off delay
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_DACTDLYHSLS_EOC rst;
+                        ldca    rst off on reg_GPR5 c1;
+
+                        * Disable auto diagnosis for HS-Vsrc
+                        endiag  FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS diagoff;
+                        * No valid data for measurement
+                        stcrb   high FscProVlv_crb_MeasmtInvld;
+
+                        cwef    jr1 cc_</SIGNAME/>_PlpRequest_neg row2;
+                        cwer    FscProVlv_Plp_Lsoff tc1 row1;
+                        wait    row1;
+
+                        * Switch off LS-FET
+FscProVlv_Plp_Lsoff:    stos    off off keep;
+
+                        * Wait for end of PLP request
+                        wait    row2;
+
+
+*------------------------------------------------------------------------------------------------ *
+
+*------------------------------------------------------------------------------------------------ *
+*
+*        A      U    U  TTTTT   OOOO        DDDD    I      A        GGGG
+*       A A     U    U    T    O    O       D   D   I     A A     G
+*      AAAAA    U    U    T    O    O       D    D  I    AAAAA    G   GG
+*     A     A   U    U    T    O    O       D   D   I   A     A   G     G
+*    A       A   UUUU     T     OOOO        DDDD    I  A       A    GGGG
+*
+*------------------------------------------------------------------------------------------------ *
+
+
+
+                        * Set voltage thresholds to values for idle-diagnosis
+FscProVlv_ADiag:        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_LS  RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_LS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVDS_HS  RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVDS_HS;
+                        chth    FSCPROVLV_CONST_</SIGIDX/>_THVSRC_HS RBA_IOEXTFSCSRV_</SIGNAME/>_BDTHRESVSRC_HS;
+
+                        * Signal that current control is inactive
+                        ldirl   0 rst;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_</SIGNAME/>_STACTIVE _ofs;
+
+                        * Wait for fast decay
+                        ldirl   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_LO rst;
+                        ldirh   FSCPROVLV_CONST_</SIGIDX/>_FDLNGTH_EOC_HI _rst;
+                        ldca    rst keep keep reg_GPR5 c3;
+                        cwer    FscProVlv_AD_ChkBias tc3 row1;
+                        wait    row1;
+
+                        *------------------------------------
+                        * Check bias voltage feedback signals
+                        *------------------------------------
+FscProVlv_AD_ChkBias:   jocr    FscProVlv_AD_0xx cc_Sc1VdsFbkLo;    * xxx
+                        jocr    FscProVlv_AD_OK  cc_Sc2VdsFbkHi;    * 1xx (-> OK  if 1x1)
+                        jocr    FscProVlv_AD_SCG cc_Sc1SrcFbkLo;    * 1x0 (-> SCG if 100)
+FscProVlv_AD_OL:        stsrb   high FscProVlv_srb_AutoDiag_OL;     * 110, 010 (OL)
+                        jmpr    FscProVlv_AD_End;
+FscProVlv_AD_SCG:       stsrb   high FscProVlv_srb_AutoDiag_SCGHS;  * 100 (SCG)
+                        jmpr    FscProVlv_AD_End;
+FscProVlv_AD_0xx:       jocr    FscProVlv_AD_OK  cc_Sc1SrcFbkLo;    * 0xx (-> OK if 00x)
+                        jocr    FscProVlv_AD_OL  cc_Sc2VdsFbkLo;    * 01x (-> OL if 010)
+
+FscProVlv_AD_SCB:       jmpr    FscProVlv_AD_ChkLsVds;              * 011 (SCB)
+
+FscProVlv_AD_OK:        stsrb   high FscProVlv_srb_AutoDiag_SCHSLS;
+
+                        * Patch the IRQ return address (6 MSBs are write protected)
+FscProVlv_AD_End:       ldjr1   FscProVlv_Idle;
+                        cp      jr1 reg_IrqStatus;
+
+                        * Re-enable the possibility to generate automatic diagnosis interrupts
+                        * and reset the error registers
+                        rstreg  diag_halt;
+                        * Return to patched address
+                        iret    continue rst;
+
+
+                        * Read err_seqXchY register via SPI backdoor
+FscProVlv_AD_ChkLsVds:  ldirl   RBA_IOEXTFSCSRV_ERR_</SEQCH/>_LS</LSIDX/>_VDS_ADDR rst;
+                        cp      reg_GPR5 spi_add;
+                        rdspi;
+
+                        * AND register content with bit-mask for LS-Vds bit
+                        ldirl   RBA_IOEXTFSCSRV_ERR_</SEQCH/>_LS</LSIDX/>_VDS_LO_MSK rst;
+                        ldirh   RBA_IOEXTFSCSRV_ERR_</SEQCH/>_LS</LSIDX/>_VDS_HI_MSK _rst;
+                        cp      spi_data reg_GPR0;
+                        and     reg_GPR0;
+
+                        * LS-Vds didn't trigger the AD interrupt if AND results is 0
+                        jarr    FscProVlv_AD_LSVdsOk acc_MaskResultMin;
+
+                        * LS-Vds NOK => SCB on LS
+                        stsrb   high FscProVlv_srb_AutoDiag_SCBLS;
+                        jmpr    FscProVlv_AD_End;
+
+                        * LS-Vds OK => SCB on HS
+FscProVlv_AD_LSVdsOk:   stsrb   high FscProVlv_srb_AutoDiag_SCBHS;
+                        jmpr    FscProVlv_AD_End;

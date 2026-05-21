@@ -1,0 +1,134 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:CHK$
+ * $Name______:EcuM_StartupCheck$
+ * $Variant___:AR40.6.0.1$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::EcuMModule;
+
+extension ESM::EcuM::scripts::util::EcuM_Misc;
+/*Below inclusion 'io' is for debugging. Uncomment, If needed for debugging.*/
+/*
+extension org::eclipse::xtend::util::stdlib::io;
+*/
+
+/* This is to check DET is enabled if development error detection for EcuM is enabled*/
+context EcuMGeneral if (this.ecuMDevErrorDetect==true)
+ERROR " EcuM Configuration is incorrect : DET should be enabled for enabling Development error detection of EcuM":
+ 	this.ecuMIncludeDet==true
+;
+
+/* This is to ensure that default reset mode is configured, if EcuMDefaultShutdownTarget is EcuMStateReset*/
+context EcuMCommonConfiguration if (this.ecuMDefaultShutdownTarget.ecuMDefaultState == "EcuMStateReset")
+ERROR " EcuM Configuration is incorrect : Default reset mode should be selected":
+ 	this.ecuMDefaultShutdownTarget.ecuMDefaultResetModeRef != null
+;
+
+/* This is to ensure that default sleep mode is configured, if EcuMDefaultShutdownTarget is EcuMStateSleep*/
+context EcuMCommonConfiguration if (this.ecuMDefaultShutdownTarget.ecuMDefaultState == "EcuMStateSleep")
+ERROR " EcuM Configuration is incorrect : Default Sleep mode should be selected":
+ 	this.ecuMDefaultShutdownTarget.ecuMDefaultSleepModeRef != null
+;
+
+/* This check is to ensure that the parameter "EcuMMainFunctionPeriod" is NOT configured as zero.*/
+context EcuMGeneral
+ERROR " EcuM Configuration is incorrect : The parameter EcuMMainFunctionPeriod in EcuMGeneral cannot be zero. Please reconfigure." :
+		this.ecuMMainFunctionPeriod != 0.0
+;
+
+/* This check is to ensure that no EcuMFlexUser is repeated */
+context EcuMFlexConfiguration
+ERROR " EcuM Configuration is incorrect : Repetition of EcuMFlexUser for -> "+EcuM_getDuplicateFlexUsers(this.ecuMFlexUserConfig.sortBy(e|e.ecuMFlexUser))+
+      "is not allowed" :
+        (this.ecuMFlexUserConfig.ecuMFlexUser.size ==  this.ecuMFlexUserConfig.ecuMFlexUser.toSet().size)
+;
+
+/* This check is to ensure that no EcuMGoDownAllowedUserRef is repeated*/
+context EcuMGoDownAllowedUsers
+ERROR " EcuM Configuration is incorrect : Repetation of EcuMGoDownAllowedUserRef "+EcuM_getDuplicateGodownUsers(this.ecuMGoDownAllowedUserRef)+"is not allowed" :
+
+    this.ecuMGoDownAllowedUserRef.size == this.ecuMGoDownAllowedUserRef.toSet().size
+;
+
+/* This check is to verify ecuMRbDriverInitCoreId entered for EcuMDriverInitItem is valid or not.
+    This check need to be exceuted only in the case of multi-core configuration.
+    Validity of the core Id configured is verified by whether the id less than the total number of Cores configured in Os.
+    This check is executed only when EcuMDriverInitListOne is configured and osNumberOfCores is configured correctly*/
+context EcuM if (this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne!= null && (this.parent.isModuleExistent("Os") && this.parent.os != null  &&
+        this.parent.os.osOS.osNumberOfCores != null && this.parent.os.osOS.osNumberOfCores> 1))
+ERROR " EcuM Configuration is incorrect : The ecuMRbDriverInitCoreId configured for "+this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne.ecuMDriverInitItem.collect(e|(e.ecuMRbDriverInitCoreId >= this.parent.os.osOS.osNumberOfCores) ? e.shortName : null).
+        reject(e|e==null)+" are not valid. It should be in the range 0 to (Number of Os Cores -1)":
+this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+    exists(e|e.ecuMRbDriverInitCoreId >= this.parent.os.osOS.osNumberOfCores) == false
+;
+
+/* This check is to verify that for single core configuration ecuMRbDriverInitCoreId should not be configured.
+    This check need to be executed only in the case of single core*/
+context EcuM if ((this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne!= null) && ((this.parent.isModuleExistent("Os")== false) ||
+        (this.parent.os.osOS.osNumberOfCores == null || this.parent.os.osOS.osNumberOfCores ==1)))
+ERROR "The ecuMRbDriverInitCoreId configured for EcuMDriverInitItem's are not considered for EcuM_AL_DriverInitOne "+
+    this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+    collect(e|(e.ecuMRbDriverInitCoreId != null) ? e.shortName : null).reject(e|e==null)+
+    "generation because the given configuration is for single core":
+this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.ecuMDriverInitListOne.ecuMDriverInitItem.
+    exists(e|e.ecuMRbDriverInitCoreId != null) == false
+;
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.0.1; 0     03.03.2015 JNA5COB
+ *   CSCRM00789980:bugfix for Null Evalution error arises during code generation
+ *    due to wrong reference of OS module
+ * 
+ * AR40.6.0.0; 2     09.01.2015 RRJ2COB
+ *   CSCRM00614749 : Pbvc_Implementation
+ * 
+ * AR40.6.0.0; 1     01.12.2014 KEL1COB
+ *   CSCRM00722315 : Initialization with Different Cores
+ * 
+ * AR40.6.0.0; 0     25.11.2014 RMU9COB
+ *   CSCRM00629567_OAW_Script_Optimization
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * AR40.5.0.0; 2     19.07.2014 RRJ2COB
+ *   CSCRM00668133 and CSCRM00636986 : BCT stop on Error And Input validation
+ * 
+ * AR40.5.0.0; 1     30.06.2014 KEL1COB
+ *   CSCRM00656100: Rba_IoMcuDio Forward.
+ * 
+ * AR40.5.0.0; 0     25.06.2014 KEL1COB
+ *   CSCRM00636785 : Default target sleep added
+ * 
+ * AR40.4.1.0; 0     05.05.2014 JNA5COB
+ *   CSCRM00620964:Split bsw implementation
+ * 
+ * AR40.4.0.0; 7     14.01.2014 JNA5COB
+ *   CSCRM00594498:Review poits updated after merge
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

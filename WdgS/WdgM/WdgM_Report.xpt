@@ -1,0 +1,186 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\WdgM$
+ * $Class_____:XPT$
+ * $Name______:WdgM_Report$
+ * $Variant___:AR40.6.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::WdgMModule»
+«IMPORT bsw::McuModule»
+«IMPORT bsw::OsModule»
+«EXTENSION templates::mathlib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION WdgM_Genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+
+«DEFINE Root(int variant) FOR Autosar-»
+
+«FILE "WdgM_Report.txt"-»
+«Copyright_getPlainComment()-»
+
+
+ WdgM Report
+================
+«IF this.wdgM == null»
+    Warning: WdgM has no configuration! Check your EcucValues files (arxml).
+«ELSEIF this.wdgM.wdgMGeneral == null»
+    Warning: WdgM has no General configuration! Check your EcucValues files (arxml).
+«ELSE»
+    «IF this.wdgM.wdgMConfigSet.wdgMMode.wdgMDeadlineSupervision.size > 0»
+Deadline Supervision is used (configured).
+        «IF this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == "MCU_RB_TIMER"»
+Mcu Api is used to access timer required for Deadline Supervision
+Api used: Mcu_Rb_GetSysTicks()
+        «ELSEIF this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == "AUTOSAR_OS_TIMER" || this.wdgM.wdgMGeneral.wdgMRbDeadlineTimerSelection == null»
+Os Api is used to access timer required for Deadline Supervision
+Api used: GetElapsedCounterValue ()
+IMPORTANT NOTE:
+1. Timers must be configured in Os with correct "OsSecondsPerTick" parameter values for Deadline Monitoring.
+2. In WdgM_MainFunction WdgM checks all started Deadline transitions, and any Deadline transition that exceeds it's
+MaxDeadline is considered expired. But this is supported only for those Supervised Entities which Timer is accessible by
+WdgM_MainFunction Api in the calling context of corresponding BASE software TASK.
+        «ELSE»
+        «ENDIF»
+    «ELSE»
+Deadline Supervision is not used (not configured).
+    «ENDIF»
+
+
+General Settings as per current Ecuc Value Configuration:
+
+Is Deadline Supervision TimeOut Detection in WdgM_MainFunction Enabled? :  «IF this.wdgM.wdgMGeneral.wdgMRbDeadlineTimeOutDetect»Yes«ELSE»No«ENDIF».
+Is Development Error Detection Enabled? :  «IF this.wdgM.wdgMGeneral.wdgMDevErrorDetect»Yes«ELSE»No«ENDIF».
+Is WdgM Defensive behaviour ON? :   «IF this.wdgM.wdgMGeneral.wdgMDefensiveBehavior»Yes«ELSE»No«ENDIF».
+Is DEM Failure reporting enabled? :  «IF this.wdgM.wdgMGeneral.wdgMDemStoppedSupervisionReport»Yes«ELSE»No«ENDIF».
+Is it configured to Reset immidiately through MCU RESET when WdgM detects failure? :   «IF this.mcu.mcuGeneralConfiguration.mcuPerformResetApi == true»«IF this.wdgM.wdgMGeneral.wdgMImmediateReset»Yes«ELSE»No«ENDIF»«ELSE»No«ENDIF».
+Is it allowed through WdgM configuration to Disable the Watchdog? :   «IF this.wdgM.wdgMGeneral.wdgMOffModeEnabled»Yes«ELSE»No«ENDIF».
+Is Version Info Api Generated? :  «IF this.wdgM.wdgMGeneral.wdgMVersionInfoApi»Yes«ELSE»No«ENDIF».
+Number Of Watchdogs configured: «IF this.wdgM.wdgMGeneral.wdgMWatchdog.size > 0»«this.wdgM.wdgMGeneral.wdgMWatchdog.size.toString()»«ELSE»0«ENDIF»
+Number of Supervised Entity configured: «IF this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size > 0»«this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size»«ELSE»0«ENDIF»
+
+The Alive Supervision function with more than one checkpoint per Supervised Entity is not consistently specified within the SWS document of Watchdog Manager.
+For now it is recommended in the limitation section of the SWS to support only one alive supervision checkpoint per Supervision Entity.
+
+Number of Alive Supervisions supported per Supervised Entity: 1 (for more details please refer WdgM specification 4.0.2 Limitation section 4.1)
+
+WdgM Code generated using Current Configuration Class: «IF variant == 1»PreCompileTime«ELSE»PostBuild«ENDIF»
+
+«IF variant == 2»Number of Maximum Deadline supervisions supported without recompiling the entire WdgM component source files is limited by "WDGM_MAX_DEADLINE_SUPERVISIONS" which is
+generated in "WdgM_Cfg.h". If Post build loadable option is used then Integrator must not configure the Deadline Supervisions in a mode to be more than
+with what("WDGM_MAX_DEADLINE_SUPERVISIONS") the WdgM component source code files were compiled.
+
+Note: Wrong configuration due to this will be «
+IF this.wdgM.wdgMGeneral.wdgMDevErrorDetect»detected by WdgM during initialization and it will abort without successful initialization at runtime«
+ELSE»NOT DETECTED AND SYSTEM BEHAVIOUR WILL BE UNDEFINED AT RUNTIME«
+ENDIF»«
+ENDIF»....!!!!
+
+«IF this.wdgM.wdgMConfigSet == null»
+Warning: WdgM has no configuration data set! Check your EcucValues files (arxml).
+«ELSE»
+«IF this.wdgM.eContents.typeSelect(WdgMConfigSet).sortBy(e|e.wdgMMode.size).first().wdgMMode.size == 0»
+«FOREACH this.wdgM.eContents.typeSelect(WdgMConfigSet) AS PbConfigSet ITERATOR PbConfigSetItr-»
+«IF PbConfigSet.wdgMMode.size == 0»Warning: «PbConfigSet.shortName.toString()» has no WdgMMode configured...! Check your EcucValues files (arxml).«ENDIF»
+«ENDFOREACH»
+«ELSE»
+Warning: WdgMSupervisionCycle is precompile time configurabe parameter. If other WdgMSupervisionCycle
+Values are required then WdgM has to be recompiled along with full system Recompilation. For more details
+please refer the following:
+1. Bugzilla: "http://www.autosar.org/bugzilla/show_bug.cgi?id=50418"
+2. Description: "ecuc_sws_3046" of "Specification of ECU Configuration V3.2.0 R4.0 Rev 3"
+
+Following are the possible WdgMSupervisionCycle's available
+for future additional postbuild WdgMConfigSet's, without precompiling the full system:
+«EXPAND WdgM_Cfg_c::xPandWdgMUniqueSupervisionCycleInMiliSecondList FOR this-»
+
+«FOREACH getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().split(",").flatten().reject(e|(e == "null" || e == "")) AS SupervisionCycleObj ITERATOR MD_Idx-»
+«appendSpace("[" + MD_Idx.counter1.toString() + "]			---			","0")»«appendSpace(SupervisionCycleObj.toString(),"10")»«"(ms)"»
+«ENDFOREACH»
+«IF this.wdgM.wdgMGeneral.wdgMRbRteDisabled != null && this.wdgM.wdgMGeneral.wdgMRbRteDisabled == true»
+RTE Support: Disabled ("WdgMRbRteDisabled" is set to TRUE)
+Number of provided Mode Ports: 0
+Number of provided Alive Ports: 0
+Global Mode Port: Absent
+SchM Api to change WdgM_MainFunction Schedule(based on WdgMSupervisionCycle): N/A
+
+RTE support for WdgM is disabled so there is no code generated related to RTE ......!!!!
+
+«ELSE»
+RTE Support: Enabled
+Number of provided Mode Ports: «this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size.toString()»
+Number of provided Alive Ports: «this.wdgM.wdgMGeneral.wdgMSupervisedEntity.size.toString()»
+Global Mode Port: Present
+
+Following are the constants expected to be generated in "SchM_WdgM_Type.h" for WdgMSupervisionCycle Switch by RTE.
+
+[1]			---			RTE_TRANSITION_WdgMSupervisionCycle
+«FOREACH getProperty("WdgM_UniqueSupervisionCycleInMiliSecondList").toString().split(",").flatten() AS SupervisionCycleObj ITERATOR MD_Idx-»
+[«WdgM_Prv_GetNextIndex(MD_Idx.counter1, 1)»]			---			RTE_MODE_WdgMSupervisionCycle_SUPERVISION_CYCLE_«MD_Idx.counter0»
+«ENDFOREACH»
+
+WdgM uses
+FUNC(VAR(uint8, AUTOMATIC), RTE_CODE) SchM_Mode_WdgM_Current_WdgMSupervisionCycle(void);
+and
+FUNC(VAR(Std_ReturnType, AUTOMATIC), RTE_CODE) SchM_Switch_WdgM_WdgMSupervisionCycle(VAR(uint8, AUTOMATIC) data);
+Api, Generated by RTE to request Mode switch for the corresponding WdgMSupervisionCycle's to SchM.
+
+«ENDIF»«REM»End of IF this.wdgMGeneral.wdgMRbRteDisabled...  «ENDREM»
+Note 1: WdgM_MainFunction shall be mapped to that task where no Supervised Entity Checkpoints are configured. This is to satisfy the Requirement:
+        [WDGM275] The OS task which is executing the main function WdgM_MainFunction shall be separated from the OS task(s) calling any function
+        from a Supervised Entity under supervision.
+
+Note 2: If WdgM is initialized before SchM, then WdgM_MainFunction should be called manually by INTEGRATOR at the specified period in the EcuM
+        callout functions. Otherwise Watchdog Induced RESET may happen, because generally the WdgMTriggerConditionValue is configured only 1ms more
+        than the WdgMSupervisionCycle Value which determines the Period of WdgM_MainFunction....!!
+        According to comment 10 of Bugzilla reference: http://www.autosar.org/bugzilla/show_bug.cgi?id=54369.
+«ENDIF» «REM»WdgMMode«ENDREM»
+«ENDIF» «REM»WdgMConfigSet«ENDREM»
+«ENDIF» «REM»WdgM«ENDREM»
+«ENDFILE»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.1.0; 0     30.04.2015 ABI5KOR
+ *   CSCRM00631752: Updated to reduce locking period
+ * 
+ * AR40.5.0.0; 0     02.07.2014 MAL6KOR
+ *   CSCRM00677142 : Check and correct BASD header's in C and H file for WdgS
+ * 
+ * AR40.3.0.0; 0     15.05.2013 SKH8KOR
+ *     CSCRM00527734 , CSCRM00528348, CSCRM00461733
+ * 
+ * AR40.2.0.0; 2     14.01.2013 SKH8KOR
+ *   Update for RTE disable
+ * 
+ * AR40.2.0.0; 1     31.12.2012 SKH8KOR
+ *   Update due to client server model , multicore suppoert update
+ * 
+ * AR40.2.0.0; 0     28.11.2012 SKH8KOR
+ *   Update for Multicore, RTE support update.
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

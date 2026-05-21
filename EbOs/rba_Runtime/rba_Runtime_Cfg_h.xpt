@@ -1,0 +1,153 @@
+
+«IMPORT bsw»
+«IMPORT bsw::rba_RuntimeModule»
+
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE rba_Runtime_Cfg_h_Generator FOR Autosar»
+
+«FILE "rba_Runtime_Cfg.h"-»
+«Copyright_getComment()-»
+
+#ifndef RBA_RUNTIME_CFG_H_
+#define RBA_RUNTIME_CFG_H_
+
+/*
+ ***********************************************************************************************************************
+ * Includes
+ ***********************************************************************************************************************
+ */
+
+#include "Std_Types.h"
+
+/*
+ ***********************************************************************************************************************
+ * Preprocessor defines
+ ***********************************************************************************************************************
+ */
+
+ /* Helper macro, do not change */
+#define RBA_RUNTIME_MON_LIST_ENTRY(x) { x, &Os_Entry_##x }
+
+/*! Common ************************************************************************************************************/
+
+«IF rba_Runtime.rba_Runtime_GeneralDataSet.rba_Runtime_VersionInfoApi == true-»
+/* Enable version info api */
+#define RBA_RUNTIME_VERSIONINFOAPI STD_ON
+«ELSE-»
+/* Disable version info api */
+#define RBA_RUNTIME_VERSIONINFOAPI STD_OFF
+«ENDIF-»
+
+
+/* How often is the main function called in one second?
+ * This depends on the task in which the runnable is integrated
+ * E.g. 100ms task -> 10
+         40ms task -> 25 */
+#define RBA_RUNTIME_MAINFCT_CALLS_PER_SECOND «rba_Runtime.rba_Runtime_GeneralDataSet.rba_Runtime_MainFctCallsPerSecond»u
+
+/* How fast is the free running counter clocked */
+#define RBA_RUNTIME_TICKS_PER_SECOND    «rba_Runtime.rba_Runtime_GeneralDataSet.rba_Runtime_OsOsRef.osTicksPerSecond»u
+
+«IF rba_Runtime.rba_Runtime_GeneralDataSet.rba_Runtime_RteUsed == false-»
+/* RTE is not used in this project */
+#define RBA_RUNTIME_RTENOTUSED
+«ENDIF-»
+
+/* Enable/disable callback to acquire idle time for systems with background tasks
+ * If this is off the idle time of the idle callback of the OS is used
+ * If this is on the callback <rba_Runtime_Cbk_GetIdleTime> must be supplied
+ * Prototype in rba_Runtime.h:
+FUNC (uint32, RBA_RUNTIME_CALLOUT_CODE) rba_Runtime_Cbk_GetIdleTime (uint8_least coreId);
+ * It must return the consumed time in idle mode in accumulated ticks (in a free running counter way that overflows
+ * from max of uint32 to 0) */
+#define RBA_RUNTIME_IDLETIMECALLBACK STD_OFF
+
+
+/*! Controlled measurement ********************************************************************************************/
+
+/* Enable run-time controlled measurement (e.g. over WinRtm) */
+#define RBA_RUNTIME_CTRL «IF rba_Runtime.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlEnabled == true»STD_ON«ELSE»STD_OFF«ENDIF»
+
+/* Number of concurrent measurements per core.
+   Increasing this value will speed up the batch measurement but does occupy RAM and breakpoint units or runtime
+   in case of missing hardware support.
+   The value must be between 1 and 4
+
+   For hardware supported measurements:
+   Breakpoint unit 0 and 1 is occupied in setting <1>
+   On IFX: 0 to 2 in setting <2>, 0 to 3 in setting <3> and 0 to 4 in setting <4>
+   On JDP: 0 to 3 in setting <2>, 0 to 5 in setting <3> and 0 to 7 in setting <4>
+   If a debugger is used during measurements these breakpoint units must be disable in the breakpoint configuration of
+   the debugger. */
+/* if RBA_RUNTIME_CTRL is off this value has no impact */
+#define RBA_RUNTIME_CTRL_CONC_MSRS «
+switch (rba_Runtime.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlConcMeas) {
+  case 'One'  : '1u'
+  case 'Two'  : '2u'
+  case 'Three': '3u'
+  case 'Four' : '4u'
+  default     : '1u'
+}-»
+
+
+/* Definition of interface type for controlled measurement. If set to CalibMeas the definition of the input structure
+   is "calibration" and in some cases leads to a constant structure in flash. So it may not be accessable from a
+   debugger, only from a measure/calibration tool like INCA. */
+#define RBA_RUNTIME_INTERFACE_DEBUGGER   1u
+#define RBA_RUNTIME_INTERFACE_CALIBMEAS  2u
+#define RBA_RUNTIME_DUALMODE             3u
+#define RBA_RUNTIME_INTERFACE «
+switch (rba_Runtime.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlInterface) {
+  case 'Debugger'  : 'RBA_RUNTIME_INTERFACE_DEBUGGER'
+  case 'CalibrationMeasurement'  : 'RBA_RUNTIME_INTERFACE_CALIBMEAS'
+  case 'DualMode'   : 'RBA_RUNTIME_DUALMODE'
+  default     : 'RBA_RUNTIME_INTERFACE_DEBUGGER'
+}-»
+
+
+/* Bit mask to exclude cores from controlled measurement (if no task runs on it).
+   Examples:
+   0 -> no core is excluded,
+   1 -> logical core 0 is excluded,
+   2 -> logical core 1 is excluded,
+   3 -> logical core 0 and core 1 are excluded, etc. */
+#define RBA_RUNTIME_CTRL_EXCLUDED_CORES «rba_Runtime.rba_Runtime_CtrlDataSet.rba_Runtime_CtrlExcludedCores»u
+
+
+/*! Task/ISR and systemload monitoring ********************************************************************************/
+
+/* How often should the monitoring build statistical values per minute (systemload and stats that are turned on below).
+ * In a time frame the free running counter must not overflow (e.g. with 333MHz a timeframe is max. 12,8seconds -> 5) */
+#define RBA_RUNTIME_MON_SAMPLES_PER_MINUTE «rba_Runtime.rba_Runtime_MonDataSet.rba_Runtime_MonSamplesPerMinute»u
+
+/* Should the monitoring build statistical values for ISRs */
+#define RBA_RUNTIME_MON_ISR_STAT «IF rba_Runtime.rba_Runtime_MonDataSet.rba_Runtime_MonISRStat == true»STD_ON«ELSE»STD_OFF«ENDIF»
+/* Should the monitoring build statistical values for tasks */
+#define RBA_RUNTIME_MON_TASK_STAT «IF rba_Runtime.rba_Runtime_MonDataSet.rba_Runtime_MonTaskStat == true»STD_ON«ELSE»STD_OFF«ENDIF»
+
+/* Which ISRs should be monitored, the order will define the index in the monitoring array output
+ * ISR monitoring can be deactivated with an undefined list */
+#define RBA_RUNTIME_MON_ISR_LIST «
+FOREACH rba_Runtime.rba_Runtime_MonDataSet.rba_Runtime_MonISRList AS ISRName
+-» \
+   RBA_RUNTIME_MON_LIST_ENTRY(«ISRName»), «ENDFOREACH» { (ISRType)0u, NULL_PTR }
+
+/* Which tasks should be monitored, the order will define the index in the monitoring array */
+#define RBA_RUNTIME_MON_TASK_LIST «
+FOREACH rba_Runtime.rba_Runtime_MonDataSet.rba_Runtime_MonTaskList AS TaskName
+-» \
+   RBA_RUNTIME_MON_LIST_ENTRY(«TaskName»), «ENDFOREACH» { (TaskType)0u, NULL_PTR }
+
+
+/*<BASDKey>
+ ***********************************************************************************************************************
+ * End of header file: $Name___:$
+ ***********************************************************************************************************************
+</BASDKey>*/
+
+#endif /* RBA_RUNTIME_CFG_H_ */
+
+«ENDFILE»
+
+«ENDDEFINE»

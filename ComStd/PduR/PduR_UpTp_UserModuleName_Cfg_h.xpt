@@ -1,0 +1,307 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_UpTp_UserModuleName_Cfg_h$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«IMPORT bsw»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::PduR::common::PduR_GenerateCdd_CodeFile_Constants»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+
+«DEFINE xPandUpTpPduRUserModuleApiGen FOR Autosar»«
+FOREACH this.pduR.PduR_getUpTpBswModulesName().reject(e|e.shortName.PduR_checkCddUpTpConfig(this.ecu) || e.shortName.toUpperCase() == "COM") AS UpTpMod»«
+LET UpTpMod.shortName AS ModuleName -»
+
+«FILE "PduR_"+ModuleName+".h"»
+#ifndef PDUR_«ModuleName.toUpperCase()»_H
+#define PDUR_«ModuleName.toUpperCase()»_H
+
+#include "PduR_«ModuleName»_Up.h"     /*  Include this file which actually contains all the information required in PduR_«ModuleName».h file*/
+
+#endif /* PDUR_«ModuleName.toUpperCase()»_H   */
+«ENDFILE»
+
+
+«FILE "PduR_"+ModuleName+"_Up.h"»
+#ifndef PDUR_«ModuleName.toUpperCase()»_UP_H
+#define PDUR_«ModuleName.toUpperCase()»_UP_H
+#include "PduR_Cfg.h"
+#include "PduR.h"
+
+#include "«ModuleName».h"
+#if (!defined(«ModuleName.toUpperCase()»_AR_RELEASE_MAJOR_VERSION) || («ModuleName.toUpperCase()»_AR_RELEASE_MAJOR_VERSION != PDUR_AR_RELEASE_MAJOR_VERSION))
+#error "AUTOSAR major version undefined or mismatched"
+#endif
+#if (!defined(«ModuleName.toUpperCase()»_AR_RELEASE_MINOR_VERSION) || («ModuleName.toUpperCase()»_AR_RELEASE_MINOR_VERSION != PDUR_AR_RELEASE_MINOR_VERSION))
+#error "AUTOSAR minor version undefined or mismatched"
+#endif
+«IF ModuleName.toUpperCase() == "DCM" -»
+#include "Dcm_Cbk.h"
+«ENDIF -»
+«IF this.pduR.pduRGeneral.pduRMulticastToTpSupport && this.pduR.PduR_getUpTpMCRoutes().exists(e|e != null)»
+#include "PduR_Mc.h"
+«ENDIF»
+#if defined(PDUR_ZERO_COST_OPERATION) && (PDUR_ZERO_COST_OPERATION != 0)
+#include "PduR_ZeroCost_Cfg.h"
+#endif
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ * To ensure that the function declarations in this header are located in the code section.
+ */
+#define PDUR_START_SEC_CODE
+#include "PduR_MemMap.h"
+
+/* ------------------------------------------------------------------- */
+/* PduR_«ModuleName»Transmit PDUR_CUBAS 168 PDUR_CUBAS 202 */
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ *  This function is called by the «ModuleName.toUpperCase()» to request a transmission.
+ *\n
+ * @param in          id -  ID of «ModuleName.toUpperCase()» I-PDU to be transmitted.\n
+ * @param out         PduR_TxPduInfoPtr ptr -   Pointer to a structure with I-PDU related data that shall be transmitted:
+ *                                         data length and pointer to I-SDU buffer\n
+ *\n
+ * @return            E_OK: Transmit request has been accepted.\n
+ *                    E_NOT_OK: Transmit request has not been accepted.\n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»Transmit( VAR(PduIdType, AUTOMATIC) id, PduR_TxPduInfoPtr ptr );
+
+#if defined(PDUR_CONFIG_SINGLE_TPTX_LO)
+#define PduR_i«ModuleName»TransmitID(id)           (id)                                   /* PDUR_CUBAS 287 */
+#define PduR_i«ModuleName»TransmitFunc(id)           (PDUR_CONFIG_SINGLE_TPTX_LO(Transmit)) /* PDUR_CUBAS 287 */
+#else
+#define PduR_i«ModuleName»TransmitID(id)           (PDUR_«ModuleName.toUpperCase()»_TX_BASE[(id)].loId)          /* PDUR_CUBAS 163 */
+#define PduR_i«ModuleName»TransmitFunc(id)           (PduR_loTransmitTable[(PDUR_«ModuleName.toUpperCase()»_TX_BASE[(id)].loTransmitID)].PduR_loTransmitFunc)    /* PDUR_CUBAS 163 */
+#endif /* PDUR_CONFIG_SINGLE_TPTX_LO */
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      This function is called by the «ModuleName.toUpperCase()» to request a transmission. \n
+ * \n
+ * @param in        id: ID of «ModuleName.toUpperCase()» I-PDU to be transmitted. \n
+ *                  PduR_TxPduInfoPtr ptr: Pointer to a structure with I-PDU related data that shall be transmitted:
+ *                                         data length and pointer to I-SDU buffer. \n
+ * \n
+ * @return          E_OK: Transmit request has been accepted.\n
+ *                  E_NOT_OK: Transmit request has not been accepted.\n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_d«ModuleName»Transmit( VAR(PduIdType, AUTOMATIC) id, PduR_TxPduInfoPtr ptr );
+
+#if defined(PDUR_DEV_ERROR_DETECT) && (PDUR_DEV_ERROR_DETECT != 0)
+ #define PduR_a«ModuleName»Transmit(id, ptr)        PduR_d«ModuleName»Transmit((id), (ptr))
+#else
+
+ #define PduR_a«ModuleName»Transmit(id, ptr)        PduR_i«ModuleName»TransmitFunc(id)(PduR_i«ModuleName»TransmitID(id), (ptr))
+#endif /* PDUR_DEV_ERROR_DETECT */
+
+
+#if defined(PDUR_MIN_ROUTING_PREBUILD_«ModuleName.toUpperCase()») && (PDUR_MIN_ROUTING_PREBUILD_«ModuleName.toUpperCase()» != 0)
+ #define PduR_r«ModuleName»Transmit(id, ptr)         PDUR_ROUTINGFN_1ARG( «ModuleName.toUpperCase()», UP, LO, TX, TRANSMIT, PduR_a«ModuleName»Transmit, (id), \
+                                                                    (ptr) )
+#else
+
+
+ #define PduR_r«ModuleName»Transmit(id, ptr)         PduR_a«ModuleName»Transmit((id), (ptr))
+
+#endif /* PDUR_MIN_ROUTING_PREBUILD_«ModuleName.toUpperCase()» */
+
+
+/* Multicast mapping ------------------------------------------------ */
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      Support function to handle multicast from PduR_«ModuleName»Transmit.\n
+ *
+ * @param in        id                      : multicast ID to be transmitted.\n
+ * @param in        PduR_TxPduInfoPtr info  : Pointer to a structure with PDU related data that shall be transmitted:
+ *                                            data length and pointer to buffer.\n
+ * \n
+ * @return          E_OK: Transmit request has been accepted.\n
+ *                  E_NOT_OK: Transmit request has not been accepted.\n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_MF_«ModuleName»_Transmit_Func( VAR(PduIdType, AUTOMATIC) id, PduR_TxPduInfoPtr info );
+
+/* Invalid PDU id handlers ------------------------------------------ */
+#define PDUR_IH_«ModuleName»_Transmit_Func    PDUR_DET_API(PduR_invId_UpTransmit)
+
+«IF UpTpMod.pduRCancelTransmit»
+/* PDUR481: PduR Cancel Transmit Feature */
+
+/* ------------------------------------------------------------------- */
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      This function is called by the «ModuleName.toUpperCase()» to request a transmission cancellation.\n
+ *\n
+ * @param in        id: ID of «ModuleName.toUpperCase()» I-PDU to be cancelled the transmission.\n
+ *\n
+ * @return          E_OK: Cancellation request has been accepted.\n
+ *                  E_NOT_OK: Cancellation request has not been accepted.\n
+ *
+ **************************************************************************************************
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»CancelTransmit( VAR(PduIdType,AUTOMATIC) id);
+
+#if defined(PDUR_CONFIG_SINGLE_TPCANCELTX_LO)
+#define PduR_i«ModuleName»CancelTransmitID(id)           (id)
+#define PduR_i«ModuleName»CancelTransmitFunc(id)         (PDUR_CONFIG_SINGLE_TPCANCELTX_LO(CancelTransmit))
+#else
+#define PduR_i«ModuleName»CancelTransmitID(id)           (PDUR_«ModuleName.toUpperCase()»_TX_BASE[(id)].loId)
+#define PduR_i«ModuleName»CancelTransmitFunc(id)         (PduR_loCancelTransmitTable[(PDUR_«ModuleName.toUpperCase()»_TX_BASE[(id)].loCancelTransmitID)].PduR_loCancelTransmitFunc)
+#endif /* PDUR_CONFIG_SINGLE_TPCANCELTX_LO */
+
+«IF this.pduR.pduRGeneral.pduRMulticastToTpSupport && this.pduR.PduR_getUpTpMCRoutes().exists(e|e != null)»
+/* Multicast mapping ------------------------------------------------ */
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      Support function to handle multicast from PduR_CancelTransmit.\n
+ *
+ * @param in        id            :multicast ID whose transmission is to be cancelled.\n
+ *
+ * @return          E_NOT_OK - cancellation of Multi-cast transmission is not supported.\n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_MF_«ModuleName»_CancelTransmit_Func( VAR(PduIdType, AUTOMATIC) id);
+«ENDIF»«ENDIF»
+«REM»Generate Cancel Receive Related Code if Cancel Receive is enabled for this UpTp«ENDREM»«
+IF UpTpMod.pduRCancelReceive -»
+/* PDUR0767: PduR Cancel Receive Feature */
+
+/* ------------------------------------------------------------------- */
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      This function is called by the «ModuleName.toUpperCase()» to request a receive cancellation.\n
+ *\n
+ * @param in        id: ID of «ModuleName.toUpperCase()» I-PDU to be cancelled the reception.\n
+ *\n
+ * @return          E_OK: Cancellation request has been accepted.\n
+ *                  E_NOT_OK: Cancellation request has not been accepted.\n
+ *
+ **************************************************************************************************
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»CancelReceive( VAR(PduIdType,AUTOMATIC) id);
+
+#if defined(PDUR_CONFIG_SINGLE_TPCANCELRX_LO)
+#define PduR_i«ModuleName»CancelReceiveID(id)           (id)
+#define PduR_i«ModuleName»CancelReceiveFunc(id)         (PDUR_CONFIG_SINGLE_TPCANCELRX_LO(CancelReceive))
+#else
+#define PduR_i«ModuleName»CancelReceiveID(id)           (PDUR_«ModuleName.toUpperCase()»_CANCELRX_BASE[(id)].LoTpRxId)
+#define PduR_i«ModuleName»CancelReceiveFunc(id)         (PduR_loCancelRxTable[(PDUR_«ModuleName.toUpperCase()»_CANCELRX_BASE[(id)].CancelRxFP)].PduR_loCancelReceiveFunc)
+#endif /* PDUR_CONFIG_SINGLE_TPCANCELRX_LO */«
+ENDIF -»
+
+/* Interface translation layers ------------------------------------- */
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ *This Macro gets generated through code generation which will be mapped to actual API
+ */
+#define PduR_RF_«ModuleName»_StartOfReception_Func        «ModuleName»_StartOfReception
+#define PduR_RF_«ModuleName»_CopyRxData_Func              «ModuleName»_CopyRxData
+#define PduR_RF_«ModuleName»_CopyTxData_Func              «ModuleName»_CopyTxData
+«IF ModuleName.toUpperCase() == "DCM" -»
+#define PduR_RF_«ModuleName»_TpRxIndication_Func          «ModuleName»_TpRxIndication
+#define PduR_RF_«ModuleName»_TpTxConfirmation_Func        «ModuleName»_TpTxConfirmation
+«IF ModuleName.toUpperCase() == "DCM" && UpTpMod.pduRCommunicationInterface -»
+#define PduR_RF_«ModuleName»_TxConfirmation_Func         «ModuleName»_TxConfirmation
+«ENDIF -»«
+ELSE -»
+#define PduR_RF_«ModuleName»_TpRxIndication_Func          «ModuleName»_RxIndication
+#define PduR_RF_«ModuleName»_TpTxConfirmation_Func        «ModuleName»_TxConfirmation
+«ENDIF-»«
+IF ModuleName.toUpperCase() == "COM" -»
+#define PduR_RF_«ModuleName»_RxIndication_Func          «ModuleName»_RxIndication
+#define PduR_RF_«ModuleName»_TxConfirmation_Func        «ModuleName»_TxConfirmation
+#define PduR_RF_«ModuleName»_TriggerTransmit_Func       «ModuleName»_TriggerTransmit
+«ENDIF-»
+
+/* Function declaration for monitoring hooks */
+#ifdef PDUR_MONITORING_HOOK_«ModuleName.toUpperCase()»
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ * function declaration for monitoring hooks
+ */
+FUNC( void, PDUR_CODE ) Pdur_monitoringHook«ModuleName»( VAR(PduR_EventType, AUTOMATIC) event, VAR(PduIdType, AUTOMATIC) id );
+#endif
+
+ /**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ * This service primitive is used to request the change of the value of the PDUR_STMIN parameter.\n
+ *\n
+ * @param in         parameter - Specify the parameter to which the value has to be changed (BS or STmin). \n
+ * @param in         Id - Gives the ID of the connection (message) for whose channel the change shall be done.\n
+ * @param in         value - The new value of the parameter. \n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»ChangeParameter(VAR(PduIdType, AUTOMATIC) id,
+                                                           VAR(TPParameterType, AUTOMATIC) parameter,
+                                                           VAR(uint16, AUTOMATIC) value);
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *      This service primitive is used to request the change of the value of the PDUR_STMIN parameter.\n
+ *\n
+ * @param in          parameter - Specify the parameter to which the value has to be read (BS or STmin).\n
+ * @param in          id        - Gives the ID of the connection (message).\n
+ * @param in          value     - Pointer where the parameter value is stored\n
+ *\n
+ * @return            E_OK: The STmin value is updated in the buffer provided.\n
+ *                    E_NOT_OK: Invalid request / NULL_PTR passed etc.\n
+ */
+extern FUNC( Std_ReturnType, PDUR_CODE ) PduR_«ModuleName»ReadParameter(VAR(PduIdType, AUTOMATIC) id,
+                                                          VAR(TPParameterType, AUTOMATIC) parameter,
+                                                          P2VAR(uint16, AUTOMATIC, PDUR_APPL_DATA) value);
+
+
+/**
+ * @ingroup PDUR_«ModuleName.toUpperCase()»_H
+ *
+ * Anything after this point will not be placed in the code section.
+ */
+#define PDUR_STOP_SEC_CODE
+#include "PduR_MemMap.h"
+#endif /* PDUR_«ModuleName.toUpperCase()»_UP_H */
+
+«ENDFILE»«ENDLET-»«ENDFOREACH-»
+«ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

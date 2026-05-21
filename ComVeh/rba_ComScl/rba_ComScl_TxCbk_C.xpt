@@ -1,0 +1,316 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_TxCbk_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_DgsUtil»
+«EXTENSION rba_Nds_FrameEcuUtil»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_ComScl_SignalUtil»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_ComScl_TxCbk_C»
+«EXTENSION rba_ComScl_PduUtil»
+
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»DEFINE BLOCK START«ENDREM»
+
+«REM»
+    FUNCTION     : PrintPduTxCbk
+    DESCRIPTION  : Based on TXPDUSRCGEN generates rba_ComScl_TxCbk.c
+«ENDREM»
+«DEFINE PrintPduTxCbk FOR rba_Nds»
+    «IF rba_Nds_isTxSrcGenTypeNodeBased() »
+        «REM» if TXPDUSRCGEN = NODE_BASED  «ENDREM»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuTransmitPdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintPduTxCbkfile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM» if TXPDUSRCGEN != NODE_BASED   «ENDREM»
+        «EXPAND PrintPduTxCbkfile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : PrintPduTxCbkfile
+    DESCRIPTION  : prints the PduTxCbk functions
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintPduTxCbkfile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"TxAliveCounter.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "Com.h"
+    «REM»
+    «IF rba_Nds_isE2EConfiguredForTxPdus(this)-»
+    #include E2E_P02_H
+    #include RBA_COMSCL_E2ECONFIG_PROJECT_H
+    #include RBA_COMSCL_E2ECONFIG_CUSTOMER_H
+    «ENDIF-»«ENDREM»
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+    /******************************************************************************/
+    /* Transmit Pdu Callbacks                                                     */
+    /******************************************************************************/
+    «LET (rba_Nds_isTxSrcGenTypeNodeBased()) ? (
+        this.rba_Nds_getEcuTransmitPdusTransmitter(transmitter).select(e|e.rba_Nds_PduRef.rba_Nds_PduType=="APPLICATION")
+    ): (
+        this.rba_Nds_getEcuTransmitPdusApp()
+    ) AS txPduList»
+
+    «FOREACH txPduList AS txPdu-»
+        /******************************************************************************/
+        /* Tx callback: «txPdu.rba_Nds_PduRef.rba_Nds_Name» */
+        /******************************************************************************/
+        boolean Com_TxCbk_«txPdu.rba_Nds_PduRef.rba_Nds_Name»(PduIdType ComPduId, uint8* PduPtr)
+        {
+        «IF ((rba_Nds_getChecksums(txPdu) == "E2E_P02Protect") ||
+            (rba_Nds_getAliveCounters(txPdu) == "E2E_P02Protect"))-»
+            /* Local variable declarations concerned with E2E_P02Protect calculation */
+            E2E_TxIpduInfo *l_TxIpduInfo;
+            E2E_P02ConfigType *l_TxIpduConfigType;
+            E2E_P02SenderStateType *l_TxIpduSenderStateType;
+
+            /* Temp variable used as reference to the E2E_P02Protect algorithm result */
+            Std_ReturnType l_RetVal_B;
+            /* Temp variable used as reference to the E2E_TxIpduInfo structure */
+            l_TxIpduInfo = &E2E_TxIpdu[C_«txPdu.rba_Nds_PduRef.rba_Nds_Name»_N];
+
+            /* Temp variable used as reference to the static configuration */
+            l_TxIpduConfigType = &(l_TxIpduInfo->Config);
+
+            /* Temp variable used as reference to the port/data communication state */
+            l_TxIpduSenderStateType = &(l_TxIpduInfo->State);
+
+            /* Return value data for the evaluation of the E2E_P02Protect algorithm */
+            l_RetVal_B = E2E_P02Protect (l_TxIpduConfigType, l_TxIpduSenderStateType, PduPtr);
+        «ELSE»
+            «FOREACH txPdu.rba_Nds_TransmitSignalNetworkPort.select(e|
+                e.rba_Nds_isAliveCounter() && !e.rba_Nds_isGroupSignal()) AS txSigNetPort-»
+                «LET txSigNetPort.rba_Nds_SignalInstanceRef AS SignalInstance-»
+                «LET SignalInstance.rba_Nds_SignalRef AS SclSignal-»
+                {
+                «IF rba_ComScl_getAliveCounterName(txPdu) == null»
+                    /* ERROR: The function to evaluate the Alivecounter is not correctly configured!!! */
+                «ELSE»
+                    «SclSignal.rba_Nds_getType()-» l_AliveCounter = 0;
+                    /* Generate alive counter */
+                    l_AliveCounter = «rba_ComScl_getAliveCounterName(txPdu)»(&g_ComScl_BufferedTxAliveCounter_«txPdu.rba_Nds_PduRef.rba_Nds_Name-»
+                    «FOREACH rba_ComScl_getAliveCounterParams(txPdu) AS param-»
+                        , «param-»
+                    «ENDFOREACH»
+                    );
+
+                    /* Write alive counter into PDU buffer */
+                    rba_ComScl_EncodeSignal«SclSignal.rba_ComScl_getSignalDataTypePostFix()-»_V(PduPtr, l_AliveCounter,
+                    «SignalInstance.rba_Nds_BitPosition-», «SclSignal.rba_Nds_BitSize-»,
+                    «IF SignalInstance.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                        (boolean)FALSE
+                    «ELSE-»
+                        (boolean)TRUE
+                    «ENDIF-»
+                    , «txPdu.rba_Nds_PduRef.rba_Nds_Length-»);
+                «ENDIF»
+                }
+                «ENDLET-»«ENDLET-»
+            «ENDFOREACH-»
+
+            «FOREACH txPdu.rba_Nds_TransmitSignalNetworkPort.select(e|
+                e.rba_Nds_isChecksum() && !e.rba_Nds_isGroupSignal()) AS txSigNetPort-»
+                «LET txSigNetPort.rba_Nds_SignalInstanceRef AS SignalInstance-»
+                «LET SignalInstance.rba_Nds_SignalRef AS SclSignal-»
+                {
+                «IF rba_ComScl_getChecksumName(txPdu) == null»
+                    /* ERROR: The function to evaluate the Checksum is not correctly configured!!! */
+                «ELSE»
+                    «SclSignal.rba_Nds_getType()-» l_Checksum = 0;
+
+                    /* Generate checksum */
+                    l_Checksum = «rba_ComScl_getChecksumName(txPdu)-»(PduPtr, «txPdu.rba_Nds_PduRef.rba_Nds_Length-»,
+                        «SignalInstance.rba_Nds_BitPosition-», «SclSignal.rba_Nds_BitSize-»
+                    «FOREACH rba_ComScl_getChecksumParams(txPdu) AS param »
+                        , «param-»
+                    «ENDFOREACH-»
+                    );
+                    /* Write checksum into PDU buffer */
+                    rba_ComScl_EncodeSignal«SclSignal.rba_ComScl_getSignalDataTypePostFix()-»_V(PduPtr, l_Checksum,
+                    «SignalInstance.rba_Nds_BitPosition-», «SclSignal.rba_Nds_BitSize-»,
+                    «IF SignalInstance.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                        (boolean)FALSE
+                    «ELSE-»
+                        (boolean)TRUE
+                    «ENDIF-»
+                    , «txPdu.rba_Nds_PduRef.rba_Nds_Length-»);
+                «ENDIF»
+                }
+                «ENDLET»«ENDLET»
+            «ENDFOREACH-»
+        «ENDIF-»
+
+        PARAM_UNUSED(ComPduId);
+        «IF rba_Nds_getSignalInstancesAc(txPdu).isEmpty &&
+            rba_Nds_getSignalInstancesChk(txPdu).isEmpty»
+            PARAM_UNUSED(PduPtr);
+        «ENDIF-»
+       «REM» Print the Tx SignalGroup Callback «ENDREM»
+       «EXPAND PrintSignalGroupsTxCbk FOR txPdu»
+
+        «IF (rba_ComScl_getChecksumName(txPdu) == "E2E_P02Protect") ||
+            (rba_ComScl_getAliveCounterName(txPdu) == "E2E_P02Protect")-»
+            return (l_RetVal_B == E2E_E_OK);
+        «ELSE-»
+            return TRUE;
+        «ENDIF-»
+        }
+    «ENDFOREACH»
+    «ENDLET»
+«ENDDEFINE»
+
+«DEFINE PrintSignalGroupsTxCbk FOR rba_Nds_TransmitPdu»
+    «FOREACH this.rba_Nds_TransmitSignalGroupNetworkPort AS txSigGrpNetPort-»
+        «LET txSigGrpNetPort.rba_Nds_getTxSignalNetworkPorts() AS txSigNetPortList»
+        «IF (txSigNetPortList.select(e|e.rba_Nds_isAliveCounter()).exists(e|e!=null) ||
+            txSigNetPortList.select(e|e.rba_Nds_isChecksum()).exists(e|e!=null))»
+            «LET txSigGrpNetPort.rba_Nds_getSignalGroup() AS sigGrp»
+            /* Tx SignalGroup callback: «sigGrp.rba_Nds_Name» */
+            {
+            «FOREACH txSigNetPortList.select(e| e.rba_Nds_isAliveCounter()) AS txSigNetPort-»
+                «LET txSigNetPort.rba_Nds_SignalInstanceRef AS SignalInstance-»
+                «LET SignalInstance.rba_Nds_SignalRef AS SclSignal-»
+                {
+                «IF rba_ComScl_getAliveCounterName(txSigGrpNetPort) == null»
+                    /* ERROR: The function to evaluate the Alivecounter is not correctly configured!!! */
+                «ELSE»
+                    «SclSignal.rba_Nds_getType()-» l_AliveCounter = 0;
+
+                    /* Generate alive counter */
+                    l_AliveCounter = «rba_ComScl_getAliveCounterName(txSigGrpNetPort)»(&g_ComScl_BufferedTxAliveCounter_«sigGrp.rba_Nds_Name-»
+                    «FOREACH rba_ComScl_getAliveCounterParams(txSigGrpNetPort) AS param-»
+                        , «param-»
+                    «ENDFOREACH»
+                    );
+
+                    /* Write alive counter into PDU buffer */
+                    rba_ComScl_EncodeSignal«SclSignal.rba_ComScl_getSignalDataTypePostFix()-»_V(PduPtr, l_AliveCounter,
+                        «SignalInstance.rba_Nds_BitPosition-», «SclSignal.rba_Nds_BitSize-»,
+                    «IF SignalInstance.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                        (boolean)FALSE
+                    «ELSE-»
+                        (boolean)TRUE
+                    «ENDIF-»
+                    , «this.rba_Nds_PduRef.rba_Nds_Length-»);
+                «ENDIF»
+                }
+                «ENDLET-»«ENDLET-»
+            «ENDFOREACH-»
+
+            «FOREACH txSigNetPortList.select(e| e.rba_Nds_isChecksum()).rba_Nds_SignalInstanceRef AS SignalInstance-»
+                «LET SignalInstance.rba_Nds_SignalRef AS SclSignal-»
+                {
+                «IF rba_ComScl_getChecksumName(txSigGrpNetPort) == null»
+                    /* ERROR: The function to evaluate the Checksum is not correctly configured!!! */
+                «ELSE»
+                    «SclSignal.rba_Nds_getType()-» l_Checksum = 0;
+
+                    /* Generate checksum */
+                    «LET txSigGrpNetPort.rba_Nds_getStartbyteSigGrp() AS startByteSigGrp»
+                    «LET txSigGrpNetPort.rba_Nds_getByteLenSigGrp() AS byteLenSigGrp»
+                    l_Checksum = «rba_ComScl_getChecksumName(txSigGrpNetPort)-»(PduPtr+«startByteSigGrp», «byteLenSigGrp»,
+                        «SignalInstance.rba_Nds_BitPosition-startByteSigGrp*8», «SclSignal.rba_Nds_BitSize-»
+                    «FOREACH rba_ComScl_getChecksumParams(txSigGrpNetPort) AS param »
+                        , «param-»
+                    «ENDFOREACH-»
+                    «ENDLET»«ENDLET»
+                    );
+                    /* Write checksum into PDU buffer */
+                    rba_ComScl_EncodeSignal«SclSignal.rba_ComScl_getSignalDataTypePostFix()-»_V(PduPtr, l_Checksum,
+                    «SignalInstance.rba_Nds_BitPosition-», «SclSignal.rba_Nds_BitSize-»,
+                    «IF SignalInstance.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                        (boolean)FALSE
+                    «ELSE-»
+                        (boolean)TRUE
+                    «ENDIF-»
+                    , «this.rba_Nds_PduRef.rba_Nds_Length-»);
+                «ENDIF»
+                }
+                «ENDLET»
+            «ENDFOREACH»
+            «ENDLET»
+        }
+        «ENDIF»
+        «ENDLET»
+    «ENDFOREACH»
+«ENDDEFINE»
+
+
+«REM»
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*   CSCRM00711123	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 1     03.06.2014 BSH4KOR
+*   CSCRM00677464 	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 0     30.04.2014 BSH4KOR
+*   CSCRM00661364	Transfer the components rba_NDS and rba_ComScl from the GIT
+*   intoo BASD cm.
+*   CSCRM00662149	[ComStd]Integration tasks for April baseline
+*
+* $
+*********************************************************************************************************
+</BASDKey>*/
+«ENDREM»

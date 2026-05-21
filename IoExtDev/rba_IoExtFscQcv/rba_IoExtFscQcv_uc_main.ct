@@ -1,0 +1,1082 @@
+* #################################################################################################
+*
+* (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+*
+* #################################################################################################
+*
+*    __   __   ___  ___
+*   /_ / /  / /__  /    /__/
+*  /__/ /__/ __ / /__  /  /
+*
+*
+* #################################################################################################
+*                                                                                                 *
+* FscQcv_ISR_Main                                                                                 *
+* ===============                                                                                 *
+*                                                                                                 *
+* #################################################################################################
+
+* #################################################################################################
+*                                                                                                 *
+* Output shortcuts                                                                                *
+*                                                                                                 *
+* +---------------------------+---------------------------+---------------------------+           *
+* | 1                         |   2                       |   3                       |           *
+* | Battery Highside HS5      |   Cylinder Lowside LS3    |   Undef                   |           *
+* +---------------------------+---------------------------+---------------------------+           *
+*                                                                                                 *
+*                                                                                                 *
+* #################################################################################################
+
+* ----------------------------------------------------------------------------------------------- *
+* Sequencer register mapping:                                                                     *
+*                                                                                                 *
+* reg_GPR0 = scratch register                                                                     *
+* reg_GPR1 = NORMAL: lower current threshold                                                      *
+*            RECAP: PWM1HT                                                                        *
+* reg_GPR2 = NORMAL: upper current threshold                                                      *
+*            RECAP: PWM2HT                                                                        *
+* reg_GPR3 = RECAP: PWM3HT                                                                        *
+* reg_GPR4 = RECAP: PSLNGTH                                                                       *
+* reg_GPR5 = scratch register                                                                     *
+* reg_GPR6 = delay between powerstage switching                                                   *
+* reg_GPR7 = not used                                                                             *
+* ----------------------------------------------------------------------------------------------- *
+* timer usage:                                                                                    *
+*                                                                                                 *
+* c1       = dynamic timer                                                                        *
+* c2       = RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_SDLNGTH                                            *
+* c3/1     = unused                                                                               *
+* c4/1     = time since startup, pause timer                                                      *
+* ----------------------------------------------------------------------------------------------- *
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: main                                                                                         *
+*        HS_Batt off    LS_QCV  off        undef                                                      *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+                        * Enable bias for HS and LS *
+#variant begin FSCQCV_VARIANT_QCV0
+FscQcv_Main_0:          bias    FSCQCV_CONST_DEFINE_HS    on;
+#variant end FSCQCV_VARIANT_QCV0
+#variant begin FSCQCV_VARIANT_QCV1
+FscQcv_Main_1:          bias    FSCQCV_CONST_DEFINE_HS    on;
+#variant end FSCQCV_VARIANT_QCV1
+                        bias    FSCQCV_CONST_DEFINE_LS    on;
+                        * define shortcuts *
+                        dfsct   FSCQCV_CONST_DEFINE_HS    FSCQCV_CONST_DEFINE_LS    undef;
+                        * Disable auto diagnosis for all feedbacks *
+                        endiags off     off     off     off;
+                        * Disable automatic interrupt return request *
+                        iconf   none;
+                        * Set DAC mode to "DAC_ACCESS_MODE" = write only into 8LSBs (DAC value) *
+                        stdm    dac;
+                        * set arithmetic mode *
+                        stal    al3;
+                        * Start Timer4 as the "time since startup" *
+                        ldirh   FSCQCV_CONST_DIAG_PDPSTIM_H rst;
+                        ldirl   FSCQCV_CONST_DIAG_PDPSTIM_L _rst;
+                        ldca    rst     keep    keep    reg_GPR5    c4;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Initial setting of the vds and vsrc thresholds
+#variant begin FSCQCV_VARIANT_PREDIAG
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_HS_VDS;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_HS_VSRC;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_LS_VDS;
+#variant else FSCQCV_VARIANT_PREDIAG
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_HS_VDS;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_HS_VSRC;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_LS_VDS;
+#variant end FSCQCV_VARIANT_PREDIAG
+                        * globally enable auto diagnosis
+                        endiags on      on      on      off;
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: Idle                                                                                         *
+*        HS_Batt off    LS_QCV    off      undef                                                      *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+FscQcv_Idle:            stdrm   word;                             * set word access at first          *
+                        stcrb   low  FscQcv_crb_OpeMode;          * set status register to low *
+                        stcrb   low  FscQcv_crb_Ti300US;          * set status register to low *
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Reserved ressources:                                                        *
+                        * row5  = goto FscQcv_FastDecay when STARTx goes low                          *
+FscQcv_Idle_ress:       stgn    FSCQCV_CONST_DEFINE_GAIN      RBA_IOEXTFSCSRV_FSCQCV_DAC;
+                        stoc    on  RBA_IOEXTFSCSRV_FSCQCV_DAC;
+                        stdrm   word;                             * set word access at first *
+                        stsrb   high    FscQcv_srb_Idle_ress;
+                        ldjr2   FscQcv_FastDecay;
+                        cwef    jr2     cc_StartLo  row5;
+                        rstsl;                                    * reset the Startlatch *
+                        cwer    FscQcv_PreRun   cc_StartHi  row1;
+                        wait    row1;
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: COMMON - Prerun                                                                              *
+*                                                                                                     *
+* ----------------------------------------------------------------------------------------------------*
+#count begin FSCQCV_COUNT_PRLNGTH1
+FscQcv_PreRun:          stoc    off     RBA_IOEXTFSCSRV_FSCQCV_DAC;
+#variant begin FSCQCV_VARIANT_DEBUG
+                        * increment the actuation counter *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTACT      reg_GPR0    _ofs;
+                        addi    reg_GPR0    1   reg_GPR0;
+                        store   reg_GPR0    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTACT      _ofs;
+                        * set test flag for prediag *
+                        stsrb   high    FscQcv_srb_Prerun;
+#variant end FSCQCV_VARIANT_DEBUG
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * pre-set bit to normal mode *
+                        stcrb   low     FscQcv_crb_OpeMode;
+                        * Sampling state signal, is non-inverted, LOW means normal operation , jump taken *
+                        jocr    FscQcv_Set_StNormal     FSCQCV_CONST_DEFINE_STATE_L;
+                        * store the state-state - bit=1 for RECAP, bit=0 for NORMAL*
+                        stcrb   high    FscQcv_crb_OpeMode;
+                        * Jump to test actuation if requested                                         *
+FscQcv_Set_StNormal:    jcrr    FscQcv_PD FscQcv_crb_stTestAct low;
+#count end FSCQCV_COUNT_PRLNGTH1
+                        * Test-ID = 0
+                        sub     reg_GPR0 reg_GPR0 reg_GPR0;
+                        reqi    3;
+
+#variant begin FSCQCV_VARIANT_PREDIAG
+#count begin FSCQCV_COUNT_PRLNGTH2
+                        * Check if the "Prediag min time since last actuation" in Timer4 is fulfilled *
+FscQcv_PD:              jocr    FscQcv_PD_Eval cc_C4overflow;
+#count end FSCQCV_COUNT_PRLNGTH2
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * set status bit of too short time for PreDiag *
+                        stcrb   high    FscQcv_crb_Ti300US;
+                        jmpr    FscQcv_PD_ChthAD;
+
+                        * --------------------------------------------------------------------------- *
+                        * Pre diagnosis error => execute test actuation for pin pointing              *
+FscQcv_PD_NOK:          ldirl   FSCQCV_CONST_PREDIAG rst;
+                        ldjr1   FscQcv_ReqTest;
+                        jmpf    jr1;
+
+#count begin FSCQCV_COUNT_PRLNGTH3
+FscQcv_PD_Eval:         jocr    FscQcv_PD_0xx    cc_Sc1VdsFbkLo; * HS VDS
+FscQcv_PD_1xx:          jocr    FscQcv_PD_OK     cc_Sc2VdsFbkHi; * LS VDS
+#count end FSCQCV_COUNT_PRLNGTH3
+FscQcv_PD_1x0:          jmpr    FscQcv_PD_NOK;
+                        * --------------------------------------------------------------------------- *
+FscQcv_PD_0xx:          jocr    FscQcv_PD_OK     cc_Sc1SrcFbkLo; * HS VSRC
+FscQcv_PD_01x:          jmpr    FscQcv_PD_NOK;
+                        * --------------------------------------------------------------------------- *
+#count begin FSCQCV_COUNT_PRLNGTH4
+FscQcv_PD_OK:           stsrb   high FscQcv_srb_stPDTstOK;         * Set PD tested-OK flag
+
+                        * set the vds and vsrc thresholds to autodiag *
+FscQcv_PD_ChthAD:       chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_HS_VDS;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_HS_VSRC;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_AUTO_LS_VDS;
+#variant else FSCQCV_VARIANT_PREDIAG
+#count begin FSCQCV_COUNT_PRLNGTH4
+FscQcv_PD:              jmpr    1;
+#variant end FSCQCV_VARIANT_PREDIAG
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+#variant begin FSCQCV_VARIANT_DEBUG
+                        * set test flag *
+                        stsrb   high    FscQcv_srb_Prerun_End;
+#variant end FSCQCV_VARIANT_DEBUG
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * load the high current from the high byte to GPR2 *
+                        stdrm   high;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PCURH_PCURL   reg_GPR2        _ofs;
+                        * load the low current from the low byte to GPR1
+                        stdrm   low;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PCURH_PCURL   reg_GPR1        _ofs;
+                        * set it back to default *
+                        stdrm   word;
+                        * Set the current DAC to the upper level*
+                        cp      reg_GPR2    RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * wait for prerun-end (1) or start-high (5)
+#variant begin FSCQCV_VARIANT_V_PRLNGTH
+                        * load the variable prerun length to c1 *
+                        ldcd    rst    _ofs    off     off     RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PRLNGTH   c1;
+#variant else FSCQCV_VARIANT_V_PRLNGTH
+                        * load the constant prerun length to im and then to the c1 *
+                        ldirl   FSCQCV_CONST_PARA_PRLNGTH_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_PRLNGTH_H     _rst;
+                        ldca    rst    off     off      reg_GPR5       c1;
+#variant end FSCQCV_VARIANT_V_PRLNGTH
+                        cwer    FscQcv_BeginOfAct   cc_C1overflow   row1;
+                        wait    row15;
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: COMMON - Begin of Actuation                                                                  *
+*                                                                                                     *
+* - the LS Fet will be switched on                                                                    *
+* - wait for the delay time LS on - HS                                                                *
+* - the HS Fet will be switched on                                                                    *
+* - jump to RECAP or continue with NORMAL mode based on bit FscQcv_crb_OpeMode                        *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+FscQcv_BeginOfAct:      stsrb   high    FscQcv_srb_BeginOfAct;
+#variant else FSCQCV_VARIANT_DEBUG
+FscQcv_BeginOfAct:      jmpr    1;
+#variant end FSCQCV_VARIANT_DEBUG
+
+#variant begin FSCQCV_VARIANT_ACTDLYLSHS
+    #variant begin FSCQCV_VARIANT_V_ACTDLYLSHS
+                        * load the variable delay between powerstage switching to GPR5 *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_ACTDLYLSHS   reg_GPR6    _ofs;
+    #variant else FSCQCV_VARIANT_V_ACTDLYLSHS
+                        * load the constant delay between powerstage switching to GPR5 *
+                        ldirl   FSCQCV_CONST_PARA_ACTDLYLSHS_L  rst;
+                        ldirh   FSCQCV_CONST_PARA_ACTDLYLSHS_H  _rst;
+                        * copy reg_GPR5 (tiPS2PS) to GPR6 *
+                        cp      reg_GPR5        reg_GPR6;
+    #variant end FSCQCV_VARIANT_V_ACTDLYLSHS
+
+    #variant begin FSCQCV_VARIANT_V_CURRISEMIN
+    #variant else FSCQCV_VARIANT_V_CURRISEMIN
+                        * preload CURRISEMIN
+                        ldirl   FSCQCV_CONST_PARA_CURRISEMIN_L      rst;
+                        ldirh   FSCQCV_CONST_PARA_CURRISEMIN_H      _rst;
+    #variant end FSCQCV_VARIANT_V_CURRISEMIN
+                        * switch on Lowside, wait the "PS to PS" delay *
+                        ldca    rst     keep    on      reg_GPR6    c1;
+                        cwer    FscQcv_BeginOfAct_HS    cc_C1overflow   row1;
+                        wait    row1;
+#variant end FSCQCV_VARIANT_ACTDLYLSHS
+#count end FSCQCV_COUNT_PRLNGTH4
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+#count begin FSCQCV_COUNT_ACTDLYLSHS
+#variant begin FSCQCV_VARIANT_V_CURRISEMIN
+                        * load variable minimal current rise time to c1 *
+                        * switch on Batt-Highside and Low side *
+FscQcv_BeginOfAct_HS:   ldcd    rst     _ofs    on      on      RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CURRISEMIN     c1;
+#variant else FSCQCV_VARIANT_V_CURRISEMIN
+                        * switch on Batt-Highside and Low side *
+FscQcv_BeginOfAct_HS:   ldca    rst    on       on      reg_GPR5    c1;
+#variant end FSCQCV_VARIANT_V_CURRISEMIN
+#count end FSCQCV_COUNT_ACTDLYLSHS
+* --------------------------------------------------------------------------------------------------- *
+                        * if bit FscQcv_crb_OpeMode is HIGH, jump to FscQcv_PickUpRECAP *
+                        ldjr1   FscQcv_PickUpRECAP;
+                        jcrf    jr1     FscQcv_crb_OpeMode      high;
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: NORMAL operation: FscQcv_PickUp, Pull current regulator                                  *
+*                                                                                                     *
+* - check the current rise time and jump to abort                                                     *
+* - load max pickup time and prepare waittable for current regulation                                 *
+* - do current regulation                                                                             *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+                        * set flag for testing *
+FscQcv_PickUpNo:        stsrb   high    FscQcv_srb_PickUpNo;
+                        * load jump register 1 with address of abort function *
+                        ldjr1   FscQcv_Err_Abort;
+#variant else FSCQCV_VARIANT_DEBUG
+                        * load jump register 1 with address of abort function *
+FscQcv_PickUpNo:        ldjr1   FscQcv_Err_Abort;
+#variant end FSCQCV_VARIANT_DEBUG
+                        * load row1 with wait for current high feedback *
+                        * load row 2 with counter 1 overflow (current rise time)  - this is the ok state *
+                        * then wait *
+                        cwef    jr1     RBA_IOEXTFSCSRV_FSCQCV_DACCONDH    row1;
+                        cwer    FscQcv_PickUp_RegInit   cc_C1overflow   row2;
+                        wait    row125;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Now t(PickUp,min) is over, but U(PickUp,max) is not yet reached *
+                        * => Current regulator - or break if that takes too long *
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+#variant begin FSCQCV_VARIANT_V_PLNGTH
+                        * load the variable maximal pickup time to c1 without changing the outputs
+FscQcv_PickUp_RegInit:  ldcd    rst     _ofs    keep     keep   RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PLNGTH   c1;
+#variant else FSCQCV_VARIANT_V_PLNGTH
+                        * load the constant maximal pickup time to c1 without changing the outputs
+FscQcv_PickUp_RegInit:  ldirl   FSCQCV_CONST_PARA_PLNGTH_L      rst;
+                        ldirh   FSCQCV_CONST_PARA_PLNGTH_H      _rst;
+                        ldca    rst     keep     keep   reg_GPR5   c1;
+#variant end FSCQCV_VARIANT_V_PLNGTH
+                        stsrb   high FscQcv_srb_stAct;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * prepare the wait table for current regulation *
+                        cwer    FscQcv_goHold   cc_C1overflow       row1; * go Hold when tiPickUp is over *
+                        cwer    FscQcv_PullDown RBA_IOEXTFSCSRV_FSCQCV_DACCONDH        row2; * go PullDown if I>Max *
+                        cwer    FscQcv_PullUp   RBA_IOEXTFSCSRV_FSCQCV_DACCONDL        row3; * go PullUp   if I<Min *
+                        cwer    FscQcv_goHold   FSCQCV_CONST_DEFINE_STATE_H   row4; * go to Hold on STATEx signal *
+* -------------------------------------------------------------------------------------------------------*
+                        * Set the current DAC to the upper level*
+FscQcv_PullUp:          cp      reg_GPR2    RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+                        * Workaround for Erratum 77 of A-Silicium: stos instruction before wait *
+                        * switch the HS on , wait for the current to reach upper limit *
+                        stos    on      keep    keep;
+                        wait    row1245;
+
+* -------------------------------------------------------------------------------------------------------*
+                        * Set the current DAC to the lower level *
+FscQcv_PullDown:        cp      reg_GPR1    RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+                        * Workaround for Erratum 77 of A-Silicium: stos instruction before wait *
+                        * switch the HS off , wait for the current to fall to lower limit *
+                        stos    off     keep    keep;
+                        wait    row1345;
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: NORMAL operation: go to hold phase                                                           *
+*                                                                                                     *
+* - load the hold current to the GRPs                                                                 *
+* - do the current regulation                                                                         *
+* ----------------------------------------------------------------------------------------------------*
+#variant begin FSCQCV_VARIANT_DEBUG
+                        * for debugging *
+FscQcv_goHold:          stsrb   high    FscQcv_srb_goHold;
+                        * set dram access to low byte mode *
+                        stdrm   high;
+#variant else FSCQCV_VARIANT_DEBUG
+                        * set dram access to low byte mode *
+FscQcv_goHold:          stdrm   high;
+#variant end FSCQCV_VARIANT_DEBUG
+                        * load hold current high from high byte to GPR2 *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_HCURH_HCURL     reg_GPR2        _ofs;
+                        * set dram access to high byte mode *
+                        stdrm   low;
+                        * load hold current low from low byte to GPR1 *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_HCURH_HCURL     reg_GPR1        _ofs;
+                        * set it back to default *
+                        stdrm   word;
+                        * prepare the wait table for current regulation, update only row1 and row2 *
+                        cwer    FscQcv_HoldDown     RBA_IOEXTFSCSRV_FSCQCV_DACCONDH    row1;
+                        cwer    FscQcv_HoldUp       RBA_IOEXTFSCSRV_FSCQCV_DACCONDL    row2;
+* ----------------------------------------------------------------------------------------------------*
+                        * set the current DAC to lower level *
+FscQcv_HoldDown:        cp      reg_GPR1    RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+                        * Workaround for Erratum 77 of A-Silicium: stos instruction before wait *
+                        * switch off the HS and wait for current to fall down to lower limit *
+                        * ... or end of start signal *
+                        stos    off     keep    keep;
+                        wait    row25;
+
+* ----------------------------------------------------------------------------------------------------*
+                        * set the current DAC to higher level *
+FscQcv_HoldUp:          cp      reg_GPR2    RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+                        * Workaround for Erratum 77 of A-Silicium: stos instruction before wait *
+                        * switch on the HS and wait for current to rise up to higher limit *
+                        * ... or end of start signal *
+                        stos    on      keep    keep;
+                        wait    row15;
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: FscQcv_PickUpRECAP, Pull current regulator                       *
+*                                                                                                     *
+* - check the current rise time (with the current level from NORMAL)                                  *
+* - wait for the state signal or for the max. pickup time                                             *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+FscQcv_PickUpRECAP:     stsrb   high    FscQcv_srb_PickUpRECAP;
+                        * load jump register 1 with address of abort function *
+                        ldjr1   FscQcv_Err_Abort;
+#variant else FSCQCV_VARIANT_DEBUG
+                        * load jump register 1 with address of abort function *
+FscQcv_PickUpRECAP:     ldjr1   FscQcv_Err_Abort;
+#variant end FSCQCV_VARIANT_DEBUG
+                        * load row1 with wait for current high feedback, this is the current level *
+                        * ... of the NORMAL actuation *
+                        * load row 2 with counter 1 overflow (current rise time) - this is the ok state *
+                        * then wait *
+                        cwef    jr1     RBA_IOEXTFSCSRV_FSCQCV_DACCONDH    row1;
+                        cwer    FscQcv_PickUpRECAP_Ini  cc_C1overflow   row2;
+                        wait    row125;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Now t(PickUp,min) is over, but U(PickUp,max) is not yet reached             *
+                        * => continue pick up                                                         *
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * load the maximal pickup time to c1 without changing the outputs
+#variant begin FSCQCV_VARIANT_V_CURRISEMAX
+FscQcv_PickUpRECAP_Ini: ldcd    rst     _ofs    keep     keep   RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CURRISEMAX   c1;
+#variant else FSCQCV_VARIANT_V_CURRISEMAX
+FscQcv_PickUpRECAP_Ini: ldirl   FSCQCV_CONST_PARA_CURRISEMAX_L  rst;
+                        ldirh   FSCQCV_CONST_PARA_CURRISEMAX_H  _rst;
+                        ldca    rst     keep     keep   reg_GPR5    c1;
+#variant end FSCQCV_VARIANT_V_CURRISEMAX
+                        stsrb   high FscQcv_srb_stAct;
+                        ldjr2   FscQcv_FastDecayCR;
+                        cwef    jr2     cc_C1overflow   row1;               * go to FscQcv_FastDecay when CURRISEMAX is over *
+                        cwer    FscQcv_Ena_Pwm1Init     FSCQCV_CONST_DEFINE_STATE_L   row2;   * go to PWMInit on STATEx signal *
+                        * wait for timeout, state and start
+                        wait    row125;
+
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: PWM1                                                             *
+*                                                                                                     *
+* - copy the content of the dataset to the register                                                   *
+* - calculate the PWM1 off time                                                                       *
+* - prepare the wait table and run the 2-point-governeur                                              *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pwm1Init:    stsrb   high    FscQcv_srb_Ena_Pwm1Init;
+#variant else FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pwm1Init:    jmpr 1;
+#variant end FSCQCV_VARIANT_DEBUG
+                        * copy the PWM1/2/3HT and PSLNGTH timings to register                         *
+                        * this has to be done consistencely for the complete dataset                  *
+                        * Attention: if the content of the dataset is changed, this has to be         *
+                        * changed as well, but number of registers is limited                         *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM1HT    reg_GPR1    _ofs;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM2HT    reg_GPR2    _ofs;
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM3HT    reg_GPR3    _ofs;
+#variant begin FSCQCV_VARIANT_RECAP_BIMP
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PSLNGTH   reg_GPR4    _ofs;
+#variant end FSCQCV_VARIANT_RECAP_BIMP
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_V_PWM1PER
+                        * load variable PWM1 period to GPR0 (stdrm   word;) *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM1PER    reg_GPR5    _ofs;
+#variant else FSCQCV_VARIANT_V_PWM1PER
+                        * load constant parameter to GPR0 *
+                        ldirl   FSCQCV_CONST_PARA_PWM1PER_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_PWM1PER_H     _rst;
+#variant end FSCQCV_VARIANT_V_PWM1PER
+                        * calculate the actual PWM-off-time in GPR0 *
+                        sub     reg_GPR5    reg_GPR1    reg_GPR0;
+                        * prepare wait table *
+                        cwer    FscQcv_Ena_Pwm1End  cc_C1overflow   row1;
+                        cwer    FscQcv_Ena_Pwm1On   cc_C1overflow   row2;
+* --------------------------------------------------------------------------------------------------- *
+#count begin FSCQCV_COUNT_PWM1PER
+                        * switch off the HS fet, load c1 with off-time and wait for timer or start *
+FscQcv_Ena_Pwm1Off:     ldca    rst     off     keep    reg_GPR0    c1;
+                        wait    row25;
+* --------------------------------------------------------------------------------------------------- *
+                        * runtime correction for additional jump is done on tricore *
+                        * this jump can not be handled with the wait, because the period needs *
+                        * to be finished completelly *
+#count begin FSCQCV_COUNT_PWM1HT
+                        * switch on the HS fet, load c1 with on-time and wait for timer or start *
+FscQcv_Ena_Pwm1On:      ldca    rst     on      keep    reg_GPR1    c1;
+                        wait    row15;
+* --------------------------------------------------------------------------------------------------- *
+FscQcv_Ena_Pwm1End:     jocr    FscQcv_Ena_Pwm1Off  FSCQCV_CONST_DEFINE_STATE_L;
+#count end FSCQCV_COUNT_PWM1HT
+#count end FSCQCV_COUNT_PWM1PER
+
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: PWM2                                                             *
+*                                                                                                     *
+* - calculate the PWM2 off time                                                                       *
+* - prepare the wait table and run the 2-point-governeur                                              *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pwm2Init:    stsrb   high    FscQcv_srb_Ena_Pwm2Init;  * for debugging *
+#variant else FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pwm2Init:    jmpr    1;
+#variant end FSCQCV_VARIANT_DEBUG
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_V_PWM2PER
+                        * load PWM2 period to GPR0 (stdrm   word;) *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM2PER    reg_GPR5    _ofs;
+#variant else FSCQCV_VARIANT_V_PWM2PER
+                        * load constant parameter to GPR0 *
+                        ldirl   FSCQCV_CONST_PARA_PWM2PER_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_PWM2PER_H     _rst;
+#variant end FSCQCV_VARIANT_V_PWM2PER
+                        * calculate off-time in GPR0 and prepare wait table *
+                        * load jr2 with FscQcv_FastDecay *
+                        sub     reg_GPR5    reg_GPR2    reg_GPR0;
+                        cwer    FscQcv_Ena_Pwm2End  cc_C1overflow   row1;
+                        cwer    FscQcv_Ena_Pwm2On   cc_C1overflow   row2;
+                        ldjr2   FscQcv_FastDecay;
+* --------------------------------------------------------------------------------------------------- *
+#count begin FSCQCV_COUNT_PWM2PER
+                        * switch off HS, load c1 with PWM2-off-time *
+FscQcv_Ena_Pwm2Off:     ldca    rst     off     keep    reg_GPR0    c1;
+                        wait    row2;
+* --------------------------------------------------------------------------------------------------- *
+                        * runtime correction for 2 additional jump is done on tricore                 *
+                        * this jump can not be handled with the wait                                  *
+#count begin FSCQCV_COUNT_PWM2HT
+                        * switch on HS, load c1 with PWM2-high-time *
+FscQcv_Ena_Pwm2On:      ldca    rst     on      keep    reg_GPR2    c1;
+                        wait    row1;
+* --------------------------------------------------------------------------------------------------- *
+                        * extra jump instructions, because the period needs to be finished            *
+                        * completelly before switching off or going to pause                          *
+FscQcv_Ena_Pwm2End:     jocf    jr2     cc_StartLo;
+                        jocr    FscQcv_Ena_Pwm2Off  FSCQCV_CONST_DEFINE_STATE_H;
+#count end FSCQCV_COUNT_PWM2HT
+#count end FSCQCV_COUNT_PWM2PER
+
+#variant begin FSCQCV_VARIANT_RECAP_BIMP
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: pause                                                            *
+*                                                                                                     *
+* - switch off HS and LS (with delay) and wait for pause length                                       *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pause2Bimp:  stsrb   high    FscQcv_srb_Ena_Pause2Bimp; * for debugging *
+#variant else FSCQCV_VARIANT_DEBUG
+FscQcv_Ena_Pause2Bimp:  jmpr 1;
+#variant end FSCQCV_VARIANT_DEBUG
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_ACTDLYLSHS
+                        * switch off HS, load hs-ls dlay time to c1 *
+                        ldca    rst     off    keep     reg_GPR6    c1;
+                        * wait the "PS to PS" delay *
+                        cwer    FscQcv_Ena_Pwm3Pre      cc_C1overflow   row1;
+                        wait    row1;
+#variant end FSCQCV_VARIANT_ACTDLYLSHS
+                        * second shut off LS, wait pause variable length or start *
+FscQcv_Ena_Pwm3Pre:     ldca    rst     off     off     reg_GPR4    c1;
+                        cwer    FscQcv_Ena_Pwm3Init     cc_C1overflow   row1;
+                        wait    row15;
+#count begin FSCQCV_COUNT_PSLNGTH
+#variant end FSCQCV_VARIANT_RECAP_BIMP
+
+* --------------------------------------------------------------------------------------------------- *
+* preload PWM3 timings                                                                                *
+* --------------------------------------------------------------------------------------------------- *
+
+#variant begin FSCQCV_VARIANT_V_PWM3PER
+                        * !!! pause is 2 cycles longer - compensated in perl script *
+                        * load the variable PWM3 period to GPR0 and the high-time to GPR1 *
+FscQcv_Ena_Pwm3Init:    load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_PWM3PER    reg_GPR5    _ofs;
+#variant else FSCQCV_VARIANT_V_PWM3PER
+                        * !!! pause is +1 cycles longer - compensated in perl script*
+                        * load the constant PWM3 period to GPR0 and the high-time to GPR1 *
+FscQcv_Ena_Pwm3Init:    ldirl   FSCQCV_CONST_PARA_PWM3PER_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_PWM3PER_H     _rst;
+#variant end FSCQCV_VARIANT_V_PWM3PER
+                        * calculate the PWM off time in GPR0 *
+                        sub     reg_GPR5    reg_GPR3    reg_GPR0;
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: PWM3                                                             *
+*                                                                                                     *
+* - SD phase                                                                                          *
+* - prepare the wait table and run the 2-point-governeur                                              *
+* - FW phase                                                                                          *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_RECAP_BIMP
+#variant begin FSCQCV_VARIANT_V_SDLNGTH
+#count end FSCQCV_COUNT_PSLNGTH
+                        * switch on LS fet, load slowdown variable length to c2 *
+                        ldcd    rst     _ofs    keep    on      RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_SDLNGTH    c2;
+#variant else FSCQCV_VARIANT_V_SDLNGTH
+                        * switch on LS fet, load slowdown const length to c2 *
+                        * pause is +2 cycles longer, compensated via perl script *
+                        ldirl   FSCQCV_CONST_PARA_SDLNGTH_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_SDLNGTH_H     _rst;
+#count end FSCQCV_COUNT_PSLNGTH
+                        ldca    rst     keep    on      reg_GPR5   c2;
+#variant end FSCQCV_VARIANT_V_SDLNGTH
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_ACTDLYLSHS
+                        * wait the "PS to PS" delay *
+                        ldca    rst     keep    keep    reg_GPR6    c1;
+                        cwer    FscQcv_Ena_Pwm3Init2    cc_C1overflow   row1;
+                        wait    row1;
+#variant end FSCQCV_VARIANT_ACTDLYLSHS
+#count begin FSCQCV_COUNT_SDLNGTH
+                        * prepare wait table *
+                        * !!! SDLNGTH is 3 cycles longer - compensated in Perl script *
+FscQcv_Ena_Pwm3Init2:   cwer    FscQcv_Ena_Pwm3Off  cc_C1overflow   row1;
+                        cwer    FscQcv_Ena_Pwm3On   cc_C1overflow   row2;
+                        cwer    FscQcv_Ena_Pwm3FW   cc_C2overflow   row3; * go to FW if the BIMP duration is over *
+* --------------------------------------------------------------------------------------------------- *
+#count end FSCQCV_COUNT_SDLNGTH
+#count begin FSCQCV_COUNT_PWM3PER
+#count begin FSCQCV_COUNT_PWM3HT
+                        * switch on HS fet, load high-time to c1 and wait*
+FscQcv_Ena_Pwm3On:      ldca    rst     on      keep    reg_GPR3    c1;
+                        wait    row135;
+#count end FSCQCV_COUNT_PWM3HT
+* --------------------------------------------------------------------------------------------------- *
+
+                        * switch off HS fet, load low-time to c1 and wait*
+FscQcv_Ena_Pwm3Off:     ldca    rst     off     keep    reg_GPR0    c1;
+                        wait    row235;
+#count end FSCQCV_COUNT_PWM3PER
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: RECAP/RECAP+BIMP operation: free wheel                                                       *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_V_FWLNGTH
+                        * turn off HS-Batt, load free-wheel length to c1 *
+FscQcv_Ena_Pwm3FW:      ldcd    rst     _ofs    off     keep    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_FWLNGTH    c1;
+#variant else FSCQCV_VARIANT_V_FWLNGTH
+FscQcv_Ena_Pwm3FW:      ldirl   FSCQCV_CONST_PARA_FWLNGTH_L     rst;
+                        ldirh   FSCQCV_CONST_PARA_FWLNGTH_H     _rst;
+                        ldca    rst     off     keep    reg_GPR5   c1;
+#variant end FSCQCV_VARIANT_V_FWLNGTH
+                         * if the FW duration is over goto fast decay *
+                        cwer    FscQcv_FastDecay_LS cc_C1overflow   row1;
+                        wait    row15;
+#variant end FSCQCV_VARIANT_RECAP_BIMP
+
+* --------------------------------------------------------------------------------------------------- *
+
+#variant begin FSCQCV_VARIANT_RECAP_CSS
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: CSS operation: PWM3                                                                          *
+*                                                                                                     *
+* - prepare the wait table and run the 2-point-governeur                                              *
+* --------------------------------------------------------------------------------------------------- *
+FscQcv_Ena_Pwm3Init2:   cwer    FscQcv_Ena_Pwm3Off  cc_C1overflow   row1;
+                        cwer    FscQcv_Ena_Pwm3On   cc_C1overflow   row2;
+                        * switch off HS fet, load low-time to c1 and wait*
+* --------------------------------------------------------------------------------------------------- *
+#count begin FSCQCV_COUNT_PWM3PER
+                        * switch off HS fet, load low-time to c1 and wait*
+FscQcv_Ena_Pwm3Off:     ldca    rst     off     keep    reg_GPR0    c1;
+                        wait    row25;
+* --------------------------------------------------------------------------------------------------- *
+#count begin FSCQCV_COUNT_PWM3HT
+                        * switch on HS fet, load high-time to c1 and wait*
+FscQcv_Ena_Pwm3On:      ldca    rst     on      keep    reg_GPR3    c1;
+                        wait    row15;
+#count end FSCQCV_COUNT_PWM3HT
+#count end FSCQCV_COUNT_PWM3PER
+* --------------------------------------------------------------------------------------------------- *
+#variant end FSCQCV_VARIANT_RECAP_CSS
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* Phase: COMMON - Fast decay                                                                          *
+*                                                                                                     *
+* ----------------------------------------------------------------------------------------------------*
+FscQcv_FastDecayCR:     stsrb   high    FscQcv_srb_stCurRiseMax; * for debugging *
+                        * switch HS off - might be already off *
+FscQcv_FastDecay:       stos    off     keep    keep;
+#variant begin FSCQCV_VARIANT_ACTDLYLSHS
+                        * Wait the "PS to PS" delay *
+                        ldca    rst     keep    keep    reg_GPR6    c1;
+                        cwer    FscQcv_FastDecay_LS     cc_C1overflow   row1;
+                        wait    row1;
+#variant end FSCQCV_VARIANT_ACTDLYLSHS
+#count begin FSCQCV_COUNT_FWLNGTH
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * switch LS off *
+FscQcv_FastDecay_LS:    stos    off     off     keep;
+#variant begin FSCQCV_VARIANT_DEBUG
+                        stsrb   high    FscQcv_srb_FastDecay; * for debugging *
+#variant end FSCQCV_VARIANT_DEBUG
+#count end FSCQCV_COUNT_FWLNGTH
+
+* ----------------------------------------------------------------------------------------------------*
+*                                                                                                     *
+* Phase: Post run                                                                                     *
+*                                                                                                     *
+* ----------------------------------------------------------------------------------------------------*
+                        * Start Timer4 as the "time since last actuation" *
+FscQcv_PostRun:         ldirh   FSCQCV_CONST_DIAG_PDPSTIM_H rst;
+                        ldirl   FSCQCV_CONST_DIAG_PDPSTIM_L _rst;
+                        ldca    rst     keep    keep    reg_GPR5    c4;
+#variant begin FSCQCV_VARIANT_PREDIAG
+                        * set the vds and vsrc thresholds back to prediag *
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_HS_VDS;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_HS_VSRC;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V   RBA_IOEXTFSCSRV_FSCQCV_VTHRS_PRED_LS_VDS;
+#variant end FSCQCV_VARIANT_PREDIAG
+                        ldjr1   FscQcv_Idle_ress;
+                        cwef    jr1                 cc_StartLo      row1;
+                        wait    row1;                    * goto FscQcv_Idle_ress if STARTx goes low!  *
+*                                                                                                     *
+* ----------------------------------------------------------------------------------------------------*
+*                                                                                                     *
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* FscQcv_Err_Abort                                                                                    *
+* Current gradient too steep                                                                          *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+FscQcv_Err_Abort:       stos    off                 off             off;
+                        ldirl   FSCQCV_CONST_GRAD rst;
+FscQcv_ReqTest:         cp      reg_GPR5 reg_GPR0;     * GPR0 = Test-ID
+                        stcrb   high    FscQcv_crb_stTestAct;
+FscQcv_ReqTestIrq:      reqi    3;
+                        * If already in interrupt => continue with FscQcv_StartDiag
+
+* --------------------------------------------------------------------------------------------------- *
+*
+* FscQcv_StartDiag(Test-ID)
+* GPR0: Test-ID
+*
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Load exit address into JR2
+FscQcv_StartDiag:       ldjr2   FscQcv_ExitDiag;
+
+* --------------------------------------------------------------------------------------------------- *
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Set voltage thresholds for bias diagnosis                                   *
+FscQcv_SetVthr:         chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_HS_VDS;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_HS_VSRC;
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V     RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_LS_VDS;
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * If this is an aborted actuation (test-ID > 0Fh)
+FscQcv_ChkTestID:       subi    reg_GPR0 0Fh reg_GPR6;
+                        * => don't evaluate the bias voltages
+                        jarr    FscQcv_WaitBias acc_UnderflowUnsigned;
+                        jmpr    FscQcv_ActAborted;
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Define wait condition for bias diagnosis
+FscQcv_WaitBias:        cwer    FscQcv_ChkBias cc_C4overflow row1;
+                        * Wait for timer 4
+                        wait    row1;
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Actuation has been aborted
+                        * Don't execute a test actuation
+FscQcv_ActAborted:      ldjr1   FscQcv_NoTest;
+
+                        jmpr    FscQcv_ChkReadStatus;
+
+* --------------------------------------------------------------------------------------------------- *
+
+FscQcv_ChkBias:         jocr    FscQcv_ChkBias_x0x  cc_Sc1SrcFbkLo;    * xxx
+                        jocr    FscQcv_ChkBias_OL   cc_Sc2VdsFbkLo;    * x1x
+                        jocr    FscQcv_ChkBias_BAT  cc_Sc1VdsFbkLo;    * x11
+                        jmpr    FscQcv_ChkBias_HSLS;                   * 111
+FscQcv_ChkBias_x0x:     jocr    FscQcv_ChkBias_HSLS cc_Sc1VdsFbkLo;    * x0x
+                        jocr    FscQcv_ChkBias_GND  cc_Sc2VdsFbkLo;    * 10x
+FscQcv_ChkBias_HSLS:    ldjr2   FscQcv_ChkOK;                          * 00x, 101, 111
+                        ldjr1   FscQcv_HSLS;
+                        jmpr    FscQcv_ChkReadStatus;
+FscQcv_ChkBias_OL:      ldjr1   FscQcv_OL;                             * x10
+                        jmpr    FscQcv_ChkReadStatus;
+FscQcv_ChkBias_BAT:     ldjr1   FscQcv_BAT;                            * 011
+                        jmpr    FscQcv_ChkReadStatus;
+FscQcv_ChkBias_GND:     ldjr1   FscQcv_GND;                            * 100
+
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Load diagnostic status word (GPR5)
+FscQcv_ChkReadStatus:   load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_STATUS reg_GPR5 ofs;
+
+                        * Check if last result has already been read (diagnostic word == 0)
+                        addi    reg_GPR5 0 reg_GPR5;
+
+                        * Continue if last result has been read
+                        jarr    FscQcv_Init acc_Zeroflag;
+                        *-----------------------------------------------------------------------------*
+
+                        * Exit if result has not yet been read
+                        jmpf    jr2;
+                        *-----------------------------------------------------------------------------*
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Init RAM cells for measurement
+FscQcv_Init:            ldirl   FFh rst;
+                        ldirh   FFh _rst;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT2 ofs;
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT3 ofs;
+
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Call test actuation
+                        jtsf    jr1;
+
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_SetStatusWord: Store status word
+*   GPR0:   ID of test which called diagnosis (PD, AD, CurrGrad)
+*   GPR5:   test-ID of executed test actuation (GND, BAT, HSLS, OL)
+
+                        * Status = actuation test-ID (GPR5) + passed test-ID (GPR0)
+FscQcv_SetStatusWord:   add     reg_GPR5 reg_GPR0 reg_GPR5;
+                        * Store status in RAM
+                        store   reg_GPR5 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_STATUS ofs;
+
+* --------------------------------------------------------------------------------------------------- *
+
+FscQcv_ExitDiag:        stsrb   high FscQcv_srb_stFault;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Wait until Start signal goes off and exit interrupt
+                        ldjr1   FscQcv_ISR_ADiag_exit;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Increment number of tests                                                   *
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTTST reg_GPR0 ofs;
+                        addi    reg_GPR0 1 reg_GPR0;
+                        store   reg_GPR0 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTTST ofs;
+                        jmpf    jr1;
+
+* --------------------------------------------------------------------------------------------------- *
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+*                                        SUBROUTINES                                                  *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_HSLS / FscQcv_ChkOK: Bias diagnosis couldn't detect any fault
+* => execute SC-HSLS test with/without storing the results
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_ChkOK: Execute SC-HSLS test without storing the test results
+* --------------------------------------------------------------------------------------------------- *
+                        * JR1 -> row2 (HS-Vds feedback high): Switch off without storing result
+FscQcv_ChkOK:           ldjr1   FscQcv_HSLS_Off;
+                        cwef    jr1                    cc_Sc1VdsFbkHi row2;  * HS-Vds feedback high
+
+                        * JR1 -> row3 (Current threshold reached): Switch off without storing result
+                        * Execute test
+                        jtsr    FscQcv_HSLS_Main;
+
+                        * Exit without storing diagnostic status word
+                        ldjr1   FscQcv_ExitDiag;
+                        jmpf    jr1;
+
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_HSLS: Execute SC-HSLS test and store the test results
+* --------------------------------------------------------------------------------------------------- *
+
+                        * JR1 -> row2 (HS-Vds feedback high): Switch off and store timestamp for
+                        * "HS-Vds protection"
+FscQcv_HSLS:            ldjr1   FscQcv_HSLS_HSVdsSto;
+                        cwef    jr1                    cc_Sc1VdsFbkHi row2;  * HS-Vds feedback high
+
+                        * JR1 -> row3 (Current threshold reached): Switch off and store timestamp for
+                        * "current reached"
+                        ldjr1   FscQcv_HSLS_CurHiSto;
+
+                        * Continue with FscQcv_HSLS_Main ...
+
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_HSLS_Main: Main routine of SC-HSLS test
+*   FscQcv_ChkOK:  row2 -> FscQcv_HSLS_Off
+*                   row3 -> FscQcv_HSLS_Off
+*   FscQcv_HSLS:   row2 -> FscQcv_HSLS_HSVdsSto
+*                   row3 -> FscQcv_HSLS_CurHiSto
+* --------------------------------------------------------------------------------------------------- *
+FscQcv_HSLS_Main:       cwef    jr1 RBA_IOEXTFSCSRV_FSCQCV_DACCONDH   row3;  * Current threshold reached
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Reprogram amplifier gain for best resolution                                *
+                        stgn    FSCQCV_CONST_DIAG_GAINHSLS  RBA_IOEXTFSCSRV_FSCQCV_DAC;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Program the DAC to IDiag                                                    *
+                        ldirl   FSCQCV_CONST_TAC_SCHSLS_DAC rst;
+                        cp      reg_GPR5 RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Set HS-Bat Vds threshold for SC-HSLS test for QCV                           *
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_SCHSLS_HS_VDS;
+
+                        cwer    FscQcv_HSLS_HSonMin   cc_C1overflow  row1;  * Minimum HS on time
+                        cwer    FscQcv_HSLS_ActTO     cc_C1overflow  row4;  * Maximum actuation time
+
+                        ldirl   FSCQCV_CONST_TAC_SCHSLS_ACTTIMMIN rst;
+                        ldca    rst on off reg_GPR5 c1;                      * HS on, start timer
+#count begin FSCQCV_COUNT_SCHSLS_ACTTIMMIN                                   * stick to ldca    rst on off reg_GPR5 c1;
+                        wait    row1;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+
+FscQcv_HSLS_HSonMin:    ldirl   FSCQCV_CONST_TAC_SCHSLS_CURRISETIMMAX rst;
+                        ldca    rst keep keep reg_GPR5 c1;                   * Start timer
+#count begin FSCQCV_COUNT_SCHSLS_CURRISETIMMAX                               * stick to ldca    rst keep keep reg_GPR5 c1;
+#count end FSCQCV_COUNT_SCHSLS_CURRISETIMMAX                                 * stick to stos    on on off;
+                        stos    on on off;                                   * LS on
+                        wait    row234;
+#count end FSCQCV_COUNT_SCHSLS_ACTTIMMIN                                     * stick to wait    row234;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Current threshold reached
+                        * Store time stamp
+FscQcv_HSLS_CurHiSto:   store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+                        jmpr    FscQcv_HSLS_Off;
+
+                        * Current HS-Bat Vds feedback high
+                        * Store time stamp
+FscQcv_HSLS_HSVdsSto:   store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT2 ofs;
+
+                        * Switch off all outputs
+FscQcv_HSLS_Off:        stos    off off off;
+                        ldirl   FSCQCV_CONST_SCHSLS rst;
+                        rfs;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * No short circuit over load detected + bias diagnosis OK => no fault present
+FscQcv_HSLS_ActTO:      stos    off off off;
+
+                        * Clear test request of signal
+FscQcv_ClrTestSig0:     stcrb   low FscQcv_crb_stTestAct;
+
+FscQcv_ClrTest_End:     ldirl   FSCQCV_CONST_SCHSLS rst;
+                        rfs;
+
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_OL: Open load
+* Don't execute any test actuation. Only load test-ID into GPR5.
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Set test-ID
+FscQcv_OL:              ldirl   FSCQCV_CONST_OL rst;
+                        rfs;
+
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_BAT: Short circuit to battery detected
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Reprogram amplifier gain for best resolution                                *
+FscQcv_BAT:             stgn    FSCQCV_CONST_DIAG_GAINSCBAT RBA_IOEXTFSCSRV_FSCQCV_DAC;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Program the DAC to IDiag                                                    *
+                        ldirl   FSCQCV_CONST_TAC_SCBAT1_DAC rst;
+                        cp      reg_GPR5 RBA_IOEXTFSCSRV_FSCQCV_DACREG;
+
+                        cwer    FscQcv_BAT_CurHi     RBA_IOEXTFSCSRV_FSCQCV_DACCONDH   row1;  * Current threshold reached
+                        cwer    FscQcv_BAT_ActTO     cc_C1overflow  row2;    * Maximum actuation time
+
+                        ldirl   FSCQCV_CONST_TAC_SCBAT1_ACTTIMMAX_L rst;
+                        ldirh   FSCQCV_CONST_TAC_SCBAT1_ACTTIMMAX_H _rst;
+#count begin FSCQCV_COUNT_SCBAT1_ACTTIMMAX                                    * stick to ldca    rst keep on reg_GPR5 c1;
+                        ldca    rst keep on reg_GPR5 c1;                      * Start timer, LS on
+#count end FSCQCV_COUNT_SCBAT1_ACTTIMMAX                                      * stick to ldca    rst keep on reg_GPR5 c1;  - this is only due to the nature of the timer, that it is set to 0 1 cycle after the command
+                        wait    row12;
+* there are 3 different values used in the tricore software all of them will need to be compensated
+#count begin FSCQCV_COUNT_SCBAT1_CURRISETIMMAXHS                              * stick to wait    row12;
+#count end FSCQCV_COUNT_SCBAT1_CURRISETIMMAXHS                                * stick to store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+#count begin FSCQCV_COUNT_SCBAT1_CURRISETIMMAXLS                              * stick to wait    row12;
+#count end FSCQCV_COUNT_SCBAT1_CURRISETIMMAXLS                                * stick to store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+#count begin FSCQCV_COUNT_SCBAT1_CURRISETIMMINHS                              * stick to wait    row12;
+#count end FSCQCV_COUNT_SCBAT1_CURRISETIMMINHS                                * stick to store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+                        * Store time stamp
+FscQcv_BAT_CurHi:       store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+                        * Current threshold or maximum actuation time reached
+FscQcv_BAT_ActTO:       stos    off off off;
+
+                        * Set test-ID
+FscQcv_BAT_Exit:        ldirl   FSCQCV_CONST_SCBAT rst;
+                        rfs;
+
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_GND: Short circuit to ground detected
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+
+                        * Maximum actuation time -> GPR6
+FscQcv_GND:             ldirl   FSCQCV_CONST_TAC_SCGND1_ACTTIMMAX_L rst;
+                        ldirh   FSCQCV_CONST_TAC_SCGND1_ACTTIMMAX_H _rst;
+                        cp      reg_GPR5 reg_GPR6;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Set voltage thresholds for SC-GND test for QCV                              *
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_V RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_SCGND1_HS_VDS;
+#variant begin FSCQCV_VARIANT_SCGND2
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_HS_S RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_SCGND2_HS_VSRC;
+#variant end   FSCQCV_VARIANT_SCGND2
+                        chth    FSCQCV_CONST_DEFINE_SELFBK_LS_V RBA_IOEXTFSCSRV_FSCQCV_VTHRS_TAC_SCGND1_LS_VDS;
+
+                        * Wait 1us threshold settling time before checking feedbacks
+
+                        * Minimum actuation time
+                        * After this time HS-Vds should be reached if there is no HS-SCGND
+FscQcv_GND_PrepAct:     ldirl   FSCQCV_CONST_TAC_SCGND1_ACTTIMMIN_L rst;
+                        ldirh   FSCQCV_CONST_TAC_SCGND1_ACTTIMMIN_H _rst;
+                        cwer    FscQcv_GND_MinAct    cc_C1overflow  row4;
+                        * LS-Vds high
+                        cwer    FscQcv_GND_CurLSFdbk cc_Sc2VdsFbkHi row2;
+                        * HS-Vds monitoring
+                        cwer    FscQcv_GND_HSFdbkHi  cc_Sc1VdsFbkHi row1;
+                        * Actuation time out
+                        cwer    FscQcv_GND_ActTO     cc_C1overflow  row3;
+
+                        * Switch on HS and start timer1
+                        ldca    rst on off reg_GPR5 c1;
+#count begin FSCQCV_COUNT_SCGND1_ACTTIMMIN                                   * stick to ldca    rst on off reg_GPR5 c1;
+#count begin FSCQCV_COUNT_SCGND1_ACTTIMMAX                                   * stick to ldca    rst on off reg_GPR5 c1;
+                        wait    row4;
+                        * Increase actuation time to maximum
+FscQcv_GND_MinAct:      cp      reg_GPR6 reg_EOC1;
+#count end FSCQCV_COUNT_SCGND1_ACTTIMMAX                                     * stick to cp      reg_GPR6 reg_EOC1;
+                        wait    row123;
+#count end FSCQCV_COUNT_SCGND1_ACTTIMMIN                                     * stick to wait    row123;
+#count begin FSCQCV_COUNT_SCGND1_VOLTRISTIM                                  * stick to wait    row123;
+#count end FSCQCV_COUNT_SCGND1_VOLTRISTIM                                    * stick to store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT2 ofs;
+                        * Store time stamp when current LS-Vds reaches the threshold
+FscQcv_GND_CurLSFdbk:   store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT2 ofs;
+                        * Deactivate monitoring of current LS
+                        wait    row13;
+
+                        * Store time stamp when HS-Vds reaches the threshold
+FscQcv_GND_HSFdbkHi:    store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT1 ofs;
+                        * Short circuit at HS => stop actuation
+
+#variant begin FSCQCV_VARIANT_SCGND2                                         * stick to stos    off off off;
+#count begin FSCQCV_COUNT_SCGND2_MEASTIMMAX                                  * stick to stos    off off off;, there is a + 1 in the perl script, because the timer is set to 0 one cycle after the ldca command
+FscQcv_GND_ActTO:       stos    off off off;
+                        * Start Off-phase timer
+#count begin FSCQCV_COUNT_SCGND2_VOLTFALLTIM
+                        ldirl  FSCQCV_CONST_TAC_SCGND2_MEASTIMMAX  rst;
+                        ldca   rst keep keep reg_GPR5 c1;
+#count end FSCQCV_COUNT_SCGND2_VOLTFALLTIM
+#count end FSCQCV_COUNT_SCGND2_MEASTIMMAX
+
+                        * HS-Vsrc feedback low
+                        cwer    FscQcv_GND_HSFdbkLoO  cc_Sc1SrcFbkLo row1;
+
+                        * Actuation time out
+                        cwer    FscQcv_GND_End        cc_C1overflow  row4;
+                        wait    row14;
+
+                        * Store time stamp when HS-Vsrc reaches the threshold
+FscQcv_GND_HSFdbkLoO:   store   reg_Count1 RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_DIAG_RESULT3 ofs;
+
+#variant else  FSCQCV_VARIANT_SCGND2
+FscQcv_GND_ActTO:       stos    off off off;
+#variant end   FSCQCV_VARIANT_SCGND2
+
+                        * Set test-ID
+FscQcv_GND_End:         ldirl   FSCQCV_CONST_SCGND rst;
+                        * Request test for all signals of the bank
+                        rfs;
+
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+* FscQcv_NoTest: Aborted Actuation
+* Don't execute any test actuation. Set ID of test actuation to 0 (GPR5) and report test-ID from GPR0 *
+* --------------------------------------------------------------------------------------------------- *
+* --------------------------------------------------------------------------------------------------- *
+
+FscQcv_NoTest:         ldirl   0 rst;
+                        rfs;

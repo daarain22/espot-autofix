@@ -1,0 +1,66 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::LinSMModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension rba_Nds_ForwardLinIf;
+extension rba_Nds_ShortNamesUtils;
+
+Autosar rba_Nds_ForwardLinSM(Autosar this):
+    if(this.rba_Nds != null) then (
+        this.isLinSMModelAvailable() ? (
+            let linConnectors = this.rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_LinConnector:
+            info(">>>>>   Forwarding LIN State Manager   <<<<<") ->
+            info("----------------------------------------") ->
+            this.linSM.linSMChannel.fwdAll(linConnectors.createLinSMChannel()) ->
+            linConnectors.fwdLinSMSchedules() ->
+            info("----------------------------------------")
+        ) : (
+            info("") ->
+            info(">>> LIN State Manager model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    this
+;
+
+private boolean isLinSMModelAvailable(Autosar this):
+    // check if module is available
+    Autosar.getProperty("linSM") == null ?
+        false :
+        // if available, check if it exists
+        (this.linIf == null ?
+            false :
+            true)
+;
+
+private create LinSMChannel createLinSMChannel(rba_Nds_LinConnector rbaNdsLinConnector):
+    this.fwdShortName(rbaNdsLinConnector.getLinSMChannelName()) ->
+    info(" -> " + shortName) ->
+    this.fwdLinSMChannelIndex(rbaNdsLinConnector.rba_Nds_getLinIfChannel())
+;
+
+
+private LinSMChannel fwdLinSMSchedules(rba_Nds_LinConnector rbaNdsLinConnector):
+    let channel = rbaNdsLinConnector.getLinSMChannel():
+    channel.linSMSchedule.fwdAll(rbaNdsLinConnector.rba_Nds_LinNetworkRef.rba_Nds_LinScheduleTable.createLinSMSchedule()) ->
+    channel 
+;
+
+private create LinSMSchedule createLinSMSchedule(rba_Nds_LinScheduleTable rbaNdsLinScheduleTable):
+    this.fwdShortName(rbaNdsLinScheduleTable.shortName)->
+    this.fwdLinSMScheduleIndexRef(rba_Nds_getLinIfScheduleTable(rbaNdsLinScheduleTable))
+;
+
+private cached String getLinSMChannelName(rba_Nds_LinConnector rbaNdsLinConnector):
+    rbaNdsLinConnector.rba_Nds_LinNetworkRef.rba_Nds_getLinSMChannelName()
+;
+
+private LinSMChannel getLinSMChannel(rba_Nds_LinConnector rbaNdsLinConnector):
+    ((Autosar)rbaNdsLinConnector.eRootContainer).linSM.linSMChannel.selectFirst(e|e.shortName == rbaNdsLinConnector.getLinSMChannelName())
+;
+

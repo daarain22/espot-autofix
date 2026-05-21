@@ -1,0 +1,82 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardEcuC4CanIf(Autosar model):
+    if(model.rba_Nds != null) then (
+        isEcuCModelAvailable(model) ? (
+            let pdus = model.ecuC.ecucPduCollection.pdu:
+            pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getrba_Nds_CanRxPdus().createCanIfRxPdu()) ->
+            pdus.fwdAll(model.rba_Nds.rba_Nds_Ecu.getrba_Nds_CanTxPdus().createCanIfTxPdu())
+        ):(
+            info("") ->
+            info(">>> EcuC model not available. Forwarding not executed. <<<") ->
+            info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isEcuCModelAvailable(Autosar this):
+    Autosar.getProperty("ecuC") != null
+;
+
+/***************/
+/* rba_Nds_Pdu */
+/***************/
+private cached List[rba_Nds_Pdu] getrba_Nds_CanRxPdus(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef
+;
+
+private cached List[rba_Nds_Pdu] getrba_Nds_CanTxPdus(rba_Nds_Ecu rbaNdsEcu):
+    rbaNdsEcu.rba_Nds_Connectors.rba_Nds_CanConnector.rba_Nds_CanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef
+;
+
+/*******/
+/* Pdu */
+/*******/
+private create Pdu createCanIfRxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getCanIfRxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+private create Pdu createCanIfTxPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName(rbaNdsPdu.EcuC_getCanIfTxPduName()) ->
+    this.fwdPduLength(rbaNdsPdu.rba_Nds_Length)
+;
+
+String EcuC_getCanIfRxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getCanIfRxPduNamePostfix()
+;
+
+String EcuC_getCanIfTxPduName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + rbaNdsPdu.getCanIfTxPduNamePostfix()
+;
+
+private String getCanIfRxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_CanIf2" + rbaNdsPdu.getCanIfUpperLayer()
+;
+
+private String getCanIfTxPduNamePostfix(rba_Nds_Pdu rbaNdsPdu):
+    "_" + rbaNdsPdu.getCanIfUpperLayer() + "2CanIf"
+;
+
+private String getCanIfUpperLayer(rba_Nds_Pdu rbaNdsPdu):
+    switch (rbaNdsPdu.rba_Nds_PduType)
+    {
+        case "APPLICATION" : "PduR"
+        case "NM" : "CanNm"
+        case "TP" : "CanTp"
+        case "XCP" : "CanXcp"
+        default : "CanCdd"
+    }
+;

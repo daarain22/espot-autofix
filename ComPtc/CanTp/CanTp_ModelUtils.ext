@@ -1,0 +1,215 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:EXT$
+* $Name______:CanTp_ModelUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import emf;
+import bsw::CanTpModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw::CanIfModule;
+
+extension templates::emfUtils;
+extension templates::mathlib;
+
+/*
+ * extension to find if a connection is Tx.
+ * return true if connection is Rx
+ */
+Boolean isConnectionRx(Object someConnection) :
+    (someConnection.metaType.toString().compareTo("bsw::CanTpModule::CanTpRxNSdu") == 0)
+        ? true
+        : false
+;
+
+String canIfTxPduShortName( CanIf this, Pdu pdu ) :
+let txpduList = canIfInitCfg.canIfTxPduCfg.selectFirst(e|e.canIfTxPduRef == pdu).shortName.toString():
+    txpduList
+;
+
+
+/*
+ * some getter utilities
+ *
+ * 1. get all RxConnections  */
+cached getAllRxConnections( CanTpConfig this ) :
+    canTpChannel.canTpRxNSdu.size > 0 ? canTpChannel.canTpRxNSdu  : {}
+;
+
+/* 2. get all TxConnections  */
+cached getAllTxConnections( CanTpConfig this) :
+    canTpChannel.canTpTxNSdu.size > 0 ? canTpChannel.canTpTxNSdu : {}
+;
+
+Boolean checkNarNull( CanTpRxNSdu this) :
+    (this.canTpNar != null)
+    ? true
+    : false
+;
+
+Boolean checkNcrNull( CanTpRxNSdu this) :
+    (this.canTpNcr != null)
+    ? true
+    : false
+;
+
+Boolean checkNbsNull( CanTpTxNSdu this) :
+    (this.canTpNbs != null)
+    ? true
+    : false
+;
+
+Boolean checkNcsNull( CanTpTxNSdu this) :
+    (this.canTpNcs != null)
+    ? true
+    : false
+;
+
+Boolean checkRtyTmrNull( CanTpTxNSdu this) :
+    (this.canTpSFandFFcanIfRetryTmr != null)
+    ? true
+    : false
+;
+
+/* get ax, bx, cx from a connection
+*  let us convert those 3 integers to one string so that its easy to compare   */
+cached String getArBrCrOfRxConnection( CanTpRxNSdu rxConnection ) :
+    let value = (checkNarNull(rxConnection)? ( extractMantissaFrmFloatValue(rxConnection.canTpNar * 1000000).toString()) : ("0")) + "," +  extractMantissaFrmFloatValue(rxConnection.canTpNbr * 1000000).toString() + "," + (checkNcrNull(rxConnection)? (extractMantissaFrmFloatValue(rxConnection.canTpNcr * 1000000).toString()) : ("0")) + ",0"  :
+    value
+;
+
+cached String getRoundedArBrCrOfRxConnection( CanTpRxNSdu rxConnection ) :
+	let TaskCycle = extractMantissaFrmFloatValue((rxConnection.parent.parent.canTpGeneral.canTpMainFunctionPeriod) * 1000000 ):
+	let RoundingValue = (TaskCycle - 1) :
+	let Ncr = checkNcrNull(rxConnection)?((extractMantissaFrmFloatValue(rxConnection.canTpNcr * 1000000) == 0) ? (0) : (extractMantissaFrmFloatValue(( extractMantissaFrmFloatValue(rxConnection.canTpNcr * 1000000) + RoundingValue) / (TaskCycle)) * (TaskCycle))) : (0) :
+    let value = (checkNarNull(rxConnection)?(extractMantissaFrmFloatValue(rxConnection.canTpNar * 1000000).toString()) : ("0")) + "," +  extractMantissaFrmFloatValue(rxConnection.canTpNbr * 1000000).toString() + "," + Ncr.toString() + ",0"  :
+    value
+;
+
+cached String getAsBsCsOfTxConnection( CanTpTxNSdu txConnection ) :
+    let value = extractMantissaFrmFloatValue(txConnection.canTpNas * 1000000).toString()  + ","  + (checkNbsNull(txConnection)?(extractMantissaFrmFloatValue(txConnection.canTpNbs * 1000000).toString()) : ("0")) + "," +  (checkNcsNull(txConnection)? ( extractMantissaFrmFloatValue(txConnection.canTpNcs * 1000000).toString()) : ("0")) + "," + (checkRtyTmrNull(txConnection) ? (extractMantissaFrmFloatValue(txConnection.canTpSFandFFcanIfRetryTmr * 1000000).toString()) : ("0")) :
+    value
+;
+
+cached String getRoundedAsBsCsOfTxConnection( CanTpTxNSdu txConnection ) :
+	let TaskCycle = extractMantissaFrmFloatValue((txConnection.parent.parent.canTpGeneral.canTpMainFunctionPeriod) * 1000000 ):
+	let RoundingValue = (TaskCycle - 1) :
+	let Nbs = checkNbsNull(txConnection) ? (extractMantissaFrmFloatValue(( extractMantissaFrmFloatValue(txConnection.canTpNbs * 1000000) + RoundingValue) / (TaskCycle)) * (TaskCycle)) : (0)  :
+    let value = extractMantissaFrmFloatValue(txConnection.canTpNas * 1000000).toString() + ","  + Nbs.toString() + "," +  (checkNcsNull(txConnection)? ( extractMantissaFrmFloatValue(txConnection.canTpNcs * 1000000).toString()) : ("0")) + "," + (checkRtyTmrNull(txConnection) ? (extractMantissaFrmFloatValue(txConnection.canTpSFandFFcanIfRetryTmr * 1000000).toString()) : ("0")) :
+    value
+
+;
+
+Integer calculateCanTpSTMin(CanTpRxNSdu this):
+let stmin = (this.canTpSTmin != null)
+            ? ((this.canTpSTmin * 10000) + 0.99 )
+            : (0):
+((stmin < 1) ? 0 : ((stmin < 10) ? ((stmin.toInteger()) + 240) : ((stmin/10 <= 127) ? (((stmin + 9 )/10).toInteger()) : (127))))
+;
+
+cached String get35095Params( CanTpRxNSdu this ) :
+    let value = calculateCanTpSTMin(this).toString() + "," + (canTpBs != null ? canTpBs.toString(): "0") + "," + (canTpRxWftMax != null ? canTpRxWftMax.toString() : "0"):
+    value
+;
+
+/* extension to create and return a List[EObject] */
+List[EObject] createEmptyList( CanTp this ) :
+    let list = { } :
+         list
+;
+
+List[String] createEmptyTable( CanTpConfig this ) :
+   let list  = { } :
+       list
+;
+
+/*
+ * some parent retieval methods
+ */
+cached CanTp canTp( emf::EObject this ) :
+    switch(this.metaType.toString()) {
+        case "bsw::CanTpModule::CanTpRxNPdu" :
+               ((CanTpRxNPdu)this).parent.parent.parent.parent
+        case "bsw::CanTpModule::CanTpRxFcNPdu" :
+                ((CanTpRxFcNPdu)this).parent.parent.parent.parent
+        case "bsw::CanTpModule::CanTpTxNPdu" :
+                ((CanTpTxNPdu)this).parent.parent.parent.parent
+        case "bsw::CanTpModule::CanTpTxFcNPdu" :
+                ((CanTpTxFcNPdu)this).parent.parent.parent.parent
+        case "bsw::CanTpModule::CanTpTxNSdu" :
+                ((CanTpTxNSdu)this).parent.parent.parent
+        case "bsw::CanTpModule::CanTpRxNSdu" :
+                ((CanTpRxNSdu)this).parent.parent.parent
+        default : null
+    }
+;
+
+cached Ecu ecu( EObject this ) :
+    getEcuObject(this)
+;
+
+cached PduR pduR( Ecu this ) :
+    pduR
+;
+
+cached CanIf canIf( Ecu this ) :
+    canIf
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 0     16.03.2015 SMS8KOR
+*   CSCRM00790348:Updating the CanTp Oaw Fix
+* 
+* AR40.8.0.0; 0     17.01.2014 NAL2KOR
+*   CSCRM00530599_CanTpCanIfRetry
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* AR40.6.0.0; 6     22.05.2013 NAL2KOR
+*   CSCRM00489424_CanTpCubecback
+* 
+* AR40.6.0.0; 5     19.04.2013 NAL2KOR
+*   April Baseline merge
+* 
+* AR40.6.0.0; 4     18.04.2013 NAL2KOR
+*   April Baseline Merge
+* 
+* AR40.6.0.0; 3     16.04.2013 NAL2KOR
+*   review_fixes
+*   
+* 
+* AR40.6.0.0; 2     10.04.2013 NAL2KOR
+*   CSCRM00506540: CanTpSymbolicNames
+* 
+* AR40.6.0.0; 1     26.03.2013 NAL2KOR
+*   CSCRM00509573_CanTpBAMFChanges
+* 
+* AR40.6.0.0; 0     21.03.2013 NAL2KOR
+*   CSCRM00509573_CanTpBAMFChanges
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

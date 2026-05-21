@@ -1,0 +1,1433 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:EXT$
+* $Name______:Com_Validate_Constraints$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+/**
+ * <copyright>
+ *
+ * Copyright (c) 2006-2007 Robert Bosch Engineering and Business Solutions Limited
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartools.bsw.validator.com_r30
+ *  Package/Class Name              :   templates.com_r30.common
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Jagadeesh. P (RBEI/EMT2)
+ *  Date Created                    :   8-March-2008
+ *
+ *  Description:  Conatins the error checking constraints that are used for validation
+ *
+ *
+ *
+ *
+ */
+/* Define the workspace */
+import bsw;
+import bsw::ComModule;
+
+/* Include the following files */
+extension templates::mathlib;
+extension templates::Com::common::Com_Validate_Guards;
+extension templates::Com::common::Com_GenUtils;
+extension templates::Com::common::Com_ModelUtils;
+extension templates::Com::common::Com_Validate_ValUtils;
+extension templates::Com::common::Com_ModelConstants;
+extension templates::Com::common::Com_GenerateCodeFileConstants;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* Check if number of ComSignals not zero */
+Boolean Com_Config_signalSizeNotZero(ComConfig this):
+(Com_getComSignal().size != 0) || (Com_getComSignalGroup().Com_getComGroupSignal().size != 0)
+;
+
+/* FC_VariationPoint_START */
+/*
+Boolean comConfig_signalGroupSizeNotZero(ComConfig this):
+comSignalGroup.size != 0
+;
+
+Boolean comConfig_groupSignalSizeNotZero(ComConfig this):
+comSignalGroup.comGroupSignal.size != 0
+;*/
+/* FC_VariationPoint_END */
+/* Check if number of ComTxIpdus not zero */
+
+Boolean Com_Config_txIPduSizeNotZero(ComConfig this):
+Com_cachedTxIPdus().size != 0
+;
+/* Check if number of ComRxIpdus not zero */
+Boolean comConfig_rxIPduSizeNotZero(ComConfig this):
+Com_cachedRxIPdus().size != 0
+;
+/* Check if number of ComIpduGroups not zero */
+Boolean Com_Config_IPduGroupSizeNotZero(ComConfig this):
+Com_getComIPduGroup().size > 0
+;
+
+/* FC_VariationPoint_START */
+/*
+Boolean comConfig_txIPduGroupSizeNotZero(ComConfig this):
+comIPduGroup.select(e|e.isTxIPduGroup()).size != 0
+;
+
+Boolean comConfig_rxIPduGroupSizeNotZero(ComConfig this):
+comIPduGroup.select(e|e.isRxIPduGroup()).size != 0
+;*/
+/* FC_VariationPoint_END */
+/* Check if number of Tx IPdus configured in Tx TRUE mode not zero */
+
+Boolean comConfig_transmissionTrueIPduSizeNotZero(ComConfig this):
+Com_cachedTxIPdus().select(e|e.comTxIPdu != null && e.comTxIPdu.comTxModeTrue != null).size != 0
+;
+/* Check if number of Tx IPdus configured in Tx FALSE mode not zero */
+Boolean comConfig_transmissionFalseIPduSizeNotZero(ComConfig this):
+Com_cachedTxIPdus().select(e|e.comTxIPdu != null && e.comTxIPdu.comTxModeFalse != null).size != 0
+;
+/* Check if the short name is configured for all Signals */
+Boolean Com_SignalShortNameCheck(ComSignal this):
+shortName != null &&
+shortName.length != 0
+;
+/* Check if ComSignal length is zero, for any uint8_N Signal */
+Boolean Com_SignalLengthCheck(ComSignal this):
+Com_isSignalTypeUint8N()? Com_CheckComSignalLengthConf() : true
+;
+
+/* Check if ComSignal length is zero, for any uint8_DYN Signal */
+Boolean Com_DynSignalLengthCheck(ComSignal this):
+Com_isSignalTypeUint8DYN()? Com_CheckComSignalLengthConf() : true
+;
+
+/* Check if the LSB of the ComSignal is within the IPdu size */
+Integer Com_checkWhetherLSBIsWithingIPduSize(Integer bitPosition, Integer bitSize):
+Com_calculateLsb(bitPosition, bitSize,Com_MODEL_BIG_ENDIAN())
+;
+/* Check if Signal Type is configured */
+Boolean Com_SignalTypeCheck(ComSignal this):
+comSignalType.toString().length != 0
+;
+/* Check if the ComBitPosition parameter is configured for all Signals */
+Boolean Com_SignalBitPositionConfigured(ComSignal this):
+comBitPosition > -1
+;
+/* Check if the Signal Endianess is configured for all Signals */
+Boolean Com_SignalEndianessCheck(ComSignal this):
+comSignalEndianness.toString().length != 0
+;
+/* Check if the Bit Size is configured for Signals other than type uint8_N */
+Boolean comSignalBitSizeCheck(ComSignal this):
+Com_isSignalTypeUint8N()? true : Com_CheckComBitSizeConf()
+;
+/* Check if the configured ComBitPosition paramter is a multiple of 8 */
+Integer Com_SignalBitPositionCheck(ComSignal this):
+Com_modulus(comBitPosition, 8)
+;
+
+Integer Com_GroupSignalBitPositionOpaqueCheck(ComGroupSignal this):
+Com_modulus(comBitPosition, 8)
+;
+/* Check if the configured ComBitPosition paramter is a multiple of 'base' */
+Integer Com_GroupSignalBitPositionCheck(ComGroupSignal this, Integer base):
+Com_modulus(comBitPosition, base)
+;
+/* Get a list of ShortNames of all the Signal Groups, IPdu Groups, Signals and IPdus */
+private cached List[String] Com_getShortnameOfAll (ComConfig this):
+let nameList ={}:
+let sigGrpList  =     (Com_CheckComSignalGroupConf() ? comSignalGroup.shortName:{}):
+let pduGrpList     =     (Com_CheckComIPduGroupConf() ?     comIPduGroup.shortName:{}):
+let sigList  =         (Com_CheckComSignalConf() ? comSignal.shortName:{}):
+let pduList     =     ((comIPdu != null) && (comIPdu.size>0) ?
+                    comIPdu.shortName:{}):
+
+nameList.addAll(sigGrpList)->
+    nameList.addAll(pduGrpList)->
+        nameList.addAll(sigList)->
+            nameList.addAll(pduList)->
+nameList
+;
+
+/* Check if the ShortName of each IPdu is unique */
+Boolean Com_checkWhetherIPduShortnameIsUnique(ComIPdu this):
+((ComConfig)eContainer).Com_getShortnameOfAll().select(e|e == shortName).size == 1
+;
+/* Check if the ShortName of any IPdu matches with the String 'Notif', used to validate that ComIPduErrorNotification, ComIPduCallout, ComIpduNotificationCallback are not duplicated as ShortNames */
+Boolean Com_checkWhetherIPduNotifIsUnique(ComIPdu this, String Notif):
+(!((ComConfig)eContainer).Com_getShortnameOfAll().contains(Notif))
+;
+/* Check if the ShortName of each Signal Group is unique */
+Boolean Com_checkWhetherSigGrpShortnameIsUnique(ComSignalGroup this):
+((ComConfig)eContainer).Com_getShortnameOfAll().select(e|e == (this.shortName.trim())).size == 1
+;
+/* Check if the ShortName of any Signal Group matches with the String 'Notif', used to validate that ComErrorNotification, ComNotification, ComTimeoutNotification, ComInvalidNotification are not duplicated as ShortNames */
+Boolean Com_checkWhetherSigGrpNotifIsUnique(ComSignalGroup this, String Notif):
+(!((ComConfig)eContainer).Com_getShortnameOfAll().contains(Notif))
+;
+/* Check if the ShortName of each Signal is unique */
+Boolean Com_checkWhetherSigShortnameIsUnique(ComSignal this):
+((ComConfig)eContainer).Com_getShortnameOfAll().select(e|e == (this.shortName.trim())).size == 1
+;
+/* Check if the ShortName of any Signal matches with the String 'Notif', used to validate that ComErrorNotification, ComNotification, ComTimeoutNotification, ComInvalidNotification are not duplicated as ShortNames */
+Boolean Com_checkWhetherSigNotifIsUnique(ComSignal this, String Notif):
+(!((ComConfig)eContainer).Com_getShortnameOfAll().contains(Notif))
+;
+/* Check if the ShortName of each IPdu Group is unique */
+Boolean Com_checkWhetherIPduGrpShortnameIsUnique(ComIPduGroup this):
+((ComConfig)eContainer).Com_getShortnameOfAll().select(e|e == (this.shortName.trim())).size == 1
+;
+
+/* FC_VariationPoint_START */
+// to be modified under comconfig validation
+/*
+Boolean comSignalShortNameUniqueness(ComSignal this):
+((ComConfig)eContainer).comSignal.
+        select(e|e.shortName.matches(shortName)).size == 1;
+*/
+/* FC_VariationPoint_END */
+
+/* Get the LSB of the Signal, used to check if LSB is within IPdu size */
+Integer Com_getLsb(ComSignal this):
+Com_calculateLsb(comBitPosition, Com_CalculateBitSize(this), comSignalEndianness.toString())
+;
+/* Get the LSB of the Signal Group, used to check if LSB is within IPdu size */
+Integer Com_getLsb(ComGroupSignal this):
+Com_calculateLsb(comBitPosition, Com_CalculateBitSize(this), comSignalEndianness.toString())
+;
+
+/* Check if the Filter attributes are configured within the max limit (0xffffffff) */
+Boolean Com_SignalFilterAttributes(bsw::Com::ComConfig::ComSignal::ComFilter this):
+let value = Com_powerOf(2, 32):
+Com_getComSignalFilterMask() < value &&
+    Com_getComSignalFilterMax() < value &&
+        Com_getComSignalFilterOffset() < value &&
+            Com_getComSignalFilterPeriod() < value &&
+                Com_getComSignalFilterX() < value &&
+                    Com_getComSignalFilterMin() < value
+;
+
+/* Check if the Filter attributes are configured within the max limit (0xffffffff) */
+Boolean Com_GroupSignalFilterAttributes(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+let value = Com_powerOf(2, 32):
+Com_getComGroupSignalFilterMask() < value &&
+    Com_getComGroupSignalFilterMax() < value &&
+        Com_getComGroupSignalFilterOffset() < value &&
+            Com_getComGroupSignalFilterPeriod() < value &&
+                Com_getGroupSignalComFilterX() < value &&
+                    Com_getComGroupSignalFilterMin() < value
+;
+
+/* Check if the InitVal of the Signal is within the bounds of its Type and Bit Size */
+Boolean Com_checkWhetherInitValIsWithinBounds(ComSignal this):
+Com_checkForBounds(comSignalType,Com_GetComSignalInitValue(),Com_CalculateBitSize(this))
+;
+/* Check if the InitVal of the Group Signal is within the bounds of its Type and Bit Size */
+Boolean Com_checkWhetherInitValIsWithinBounds(ComGroupSignal this):
+Com_checkForBounds(comSignalType,Com_GetComSignalInitValue(),Com_CalculateBitSize(this))
+;
+/* Check if the InvalidVal of the Signal is within the bounds of its Type and Bit Size */
+Boolean Com_checkWhetherInvalidValIsWithinBounds(ComSignal this):
+Com_checkForBounds(comSignalType,Com_GetComSignalDataInvalidValue(),Com_CalculateBitSize(this))
+;
+/* Check if the InvalidVal of the Group Signal is within the bounds of its Type and Bit Size */
+Boolean Com_checkWhetherInvalidValIsWithinBounds(ComGroupSignal this):
+Com_checkForBounds(comSignalType,Com_GetComSignalDataInvalidValue(),Com_CalculateBitSize(this))
+;
+
+/* check is not done on signaltype, it is done for checking the signed type */
+/* Please check if the value passed is Configured on not, it is not taken care in this function */
+private Boolean Com_checkForBounds(ComSignalType comSignalType,Real RealVal,
+                            Integer comBitSize):
+let finalValue     = Com_powerOf(2, comBitSize):
+let IntVal        = Com_getIntegerValue(comSignalType,RealVal):
+Com_signalIsUnsigned(comSignalType) ?
+((comSignalType.toString() == Com_MODEL_UINT8_N() || comSignalType.Com_isDatatypeUINT8_DYN()) ?
+Com_checkForBounds_UINT8N(RealVal,comBitSize)
+:Com_checkForRangeIncluded(IntVal, 0, finalValue - 1))
+:Com_checkForRangeIncluded(IntVal, (-1*(finalValue/2)) , (finalValue/2) - 1 )
+;
+
+/* This function performs the bound checking for a UINT8_N signal */
+private Com_checkForBounds_UINT8N(Real RealVal,Integer comBitSize):
+let finalValue     = (comBitSize > 33 ? Com_powerOf(2, 32) :Com_powerOf(2,comBitSize)):
+let IntVal =  RealVal.extractMantissaFrmFloatValue() :
+Com_checkForRangeIncluded(IntVal,0 ,finalValue)
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+ /* Tool dependent implementation */
+Boolean Com_checkUINT8NInitValIsOver4Bytes(ComSignal this):
+Com_GetComSignalInitValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+/* Tool dependent implementation */
+Boolean Com_checkUINT8NInvalidValIsOver4Bytes(ComSignal this):
+Com_GetComSignalDataInvalidValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+/* Tool dependent implementation */
+Boolean Com_checkUINT8NInitValIsOver4Bytes(ComGroupSignal this):
+Com_GetComSignalInitValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+/* Tool dependent implementation */
+Boolean Com_checkUINT8DYNInitValIsOver4Bytes(ComSignal this):
+Com_GetComSignalInitValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+/* Tool dependent implementation */
+Boolean Com_checkUINT8NInvalidValIsOver4Bytes(ComGroupSignal this):
+Com_GetComSignalDataInvalidValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+/* Here the length is checked against 11  because the Operation convertDecimalToHex adds 0x to the return value */
+/* Tool dependent implementation */
+Boolean Com_checkUINT8DYNInvalidValIsOver4Bytes(ComSignal this):
+Com_GetComSignalDataInvalidValue().extractMantissaFrmFloatValue().convertDecimalToHex().length < 11
+;
+
+
+/* Constraints for ComSignalGroup */
+/* Check if ShortName is configured for each Signal Group */
+Boolean Com_SignalGroupShortNameCheck(ComSignalGroup this):
+shortName != null &&
+shortName.length != 0
+;
+
+/* FC_VariationPoint_START */
+/*
+Boolean comSignalGroupIPduRef(ComSignalGroup this):
+let ipduList = returnIPduList(((ComConfig)eContainer)):
+ipduList.comIPduSignalGroupRef.contains(this)
+;*/
+/* FC_VariationPoint_END */
+/* Check if the parameter ComTransferProperty is configured for all signal groups */
+/* FC_VariationPoint_START */
+/*
+Boolean comSignalGroupShortNameValid(ComSignalGroup this):
+shortName != null &&
+shortName.startsWith(Com_CODEFILE_COM_())
+;*/
+/*
+Boolean comSignalGroupShortNameUniqueness(ComSignalGroup this):
+((ComConfig)eContainer).comSignalGroup.
+    select(e|e.shortName == (shortName)).size == 1
+;*/
+/* FC_VariationPoint_END */
+
+/* Check if ShortName is configured for each Group Signal */
+Boolean Com_GroupSignalNameCheck(ComGroupSignal this):
+shortName != null &&
+shortName.length != 0
+;
+/* Check if the ComBitPosition parameter is configured for all Group Signals */
+Boolean Com_GroupSignalBitPositionCheck(ComGroupSignal this):
+comBitPosition > -1
+;
+/* Check if Signal Type is configured for all Group Signals */
+Boolean Com_GroupSignalTypeCheck(ComGroupSignal this):
+comSignalType.toString().length != 0
+;
+/* Check if the Signal Endianess is configured for all Group Signals */
+Boolean Com_GroupSignalEndianessCheck(ComGroupSignal this):
+comSignalEndianness.toString().length != 0
+;
+/* Check if length is zero, for any uint8_N Group Signal */
+Boolean Com_GroupSignalLengthCheck(ComGroupSignal this):
+Com_isGroupSignalTypeUint8N()?  Com_CheckComSignalLengthConf() : true
+;
+/* Check if the Bit Size is configured for Group Signals other than type uint8_N */
+Boolean Com_GroupSignalSizeCheck(ComGroupSignal this):
+Com_isGroupSignalTypeUint8N()? true : Com_CheckComBitSizeConf()
+;
+/* FC_VariationPoint_START */
+/*
+Boolean comGroupSignalNameValid(ComGroupSignal this):
+shortName != null &&
+shortName.startsWith(Com_CODEFILE_COM_())
+;*/
+/* FC_VariationPoint_END */
+/* Check if the Configured ComBitPosition parameter is unique for each Group Signal in an IPdu
+* Steps done in the function:
+1. Create an empty list
+2. Loop through the list of group signals under the signal group,
+3. check if the bit position of a group signal exists in the list, If yes, duplicate entry found return false
+4. If no, Add the current group signal bit position and go to the next group signal
+*/
+Boolean Com_GroupSignalBitPositionUniqueness(ComSignalGroup this):
+let UniqueBitPosList = {}.toSet():
+Com_getComGroupSignal().toSet().forAll(e|UniqueBitPosList.contains(e.comBitPosition)?false:
+(UniqueBitPosList.add(e.comBitPosition)->true))
+;
+
+/* Check if ShortName is configured for each IPdu */
+Boolean Com_IPduShortNameCheck(ComIPdu this):
+shortName != null &&
+shortName.length != 0
+;
+/* Check if IPdu direction is configured */
+Boolean Com_IPduDirectionCheck(ComIPdu this):
+comIPduDirection.toString()!= Com_CODEFILE_EMPTYSTRING()
+;
+/* Check if IPdu size is configured */
+Boolean Com_IPduSizeCheck(ComIPdu this):
+Com_getIPduSize() != 0
+;
+/* Check if Pdu reference ID is configured */
+Boolean Com_pduIdRefCheck(ComIPdu this):
+comPduIdRef != null
+;
+/* Check if IPdu Group reference is configured */
+Boolean Com_IPduGroupRefCheck(ComIPdu this):
+Com_CheckComIPduGroupRefConf()&& (this.comIPduGroupRef.forAll(e|Com_getComConfigFromAnyLevel().comIPduGroup.contains(e)))
+;
+
+/* Check if valid comIPduSignalRef is configured and the value exists in comSignal signal */
+Boolean Com_ComIPduSignalRefCheck(ComIPdu this):
+this.comIPduSignalRef.forAll(e|Com_getComConfigFromAnyLevel().comSignal.contains(e))
+;
+
+/* Check if valid comIPduSignalRef is configured and the value exists in comSignal signal */
+Boolean Com_ComIPduSignalGroupRefCheck(ComIPdu this):
+this.comIPduSignalGroupRef.forAll(e|Com_getComConfigFromAnyLevel().comSignalGroup.contains(e))
+;
+
+
+/* Check if ComIPduSignalProcessing parameter is configured */
+Boolean Com_IPduProcessingCheck(ComIPdu this):
+comIPduSignalProcessing.toString()!= Com_CODEFILE_EMPTYSTRING()
+;
+
+/* Check if range for Unsed Areas is within default range */
+Boolean Com_checkRangeForUnusedAreas(ComIPdu this):
+Com_checkForRangeIncluded(comTxIPdu.comTxIPduUnusedAreasDefault, 0, 255)
+;
+/* Check the attributes related to ComTxModeMode */
+Boolean Com_checkTrueModeAttBasedOnTxModeMode(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this):
+this != null ?
+/* perform the required operation */
+Com_checkTrueModeWhetherAttConf() : false
+;
+
+/* Check the attributes related to ComTxModeMode */
+Boolean Com_checkFalseModeAttBasedOnTxModeMode(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this):
+this != null ?
+/* perform the required operation */
+Com_checkFalseModeWhetherAttConf() : false
+;
+
+private Boolean Com_checkTrueModeWhetherAttConf(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this):
+switch(comTxModeMode.toString()){
+    case Com_MODEL_DIRECT()               :   Com_CheckIfTrueModeRepetitionFactorIsValid()
+    case Com_MODEL_MIXED()                :   Com_CheckIfTrueModeRepetitionFactorIsValid() && Com_checkTrueModeTimePeriodFactor()
+    case Com_MODEL_PERIODIC()             :   Com_checkTrueModeTimePeriodFactor()
+    case Com_MODEL_MIXED_PHASE_SHIFT()    :    !Com_checkTrueModeNumberRepetitions() && Com_checkTrueModeTimePeriodFactor()
+    default : true
+}
+;
+
+private Boolean Com_checkFalseModeWhetherAttConf(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this):
+switch(comTxModeMode.toString()){
+    case Com_MODEL_DIRECT()               :   Com_CheckIfFalseModeRepetitionFactorIsValid()
+    case Com_MODEL_MIXED()                :   Com_CheckIfFalseModeRepetitionFactorIsValid() && Com_checkFalseModeTimePeriodFactor()
+    case Com_MODEL_PERIODIC()             :   Com_checkFalseModeTimePeriodFactor()
+    case Com_MODEL_MIXED_PHASE_SHIFT()    :    !Com_checkFalseModeNumberRepetitions() && Com_checkFalseModeTimePeriodFactor()
+    default : true
+}
+;
+
+
+private Boolean Com_CheckIfTrueModeRepetitionFactorIsValid(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this):
+Com_checkTrueModeNumberRepetitions() ? Com_checkTrueModeRepitionPeriod():true
+;
+
+private Boolean Com_CheckIfFalseModeRepetitionFactorIsValid(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this):
+Com_checkFalseModeNumberRepetitions() ? Com_checkFalseModeRepitionPeriod():true
+;
+/* Check the Minimum Dalay Attributes */
+Boolean Com_TrueModeminDelayLessCorrAttribute(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this, Integer minDelay):
+this != null ?
+switch(comTxModeMode.toString()){
+case Com_MODEL_DIRECT()                       :   Com_checkTrueModeMDTDirect(minDelay)
+case Com_MODEL_MIXED()                        :   Com_checkTrueModeMDTMixed(minDelay)
+case Com_MODEL_PERIODIC()                     :   Com_checkTrueModeMDTPeriodic(minDelay)
+case Com_MODEL_MIXED_PHASE_SHIFT()              :      Com_checkTrueModeMDTPeriodic(minDelay)
+default         : true
+}
+: true
+;
+
+/* Check the Minimum Dalay Attributes */
+Boolean Com_FalseModeminDelayLessCorrAttribute(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this, Integer minDelay):
+this != null ?
+switch(comTxModeMode.toString()){
+case Com_MODEL_DIRECT()                       :   Com_checkFalseModeMDTDirect(minDelay)
+case Com_MODEL_MIXED()                        :   Com_checkFalseModeMDTMixed(minDelay)
+case Com_MODEL_PERIODIC()                     :   Com_checkFalseModeMDTPeriodic(minDelay)
+case Com_MODEL_MIXED_PHASE_SHIFT()              :      Com_checkFalseModeMDTPeriodic(minDelay)
+default         : true
+}
+: true
+;
+
+
+/* For PERIODIC mode, check if the configured Minimum Delay Time Factor is less than ComTxModeTimePeriod */
+private Boolean Com_checkFalseModeMDTPeriodic(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this, Integer minDelay):
+this.Com_checkFalseModeTimePeriodFactor()?
+minDelay < this.Com_getFalseModeTimePeriod()
+:true
+;
+/* For DIRECT mode, Check if the configured Minimum Delay Time Factor is less than ComTxModeRepetitionPeriod */
+private Boolean Com_checkFalseModeMDTDirect(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this, Integer minDelay):
+Com_checkFalseModeNumberRepetitions()?
+(Com_checkFalseModeRepitionPeriod() ?  minDelay < Com_getFalseModeRepetitionFactor() :true)
+:true
+;
+/* For MIXED mode, Check if the configured Minimum Delay Time Factor is less than ComTxModeTimePeriod and ComTxModeRepetitionPeriod */
+private Boolean Com_checkFalseModeMDTMixed(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this, Integer minDelay):
+Com_checkFalseModeMDTPeriodic(minDelay) && Com_checkFalseModeMDTDirect(minDelay)
+;
+
+/* For PERIODIC mode, check if the configured Minimum Delay Time Factor is less than ComTxModeTimePeriod */
+private Boolean Com_checkTrueModeMDTPeriodic(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this, Integer minDelay):
+Com_checkTrueModeTimePeriodFactor()?
+minDelay < Com_getTrueModeTimePeriod()
+:true
+;
+/* For DIRECT mode, Check if the configured Minimum Delay Time Factor is less than ComTxModeRepetitionPeriod */
+private Boolean Com_checkTrueModeMDTDirect(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this, Integer minDelay):
+Com_checkTrueModeNumberRepetitions()?
+(Com_checkTrueModeRepitionPeriod() ?  minDelay < Com_getTrueModeRepetitionFactor() :true)
+:true
+;
+/* For MIXED mode, Check if the configured Minimum Delay Time Factor is less than ComTxModeTimePeriod and ComTxModeRepetitionPeriod */
+private Boolean Com_checkTrueModeMDTMixed(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this, Integer minDelay):
+Com_checkTrueModeMDTPeriodic(minDelay) && Com_checkTrueModeMDTDirect(minDelay)
+;
+
+/* FC_VariationPoint_START */
+/*
+Boolean notificationCallBack(ComIPdu this):
+comIPduNotification != null ?
+    (
+    comIpduDirection.toString()== Com_MODEL_SEND()?
+    comIPduNotification.startsWith(Com_CODEFILE_Rte_COMCbkTAck()) :
+    comIPduNotification.startsWith(Com_CODEFILE_Rte_COMCbk())
+    ): false
+;*/
+/* FC_VariationPoint_END */
+Boolean Com_errorNotificationCallBack(ComIPdu this):
+comIPduErrorNotification != null &&
+comIPduErrorNotification.startsWith(Com_CODEFILE_Rte_COMCbkTErr_())
+;
+
+/* FC_VariationPoint_START */
+/*
+*//*
+Boolean checkUniquenessOfBitPositionSignalGroups(ComIPdu this):
+cachedSignalGroupsWithBitPosConfigured().size > 0?
+
+    cachedSignalGroupsWithBitPosConfigured().
+    forAll(e|e.comSignalGroupBitPositionUniqueness(this))
+
+ : true
+;*/
+
+/* FC_VariationPoint_END */
+Boolean Com_checkUniquenessOfUpdateBit(ComIPdu this):
+let list = {}:
+let signalList = Com_cachedSignalsWithUpdateBitPosConfigured():
+let signalGroupList = Com_cachedSignalGroupsWithUpdateBitPosConfigured():
+
+(signalList.size != 0 ? signalList.
+    forAll(e|Com_addListIfNotPresent(list, e.Com_getComUpdateBitPosition())) : true)
+    &&
+(signalGroupList.size != 0 ? signalGroupList.
+    forAll(e|Com_addListIfNotPresent(list, e.Com_getComUpdateBitPositionSigGrp())) : true)
+;
+
+Boolean Com_IPduGroupShortNameCheck(ComIPduGroup this):
+shortName != null &&
+shortName.length != 0
+;
+/* FC_VariationPoint_START */
+/*
+Boolean comIPduGroupShortNameValid(ComIPduGroup this):
+shortName != null &&
+shortName.startsWith(Com_CODEFILE_COM_())
+;*/
+/* FC_VariationPoint_END */
+/* To validate MaskedNewDiffersX or MaskedNewEqualsX Filter algorithms */
+Boolean Com_checkSignalAttributesWithMaskX(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+Com_checkComSignalFilterMaskConf() && Com_checkComSignalFilterXConf()
+;
+/* To validate MaskedNewDiffersMaskedOld Filter algorithm */
+Boolean Com_checkSignalAttributesWithMaskNewOld(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+Com_checkComSignalFilterMaskConf()
+;
+
+Boolean Com_checkGroupSignalAttributesWithMaskX(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+Com_checkComGroupSignalFilterMaskConf() && Com_checkComGroupSignalFilterXConf()
+;
+/* To validate MaskedNewDiffersMaskedOld Filter algorithm */
+Boolean Com_checkGroupSignalAttributesWithMaskNewOld(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+Com_checkComGroupSignalFilterMaskConf()
+;
+
+/* FC_VariationPoint_START */
+/*
+Boolean checkForAttributesWithMaskNew(ComFilter this):
+this != null &&
+comFilterMin > -4294967296 && comFilterMax > -4294967296
+;
+*/
+/* FC_VariationPoint_END */
+/* To validate NewIsWithin and NewIsOutside Filter algorithms, for Signals
+* This function should not be called for UINT8_N and UINT8_DYN signals,
+* as the filter from these would be ALWAYS/NEVER */
+Boolean Com_checkForAttributesWithMaskNewRange(ComSignal this):
+Com_CheckIfSignedSignal()?
+(
+let value = Com_powerOf(2,(Com_CalculateBitSize(this))-1):
+comFilter.Com_getComSignalFilterMax() < value &&
+   comFilter.Com_getComSignalFilterMax() >= -(value) &&
+           comFilter.Com_getComSignalFilterMin() < value &&
+            comFilter.Com_getComSignalFilterMin() >= -(value)&&
+                comFilter.Com_getComSignalFilterMin() <= comFilter.Com_getComSignalFilterMax()
+)
+:
+(
+let value = Com_powerOf(2,Com_CalculateBitSize(this)):
+comFilter.Com_getComSignalFilterMax() < value &&
+    comFilter.Com_getComSignalFilterMin() < value&&
+        comFilter.Com_getComSignalFilterMin() <= comFilter.Com_getComSignalFilterMax() &&
+            comFilter.Com_getComSignalFilterMin() > -1 &&
+                comFilter.Com_getComSignalFilterMax() > -1
+)
+;
+
+Boolean Com_checkForAttributesWithMaskNewRange(ComGroupSignal this):
+Com_CheckIfSignedSignal()?
+(
+let value = powerOf(2,(Com_CalculateBitSize(this))-1):
+comFilter.Com_getComGroupSignalFilterMax() < value &&
+   comFilter.Com_getComGroupSignalFilterMax() >= -(value) &&
+           comFilter.Com_getComGroupSignalFilterMin() < value &&
+            comFilter.Com_getComGroupSignalFilterMin() >= -(value)&&
+                comFilter.Com_getComGroupSignalFilterMin() <= comFilter.Com_getComGroupSignalFilterMax()
+)
+:
+(
+let value = Com_powerOf(2,Com_CalculateBitSize(this)):
+comFilter.Com_getComGroupSignalFilterMax() < value &&
+    comFilter.Com_getComGroupSignalFilterMin() < value&&
+        comFilter.Com_getComGroupSignalFilterMin() <= comFilter.Com_getComGroupSignalFilterMax() &&
+            comFilter.Com_getComGroupSignalFilterMin() > -1 &&
+                comFilter.Com_getComGroupSignalFilterMax() > -1
+)
+;
+
+
+/* Check if Filter Offset is configured correctly */
+Boolean Com_compareSignalOffsetNPeriodFactor(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+(Com_getComSignalFilterOffset() <= Com_getComSignalFilterPeriod() - 1)
+;
+
+/* Check if Filter Offset is configured correctly */
+Boolean Com_compareGroupSignalOffsetNPeriodFactor(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+(Com_getComGroupSignalFilterOffset() <= Com_getComGroupSignalFilterPeriod() - 1)
+;
+/* To validate OneEveryN Filter algorithm */
+Boolean Com_checkSignalAttributesWithOneEveryN(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+Com_checkComSignalFilterOffsetConf() &&  Com_checkComSignalFilterPeriodConf()
+;
+
+/* To validate OneEveryN Filter algorithm */
+Boolean Com_checkGroupSignalAttributesWithOneEveryN(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+Com_checkComGroupSignalFilterOffsetConf() &&  Com_checkComGroupSignalFilterPeriodConf()
+;
+
+/* To validate Filter Algorithms for Boolean Signals */
+Boolean Com_allowedSignalFiltersForBoolean(bsw::Com::ComConfig::ComSignal::ComFilter this):
+Com_CheckSignalFilterConfigured() && (
+Com_Signalalways_never() || Com_SignalfilterMaskdNewDiffersOld()
+    || Com_Signalmaskx() || Com_Signaloneeveryn())
+;
+
+/* To validate Filter Algorithms for Boolean Signals */
+Boolean Com_allowedGroupSignalFiltersForBoolean(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+Com_CheckGroupSignalFilterConfigured() && (
+Com_GroupSignalalways_never() || Com_GroupSignalfilterMaskdNewDiffersOld()
+    || Com_GroupSignalmaskx() || Com_GroupSignaloneeveryn())
+;
+/* To validate Filter Algorithms for uint8_N Signals */
+Boolean Com_allowedSignalFiltersForUINT8N(bsw::Com::ComConfig::ComSignal::ComFilter this):
+this != null &&
+Com_Signalalways_never()
+;
+
+/* To validate Filter Algorithms for uint8_N Signals */
+Boolean Com_allowedGroupSignalFiltersForUINT8N(bsw::Com::ComConfig::ComSignalGroup::ComGroupSignal::ComFilter this):
+this != null &&
+Com_GroupSignalalways_never()
+;
+/* Check if Signal's Tx Mode is DIRECT or MIXED and ComTxModeNumberOfRepetitions configured */
+Boolean Com_modeDirectWithTxModeRepBeingZeroTrue(ComSignal this):
+/* check for direct and mixed */
+let ipdu = Com_getIPduForThisComSignal():
+ipdu != null && ipdu.comTxIPdu != null && ipdu.comTxIPdu.comTxModeTrue != null && ipdu.comTxIPdu.comTxModeTrue.comTxMode != null?
+ipdu.comTxIPdu.comTxModeTrue.comTxMode.Com_checkTrueModeNumberRepetitions()
+    && (ipdu.comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==(Com_MODEL_DIRECT())
+            || ipdu.comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==(Com_MODEL_MIXED()))
+: false;
+
+Boolean Com_modeDirectWithTxModeRepBeingZeroFalse(ComSignal this):
+/* check for direct and mixed */
+let ipdu = Com_getIPduForThisComSignal():
+ipdu != null && ipdu.comTxIPdu != null && ipdu.comTxIPdu.comTxModeFalse != null && ipdu.comTxIPdu.comTxModeFalse.comTxMode != null?
+ipdu.comTxIPdu.comTxModeFalse.comTxMode.Com_checkFalseModeNumberRepetitions()
+    && (ipdu.comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==(Com_MODEL_DIRECT())
+            || ipdu.comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==(Com_MODEL_MIXED()))
+: (false)
+;
+/* Check if Signal Group's Tx Mode is DIRECT or MIXED and ComTxModeNumberOfRepetitions configured */
+Boolean Com_modeDirectWithTxModeRepBeingZeroTrue(ComSignalGroup this):
+/* check for direct and mixed */
+let ipdu = Com_getIPduForThisSignalGroup():
+ipdu != null && ipdu.comTxIPdu != null && ipdu.comTxIPdu.comTxModeTrue != null && ipdu.comTxIPdu.comTxModeTrue.comTxMode != null ?
+ipdu.comTxIPdu.comTxModeTrue.comTxMode.Com_checkTrueModeNumberRepetitions()
+    && (ipdu.comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==(Com_MODEL_DIRECT())
+            || ipdu.comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString()==(Com_MODEL_MIXED()))
+: false;
+
+Boolean Com_modeDirectWithTxModeRepBeingZeroFalse(ComSignalGroup this):
+/* check for direct and mixed*/
+let ipdu = Com_getIPduForThisSignalGroup():
+ipdu != null && ipdu.comTxIPdu != null && ipdu.comTxIPdu.comTxModeFalse != null && ipdu.comTxIPdu.comTxModeFalse.comTxMode != null?
+ipdu.comTxIPdu.comTxModeFalse.comTxMode.Com_checkFalseModeNumberRepetitions()
+    && (ipdu.comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==(Com_MODEL_DIRECT())
+            || ipdu.comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString()==(Com_MODEL_MIXED()))
+: (false)
+;
+
+Boolean Com_checkUniquenessOfBitPositionSignalsWithGroupSignals(ComIPdu this):
+let list = {}:
+let signals = Com_GetComIPduSignalRef():
+let grpSignals =  Com_GetComIPduSignalGroupRef().Com_getComGroupSignal():
+signals.forAll(e|Com_addListIfNotPresent(list, e.comBitPosition))
+    &&
+grpSignals.forAll(e|Com_addListIfNotPresent(list, e.comBitPosition))
+;
+
+
+cached Boolean Com_AreSignalsOverlapping(ComSignal this, Integer Bitpos,Integer BitSize,String Endianess):
+(Com_FindRangeAndAddToList(comBitPosition,Com_CalculateBitSize(this),comSignalEndianness.toString())
+ .intersect(Com_FindRangeAndAddToList(Bitpos,BitSize,Endianess))).toList().size == 0
+;
+cached Boolean Com_AreGrpSignalsOverlapping(ComGroupSignal this, Integer Bitpos,Integer BitSize,String Endianess):
+(Com_FindRangeAndAddToList(comBitPosition,Com_CalculateBitSize(this),comSignalEndianness.toString())
+ .intersect(Com_FindRangeAndAddToList(Bitpos,BitSize,Endianess))).toList().size == 0
+;
+
+List[Integer] Com_FindRangeAndAddToList(Integer Bitpos,Integer BitSize,String Endianess):
+let list = {}:
+Bitpos > -1 && BitSize > 0 ?
+(
+ (Com_endianessNotBigEndian(Endianess) || Endianess.length == 0)?
+    Bitpos.upTo(Bitpos+BitSize-1)
+    :Com_FindRangeAndAddToListBigEnd(Bitpos, BitSize,list)
+)
+:list
+;
+
+List[Integer] Com_FindRangeAndAddToListBigEnd(Integer Bitpos, Integer BitSize, List[Integer] PrevList):
+let lsb = Com_calculateLsb(Bitpos, BitSize, Com_MODEL_BIG_ENDIAN()):
+(((((lsb/8)*8)+8)- lsb) <  BitSize)?
+(
+let Firstlist = (lsb.upTo((((lsb/8)*8)+8)-1)).addAll(PrevList):
+let Bits_left = BitSize - ((((lsb/8)*8)+8)- lsb):
+let PrevByte = (((lsb/8)-1)*8):
+(Bits_left <= 8)?
+(
+    Firstlist.addAll((PrevByte.upTo(PrevByte+Bits_left-1))).toList()
+)
+:Com_FindRangeAndAddToListBigEnd(Bitpos,Bits_left,Firstlist.toList())
+)
+:(lsb.upTo(lsb+BitSize-1))
+;
+
+
+private Boolean Com_iterateListForBigEndian(Integer bitPosition, Integer bitSize, List[Integer] list):
+// get a list of integers containing the bitpositions occupied by this signal
+let minVal = ((Integer)((Integer)bitPosition / 8) * 8):
+bitSize > ( bitPosition - minVal + 1) ?
+        (
+let addition = addElementRangeToListAfterCheckingForUniqueness(minVal
+, (Integer)bitPosition, list):
+bitPosition - minVal + 1 == bitSize?
+addition :
+addition &&
+    Com_furtherProcessBigEndian((minVal+15).toString().asInteger(),
+        Com_calculateLsb(bitPosition, bitSize, Com_MODEL_BIG_ENDIAN()), list)
+        ):
+addElementRangeToListAfterCheckingForUniqueness((bitPosition - bitSize + 1), bitPosition, list)
+;
+
+private Boolean Com_furtherProcessBigEndian(Integer initValue, Integer lsb, List[Integer] list):
+initValue >= lsb?
+    (
+        addElementRangeToListAfterCheckingForUniqueness(lsb, ((Integer)initValue), list)
+
+    )
+:
+    (
+        addElementRangeToListAfterCheckingForUniqueness((initValue - 7)
+        , ((Integer)initValue), list)?
+        Com_furtherProcessBigEndian((initValue + 8), lsb, list) : false
+    )
+;
+
+
+Boolean Com_typeCompatibilityWithBitSize(ComGroupSignal this):
+let ComBitSize = this.Com_CalculateBitSize():
+switch(comSignalType.toString()){
+    case Com_MODEL_UINT8() : ComBitSize <= 8
+    case Com_MODEL_UINT16(): ComBitSize <= 16
+    case Com_MODEL_UINT32(): ComBitSize <= 32
+    case Com_MODEL_SINT8() : ComBitSize <= 8
+    case Com_MODEL_SINT16(): ComBitSize <= 16
+    case Com_MODEL_SINT32(): ComBitSize <= 32
+    case Com_MODEL_BOOLEAN(): ComBitSize < 2
+    default : true
+};
+
+Boolean Com_typeCompatibilityWithBitSize(ComSignal this):
+let ComBitSize = this.Com_CalculateBitSize():
+switch(comSignalType.toString()){
+    case Com_MODEL_UINT8() : ComBitSize <= 8
+    case Com_MODEL_UINT16(): ComBitSize <= 16
+    case Com_MODEL_UINT32(): ComBitSize <= 32
+    case Com_MODEL_SINT8() : ComBitSize <= 8
+    case Com_MODEL_SINT16(): ComBitSize <= 16
+    case Com_MODEL_SINT32(): ComBitSize <= 32
+    case Com_MODEL_BOOLEAN(): ComBitSize < 2
+    default : true
+};
+
+/* FC_VariationPoint_START */
+/*Boolean searchForDuplicateNotifications(ComConfig this):
+let list = {}:
+ipdusConfiguredWithCallOuts().forAll(e|Com_addListIfNotPresent(list, e.comIPduCallout))
+&& Com_ipdusConfiguredWithIPduErrorNotification().forAll(e|Com_addListIfNotPresent(list, e.comIPduErrorNotification))
+&& signalsConfiguredWithNotification().forAll(e|Com_addListIfNotPresent(list, e.comNotification))
+&& signalsConfiguredWithErrorNotification().forAll(e|Com_addListIfNotPresent(list, e.comErrorNotification))
+&& Com_signalsConfiguredWithRxDataInvalidNotification().forAll(e|Com_addListIfNotPresent(list, e.comInvalidNotification))
+&& signalsConfiguredWithTimeOutNotification().forAll(e|Com_addListIfNotPresent(list, e.comTimeoutNotification))
+&& signalGroupConfiguredWithNotification().forAll(e|Com_addListIfNotPresent(list, e.comNotification))
+&& signalGroupConfiguredWithErrorNotification().forAll(e|Com_addListIfNotPresent(list, e.comErrorNotification))
+&& signalGroupConfiguredWithRxDataInvalidNotification().forAll(e|Com_addListIfNotPresent(list, e.comInvalidNotification))
+&& signalGroupConfiguredWithTimeOutNotification().forAll(e|Com_addListIfNotPresent(list, e.comTimeoutNotification))
+;
+
+*/
+/* FC_VariationPoint_END */
+private Boolean Com_addListIfNotPresent(List[String] list, String value):
+!list.contains(value) ? (list.add(value) -> true): false
+;
+
+private Boolean Com_addListIfNotPresent(List[Integer] list, Integer value):
+!list.contains(value) ? (list.add(value) -> true): false
+;
+
+Boolean Com_areAllSignalsConfWithBitPos(ComIPdu this):
+let signalList = (Com_GetComIPduSignalRef().size > 0 ? Com_GetComIPduSignalRef().forAll(e|e.comBitPosition > -1):true):
+let groupList = (Com_checkGroupSignalExist()? Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().forAll(e|e.comBitPosition > -1): true):
+signalList && groupList
+;
+
+Boolean Com_checkIfStringIsDuplicated(ComConfig this, String value):
+Com_createNotificationsList().size != 0?
+    Com_createNotificationsList().select(e|e == value).size <= 1
+    : true
+;
+/* Create a list of Ipdus, Signals and Signal Groups that have Notifications configured */
+private cached List[String] Com_createNotificationsList(ComConfig this):
+let list = {}:
+let calloutList = {}:
+let signalNotifi = {}:
+let errorNotifi = {}:
+let invalidNoti = {}:
+let timeoutNoti = {}:
+comIPdu.select(e|(Com_intermediateStep(calloutList, e.comIPduCallout)) ||
+    Com_intermediateStep(errorNotifi, e.comIPduErrorNotification))->
+Com_getComSignal().select(e|
+((e.Com_isSendSignal() && Com_checkIfSignalHasErrorNoti(e) && Com_intermediateStep(errorNotifi,e.comErrorNotification)) ||
+     (Com_checkIfSignalHasNoti(e) && Com_intermediateStep(signalNotifi, e.comNotification)) ||
+        (e.Com_isReceiveSignal() && Com_checkIfSignalHasInvalidNoti(e) &&
+                Com_intermediateStep(invalidNoti, e.comInvalidNotification)) ||
+            (Com_checkIfSignalHasTimeoutNoti(e) && Com_intermediateStep(timeoutNoti,e.comTimeoutNotification))))->
+Com_getComSignalGroup().select(e|( e.Com_isSendSignal_SigGrp()&& Com_checkIfSignalGroupHasErrorNoti(e)  &&
+        (Com_intermediateStep(errorNotifi,e.comErrorNotification))) ||
+                (Com_checkIfSignalGroupHasNoti(e) &&
+                    Com_intermediateStep(signalNotifi, e.comNotification))  ||
+                            (e.Com_isReceiveSignal_SigGrp() && Com_checkIfSignalGroupHasInvalidNoti(e) &&
+                                Com_intermediateStep(invalidNoti, e.comInvalidNotification)) ||
+                                    (Com_checkIfSignalGroupHasTimeoutNoti(e) &&
+                                        Com_intermediateStep(timeoutNoti, e.comTimeoutNotification)))->
+list.addAll(calloutList)->
+list.addAll(signalNotifi)->
+list.addAll(errorNotifi)->
+list.addAll(invalidNoti)->
+list.addAll(timeoutNoti)->
+list
+;
+
+private Boolean Com_intermediateStep(List[String] list, String value):
+Com_checkStringNullOrEmptyString(value) && Com_addItemsInList(list,value)->
+false
+;
+
+private Boolean Com_addItemsInList(List[String] list, String value):
+list.add(value)-> true
+;
+
+Boolean Com_checkIfSignalHasTimeoutNoti(ComSignal this):
+this != null && Com_checkStringNullOrEmptyString(comTimeoutNotification)
+;
+
+Boolean Com_checkIfSignalGroupHasTimeoutNoti(ComSignalGroup this):
+this != null && Com_checkStringNullOrEmptyString(comTimeoutNotification)
+;
+
+Boolean Com_checkIfSignalHasNoti(ComSignal this):
+Com_checkStringNullOrEmptyString(this.comNotification)
+;
+
+Boolean Com_checkIfSignalHasNoti(ComSignalGroup this):
+Com_checkStringNullOrEmptyString(this.comNotification)
+;
+
+Boolean Com_checkIfSignalHasInvalidNoti(ComSignal this):
+Com_checkStringNullOrEmptyString(this.comInvalidNotification)
+&& this.Com_GetComDataInvalidAction() == Com_MODEL_NOTIFY()
+;
+
+Boolean Com_checkIfSignalGroupHasErrorNoti(ComSignalGroup this):
+Com_checkStringNullOrEmptyString(this.comErrorNotification)
+;
+
+private Boolean Com_checkIfSignalGroupHasNoti(ComSignalGroup this):
+Com_checkStringNullOrEmptyString(this.comNotification)
+;
+
+Boolean Com_checkIfSignalGroupHasInvalidNoti(ComSignalGroup this):
+Com_checkStringNullOrEmptyString(this.comInvalidNotification)
+    && Com_GetComDataInvalidAction()== Com_MODEL_NOTIFY()
+;
+
+
+Boolean Com_checkIfSignalHasErrorNoti(ComSignal this):
+this.comErrorNotification != null && this.comErrorNotification.length != 0
+;
+
+Boolean Com_checkGroupSignalTPConfig(ComSignalGroup this):
+let groupSignalsWithTraneferProperty = Com_getComGroupSignal().select(e|e.Com_checkTranferPropertyConfigured()):
+((groupSignalsWithTraneferProperty.size == 0)||
+(groupSignalsWithTraneferProperty.size == Com_getComGroupSignal().size))
+;
+
+Boolean Com_checkIPduForEventTxPart (ComIPdu this):
+switch(Com_getNONEModeStatus()){
+case Com_CODEFILE_TRUEMODE_VALID() : Com_CheckIPduForEventTxPartTrue()
+case Com_CODEFILE_FALSEMODE_VALID(): Com_CheckIPduForEventTxPartFalse()
+case Com_CODEFILE_MODE_VALID() : Com_CheckIPduForEventTxPartTrue() || Com_CheckIPduForEventTxPartFalse()
+case Com_CODEFILE_MODE_INVALID():false
+default : true
+}
+;
+
+Boolean Com_CheckIPduForEventTxPartTrue(ComIPdu this) :
+Com_comTxModeTrueConf() ? comTxIPdu.comTxModeTrue.comTxMode.Com_CheckTrueIPduModeForEventTxPart()  :false
+;
+
+Boolean Com_CheckIPduForEventTxPartFalse(ComIPdu this) :
+Com_comTxModeFalseConf() ? comTxIPdu.comTxModeFalse.comTxMode.Com_CheckFalseIPduModeForEventTxPart():false
+;
+
+Boolean Com_CheckTrueIPduModeForEventTxPart(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeTrue::ComTxMode this) :
+switch (comTxModeMode.toString().toUpperCase()){
+case  Com_MODEL_DIRECT() : true
+case Com_MODEL_MIXED()     : true
+case Com_MODEL_NONE()     :false
+case Com_MODEL_PERIODIC()     :false
+case Com_MODEL_MIXED_PHASE_SHIFT()     : true
+default                 :false
+}
+;
+
+Boolean Com_CheckFalseIPduModeForEventTxPart(bsw::Com::ComConfig::ComIPdu::ComTxIPdu::ComTxModeFalse::ComTxMode this) :
+switch (comTxModeMode.toString().toUpperCase()){
+case  Com_MODEL_DIRECT() : true
+case Com_MODEL_MIXED()     : true
+case Com_MODEL_NONE()     :false
+case Com_MODEL_PERIODIC()     :false
+case Com_MODEL_MIXED_PHASE_SHIFT()     : true
+default                 :false
+}
+;
+
+
+Boolean Com_checkifRepetitionFacLessThanTimeoutFac(ComIPdu this):
+let TMS = this.Com_getNONEModeStatus():
+let TrueNoOfRep  = Com_comTxModeTrueConf(this)? comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeNoOfRepetitons():0:
+let TrueRepFac   = Com_comTxModeTrueConf(this)? comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeRepetitionFactor():0:
+let FalseNoOfRep = Com_comTxModeFalseConf(this)? (comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeNoOfRepetitons()):0:
+let FalseRepFac  = Com_comTxModeFalseConf(this)? comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeRepetitionFactor():0:
+
+let TrueProduct = ((TrueNoOfRep == 0)?
+((TrueRepFac)*(TrueNoOfRep))
+ :((TrueRepFac)*(TrueNoOfRep-1))):
+
+let FalseProduct = ((FalseNoOfRep == 0)?
+((FalseRepFac)*(FalseNoOfRep))
+ :((FalseRepFac)*(FalseNoOfRep-1))):
+
+switch(TMS)
+{
+case Com_CODEFILE_TRUEMODE_VALID() :
+(this.Com_getTxMinTimeOutFactor() > TrueProduct)
+
+case Com_CODEFILE_FALSEMODE_VALID() :
+(this.Com_getTxMinTimeOutFactor() > FalseProduct)
+
+case Com_CODEFILE_MODE_VALID() :
+((this.Com_getTxMinTimeOutFactor() > TrueProduct) &&
+(this.Com_getTxMinTimeOutFactor() > FalseProduct))
+default :false
+}
+;
+
+Boolean Com_ChkIfEventTxMode(ComIPdu this):
+let TMS = this.Com_getNONEModeStatus():
+switch(TMS)
+{
+case Com_CODEFILE_TRUEMODE_VALID():
+((Com_getTxModeTrue(this) == (Com_MODEL_DIRECT()))||
+(Com_getTxModeTrue(this)== (Com_MODEL_MIXED())))
+
+case Com_CODEFILE_FALSEMODE_VALID():
+((Com_getTxModeFalse(this)==(Com_MODEL_DIRECT()))||
+(Com_getTxModeFalse(this)==(Com_MODEL_MIXED())))
+
+case Com_CODEFILE_MODE_VALID():
+(((Com_getTxModeTrue(this)==(Com_MODEL_DIRECT()))||
+(Com_getTxModeTrue(this)==(Com_MODEL_MIXED())))||
+((Com_getTxModeFalse(this)==(Com_MODEL_DIRECT()))||
+(Com_getTxModeFalse(this)==(Com_MODEL_MIXED()))))
+default :false
+}
+;
+
+/*Zero size signals validations*/
+
+Boolean Com_ValidationsForZeroSizeInvalidation(ComSignal this):
+let comSignalDataInvalidValue = Com_GetIntegerValue(comSignalDataInvalidValue,this.comSignalType):
+((comDataInvalidAction != null && (comDataInvalidAction.toString().length == 0))
+        &&(comSignalDataInvalidValue == Com_defaultForInitValue())
+            && (comInvalidNotification == null || (comInvalidNotification.toString().trim().length ==0)))
+;
+
+Boolean Com_ValidationsForZeroSizeInit(ComSignal this):
+(Com_GetIntegerValue(comSignalInitValue,this.comSignalType) == Com_defaultForInitValue())
+;
+
+Boolean Com_ValidationsForZeroSizeTOReplace(ComSignal this):
+Com_GetComRxDataTimeoutAction().toUpperCase()==(Com_MODEL_NONE()) ||
+    Com_GetComRxDataTimeoutAction().toUpperCase()==(Com_CODEFILE_EMPTYSTRING())
+;
+Boolean Com_ValidationsForZeroSizeDataType(ComSignal this):
+comSignalType.toString()==(Com_MODEL_UINT8())
+;
+
+Boolean Com_ValidationsForZeroSizeTpConf(ComSignal this):
+Com_getComTransferProperty()!=(Com_MODEL_TRIGGERED_ON_CHANGE())
+;
+
+Boolean Com_ValidationsForZeroSizeFilterConf(ComSignal this):
+comFilter == null
+;
+
+Boolean Com_validationsForSignalGrpUniqueness(ComSignalGroup this):
+let IPduList = ((ComConfig)parent).comIPdu.select(e|e.Com_GetComIPduSignalGroupRef().size> 0 && e.Com_GetComIPduSignalGroupRef().contains(this)):
+IPduList.size > 1? false : true
+;
+
+
+Boolean Com_validationsForSignalUniqueness(ComSignal this):
+let IPduList = (((ComConfig)parent)).comIPdu.select(e|e.Com_GetComIPduSignalRef().contains(this)):
+IPduList.size > 1? false : true
+;
+
+
+Boolean Com_CheckifTimebaseConfigured (ComConfig this):
+comTimeBase != null && comTimeBase.size >0 &&  comTimeBase.size <= 1?
+(comTimeBase.first().comTxTimeBase != null     &&
+            comTimeBase.first().comRxTimeBase != null &&
+                comTimeBase.first().comGwTimeBase != null)
+:false
+;
+
+Boolean Com_CheckIfFloatValueIsDivisible(ComIPdu this ,Real RealVal):
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getTxTimebase())*1000.0).toInt():
+let Attributeval =  (RealVal*1000.0).toInt():
+Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0)
+;
+
+/* Check if Timeout Value is Divisible for Signals/IPdus/Signal Groups */
+Boolean Com_CheckIfTimeoutValueIsDivisible(ComSignal this, Real RealVal):
+let Attributeval =  (RealVal*1000.0).toInt():
+Com_isSendSignal() ?
+(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getTxTimebase())*1000.0).toInt():
+Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0)
+)
+:(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getRxTimebase())*1000.0).toInt():
+(Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0))
+);
+
+Boolean Com_CheckIfTimeoutValueIsDivisible(ComSignalGroup this, Real RealVal):
+let Attributeval =  (RealVal*1000.0).toInt():
+Com_isSendSignal_SigGrp() ?
+(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getTxTimebase())*1000.0).toInt():
+(Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0))
+)
+:(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getRxTimebase())*1000.0).toInt():
+(Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0))
+);
+
+Boolean Com_CheckIfTimeoutValueIsDivisible(ComIPdu this, Real RealVal):
+let Attributeval =  (RealVal*1000.0).toInt():
+Com_isSent() ?
+(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getTxTimebase())*1000.0).toInt():
+(Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0))
+)
+:(
+let Timebase      =     ((Com_getComConfigFromAnyLevel().Com_getRxTimebase())*1000.0).toInt():
+(Timebase <= Attributeval && (Com_modulus(Attributeval,Timebase) == 0))
+);
+
+
+Boolean Com_CheckIfTMSisTrue (ComIPdu this):
+Com_getNONEModeStatus()== (Com_CODEFILE_MODE_VALID()) || Com_getNONEModeStatus()==(Com_CODEFILE_TRUEMODE_VALID())
+;
+
+Boolean Com_CheckIfTMSisFalse (ComIPdu this):
+Com_getNONEModeStatus() ==(Com_CODEFILE_MODE_VALID()) || Com_getNONEModeStatus()==(Com_CODEFILE_FALSEMODE_VALID())
+;
+
+Boolean Com_checkForValidTimeoutTicks(ComIPdu this,Real TimeoutVal):
+Com_isSent()?
+((Com_getComConfigFromAnyLevel().Com_getTxTimeoutNormalised(TimeoutVal)) < 65535)
+:
+((Com_getComConfigFromAnyLevel().Com_getRxTimeoutNormalised(TimeoutVal)) < 65535)
+;
+
+Boolean Com_checkForValidTimeoutTicks(ComSignal this,Real TimeoutVal):
+Com_isSendSignal() ?
+((Com_getComConfigFromAnyLevel().Com_getTxTimeoutNormalised(TimeoutVal)) < 65535)
+:
+((Com_getComConfigFromAnyLevel().Com_getRxTimeoutNormalised(TimeoutVal)) < 65535)
+;
+
+Boolean Com_checkForValidTimeoutTicks(ComSignalGroup this,Real TimeoutVal):
+Com_isSendSignal_SigGrp()?
+((Com_getComConfigFromAnyLevel().Com_getTxTimeoutNormalised(TimeoutVal)) < 65535)
+:
+((Com_getComConfigFromAnyLevel().Com_getRxTimeoutNormalised(TimeoutVal)) < 65535)
+;
+
+Boolean Com_CheckFloatBitSizeForGrpSignal(ComGroupSignal this):
+Com_isGroupSignalTypeFloat32() ? (Com_GetBitSize() == 32) : (Com_GetBitSize() == 64)
+;
+
+Boolean Com_CheckSignalFloatBitSize(ComSignal this):
+Com_isSignalTypeFloat32() ? (Com_GetBitSize() == 32) : (Com_GetBitSize() == 64)
+;
+
+Boolean Com_performInvalidCheckforFloat64Signal(ComSignal this):
+( Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue) ||
+    Com_checkStringForNull(comInvalidNotification) ||
+     Com_GetComDataInvalidAction() != ""
+)
+? false
+: true
+;
+
+Boolean Com_performInvalidCheckforFloat64GrpSignal(ComGroupSignal this):
+!Com_CheckInitInvalidValueConfigured(comSignalDataInvalidValue)
+;
+
+// Com Signal and Signal Group gateway related //
+
+/* Returns true if there are comGwDestination with ComGwDestinationDescription configured */
+Boolean Com_checkIfComGwDestinationDescriptionConfigured(ComGwMapping this):
+comGwDestination.exists(e|e.comGwDestinationDescription != null)
+;
+
+/* Returns true if there are comGwSource with comGwSourceDescription configured */
+Boolean Com_checkIfComGwSourceDescriptionConfigured(ComGwMapping this):
+comGwSource.comGwSourceDescription != null
+;
+
+/* Check if Comfilter is configured for GwSource signals */
+Boolean Com_checkifFilterConfForComGwSourceSignal (ComGwMapping this):
+this.comGwSource.Com_getSrcComSignalFromRef().comFilter.comFilterAlgorithm == Com_MODEL_ALWAYS()
+;
+
+/* Check if Comfilter is configured for GwDestination signals */
+Boolean Com_checkifFilterConfForComGwDestSignal (ComGwMapping this):
+this.comGwDestination.first().Com_getDestComSignalFromRef().comFilter.comFilterAlgorithm == Com_MODEL_ALWAYS()
+;
+
+/* Check if Comfilter is configured for GwDestination signals */
+Boolean Com_checkifFilterConfForComGwDestGrpSignal (ComGroupSignal this):
+comFilter == null || (comFilter.toString().length >0) || (comFilter.comFilterAlgorithm == Com_MODEL_ALWAYS())
+;
+
+/* Check if the source ComSignal does not configure
+1. Invalid value
+2. Invalid notification
+3. Invalid action
+ */
+Boolean Com_checkifInvalidationConfForComGwSourceSignal (ComGwMapping this):
+let SrcSigRef = this.comGwSource.Com_getSrcComSignalFromRef():
+(SrcSigRef.comSignalDataInvalidValue  == null || SrcSigRef.comSignalDataInvalidValue == Com_defaultForInitValue()) &&
+(SrcSigRef.Com_defaultInvalidAction() == Com_MODEL_NONE()) && (SrcSigRef.comInvalidNotification == null)
+;
+
+Boolean Com_checkifInvalidationConfForComGwSourceSignalGrp (ComGwMapping this):
+let SrcSigGrpRef = this.comGwSource.Com_getSrcComSignalGroupFromRef():
+(SrcSigGrpRef.Com_defaultInvalidActionSigGrp()== Com_MODEL_NONE()) && (SrcSigGrpRef.comInvalidNotification == null)
+;
+
+Boolean Com_checkifInvalidationConfForComGwSourceGrpSignal (ComGwMapping this):
+let SrcSigGrpRef = this.comGwSource.Com_getSrcComGrpSignalFromRef().Com_fetchComSignalGroup():
+(SrcSigGrpRef.Com_defaultInvalidActionSigGrp()== Com_MODEL_NONE()) && (SrcSigGrpRef.comInvalidNotification == null)
+;
+
+/* Check if the source and destination ComSignals match in Signal type and Bit size
+1. Bitsize of ComGw Source signal has to be less than or equal to Bitsize of ComGw Destination signal
+Note: This function is called assuming ComSignal can be Gw mapped to another ComSignal,
+hence it is not checked if the destination signal is a ComSignal  */
+Boolean Com_checkifComGwSourceDestinationSignalsMatch (ComGwMapping this):
+let SrcSigRef = comGwSource.Com_getSrcComSignalFromRef():
+let DestSigRef = comGwDestination.first().Com_getDestComSignalFromRef():
+(SrcSigRef.comSignalType == DestSigRef.comSignalType) && (SrcSigRef.Com_GetBitSize() <= DestSigRef.Com_GetBitSize())
+;
+
+/* Returns true if there are comGwDestination is configured with multiple comGwDestination configured */
+Boolean Com_checkIfExistComGwMappingwithMultipleComGwDestination(ComGwMapping this):
+comGwDestination.size > 1
+;
+/* Check if the the GwDestination does not contain a group signal/Signal group */
+Boolean Com_checkIfSigRefInComGwDestinationProper(ComGwMapping this):
+!(Com_collectAllGroupSignalsUnderTxNRxIPdus(parent).contains(this.comGwDestination.first().comGwSignal.comGwSignalRef) ||
+Com_collectAllSignalGroupsUnderTxNRxIPdus(parent).contains(this.comGwDestination.first().comGwSignal.comGwSignalRef))
+;
+/* Check if the the GwSource does not contain a group signal/Signal group */
+Boolean Com_checkIfSigRefInComGwSourceProper(ComGwMapping this):
+!(Com_collectAllGroupSignalsUnderTxNRxIPdus(parent).contains(this.comGwSource.comGwSignal.comGwSignalRef) ||
+Com_collectAllSignalGroupsUnderTxNRxIPdus(parent).contains(this.comGwSource.comGwSignal.comGwSignalRef))
+
+;
+
+/* Returns true if the shortName exists is of a ComSignal  */
+boolean Com_IscomGwSignalRefFrmComSignal(ComGwSource this):
+let GwSrc = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedRxIPdus().Com_GetComIPduSignalRef().shortName.contains(GwSrc)
+;
+
+/* Returns true if the shortName exists is of a ComSignalGroup  */
+boolean Com_IscomGwSignalRefFrmComSignalGroup(ComGwSource this):
+let GwSrc = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().shortName.contains(GwSrc)
+;
+
+/* Returns true if the shortName exists is of a ComGroupSignal */
+boolean Com_IscomGwSignalRefFrmComGroupSignal(ComGwSource this):
+let GwSrc = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedRxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().shortName.contains(GwSrc)
+;
+
+/* Returns true if the shortName exists is of a ComSignal  */
+boolean Com_IscomGwDestSignalRefFrmComSignal(ComGwDestination this):
+let GwDest = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalRef().shortName.contains(GwDest)
+;
+
+/* Returns true if the shortName exists is of a ComSignalGroup  */
+boolean Com_IscomGwDestSignalRefFrmComSignalGroup(ComGwDestination this):
+let GwDest = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().shortName.contains(GwDest)
+;
+
+/* Returns true if the shortName exists is of a ComGroupSignal */
+boolean Com_IscomGwDestSignalRefFrmComGroupSignal(ComGwDestination this):
+let GwDest = comGwSignal.comGwSignalRef.shortName:
+Com_getComConfigFromAnyLevel().Com_cachedTxIPdus().Com_GetComIPduSignalGroupRef().Com_getComGroupSignal().shortName.contains(GwDest)
+;
+
+
+/* This validation checks if the GwMapping is one among the allowed types
+Allowed types are
+    1. Signal <-> Signal
+    2. GroupSignal <-> GroupSignal
+    3. SignalGroup <-> SignalGroup
+All the other types are not allowed.
+ */
+boolean Com_checkIfGwMappingIsValid(ComGwMapping this):
+let GwSrc = comGwSource:
+let GwDest = comGwDestination:
+/* This block is executed if the SrcRef is ComSignal */
+GwSrc.Com_IscomGwSignalRefFrmComSignal()?
+(
+       GwDest.first().Com_IscomGwDestSignalRefFrmComSignal()
+)
+/* This block is executed if the SrcRef is ComSignalGroup */
+:(
+    (GwSrc.Com_IscomGwSignalRefFrmComSignalGroup())?
+    (
+        GwDest.first().Com_IscomGwDestSignalRefFrmComSignalGroup()
+    )
+/* This block is executed if the SrcRef is ComGroupSignal */
+    :(
+           (GwSrc.Com_IscomGwSignalRefFrmComGroupSignal())?
+           (
+             GwDest.first().Com_IscomGwDestSignalRefFrmComGroupSignal()
+           )
+           //Dummy usecase
+           :true
+      )
+  )
+;
+
+/* Check if the GwSrcSignalRef is either from Rx ComSignal/ Rx ComSignalGroup/ Rx ComGroupSignal */
+boolean Com_checkIfSrcRefValid(ComGwSource this):
+Com_IscomGwSignalRefFrmComSignal(this) ||
+    Com_IscomGwSignalRefFrmComSignalGroup(this) ||
+         Com_IscomGwSignalRefFrmComGroupSignal(this)
+;
+
+/* Check if the GwSrcSignalRef is either from Rx ComSignal/ Rx ComSignalGroup/ Rx ComGroupSignal */
+boolean Com_checkIfDestRefValid(ComGwDestination this):
+Com_IscomGwDestSignalRefFrmComSignal(this) ||
+    Com_IscomGwDestSignalRefFrmComSignalGroup(this) ||
+         Com_IscomGwDestSignalRefFrmComGroupSignal(this)
+;
+
+Boolean Com_checkIfGrpSigMappngCorrect (ComGwSource this):
+let srcGrpsig =  Com_getSrcComGrpSignalFromRef():
+let DestGrpSig = this.Com_getTxGrpSigFromSigRef():
+(srcGrpsig!= null && DestGrpSig != null)&& (srcGrpsig.comSignalType == DestGrpSig.comSignalType) && (srcGrpsig.Com_GetBitSize() == DestGrpSig.Com_GetBitSize())
+;
+
+Boolean Com_checkIfSigGrpmappngsHaveMatchingGrpsigs(ComGwMapping this):
+let srcSigGrp  = this.comGwSource.Com_getSrcComSignalGroupFromRef():
+let destSigGrp  = comGwDestination.first().Com_getDestComSignalGroupFromRef():
+let destGrpSigList = srcSigGrp.Com_getListOfDestGwGrpSiginSigGrpFrmDest(destSigGrp):
+let srcGrpSigList = srcSigGrp.Com_getListOfGwSrcGrpSiginSigGrpFrmSrc(destSigGrp):
+let grpSigLimit = Com_getNumberOfGwGrpSignalsWithMappingsPerSigGrp(srcSigGrp,destSigGrp):
+
+(destGrpSigList == srcGrpSigList) && (srcGrpSigList == grpSigLimit)
+;
+
+List[ComGroupSignal] Com_getListOfDestGwGrpSiginSigGrpFrmDest(ComSignalGroup this, ComSignalGroup destsiggrp):
+let comconfig = Com_getComConfigFromAnyLevel():
+/* First block: If Signal group mapping, Then find an appropriate Group signal */
+destsiggrp != null && this.Com_getGwListOfDestGrpSigPerSigGrp(destsiggrp).size >0 ?
+this.Com_getGwListOfDestGrpSigPerSigGrp(destsiggrp)
+:{}
+;
+
+List[ComGroupSignal] Com_getListOfGwSrcGrpSiginSigGrpFrmSrc(ComSignalGroup this, ComSignalGroup srcSigGrp):
+let comconfig = Com_getComConfigFromAnyLevel():
+srcSigGrp != null && (this.Com_checkIfGrpSignalWithinSigGrpIsManuallyMapped() != true)
+&& this.Com_getGwListOfSrcGrpSigPerSigGrp(srcSigGrp).size >0 ?
+this.Com_getGwListOfSrcGrpSigPerSigGrp(srcSigGrp)
+:{}
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00514070;CSCRM00892826;CSCRM00882158;CSCRM00878614;CSCRM00874884;CSCRM0
+*   0880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 1     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.2.0; 0     04.12.2014 BSH4KOR
+*   CSCRM00690795	[FrIf] Fr_GeneralTypes limits FlexRay to 256 PDUs so extend to
+*    uint16
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

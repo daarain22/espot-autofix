@@ -1,0 +1,1621 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanIf$
+* $Class_____:CHK$
+* $Name______:CanIf_Validate$
+* $Variant___:AR40.18.0.3$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::CanIfModule;
+import bsw::CanModule;
+
+extension templates::CanIf::validator::common::CanIf_Validate_GenUtils;
+extension templates::CanIf::validator::common::CanIf_Validate_Error_Messages;
+extension templates::CanIf::common::CanIf_GenUtils;
+extension templates::CanIf::common::CanIf_GenerateModelUtils;
+extension templates::aspects::CanIf_AspectStubs;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+/* to print debug info */
+extension org::eclipse::xtend::util::stdlib::io;
+
+context bsw::CanIfModule::CanIf ERROR CanIf_ERROR_MESSAGE1(): ((Autosar)this.parent).can.size != 0;
+
+/**
+  * PTT64_CANIF_VAL_1
+  * The range of CANIF_NUMBER_OF_CANRXPDUIDS should be
+  * within 0 to 65535.
+  */
+context CanIfInitCfg if this.canIfRxPduCfg.size > 0 ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_1():
+ ((this.canIfRxPduCfg.size >=0) && (this.canIfRxPduCfg.size <=65535));
+
+/**
+  * PTT64_CANIF_VAL_2
+  *  The range of CANIF_NUMBER_OF_CANTXPDUIDS should be
+  * within 0 to 65535.
+  */
+context CanIfInitCfg if this.canIfTxPduCfg.size > 0 ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_2() :
+ this.canIfTxPduCfg.size >=0 && this.canIfTxPduCfg.size <=65535;
+
+/**
+  * PTT64_CANIF_VAL_3
+  * The range of CANIF_NUMBER_OF_DYNAMIC_CANTXPDUIDS
+  * should be within 0 to 65535.
+  */
+context CanIfInitCfg if this.canIfTxPduCfg.size > 0 ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_3() :
+ let CanIf_dynamic_txpdu_type = this.canIfTxPduCfg.select(e|e.canIfTxPduType == "DYNAMIC"):
+CanIf_dynamic_txpdu_type.size >= 0 &&
+CanIf_dynamic_txpdu_type.size <=65535;
+
+
+/* FC_VariationPoint_START */
+/* CanFD */
+//context CanIfInitCfg if (this.canIfRxPduCfg.size > 0) ERROR "Wrong Configuration for FD Rx Pdu's" :
+//this.canIfRxPduCfg.select(e|e.CanIf_ValidateRxPduFD(this))
+//;
+/* FC_VariationPoint_END */
+
+/**
+  * PTT64_CANIF_VAL_5
+  * The range of CANIF_CANTXPDUID should be within 0 to 65535.
+  */
+context CanIfTxPduCfg ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_5() : canIfTxPduId >=0 &&
+canIfTxPduId <= 65535;
+
+/* FC_VariationPoint_START */
+/**
+  * PTT64_CANIF_VAL_11
+  *  Atleast one Dynamic Tx-Pdu must be present in any one of the config set when canIfPublicDynamicTxIdSupport is TRUE
+  */
+context CanIf if(this.canIfPublicCfg.canIfPublicDynamicTxIdSupport) ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_11() :this.CanIf_validateDynamicId();
+
+
+/*Validation to ensure that canIfPublicDynamicTxIdSupport is TRUE when atleast one CanIfTxPduCfg is a DYNAMIC Tx-Pdu*/
+context CanIf if(this.canIfInitCfg.canIfTxPduCfg.exists(e|e.canIfTxPduType == "DYNAMIC")) ERROR "When atleast one CanIfTxPduCfg is of type DYNAMIC, then canIfPublicDynamicTxIdSupport must be configured TRUE.":
+this.canIfPublicCfg.canIfPublicDynamicTxIdSupport
+;
+
+
+/* FC_VariationPoint_END */
+/**
+  * PTT64_CANIF_VAL_13
+  * CAN_UI_VALIDATION13 Method to check if canControllerId in CanController
+  * is within the range 0 to 255.
+  */
+
+ context CanIfCtrlCfg if ((Autosar)this.parent.parent.parent).can.size > 0  ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_13() :
+ (this.canIfCtrlCanCtrlIdRef.canControllerId >= 0 && this.canIfCtrlCanCtrlIdRef.canControllerId <= 255);
+
+/**
+  * PTT64_CANIF_VAL_14
+  * Method to check the range of CanObjectId in CanHardwareObject.
+  */
+context CanIfHthCfg if (((Autosar)this.parent.parent.parent.parent).can.size > 0 &&
+this.parent.canIfInitRefCfgSet.canHardwareObject.size > 0)
+ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_14(): (canIfHthIdSymRef!= null && (canIfHthIdSymRef.canObjectId>=0
+ && canIfHthIdSymRef.canObjectId<=65535));
+
+/**
+  * PTT64_CANIF_VAL_15
+  * CANIF_NUMBER_OF_DYNAMIC_CANTXPDUIDS + CANIF_NUMBER_OF_CANTXPDUIDS should
+  * be equal to total number of CanIfTxPduCfg.
+  */
+
+/**
+  *PTT64_CANIF_VAL_20
+  *The range of CANIF_CANRXPDUID_DLC should be within 0 to 8.
+  */
+/* context CanIfRxPduCfg ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_20() : canIfRxPduDlc >=0
+ && canIfRxPduDlc <=8; */
+
+/**
+  *PTT64_CANIF_VAL_21
+/*CSCRM00492391: Validation to check if the canIfRxPduTargetPduId for a Rx-Pdu belonging to CDD / USER is > 65535 and < 0
+                 This need not be checked for Pdus belonging to Pdur, Xcp, CanTp, CanNm, J1939Tp, since the TargetId will be
+                 directly considered from the respective modules*/
+context CanIfRxPduCfg if(this.canIfRxPduUserRxIndicationUL==null || this.canIfRxPduUserRxIndicationUL == "" || this.canIfRxPduUserRxIndicationUL == "CDD") ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_21() :
+canIfRxPduTargetPduId >=0 && canIfRxPduTargetPduId <=65535;
+
+
+/* FC_VariationPoint_START */
+/* CanFD */
+context CanIfRxPduCfg if(this != null) ERROR CanIf_RxPduFDError():
+this.CanIf_ValidateRxFDFrames()
+;
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/* CanFD DLC Error Check */
+/* If FD Frames configured, then DLC can be in range 0 to 64 bytes */
+context CanIfRxPduCfg if((this != null) && this.canIfRxPduCanIdType.endsWith("FD_CAN")) ERROR CanIf_RxPduFDDLCError():
+canIfRxPduDlc >= 0 && canIfRxPduDlc <= 64
+;
+/* FC_VariationPoint_END */
+
+/* If FD Frames not configured, then DLC can be in range 0 to 8 bytes */
+context CanIfRxPduCfg if((this != null) && ((this.canIfRxPduCanIdType == "STANDARD_CAN") || (this.canIfRxPduCanIdType == "EXTENDED_CAN"))) ERROR CanIf_RxPduDLCError():
+canIfRxPduDlc >= 0 && canIfRxPduDlc <= 8
+;
+
+/* FC_VariationPoint_START */
+/* CanFD is ON then CanIfMaxDlc should be between 0 to 64 bytes */
+context CanIfCtrlCfg if(this.parent.parent.canIfPublicCfg.CanIf_CanFDSupported()) ERROR CanIf_MaxDlcNotConfigured(this):
+this.canIfCtrlCanCtrlIdRef.canControllerBaudrateConfig.select(e|e.canControllerFdBaudrateConfig != null).size > 0? ((canIfMaxDlc >0 && canIfMaxDlc <= 64)): true
+
+;
+/* FC_VariationPoint_END */
+
+
+/* Get the List of CanIfRxPduDlc for a single controller and get the max value, this max value should be less the CanIfMaxDlc */
+
+
+
+/**
+  * PTT64_CANIF_VAL_23
+  * CANIF_NUMBER_OF_CANRXPDUIDS should be equal to total number of
+  * CanIfRxPduCfg.
+  */
+
+
+// validate public config
+                // Num of Dynamic TxPduId in Public Config should be configured
+                // only if Dynamic Id is True
+                // PTT64_CANIF_VAL_7
+
+
+
+/**
+     * PTT64_CANIF_VAL_9
+     * CAN_UI_VALIDATION09 In Private Config, TX BUFFER should not be configured
+     * without setting TRANSMIT BUFFER to true in Public Config
+     *
+     * @param canIfPublicConfig
+     * @param canIfPrivateConfig
+     */
+    /* FC_VariationPoint_START */
+context CanIfInitCfg ERROR CanIf_TXBUFFERON_NUMTXBUFFERS_NONZERO(this):
+(
+    ( !((CanIf)this.parent).canIfPublicCfg.canIfPublicTxBuffering )?
+    ( !(this.canIfInitCfgNumberOfTxBuffers != 0) ) : true
+);
+
+/*Validation to ensure that canIfInitCfgNumberOfTxBuffers is NOT 0 when canIfPublicTxBuffering is TRUE
+This is valid only for PRE-COMPILE. For PB its allowed for a configset to have this =0*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant() == 1) ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_9(this):
+(
+    ( ((CanIf)this.parent).canIfPublicCfg.canIfPublicTxBuffering )?
+    ( !(this.canIfInitCfgNumberOfTxBuffers == 0) ) : true
+);
+
+    /* FC_VariationPoint_END */
+
+/* check for the range of CANIF_CANTXPDUID_DLC should be within 0 to 8 if CanIdType is Non FD */
+/* context CanIfTxPduCfg if(this.canIfTxPduCanIdType.toString() == "STANDARD_CAN" || this.canIfTxPduCanIdType.toString() == "EXTENDED_CAN") ERROR   CanIf_MESSAGE_PTT64_CANIF_VAL_17(this) : canIfTxPduDlc >= 0 && canIfTxPduDlc <= 8; */
+context CanIfTxPduCfg if(CanIf_ValidateTxFDFrames(this) != true) ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_17(this) : canIfTxPduDlc >= 0 && canIfTxPduDlc <= 8;
+
+/* FC_VariationPoint_START */
+/* The Below Validation check is valid when Frame Level FD is supported */
+context CanIfTxPduCfg if(CanIf_ValidateTxFDFrames(this))  ERROR CanIf_MESSAGE_TX_FD_LENGTH(this) : canIfTxPduDlc >= 0 && canIfTxPduDlc <= 64;
+ /* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/* The Below Validation check is valid when Frame Level FD is supported */
+/* check for the range of CANIF_CANTXPDUID_DLC should be within 0 to 64 if CanIdType is FD */
+/* context CanIfTxPduCfg if(this.canIfTxPduCanIdType.toString() == "STANDARD_FD_CAN" || this.canIfTxPduCanIdType.toString() == "EXTENDED_FD_CAN") ERROR  CanIf_MESSAGE_PTT64_CANIF_VAL_17(this) : canIfTxPduDlc >= 0 && canIfTxPduDlc <= 64; */
+/* FC_VariationPoint_END */
+
+
+/* FC_VariationPoint_START */
+/* Validation check for Pdu Length(in Rx Pdu) in Ecuc Collection for FD */
+/*
+context CanIfRxPduCfg if((this != null) && this.canIfRxPduCanIdType.endsWith("FD_CAN"))
+ERROR "In "+this.canIfRxPduRef.shortName+" (in Ecuc collection), the range of PduLength should be within 0 to 64" :
+this.canIfRxPduRef.pduLength >= 0 && this.canIfRxPduRef.pduLength <= 64
+;
+
+*/
+/* FC_VariationPoint_END */
+/* Validation check for Pdu Length(in Rx Pdu) in Ecuc Collection for Non-FD */
+/*
+context CanIfRxPduCfg if((this != null) && ((this.canIfRxPduCanIdType == "STANDARD_CAN") || (this.canIfRxPduCanIdType == "EXTENDED_CAN")))
+ERROR "In "+this.canIfRxPduRef.shortName+" (in Ecuc collection), the range of PduLength should be within 0 to 8" :
+this.canIfRxPduRef.pduLength >= 0 && this.canIfRxPduRef.pduLength <= 8
+;
+*/
+
+
+/* Validation check for Pdu Length(in Tx Pdu) in Ecuc Collection for Non-FD */
+/*
+context CanIfTxPduCfg if(CanIf_ValidateTxFDFrames(this) != true)
+ERROR "In "+this.canIfTxPduRef.shortName+" (in Ecuc collection), the range of PduLength should be within 0 to 8" :
+this.canIfTxPduRef.pduLength >= 0 && this.canIfTxPduRef.pduLength <= 8
+;
+*/
+
+/* FC_VariationPoint_START */
+/* Validation check for Pdu Length(in Tx Pdu) in Ecuc Collection for FD */
+/*
+context CanIfTxPduCfg if(CanIf_ValidateTxFDFrames(this))
+ERROR "In "+this.canIfTxPduRef.shortName+" (in Ecuc collection), the range of PduLength should be within 0 to 64" :
+this.canIfTxPduRef.pduLength >= 0 && this.canIfTxPduRef.pduLength <= 64
+;
+*/
+/* FC_VariationPoint_END */
+
+/* Validation to check whether Pdu Length(in Tx Pdu) in Ecuc Collection is same as Tx Pdu Dlc */
+/*
+context CanIfTxPduCfg if(this != null)
+ERROR "Pdu Length in "+this.canIfTxPduRef.shortName+" ("+this.canIfTxPduRef.pduLength+") in Ecuc collection is NOT same as CanIfTxPduDlc("+this.canIfTxPduDlc+") in "+this.shortName+"" :
+this.canIfTxPduDlc == this.canIfTxPduRef.pduLength
+;
+*/
+
+
+
+
+
+
+//PTT64_CANIF_VAL_18
+/*CSCRM00492391: Validation to check if the canIfTxPduTargetPduId for a Tx-Pdu belonging to CDD / USER is > 65535 and < 0
+                 This need not be checked for Pdus belonging to Pdur, Xcp, CanTp, CanNm, J1939Tp, since the TargetId will be
+                 directly considered from the respective modules*/
+context CanIfTxPduCfg if(this.canIfTxPduUserTxConfirmationUL == null ||this.canIfTxPduUserTxConfirmationUL == "" || this.canIfTxPduUserTxConfirmationUL == "CDD") ERROR   CanIf_MESSAGE_PTT64_CANIF_VAL_18(this):
+    (canIfTxPduTargetPduId >= 0) && (canIfTxPduTargetPduId <= 65535);
+
+
+/*CSCRM00637819 - Validation to check if same CanId is configured for Tx and Rx path*/
+context CanIfInitCfg if (this.canIfTxPduCfg.size>0 && this.canIfRxPduCfg.size>0)
+WARNING CanIf_SAME_CANID_TX_RX():
+    this.CanIf_Validate_Tx_Rx_CanId().size == 0
+;
+
+/* CSCRM00752781 - Validation to check CanTp and Xcp RxPdus has no Data Length Check */
+context CanIfInitCfg
+ERROR CanIf_MESSAGE_XCP_CanTP_Dlc():
+    this.CanIf_XCP_CanTP_DlcNoCheck()
+;
+
+/* Validation to check all XCP TxPdus are of type FULL_CAN when direct HW write is enabled*/
+context CanIfInitCfg if (CanGeneral.getProperty("rbaCanXCPDirectAccess") != null) && (this.parent.parent.can.get(0).canGeneral.rbaCanXCPDirectAccess)
+ERROR CanIf_MESSAGE_Xcp_Incorrect_CanHandleType():
+     this.CanIf_Check_Xcp_TxPduCanHandleType()
+;
+
+/* Validation to check if CanIfPublicSetBaudrateSupport is set to true when canSetBaudrateApi does not exist in CAN driver */
+context CanIfInitCfg if (CanGeneral.getProperty("canSetBaudrateApi") == null)
+ERROR "CanSetBaudrateApi parameter is NOT present in CAN driver, so please configure CanIfPublicCfg->CanIfPublicSetBaudrateSupport as false.":
+!(this.parent.canIfPublicCfg.canIfPublicSetBaudrateSupport)
+;
+
+
+/*Validation check to ensure that CanIfHrhIdSymRef is not null for any CanIfHrhCfg*/
+context CanIfInitCfg if (this.canIfInitHohCfg.size != 0 && this.CanIf_getcanIfHrhCfg_at_canIfInitCfg())  ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_27():
+!(this.canIfInitHohCfg.get(0).canIfHrhCfg.exists(hrh|hrh.canIfHrhIdSymRef == null));
+
+/* Indicate a warning message if canif driver config size is invalid */
+context CanIf WARNING CanIf_MESSAGE_PTT64_CANIF_VAL_28():
+ canIfCtrlDrvCfg.size <= 1;
+/* FC_VariationPoint_START */
+/* validation to ensure that not both CanIfPublicChangeBaudrateSupport and CanIfPublicSetBaudrateSupport are configured and only one of them is set to true */
+context CanIfPublicCfg if (this.canIfPublicChangeBaudrateSupport != false || this.canIfPublicSetBaudrateSupport != false ) ERROR CanIf_Invalid_Baudrate_Config():
+(this.canIfPublicChangeBaudrateSupport != this.canIfPublicSetBaudrateSupport)
+;
+/* FC_VariationPoint_END */
+//PTT-505
+
+/*Checking if the Rx-Pdus with UL configured as PduR / CanNm / Xcp / CanTp / J1939Tp are also referred in respective UL*/
+/*---------------------------------------------------------------------------------------------------*/
+
+/* Check whether the Rx-Pdu is referred in PDUR module */
+context CanIfRxPduCfg ERROR CanIf_REFERD_RX_MISSING_IN_PDUR(): this.CanIf_validateRXPdurType();
+
+/* Check whether the Rx-Pdu is referred in CANTP module */
+context CanIfRxPduCfg ERROR CanIf_REFERD_RX_MISSING_IN_CANTP() : this.CanIf_validateRXCanTpType();
+
+/* Check whether the Rx-Pdu is referred in CANNM module */
+context CanIfRxPduCfg ERROR CanIf_REFERD_RX_MISSING_IN_CANNM(): this.CanIf_validateRXCanNmType();
+
+/* Check whether the Rx-Pdu is referred in XCP module */
+context CanIfRxPduCfg ERROR CanIf_REFERD_RX_MISSING_IN_XCP(): this.CanIf_validateRXXcpType();
+
+/* Check whether the Rx-Pdu is referred in J1939TP module */
+context CanIfRxPduCfg ERROR CanIf_REFERD_RX_MISSING_IN_J1939TP(): this.CanIf_validateRXJ1939TPType();
+
+/*---------------------------------------------------------------------------------------------------*/
+
+/*Checking if the Rx-Pdus with UL configured as PduR / CanNm / Xcp / CanTp / J1939Tp are also referred in respective UL*/
+/*---------------------------------------------------------------------------------------------------*/
+/* Check whether the Tx-Pdu is referred in PDUR module */
+context CanIfTxPduCfg ERROR CanIf_REFERD_TX_MISSING_IN_PDUR(): this.CanIf_validateTXPdurType();
+
+/* Check whether the Tx-Pdu is referred in CanTp module */
+context CanIfTxPduCfg ERROR CanIf_REFERD_TX_MISSING_IN_CANTP(): this.CanIf_validateTXCanTpType();
+
+/* Check whether the Tx-Pdu is referred in CanNm module */
+context CanIfTxPduCfg ERROR CanIf_REFERD_TX_MISSING_IN_CANNM(): this.CanIf_validateTXCanNmType();
+
+/* Check whether the Tx-Pdu is referred in Xcp module */
+context CanIfTxPduCfg ERROR CanIf_REFERD_TX_MISSING_IN_XCP(): this.CanIf_validateTXXcpType();
+
+/* Check whether the Tx-Pdu is referred in J1939TP module */
+context CanIfTxPduCfg ERROR CanIf_REFERD_TX_MISSING_IN_J1939TP(): this.CanIf_validateTXJ1939TPType();
+
+/*---------------------------------------------------------------------------------------------------*/
+
+/* FC_VariationPoint_START */
+
+/*Validation to ensure that either both canIfPublicRxBuffering and canIfPublicReadRxPduDataApi are TRUE
+or both canIfPublicRxBuffering and canIfPublicReadRxPduDataApi are FALSE*/
+context CanIfPublicCfg ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_40() : this.CanIf_validateReadDataApi();
+
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/*Validation to ensure that canIfPublicDynamicTxIdSupport is TRUE when canIfPublicSetDynamicTxIdApi is TRUE*/
+context CanIfPublicCfg ERROR CanIf_MESSAGE_PTT64_CANIF_VAL_42() : this.CanIf_validateDynamicIdApi();
+
+/* FC_VariationPoint_END */
+
+/* Check whether valid callback functions are associated with the respective upper modules of CanIf */
+/*--------------------------------------------------------------------------------------------------*/
+/* Display warning if callback function of the RxLPDU is in conflict with PDUR's callback function  */
+context CanIfRxPduCfg WARNING CanIf_MESSAGE_PTT64_CANIF_VAL_43() : this.CanIf_validatePduRCbk();
+
+/* Display warning if callback function of the recieved RxLPDU is in conflict with CANNM's callback function  */
+context CanIfRxPduCfg WARNING CanIf_MESSAGE_PTT64_CANIF_VAL_44() : this.CanIf_validateCanNmCbk();
+
+/* Display warning if callback function of the recieved RxLPDU is in conflict with CANTP's callback function  */
+context CanIfRxPduCfg WARNING CanIf_MESSAGE_PTT64_CANIF_VAL_45() : this.CanIf_validateCanTpCbk();
+/*--------------------------------------------------------------------------------------------------*/
+
+/**
+  * PTT-641
+  * If the ReadRxPduDataApi is STD_OFF in the Public config, the ReadRxPduData in the RxPduConfig should not have
+  * the value TRUE. It should be FALSE. If it is ON, the value entered by the user shall be generated.
+  */
+context CanIfRxPduCfg ERROR CanIf_INVALID_READ_RX_PDU_DATA(this):this.CanIf_validateReadRxPduDataApi();
+
+/**
+  * PTT-641
+  * If the ReadRxPduNotifStatusApi is STD_OFF in the Public config, the ReadRxPduNotifStatus in the RxPduConfig should
+  * not have the value TRUE. It should be FALSE. If it is ON, the value entered by the user shall be generated.
+  */
+context CanIfRxPduCfg ERROR CanIf_INVALID_READ_RX_PDU_NOTIF_STATUS_API(this):
+this.CanIf_validateReadRxPduNotifStatusApi();
+
+/**
+  * PTT-641
+  *  For HRHs configured as for FULL CAN, the CanId between CanDriver and CanInterface has to be verified.
+  */
+
+/*Validation for FULLCAN: to ensure that the CanId configured in CanIfRxPduCfg matches the one configured in its HOH.*/
+context CanIfRxPduCfg if (this.canIfRxPduHrhIdRef.size > 0 && this.canIfRxPduHrhIdRef
+.get(0) != null && this.canIfRxPduHrhIdRef.canIfHrhCanHandleTypeRef.exists(e|e.canHandleType == "FULL"))
+ERROR CanIf_MESSAGE_DIFFERENT_ID(this):this.CanIf_validateCanIds();
+/**
+  * Validation included for UI Migration.
+  * If the HRH is configured as FULL_CAN , the tables for entering range and list of CanIds would be disabled.
+  * The tables would be enabled only if the HrhType is BASIC_CAN.
+  */
+context CanIfHrhCfg if (canIfHrhCanHandleTypeRef.canHandleType == "FULL")
+ERROR CanIf_MESSAGE_RANGE_LIST(this):this.CanIf_validateFullCanRangeAndList();
+
+/**
+  * Validation included for UI Migration.
+  * If the CanIfHrhCfg object is already configured with a List of CanIds, the user cannot configure a
+  * Range of CanIds for the same CanIfHrhCfg object.
+  */
+context CanIfHrhCfg if (canIfHrhCanHandleTypeRef.canHandleType == "BASIC"
+&& canIfHrhListCfg != null)
+ERROR CanIf_MESSAGE_RANGE_OR_LIST(this):this.CanIf_validateBasicCanRange();
+
+/**
+  * Validation included for UI Migration.
+  * If the CanIfHrhConfig object is configured for multiple Range of CanIds, then it is an error.
+  */
+context CanIfHrhCfg if (canIfHrhCanHandleTypeRef.canHandleType == "BASIC")
+ERROR CanIf_MESSAGE_MULTIPLE_IDS(this):this.CanIf_validateMultipleRangeIds();
+    /* FC_VariationPoint_START */
+/**
+  * Validation included for UI Migration.
+  * error message should be generated if there is a voilation in uniquness
+   of Controllers for PDUs having CanNm as the user.
+  * Each controller shall have only one CanNm Tx-Pdu configuredunder it.
+  */
+  /* FC_VariationPoint_END */
+context CanIfTxPduCfg if (canIfTxPduUserTxConfirmationUL != null && canIfTxPduUserTxConfirmationUL == "CAN_NM")
+ERROR CanIf_MESSAGE_DUP_CONTROLLERS_TX(this) :!this.CanIf_validateUserType();
+
+
+/**
+  * Validation included for UI Migration.
+  * error message should be generated if in a CanIfHrhCfg, CanHandleType is configured as BASIC Can
+  * and if the value of HRHListCanID is not unique acros HRHListCanID List,
+  * HrHRange - RxPduLower CanId and RxPduUpperCanId
+  **/
+
+/* If no CanIds are configured in the CanIdListConfig, the HRH info is not generated. Hence the error */
+context CanIfHrhCfg ERROR CanIf_CANID_LIST_SIZE_ZERO(this): this.CanIf_validateCanIdListSizeZero();
+
+/* If only one CanId is configured in the CanIdListConfig, the HRH can be configured as FULL CAN object. */
+context CanIfHrhCfg WARNING CanIf_CANID_LIST_SIZE_ONE(this): this.CanIf_validateCanIdListSizeOne();
+
+/* IF S/W filter is turned STD_OFF for a HRH with a CanId list configured */
+context CanIfHrhCfg if(this.canIfHrhCanHandleTypeRef.canHandleType == "BASIC") ERROR CanIf_SW_FILTER_MISSING(this): this.CanIf_validateSwFilter();
+
+/* canIfRxPduReadData for the Rx-Pdu is TRUE but Dlc is 0 */
+context CanIfRxPduCfg ERROR CanIf_RXBUFFER_ERROR(this):this.CanIf_validateRxBufferConfig();
+
+/* ERROR If S/W filter is turned ON for a HRH with FULL CAN configuration */
+context CanIfHrhCfg ERROR CanIf_SW_FILTER_WRONG(this): this.CanIf_validateSwFilterForFullCan();
+
+
+
+
+
+
+/*Validation to check if the HRH is referred in some Rx-Pdu*/
+context CanIfHrhCfg ERROR CanIf_HRH_UNUSED(this) : this.CanIf_checkifhrhused();
+
+/*Validation to check if the HTH is referred in some Tx-Pdu*/
+context CanIfHthCfg ERROR CanIf_HTH_UNUSED(this) : this.CanIf_checkifhthused();
+
+context CanIfRxPduCfg ERROR CanIf_HRH_REF_MISSING() : this.CanIf_checkifhrhconfigured();
+
+context CanIfTxPduCfg ERROR CanIf_HTH_REF_MISSING() : this.CanIf_checkifhthconfigured();
+
+
+/* If the can handle type is BASIC CAN then either the list or the range of canid's need to be present */
+context CanIfHrhCfg if(this.canIfHrhCanHandleTypeRef.canHandleType == "BASIC")
+ERROR CanIf_RANGE_LIST_MISSING() : this.CanIf_rangelistmissing();
+
+
+/* Error when transmit cancellation feature is enabled but the transmit buffering is disabled  */
+context CanIf ERROR CanIf_TXCANCEL_TXBUFFERON() : this.CanIf_checktxcancel();
+
+/* Error when transmit buffering is not enabled for the BASIC CAN */
+context CanIfHthCfg ERROR CanIf_TRANSMITBUFFER_OFF (this) : this.CanIf_checkhthconfig();
+
+/* Error when more number of pdus are configured for one HTH should be less than the buffering capacity of the HTH */
+context CanIfHthCfg if(this.canIfHthCanHandleTypeRef.canHandleType == "BASIC")
+ERROR CanIf_MORE_BUFFERS_CONFIG() : this.CanIf_checknumbuffers();
+
+/* Error if CanIfRxPduRangeCanIdType inside the CanIfHrhRangeConfigs container and the CanIdType in the CanhardwareObject
+container in Can module are diferent. These two parameters shall be the same */
+context CanIfHrhCfg if(this.canIfHrhCanHandleTypeRef.canHandleType == "BASIC" &&
+this.canIfHrhRangeCfg.size != 0 && this.canIfHrhIdSymRef != null) ERROR CanIf_HRH_CANID_TYPE_MISMATCH() :
+this.CanIf_checkhrhcanidtype();
+
+
+/* Mismatch in the controller reference of TxPdu with the controller ID reference in CanIfHthCfg container */
+context CanIfTxPduCfg  if this.canIfTxPduHthIdRef != null ERROR CanIf_TXCONTROLLER_MISMATCH(this) :
+this.CanIf_checktxcontroller();
+
+/* Mismatch in the controller reference of RxPdu with the controller ID reference in CanIfHrhCfg container */
+context CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 0 ERROR CanIf_RXCONTROLLER_MISMATCH(this) :
+ this.CanIf_checkrxcontroller();
+
+/* Validation to ensure no mismatch between the CanId type configured in a CanIfRxPduCfg referring to a BASIC Can-Range HRH
+and that configured in CanIfRxPduCfg*/
+context CanIfRxPduCfg if (this.canIfRxPduHrhIdRef.size > 0 && this.canIfRxPduHrhIdRef.get(0) != null &&
+this.canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.canHandleType == "BASIC" &&
+    this.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size != 0 &&
+    this.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.canIfHrhRangeRxPduRangeCanIdType != null)
+    ERROR CanIf_RXCANIDTYPE_MISMATCH(this) : this.CanIf_checkrxcanidtype();
+
+/* Validation to ensure no mismatch between the CanId type configured in a CanIfRxPduCfg referring to a FULL Can-Range HRH
+and that configured in CanIfRxPduCfg*/
+context CanIfRxPduCfg if (this.canIfRxPduHrhIdRef.size > 0 && this.canIfRxPduHrhIdRef.get(0) != null &&
+this.canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.canHandleType == "FULL")
+    ERROR CanIf_FULL_RXCANIDTYPE_MISMATCH(this) : this.CanIf_checkfullrxcanidtype();
+
+
+/*Validation to ensure that the more than 1 Tx-Pdus are referred to a BASIC HTH*/
+context CanIfHthCfg ERROR CanIf_TXMUX_ERROR(this) : this.CanIf_txmuxerror();
+
+/* If Tx-multiplexing is configured for a HTH ie BASIC and the CanTxPdus are not in ascending order of CanIds */
+context CanIfHthCfg  ERROR CanIf_TXMUXORDER_ERROR(this) : this.CanIf_txmuxordererror();
+
+/* Show error if a HTH is configured as FULL CAN but is associated with more than 1 Tx Pdu. This check is only wrt the corresponding config set*/
+context CanIfHthCfg ERROR CanIf_TXMUX_FULLCAN_MULTPDUS_ERROR(this) : this.CanIf_txmux_fullcan_multpdus_error();
+
+/* FC_VariationPoint_START */
+/*Validation to ensure that the canIfDispatchUserCtrlBusOffName is not null when UL is CDD*/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvBusOffNotification &&
+((CanIf)parent).canIfDispatchCfg != null ) ERROR CanIf_CDD_CONFIGURED_CTRLBUSOFFNAME_NULL(this) :
+ this.CanIf_checkbusoffnamenull();
+/* FC_VariationPoint_END */
+
+/*Validation to ensure that canIfDispatchUserCtrlModeIndicationName is not null when canIfDispatchUserCtrlModeIndicationUL
+is CDD*/
+context CanIfDispatchCfg ERROR CanIf_CDD_CONFIGURED_CTRLMODEINDNAME_NULL(this) : this.CanIf_checkmodeindnamenull();
+
+/* FC_VariationPoint_START */
+//context CanIfCtrlDrvCfg  WARNING CanIf_BUSOFF_NOTIFICATION_FALSE_ULCONFIGURED(this):
+// (this.canIfCtrlDrvBusOffNotification.toString().toUpperCase() == "FALSE")? false:true;
+
+/*Display INFO message if canIfDispatchUserCtrlBusOffUL is null*/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvBusOffNotification)
+ WARNING CanIf_INFO_CANSM_DEFAULT_UL_BUSOFF(this): this.CanIf_checkifctrlbusoffulnull();
+
+/*Display INFO messsage that CANSM is the default UL for busoff notification and CanSM_ControllerBusOff() is
+the default function*/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvBusOffNotification)
+ WARNING CanIf_INFO_CANSMCTRLBUSOFF_DEFAULT_UL_CALLOUT(this): this.CanIf_checkifctrlbusoffulnamenull();
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/*Display a Warning when canIfCtrlDrvWakeUpNotification is TRUE and
+canIfDispatchUserSetWakeupEventUL is ECUM but canIfDispatchUserSetWakeupEventName is null*/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvWakeUpNotification)
+ WARNING CanIf_INFO_ECUM_DEFAULT_UL_WAKEUP(this): this.CanIf_checkifwakeupulnamenull();
+
+/*Display error message when canIfDispatchUserSetWakeupEventUL is CDD but canIfDispatchUserSetWakeupEventName is left
+unconfigured*/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvWakeUpNotification)
+ ERROR CanIf_CDD_CONFIGURED_WAKEUPNAME_NULL(this) : this.CanIf_checksetwakeupnamenull();
+
+/**/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvWakeUpNotification)
+ WARNING CanIf_INFO_ECUM_DEFAULT_UL_VALWAKEUP(this): this.CanIf_checkifvalwakeupulnamenull();
+
+/**/
+context CanIfCtrlDrvCfg if(this.canIfCtrlDrvWakeUpNotification)
+ERROR CanIf_CDD_CONFIGURED_VALWAKEUPNAME_NULL(this) : this.CanIf_checkvalwakeupnamenull();
+
+/**/
+context CanIfDispatchCfg if(((CanIf)parent).canIfCtrlDrvCfg.get(0)
+.canIfCtrlDrvWakeUpNotification)
+WARNING CanIf_UL_MISMATCH_FOR_WAKEUP(this): this.CanIf_checkwakeupulmismatch();
+/* FC_VariationPoint_END */
+
+
+/*Validation to check if multiple ranges of CanIds are configured under a HRH and CanIfCanRxPduCanIdRange sub-container
+ is not configured for any of the RxPdus belonging to that HRH*/
+context CanIfHrhCfg if CanIf_iscanifHrhRangePresent()&&
+this.CanIf_canIfRxPdusOnHrhConfig().selectFirst(e|e.canIfRxPduHrhIdRef
+.exists(e1|e1.shortName == this.shortName)).canIfRxPduHrhIdRef.size == 1
+ ERROR CanIf_ATLEAST_ONE_RXPDURANGE(this) : this.CanIf_validateRxPduRangePresent();
+
+/*Validation to check if the CanIdRange configured in the sub-container lies within
+ the range configured in CanIfHrhRangeConfig container - applicable only if the sub-container
+  in CanIfRxPduCfg is configured*/
+context CanIfRxPduCfg if (((CanIfInitCfg)this.parent).canIfInitHohCfg.size != 0 &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.get(0).canIfHrhCfg.size != 0 &&
+ canIfRxPduHrhIdRef.get(0) != null   && canIfRxPduHrhIdRef.size > 0 &&
+ canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg != null && canIfRxPduCanIdRange != null)
+  ERROR CanIf_CANID_RANGE_INCORRECT_LOWERUPPER_CANID(this): this.CanIf_validateRangeLowerUpperCanIds();
+
+/*Validation to check if the CanIfCanRxPduCanId in CanIfRxPduCfg container lies within
+ the range configured in CanIfHrhRangeConfig container - applicable only if the sub-container in
+ CanIfRxPduCfg is not configured */
+context CanIfRxPduCfg if  ( ((CanIfInitCfg)this.parent).canIfInitHohCfg.size != 0 &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.get(0).canIfHrhCfg.size != 0 &&
+  (canIfRxPduHrhIdRef.get(0) != null) && (canIfRxPduHrhIdRef.size > 0)  &&
+   (canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.canHandleType == "BASIC")&&
+   (canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.size >0 ) && (canIfRxPduCanIdRange == null ))
+   ERROR CanIf_CANID_RANGE_INCORRECT_RXPDUCANID(this): this.CanIf_validateRangeCanRxPduCanId();
+
+/*Validation to check if there is any overlapping of CanIds when a range of CanIds is configured
+ in CanIfRxPduCanIdRange container  */
+context CanIfRxPduCfg if canIfRxPduCanIdRange != null ERROR CanIf_UNIQUE_CANID_FOR_RXPDUS(this) :
+ this.CanIf_validateuniqueRxCanIds();
+
+/*Validation to check if CanIfSoftwareFilterHrh is configured false when the CanIfHrhType is BASIC_CAN*/
+context CanIfHrhCfg if canIfHrhCanHandleTypeRef.canHandleType == "BASIC"
+ ERROR  CanIf_SOFFILTER_FALSE_BASIC_CAN_CONFIGURED(this):
+  (this.canIfHrhSoftwareFilter);
+
+/*Validation to check if an INFO message needs to be displayed when a range of CanIds is mapped to a single RxPdu */
+context CanIfHrhCfg if canIfHrhCanHandleTypeRef.canHandleType == "BASIC" &&
+ canIfHrhRangeCfg.size >0 WARNING CanIf_INFO_SINGLERXPDU_FOR_RANGE(this):this.CanIf_validatesingleRxPdu();
+
+/*Validation to check if a CanNmTxCanId comes in a CanIfHrhList*/
+context CanIfTxPduCfg if (canIfTxPduUserTxConfirmationUL != null && canIfTxPduUserTxConfirmationUL == "CAN_NM" &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.size != 0   &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.get(0).canIfHrhCfg.size > 0 ) ERROR CanIf_CANNM_TXID_INCANRXLIST(this):
+ this.CanIf_checknmtxidinlist();
+
+/*Validation to check if CanIfHthType is configured NULL*/
+context CanIfHthCfg ERROR CanIf_HTHTYPE_NULL(this):
+(this.canIfHthCanHandleTypeRef.canHandleType == "BASIC"||
+ this.canIfHthCanHandleTypeRef.canHandleType == "FULL");
+
+/*Validation to check if CanIfHrhType is configured NULL*/
+context CanIfHrhCfg ERROR CanIf_HRHTYPE_NULL(this):
+(this.canIfHrhCanHandleTypeRef.canHandleType == "BASIC"||
+ this.canIfHrhCanHandleTypeRef.canHandleType == "FULL");
+
+/*Validation to check if the LowerCanId is greater than UpperCanId*/
+context CanIfRxPduCanIdRange ERROR CanIf_UPPER_LESS_THAN_LOWER_PDU(this):
+!( this.canIfRxPduCanIdRangeLowerCanId > canIfRxPduCanIdRangeUpperCanId );
+
+/*Validation to check for a TxPdu if multiple References to HTH are configured in CanIfCanTxPduHthRef */
+//context CanIfTxPduCfg ERROR CanIf_MULTIPLE_HTHREF_INSIDETXPDU(this):!(this.canIfTxPduHthIdRef.size>1);
+
+/*Validation to check if a CanIfCanTxPduCanId is configured for an RxPdu*/
+context CanIfTxPduCfg if ((CanIfInitCfg)this.parent).canIfRxPduCfg.size > 0 &&
+((CanIfInitCfg)this.parent).canIfInitHohCfg.size != 0   &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.get(0).canIfHrhCfg.size > 0  &&
+ ((CanIfInitCfg)this.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.size > 0)
+ .size == ((CanIfInitCfg)this.parent).canIfRxPduCfg.size WARNING CanIf_CANIFTXPDUCANID_INCANRXLIST(this):
+ this.CanIf_checkTxidinRxcanidList();
+
+/* Validation Check if a CanIfCanTxPduCanId is configured for an Hrh Range */
+context CanIfTxPduCfg if ((CanIfInitCfg)this.parent).canIfRxPduCfg.size > 0 &&
+((CanIfInitCfg)this.parent).canIfInitHohCfg.size != 0   &&
+ ((CanIfInitCfg)this.parent).canIfInitHohCfg.get(0).canIfHrhCfg.size > 0  &&
+ ((CanIfInitCfg)this.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.size > 0)
+ .size == ((CanIfInitCfg)this.parent).canIfRxPduCfg.size WARNING CanIf_CANIFTXPDUCANID_INCANRXLIST(this):
+ this.CanIf_checkTxidinRxcanidRange();
+
+/*Validation to check for overlapping HRH ranges for the same Controller */
+context CanIfHrhCfg if ((this.CanIf_canIfRxPdusOnHrhConfig().size > 0) && (canIfHrhRangeCfg.size != 0 &&
+ this.CanIf_canIfRxPdusOnHrhConfig().selectFirst(e|e.canIfRxPduHrhIdRef
+ .exists(e1|e1.shortName == this.shortName )).canIfRxPduHrhIdRef.size == 1))
+  ERROR CanIf_OVERLAPPING_CANIDS(this) : this.CanIf_checkcanidsrange();
+
+/*Validation to check for overlapping CanIds between a HRHLIST and a HRHRANGE for the same Controller */
+context CanIfHrhCfg if ((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.size > 0  && canIfHrhListCfg != null &&
+ this.CanIf_canIfRxPdusOnHrhConfig().selectFirst(e|e.canIfRxPduHrhIdRef.exists(e1|e1.shortName == this.shortName)).canIfRxPduHrhIdRef.size == 1 ERROR CanIf_OVERLAPPING_CANIDS_IN_LISTHRH(this) :
+ this.CanIf_checkcanidhrhlist();
+
+/*Validation to check for overlapping CanIds between LIST and RANGE of the HRHs of the same Controller*/
+context CanIfHrhCfg if ((canIfHrhListCfg != null)) ERROR CanIf_OVERLAPPING_CANIDS_IN_LIST(this) :
+ this.CanIf_checkcanidlist();
+
+/*Validation to check if canIfPublicChangeBaudrateSupport is configured true and Multiple BaudRates in CanDrv are not configured.
+ Atleast one controller in the config set must have multiple baudrates configured.*/
+context CanIf if (this.canIfPublicCfg.canIfPublicChangeBaudrateSupport &&
+ ((Ecu)this.parent).can.get(0).canConfigSet.canController.size > 0)
+   ERROR CanIf_MULTIPLE_BAUD_NOT_CONFIGURED(): (((Ecu)this.parent).can.get(0).canConfigSet.canController
+   .exists(e|e.canControllerBaudrateConfig.size > 1));
+
+/* Validation to check if the HRH property CanIfHrhType is same when multiple HRHs are referenced in a RxPdu  */
+context  CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 1 ERROR CanIf_HRHTYPE_MISMATCH(this) :
+((((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg()) && (this.canIfRxPduHrhIdRef.select(e|e.canIfHrhCanHandleTypeRef.canHandleType ==
+this.canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.canHandleType)
+.size == this.canIfRxPduHrhIdRef.size));
+
+/* Validation to check if the HRH property CanIfSoftwareFilterHrh is same when multiple HRHs are
+referenced in a RxPdu  */
+context  CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 1 ERROR CanIf_SOFTWAREFILTER_MISMATCH(this) :
+((((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg())&&(this.canIfRxPduHrhIdRef.select(e|e.canIfHrhSoftwareFilter == this.canIfRxPduHrhIdRef.
+get(0).canIfHrhSoftwareFilter).size == this.canIfRxPduHrhIdRef.size));
+
+/* Validation to check if the HRH property CanIfcanControllerHrhIdRef is same when multiple
+ HRHs are referenced in a RxPdu  */
+context  CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 1 ERROR CanIf_CTRLID_MISMATCH(this) :
+ ((((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg()) && (this.canIfRxPduHrhIdRef.select(e|e.canIfHrhCanCtrlIdRef.shortName ==
+ this.canIfRxPduHrhIdRef.get(0).canIfHrhCanCtrlIdRef.shortName)
+ .size == this.canIfRxPduHrhIdRef.size));
+
+/*Validation to check if HRH Range and a List is referenced to the same RxPdu when multiple
+ HRHs are referenced in a RxPdu*/
+context CanIfRxPduCfg if (((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg() && this.canIfRxPduHrhIdRef.size > 1 && this.canIfRxPduHrhIdRef
+.select(e|e.canIfHrhCanHandleTypeRef.canHandleType == "BASIC").size ==
+this.canIfRxPduHrhIdRef.size) ERROR CanIf_RANGE_LIST_IN_SAMERXPDU(this) :
+!(this.canIfRxPduHrhIdRef.select(e|e.canIfHrhRangeCfg.size > 0).size !=
+this.canIfRxPduHrhIdRef.size &&
+this.canIfRxPduHrhIdRef.select(e|e.canIfHrhListCfg !=null).size != this.canIfRxPduHrhIdRef.size);
+
+
+/* Validation to check if the HRH Ranges of BASIC CAN HRH are same when multiple HRHs are referenced in a RxPdu  */
+context CanIfRxPduCfg if (((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg() && this.canIfRxPduHrhIdRef.size >1 && this.canIfRxPduHrhIdRef.select(e|e.canIfHrhCanHandleTypeRef
+.canHandleType == "BASIC").size == this.canIfRxPduHrhIdRef.size &&
+this.canIfRxPduHrhIdRef.select(e|e.canIfHrhRangeCfg.size > 0).size == this.canIfRxPduHrhIdRef.size &&
+!(this.canIfRxPduHrhIdRef.exists(e|e.CanIf_canIfHrhConfigWithListSF().exists(e1|e1 == e))) )
+ ERROR CanIf_HRHRANGE_MISMATCH(this) : this.canIfRxPduHrhIdRef.select(e3|(e3.canIfHrhRangeCfg.get(0)
+ .canIfHrhRangeRxPduLowerCanId == this.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId
+  && e3.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId == this.canIfRxPduHrhIdRef.get(0).canIfHrhRangeCfg.get(0)
+  .canIfHrhRangeRxPduUpperCanId)).size == this.canIfRxPduHrhIdRef.size;
+
+
+
+
+/*This validation is executed if
+-the given Rx-Pdu referred to more than 1 HRH and
+-All of these HRHs are BASIC and
+-All are List based
+The check done here is to ensure that all the HRHs have the same list of CanIds configured under them*/
+context  CanIfRxPduCfg if (((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg() && this.canIfRxPduHrhIdRef.size > 1 &&
+ this.canIfRxPduHrhIdRef.select(e|e.canIfHrhCanHandleTypeRef.canHandleType == "BASIC").size ==
+ this.canIfRxPduHrhIdRef.size && !(this.canIfRxPduHrhIdRef.exists(e|e.CanIf_canIfHrhConfigWithRangeSF()
+ .exists(e1|e1 == e))) && this.canIfRxPduHrhIdRef.select(e|e.CanIf_canIfHrhConfigWithListSF()
+ .exists(e1|e1 == e)).size == this.canIfRxPduHrhIdRef.size) ERROR CanIf_HRHLISTCANID_MISMATCH(this):
+ this.canIfRxPduHrhIdRef.select(e3|e3.canIfHrhListCfg.canIfHrhListCanId.select(e4| this.canIfRxPduHrhIdRef.get(0)
+ .canIfHrhListCfg.canIfHrhListCanId.exists(e5|e5 == e4)).size == this.canIfRxPduHrhIdRef.get(0)
+ .canIfHrhListCfg.canIfHrhListCanId.size).size == this.canIfRxPduHrhIdRef.size;
+
+/* Validation to check if every HRHs are referenced in atleast one RxPdu*/
+context CanIfHrhCfg ERROR CanIf_HRH_UNREFERENCED(this) :
+ ((CanIfInitCfg)this.parent.parent).canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.size > 0)
+ .exists(e|e.canIfRxPduHrhIdRef.contains(this));
+
+/* Validation to check when multiple HRH references are made for a FULL_CAN RxPdu, check if
+the CanId configured in CanDriver is same or not */
+context CanIfRxPduCfg if (((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg() && this.canIfRxPduHrhIdRef.size > 1 && this.canIfRxPduHrhIdRef
+.select(e|e.canIfHrhCanHandleTypeRef.canHandleType == "FULL").size ==
+this.canIfRxPduHrhIdRef.size && this.canIfRxPduHrhIdRef.select(e|e.canIfHrhIdSymRef != null).size ==
+this.canIfRxPduHrhIdRef.size) ERROR CanIf_FULLCANHRH_MISMATCH(this) :
+this.canIfRxPduHrhIdRef.select(e|e.canIfHrhIdSymRef.canIdValue ==
+this.canIfRxPduHrhIdRef.get(0).canIfHrhIdSymRef.canIdValue).size == this.canIfRxPduHrhIdRef.size;
+
+/* Validation to check if the same CanId is configured in CanIf and in CanDriver for FULL_CAN message Objects*/
+context CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 0 && this.canIfRxPduHrhIdRef.get(0) != null &&
+ this.canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.canHandleType == "FULL" &&
+  this.canIfRxPduHrhIdRef.get(0).canIfHrhIdSymRef != null ERROR CanIf_FULLCAN_CANID_MISMATCH(this) :
+  !(this.canIfRxPduCanId != this.canIfRxPduHrhIdRef.get(0).canIfHrhIdSymRef.canIdValue);
+
+/*Validation to check if the HRH Type is full and the HRH is referenced in more than one RxPdu */
+context CanIfRxPduCfg if this.canIfRxPduHrhIdRef.size > 0 && this.canIfRxPduHrhIdRef.get(0) != null &&
+this.canIfRxPduHrhIdRef.select(e|e.canIfHrhCanHandleTypeRef.canHandleType == "FULL").size ==
+this.canIfRxPduHrhIdRef.size WARNING CanIf_WARN_SAME_HRH_REFEREDMUL_FULLCAN(this) :
+!( this.canIfRxPduHrhIdRef.exists(e|((CanIfInitCfg)this.parent).canIfRxPduCfg.exists(e2|e2 !=
+   this && e2.canIfRxPduHrhIdRef.exists(e1|e1 == e))) );
+
+/* FC_VariationPoint_START */
+/*Validation to check if CanIfErrorPassive Function call-back is configured  in
+ CanIfDispatchConfig/CanIfErrorPassive function when CanIfPublicConfig/CanIfErrorPassiveSupport is TRUE  */
+context CanIfPublicCfg if (canIfPublicErrorPassiveSupport)
+ ERROR CanIf_ERR_PASSIVE_NOTCONFIGURED() :
+  !( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchErrorPassiveNotificationName == null || ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchErrorPassiveNotificationName == "" );
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+/*CSCRM00336943: CanifWakeUp should be not supported  Validation to check if Wake-up support is True*/
+context CanIfCtrlDrvCfg WARNING CanIf_WARN_WAKEUP_TRUE():
+!(this.canIfCtrlDrvWakeUpNotification);
+/* FC_VariationPoint_END */
+
+/*CSCRM00357955  : Validation to check if more than one Transceiver Driver is configured */
+context CanIfTrcvDrvCfg ERROR CanIf_MORE_ONE_TRCVDRV():
+!(((CanIf)this.parent).canIfTrcvDrvCfg.size>1)
+;
+
+/*CSCRM00357955  : Validation to check if more than one CAN Driver is configured
+ie more than one CanIfCtrlDrvCfg is configured */
+context CanIfCtrlDrvCfg ERROR CanIf_MORE_ONE_CTRLDRV():
+!(((CanIf)this.parent).canIfCtrlDrvCfg.size>1)
+;
+
+
+/*CSCRM00357955  : Validation to check if more than one CAN Driver is configured
+ie if canIfPublicMultipleDrvSupport is TRUE*/
+context CanIfPublicCfg ERROR CanIf_MULT_DRV_SPT():
+!(this.canIfPublicMultipleDrvSupport)
+;
+
+
+/*CSCRM00357955  : Validation to check if canIfDispatchUserTrcvModeIndicationName
+ is left unconfigured when canIfDispatchUserTrcvModeIndicationUL is configured CDD*/
+context CanIfDispatchCfg if ((((CanIf)this.parent).canIfTrcvDrvCfg.size>0)&&
+(this.canIfDispatchUserTrcvModeIndicationUL != null) &&
+(this.canIfDispatchUserTrcvModeIndicationUL.toUpperCase() == "CDD")) ERROR CanIf_TRCV_MODE_INDICATION():
+!(this.canIfDispatchUserTrcvModeIndicationName==null || this.canIfDispatchUserTrcvModeIndicationName == "")
+ ;
+
+/*CSCRM00357955, CSCRM00470618  : Validation to check if CAN controller is configured to support wakeup */
+context CanIf ERROR CanIf_NO_CTRL_WKP_SPT():
+!(this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.exists(e|e.canIfCtrlWakeupSupport))
+;
+/* FC_VariationPoint_START */
+/*CSCRM00357955  : Display an INFO message when Wakueup is configured False, and Wakeup Validation is configured true
+context CanIfPublicCfg if !(this.parent.canIfTrcvDrvCfg.canIfTrcvCfg.select(e|e.canIfTrcvWakeupSupport.toString()
+.toUpperCase() == "TRUE").size>0) ERROR CanIf_CHK_VALID_API():
+this.parent.canIfPublicCfg.canIfPublicWakeupCheckValidApi? false:true
+;*/
+/* FC_VariationPoint_END */
+
+/*CSCRM00357955  : Display a info message when CanIfDispatchUserSetWakeupEventUL is configured as CDD */
+context CanIfDispatchCfg WARNING CanIf_DISPATCH_UL_NOT_CONFIGD():
+!( (this.canIfDispatchUserSetWakeupEventUL != null) &&
+  (this.canIfDispatchUserSetWakeupEventUL.toUpperCase() == "CDD") )
+;
+
+/*CSCRM00357955  : Display error message if CanTrcv is not configured but CanIfTrcvDrvCfg is configured*/
+context CanIf  if (this.canIfTrcvDrvCfg!=null && this.canIfTrcvDrvCfg.size>0)  WARNING CanIf_CANTRCV_NOT_CONFIGD():
+CanTrcv_Aspect_isCanTrcvPresent()
+;
+
+/*CSCRM00357955  : Display error message if CanIfTrcvDrvCfg is configured, but all of CanIfTrcvCfg are not referenced*/
+context CanIf  if (this.canIfTrcvDrvCfg!=null && this.canIfTrcvDrvCfg.size>0 && CanTrcv_Aspect_isCanTrcvPresent())
+ ERROR CanIf_CANTRCV_ALL_NOT_REFERD():
+(this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.select(e|e.canIfTrcvCanTrcvIdRef!=null).size==
+this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size)
+;
+
+
+/*Validation to show error message if CanIfPublicChangeBaudrateSupport is configured TRUE but CanChangeBaudrateApi
+in CanSMGeneral is configured FALSE*/
+context CanIfPublicCfg if (this.canIfPublicChangeBaudrateSupport)
+ERROR CanIf_CAN_CHG_BAUDRATE_FALSE():
+Can_Aspect_IsChangeBaudrateApiTrue()
+;
+
+
+/*Validation to show error message if CanIfPublicChangeBaudrateSupport is configured TRUE but multiple
+CanControllerBaudrateConfig is not configured
+Atleast one CanController must have multiple baudrates configured*/
+context CanIf if (this.canIfPublicCfg.canIfPublicChangeBaudrateSupport)  ERROR CanIf_MULT_BAUDRATE_NOT_CFGD():
+(((Ecu)this.parent).can.get(0).canConfigSet.canController
+.exists(e|e.canControllerBaudrateConfig.size > 1))
+;
+
+/*Validation to show error message if canIfPublicTxConfirmPollingSupport is TRUE
+but canSMBorTxConfirmationPolling is FALSE*/
+context CanIfPublicCfg if (this.canIfPublicTxConfirmPollingSupport)
+ ERROR CanIf_CANSM_BOR_TXCONF_FALSE():
+CanSM_Aspect_isBorTxConfirmationPollingTrue()
+;
+
+/*To ensure that the CFF header files are configured when CDD is configured as the UL*/
+context CanIf WARNING CanIf_INFO_CDD_HEADER_REQD(): CanIf_checkCddHeader();
+
+/*To ensure that the J1939 header files are configured when J1939 is configured as the UL*/
+context CanIf WARNING CanIf_INFO_J1939_HEADER_REQD(): CanIf_checkJ1939Header();
+
+
+/*Validation to display an error message if CanIfTxPduUserTxConfirmationUL
+in any of the CanIfTxPduCfg is configured as CDD, and CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfInitCfg if (
+    (this.canIfTxPduCfg != null)  &&
+    (this.canIfTxPduCfg.size > 0) &&
+    (this.canIfTxPduCfg.canIfTxPduUserTxConfirmationUL != null) &&
+    (this.canIfTxPduCfg.canIfTxPduUserTxConfirmationUL.exists(e|(e != null) && (e.toUpperCase() == "CDD"))
+                                                      ) )   ERROR CanIf_TXPDU_UL_CDD():
+!( ((CanIf)this.parent).canIfPublicCfg.canIfPublicCddHeaderFile.size == 0 )
+;
+
+
+/*Validation to display an error message if CanIfRxPduUserRxIndicationUL in atleast
+one of the CanIfRxPduCfg is configured CDD and and CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfInitCfg if (
+    (this.canIfRxPduCfg != null) &&
+    (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL != null) &&
+    (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL.exists(e|(e != null) && (e.toUpperCase() == "CDD"))
+                                                    ) )    ERROR CanIf_RXPDU_UL_CDD():
+!( ((CanIf)this.parent).canIfPublicCfg.canIfPublicCddHeaderFile.size == 0 )
+;
+
+/*Validation to display an error message if CanIfRxPduUserRxIndicationUL in atleast
+one of the CanIfRxPduCfg is configured J1939 and CanIfPublicJ1939HeaderFile is left unconfigured*/
+context CanIfInitCfg if (
+    (this.canIfRxPduCfg != null) &&
+    (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL != null) &&
+    (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL.exists(e|(e != null) && (e.toUpperCase() == "J1939"))
+                                                    ) )    ERROR CanIf_RXPDU_UL_J1939():
+!( ((CanIf)this.parent).canIfPublicCfg.canIfPublicJ1939HeaderFile.size == 0 )
+;
+
+context CanIfInitCfg if (this.parent.canIfPublicCfg.canIfReadBufferId == true)
+ERROR "J1939 is NOT configured as upper layer in any of the Rx PDUs. So, please configure CanIfPublicCfg->CanIfReadBufferId parameter as false":
+( (this.canIfRxPduCfg != null) &&
+  (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL != null) &&
+  (this.canIfRxPduCfg.canIfRxPduUserRxIndicationUL.exists(e|e != null && e.toUpperCase() == "J1939")) )? true : false
+;
+
+
+/*Validation to display error message if CanIfDispatchUserCtrlModeIndicationUL is configured
+ CDD and CanIfDispatchUserCtrlModeIndicationName is left unconfigured*/
+context CanIfDispatchCfg if (this.canIfDispatchUserCtrlModeIndicationUL.toUpperCase() == "CDD")
+ ERROR CanIf_CTRL_MODE_IND_CDD():
+!( (this.canIfDispatchUserCtrlModeIndicationName == null) ||
+  (this.canIfDispatchUserCtrlModeIndicationName == "") )
+;
+
+/*Validation to display error message if CanIfDispatchUserValidateWakeupEventUL
+ is CDD and CanIfDispatchUserValidateWakeupEventName is unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserValidateWakeupEventUL != null) &&
+    (this.canIfDispatchUserValidateWakeupEventUL.toUpperCase() == "CDD") )
+ ERROR CanIf_VALIDATE_WAKUEP_CDD():
+!(this.canIfDispatchUserValidateWakeupEventName ==  null || this.canIfDispatchUserValidateWakeupEventName == "")
+;
+
+/*Validation to display INFO when CDD is configured as an upper layer in CanIfTxPduCfg or
+ CanIfRxPduCfg or CanIfDispatchCfg, and the user shall take care that the
+CDD functions are present in the CDD header file*/
+context CanIf WARNING CanIf_CDD_HFILE_WARN():
+CanIf_CddHeaderInfo();
+
+/*Validation to display INFO when J1939 is configured as an upper layer in CanIfRxPduCfg, and the user shall take care
+that the J1939 functions are present in the CDD header file*/
+context CanIf WARNING CanIf_J1939_HFILE_WARN():
+CanIf_J1939HeaderInfo();
+
+/*Validation to display error message if CanIfDispatchUserCtrlBusOffUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (this.canIfDispatchUserCtrlBusOffUL.toUpperCase() == "CDD")
+ ERROR CanIf_CTRL_BUSOFF_CDD_HFILE():
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to display error message if CanIfDispatchUserCtrlModeIndicationUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (this.canIfDispatchUserCtrlModeIndicationUL.toUpperCase() == "CDD")
+ ERROR CanIf_CTRL_MODE_IND_CDD_HFILE():
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to display error message if CanIfDispatchUserSetWakeupEventUL is CDD and
+CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserSetWakeupEventUL != null) &&
+    (this.canIfDispatchUserSetWakeupEventUL.toUpperCase() == "CDD") )
+ ERROR CanIf_USER_WAKEUP_CDD_HFILE():
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to display error message if CanIfDispatchUserTrcvModeIndicationUL is CDD and
+CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserTrcvModeIndicationUL != null) &&
+    (this.canIfDispatchUserTrcvModeIndicationUL.toUpperCase() == "CDD") )
+ ERROR CanIf_TRCV_MODE_IND_CDD_HFILE():
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to display error message if CanIfDispatchUserValidateWakeupEventUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserValidateWakeupEventUL != null) &&
+    (this.canIfDispatchUserValidateWakeupEventUL.toUpperCase() == "CDD") )
+ ERROR CanIf_USER_VALIDATE_CDD_HFILE():
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to display error message if CanIfDispatchUserClearTrcvWufFlagIndicationUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserClearTrcvWufFlagIndicationUL != null) &&
+    (this.canIfDispatchUserClearTrcvWufFlagIndicationUL.toUpperCase() == "CDD") )
+ ERROR "CanIfDispatchUserClearTrcvWufFlagIndicationUL is configured CDD but CanIfPublicCddHeaderFile is left unconfigured.":
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+/*Validation to display error message if CanIfDispatchUserCheckTrcvWakeFlagIndicationUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserCheckTrcvWakeFlagIndicationUL != null) &&
+    (this.canIfDispatchUserCheckTrcvWakeFlagIndicationUL.toUpperCase() == "CDD") )
+ ERROR "CanIfDispatchUserCheckTrcvWakeFlagIndicationUL is configured CDD but CanIfPublicCddHeaderFile is left unconfigured.":
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+/*Validation to display error message if CanIfDispatchUserConfirmPnAvailabilityUL is CDD and
+ CanIfPublicCddHeaderFile is left unconfigured*/
+context CanIfDispatchCfg if (
+    (this.canIfDispatchUserConfirmPnAvailabilityUL != null) &&
+    (this.canIfDispatchUserConfirmPnAvailabilityUL.toUpperCase() == "CDD") )
+ ERROR "CanIfDispatchUserConfirmPnAvailabilityUL is configured CDD but CanIfPublicCddHeaderFile is left unconfigured.":
+!(this.parent.canIfPublicCfg.canIfPublicCddHeaderFile.size == 0)
+;
+
+
+/*Validation to show an error if for FULL CAN Tx Pdus,
+ the CanIds in CanIfTxPduCfg doent match the one mentioned in HTH*/
+context CanIfTxPduCfg ERROR "The CanIfTxPduCanId of "+this.shortName+"
+Tx-Pdu in CanIfTxPduCfg does not match with CanIdValue of "+this.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.shortName+
+" HOH, to which it is referenced. Please configure appropriately.":
+(this.canIfTxPduHthIdRef !=null ) && !( (this.canIfTxPduCanId != this.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canIdValue) &&
+ (this.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType == "FULL") )
+;
+
+/* Validation to show an error if for Tx Pdus, the CanIfTxPduCanIdType in CanIfTxPduCfg doent match the one mentioned in HTH (CanIdType) */
+context CanIfTxPduCfg if (this.canIfTxPduHthIdRef !=null ) ERROR "The CanIfTxPduCanId of "+this.shortName+"
+Tx-Pdu in CanIfTxPduCfg does not match with CanIfTxPduCanIdType of "+this.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.shortName+
+" HOH, to which it is referenced. Please configure appropriately.":
+ CanIf_checktxcanidtype()
+;
+
+/*Configset has to be compared so has to make sure that*/
+/* Validation to check if more than one HTHs are mapped to one FULL HOH */
+/*
+context CanHardwareObject
+if((this.canObjectType.toString().toUpperCase().matches("TRANSMIT") && this.canHandleType.toString().toUpperCase().matches("FULL")))
+ERROR this.shortName + " Hardware object is of type FULL and has more than one HTH mapped to it. Please map only one." :
+let tx_pdu_list = this.parent.parent.parent.canIf.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType.toString().toUpperCase().matches("FULL")):
+tx_pdu_list.select(e|e.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.shortName == this.shortName).size < 2
+;
+*/
+
+context CanConfigSet if(this.canHardwareObject.exists(e|e.canObjectType.toString().toUpperCase() == "TRANSMIT") && (this.canHardwareObject.exists(e|e.canHandleType.toString().toUpperCase() == "FULL")))
+ERROR this.shortName + " Hardware object is of type FULL and has more than one HTH mapped to it. Please map only one." :
+let canhoh_list = this.canHardwareObject.select(e| (e.canObjectType.toString().toUpperCase() == "TRANSMIT") && (e.canHandleType.toString().toUpperCase() == "FULL")):
+let tx_pdu_list = this.parent.parent.canIf.canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType.toString().toUpperCase().matches("FULL")):
+
+tx_pdu_list.select(e|canhoh_list.select(e1|e1.shortName == e.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.shortName)).size < 2
+;
+
+
+/*Validation to check if the BASIC HRHs [List], have CanIds which are present in CanIfRxPduCfg of the corresponding CanIf config set*/
+context CanIfHrhCfg if (this.canIfHrhListCfg != null) ERROR "The CanIds configured in CanIfHrhListCfg of "
++this.shortName+" HRH does not exist in CanIfRxPduCfg.":
+CanIf_hrhListCanIdsCheck()
+;
+
+
+
+/*Validation to check that RxPdu is referenced to the HRH (Range) properly*/
+context CanIfRxPduCfg if (((CanIfInitCfg)this.parent).CanIf_getcanIfHrhCfg_at_canIfInitCfg() && this.canIfRxPduHrhIdRef.exists(e|e.canIfHrhRangeCfg.size>0))
+ ERROR "The CanIfRxPduCanId of "+this.shortName+" Rx-Pdu does not lie in the range of its configured HRH/s, "
+ +this.canIfRxPduHrhIdRef.select(e|e.canIfHrhRangeCfg.size>0).shortName+". ":
+CanIf_hrhRangeRxPduCheck()
+;
+
+/*Validation to check if the CanIdValue of the referenced HOH is within the range of the HRH*/
+context CanIfHrhCfg if(this.canIfHrhRangeCfg.size>0) ERROR "The CanIdValue of "+this.canIfHrhCanHandleTypeRef.shortName+
+" HOH does not lie in the range of CanIds configured in "+this.shortName+" HRH.":
+((this.canIfHrhCanHandleTypeRef.canIdValue >= this.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId) &&
+ (this.canIfHrhCanHandleTypeRef.canIdValue <= this.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId))
+;
+
+/*Validation to check if the CanIdValue of the referenced HOH is within the list of the HRH*/
+context CanIfHrhCfg if(this.canIfHrhListCfg != null) ERROR "The CanIdvalue of "
++this.canIfHrhCanHandleTypeRef.shortName+" HOH does not match with the CanIds configured in "+this.shortName+" HRH.":
+this.canIfHrhListCfg.canIfHrhListCanId.contains(this.canIfHrhCanHandleTypeRef.canIdValue)
+;
+
+/* FC_VariationPoint_START */
+/*Validation to show error message if Calibration configuration is not same in Can and CanIf*/
+context CanIfPublicCfg if(this.canIfCalibrationSupport != null) ERROR "CanIfCalibration in CanIfCalibrationSupport
+ is configured TRUE but CanCalibrationSupport in CanCalibration is either left unconfigured or configured as FALSE":
+!(
+this.canIfCalibrationSupport.canIfCalibration && !(this.parent.parent.can.get(0)
+.canGeneral.canCalibrationSupport == null || this.parent.parent.can.get(0).canGeneral.canCalibrationSupport
+.canCalibration)
+)
+;
+/* FC_VariationPoint_END */
+
+/*Error message when CanIfTrcvDrvCfg is configured but canIfDispatchUserTrcvModeIndicationUL is NOT configured*/
+context CanIf if(this.canIfTrcvDrvCfg.size > 0 && this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size > 0)
+ ERROR "Since CanIfTrcvDrvCfg has been configured, please also configure canIfDispatchUserTrcvModeIndicationUL.":
+!(this.canIfDispatchCfg.canIfDispatchUserTrcvModeIndicationUL == null ||
+this.canIfDispatchCfg.canIfDispatchUserTrcvModeIndicationUL == "")
+;
+
+/* Validation to check consistency between PN support
+in CanIf and CanTrcv, both should be TRUE or both FALSE*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport) ERROR
+"canIfPublicPnSupport in CanIf is configured TRUE, but CanTrcv does NOT support PN.
+ Configure canIfPublicPnSupport as FALSE or canTrcvHwPnSupport in CanTrcv as TRUE.":
+(((CanIf)this.parent).CanTrcv_Aspect_isCanTrcvPresent() &&
+ ((CanIf)this.parent).CanTrcv_Aspect_IsPnSupportedInCanTrcv())
+;
+
+/*Validation to display warning if PN support is configured TRUE
+ but CanIfDispatchUserClearTrcvWufFlagIndicationUL is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport)
+ERROR "canIfPublicPnSupport is configured TRUE but CanIfDispatchUserClearTrcvWufFlagIndicationUL is left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationUL == null ||
+ this.parent.canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationUL == "" )
+;
+
+/*Validation to display warning if PN support is configured TRUE
+but CanIfDispatchUserCheckTrcvWakeFlagIndicationUL is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport) ERROR "canIfPublicPnSupport is configured TRUE
+ but CanIfDispatchUserCheckTrcvWakeFlagIndicationUL is left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationUL == null ||
+ this.parent.canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationUL == "" )
+;
+
+/*Validation to display warning if PN support is configured
+ TRUE but CanIfDispatchUserConfirmPnAvailabilityUL is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport) ERROR
+"canIfPublicPnSupport is configured TRUE but CanIfDispatchUserConfirmPnAvailabilityUL is left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityUL == null ||
+ this.parent.canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityUL == "" )
+;
+
+/*Validation to display error message when PN suport is TRUE in CanIf, but Transceiver in CanIf is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport)
+ERROR "canIfPublicPnSupport is configured TRUE but canIfTrcvDrvCfg is not configured.":
+(((CanIf)this.parent).canIfTrcvDrvCfg.size >0 && ((CanIf)this.parent).canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size>0)
+;
+
+/*Validation to display error message when CanIfDispatchUserClearTrcvWufFlagIndicationUL
+is CDD but the function name is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport &&
+((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationUL != null &&
+((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationUL == "CDD")
+ERROR "When CanIfDispatchUserClearTrcvWufFlagIndicationUL is configured as CDD,
+ CanIfDispatchUserClearTrcvWufFlagIndicationName cannot be left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationName==null ||
+   ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserClearTrcvWufFlagIndicationName == "" )
+;
+
+/*Validation to display error message when CanIfDispatchUserCheckTrcvWakeFlagIndicationUL
+is CDD but the function name is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport &&
+ ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationUL != null &&
+ ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationUL == "CDD")
+ ERROR "When canIfDispatchUserCheckTrcvWakeFlagIndicationUL is configured as CDD,
+  canIfDispatchUserCheckTrcvWakeFlagIndicationName cannot be left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationName==null ||
+   ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserCheckTrcvWakeFlagIndicationName == "" )
+;
+
+/*Validation to display error message when CanIfDispatchUserConfirmPnAvailabilityUL is
+CDD but the function name is not configured*/
+context CanIfPublicCfg if(this.canIfPublicPnSupport &&
+((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityUL != null &&
+((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityUL == "CDD")
+ ERROR "When CanIfDispatchUserConfirmPnAvailabilityUL is configured as CDD,
+  CanIfDispatchUserConfirmPnAvailabilityName cannot be left unconfigured.":
+!( ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityName==null ||
+   ((CanIf)this.parent).canIfDispatchCfg.canIfDispatchUserConfirmPnAvailabilityName == "" )
+;
+
+
+/*Validation to check atleast One Tx-Pdu is configured as a PN-Pdu, when CanIfPublicPnSupport is TRUE
+The context has to be CanIfInitCfg since we have to ensure that PN-Pdus are configured in all CanIf config sets when canIfPublicPnSupport is TRUE*/
+context CanIfInitCfg if(((CanIf)this.parent).canIfPublicCfg.canIfPublicPnSupport) ERROR
+" In "+this.shortName+": When canIfPublicPnSupport is configured TRUE, configure atleast
+ one Tx-Pdu in canIfTxPduCfg with canIfTxPduPnFilterPdu as TRUE":
+(this.canIfTxPduCfg.size > 0) && (this.canIfTxPduCfg.exists(e|e.canIfTxPduPnFilterPdu))
+;
+
+
+
+
+/*Validation to check if the CanIf controller reference to Can controllers are unique.*/
+context CanIf  ERROR "All the CanIfCtrlCfgs must be referred to unique CanControllers. Please configure the CanIfCtrlCanCtrlIdRef appropriately.":
+(this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.canIfCtrlCanCtrlIdRef.toSet().toList().size == this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.size)
+;
+
+/*Validation to check if the Rx-Pdus referred to a HRH are the same which are configured in CanIfHrhListCfg*/
+context CanIfHrhCfg if(this.canIfHrhListCfg != null) ERROR "The list of CanIds configured in CanIfHrhListCfg of "+this.shortName+" HRH does not contain the CanIds of all the Rx-Pdus which are referred to this HRH, as in the CanIfRxPduCfg container. Please add the missing CanIds into CanIfHrhListCfg of "+this.shortName+" HRH.":
+let ListofCanIds = this.canIfHrhListCfg.canIfHrhListCanId.toList():
+let RxPdusReferedToThisHrh = this.parent.parent.canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.contains(this.shortName)).canIfRxPduCanId.toSet().toList():
+(ListofCanIds.containsAll(RxPdusReferedToThisHrh))
+;
+
+/*Validations for CSCRM00470618 starts...*/
+
+/*CSCRM00470618 - Validation to display error message when CanIfTrcvWakeupSuppport is configured TRUE but
+CanTrcvWakeupSourceRef in corresponding CanTrcv is not configured*/
+context CanIf if(this.CanIf_IsCanIfTrcvCfgConfigd()) ERROR CanIf_CanIfTrcvCfgs_without_CanTrcvWakeupSourceRef():
+!(this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.select(e|e.canIfTrcvWakeupSupport != null && e.canIfTrcvWakeupSupport).exists(e1|!(e1.CanTrcv_Aspect_getcanTrcvWakeupSourceRef_Status())))
+;
+
+/*CSCRM00470618 - Validation to ensure that CanIfCtrlTrcvRef is configured for all CanIfCtrlCfg,
+when CanIfTrcvWakeupSupport in atleast one CanIfTrcvCfg is TRUE*/
+context CanIf if(this.CanIf_IsCanIfTrcvCfgConfigd()) ERROR "When CanIfTrcvWakeupSupport in any CanIfTrcvCfg is configured TRUE, CanIfCtrlTrcvRef in all CanIfCtrlCfg must be configured. Ensure consistency between CanSM and CanIf module configurations, incase CanSM module is configured":
+this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.exists(e|e.canIfTrcvWakeupSupport!=null && e.canIfTrcvWakeupSupport)?
+( !(this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.exists(e|e.canIfCtrlTrcvRef == null)) ):true
+;
+
+
+/*CSCRM00470618 - Validation to display error message when canIfPublicWakeupCheckValidApi is configured TRUE
+but CanIfCtrlTrcvRef is not configured for all CanIfCtrlCfg*/
+context CanIf if(this.canIfPublicCfg.canIfPublicWakeupCheckValidApi) ERROR "When CanIfPublicWakeupCheckValidApi is configured TRUE, CanIfCtrlTrcvRef in all CanIfCtrlCfg must be configured. Ensure consistency between CanSM and CanIf module configurations, incase CanSM module is configured ":
+this.CanIf_IsCanIfTrcvCfgConfigd()? ( !(this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.exists(e|e.canIfCtrlTrcvRef == null)) ):false
+//let CtrlNotRefdList = this.canIfCtrlDrvCfg.get(0).canIfCtrlCfg.select(e|e.canIfCtrlTrcvRef == null):
+//CtrlNotRefdList.size > 0? false:true
+;
+
+/*CSCRM00470618 - Validation to display error message when canIfPublicWakeupCheckValidApi is configured TRUE
+but CanTrcvWakeupSourceRef in NONE of the CanTrcvChannel is configured*/
+context CanIf if(this.canIfPublicCfg.canIfPublicWakeupCheckValidApi) ERROR "CanIfPublicWakeupCheckValidApi is configured TRUE but CanTrcvWakeupSourceRef for none of the CanTrcvChannel in CanTrcv module (corresponding to some CanIfTrcvCfg)is configured .Please configure CanTrcvWakeupSourceRef":
+this.CanIf_IsCanIfTrcvCfgConfigd()? (this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.exists(e1|(e1.CanTrcv_Aspect_getcanTrcvWakeupSourceRef_Status())) ):false
+//CanTrcvWkpList.size > 0? false:true
+;
+
+
+
+/*Validations for CSCRM00470618 ends*/
+
+/*CSCRM00481070 - Validation to display error message if CanIfCtrlDrvRxIndication is configured FALSE for any CanIfCtrlDrvCfg*/
+context CanIfCtrlDrvCfg ERROR "CanIfCtrlDrvRxIndication for "+this.shortName+" in CanIfCtrlDrvCfg cannot be configured FALSE. Please configure it as TRUE.":
+this.canIfCtrlDrvRxIndication
+;
+
+/*CSCRM00481070 - Validation to display error message if CanIfCtrlDrvTxConfirmation is configured FALSE for any CanIfCtrlDrvCfg*/
+context CanIfCtrlDrvCfg ERROR "CanIfCtrlDrvTxConfirmation for "+this.shortName+" in CanIfCtrlDrvCfg cannot be configured FALSE. Please configure it as TRUE.":
+this.canIfCtrlDrvTxConfirmation
+;
+  /* FC_VariationPoint_START */
+/*CSCRM00481070-Validation to display error message if CanIfCtrlDrvBusOffNotification is configured FALSE for any CanIfCtrlDrvCfg*/
+context CanIfCtrlDrvCfg ERROR "CanIfCtrlDrvBusOffNotification for "+this.shortName+" in CanIfCtrlDrvCfg cannot be configured FALSE. Please configure it as TRUE.":
+this.canIfCtrlDrvBusOffNotification
+;
+  /* FC_VariationPoint_END */
+
+/*CSCRM00480105- Validation to display error message if the CanIfTrcvCanTrcvIdRef is not unique for all canIfTrcvCfgs*/
+context CanIf if(this.CanIf_IsCanIfTrcvCfgConfigd()) ERROR "CanIfTrcvCanTrcvIdRef configured for CanIfTrcvCfgs is not unique.":
+this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.size == this.canIfTrcvDrvCfg.get(0).canIfTrcvCfg.canIfTrcvCanTrcvIdRef.toSet().size
+;
+
+/*Validations added for CanIf Post-build*/
+/*--------------------------------------------------------*/
+
+/*Validation check to ensure that there are not more than 1 CanIfInitHohCfg in each config set*/
+/*(This check is valid for Pre-compile ana Post-build)*/
+context CanIfInitCfg ERROR "In the configset "+this.shortName+", there is more than 1 CanIfInitHohCfg configured. Only 1 instance is allowed.":
+!(this.canIfInitHohCfg.size > 1)
+
+;
+
+
+
+
+
+/*Ensure unique shortnames are used for across CanIfTxPduCfg + canIfRxPducfg across all config sets*/
+/*(This check is valid for Pre-compile and Post-build)*/
+context CanIf
+if( (this.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent, "EcuC")) && (this.parent.ecuC.getChildByName("EcucPostBuildVariants") == null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitCfg.canIfTxPduCfg.shortName.addAll(this.canIfInitCfg.canIfRxPduCfg.shortName).toList())+" used for CanIfTxPduCfg and CanIfRxPduCfg must be unique across all CanIfInitCfgs.":
+let Tx_Rx_ShortNames = this.canIfInitCfg.canIfTxPduCfg.shortName.addAll(this.canIfInitCfg.canIfRxPduCfg.shortName).toList():
+!(CanIf_AreThereDuplicateNames(Tx_Rx_ShortNames).size > 0)
+;
+
+
+/*Ensure unique shortnames are used for across CanIfTxPduCfg + canIfRxPducfg across all config sets*/
+/*(This check is valid for Pre-compile and Post-build)*/ /* Updated for latest post build concept. shortnames need not be unique across configsets */
+context CanIfInitCfg
+if( (this.parent.CanIf_WhichVariant()>1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfTxPduCfg.shortName.addAll(this.canIfRxPduCfg.shortName).toList())+" used for CanIfTxPduCfg and CanIfRxPduCfg must be unique across all CanIfInitCfgs.":
+let Tx_Rx_ShortNames = this.canIfTxPduCfg.shortName.addAll(this.canIfRxPduCfg.shortName).toList():
+!(CanIf_AreThereDuplicateNames(Tx_Rx_ShortNames).size > 0)
+;
+
+
+/*Ensure unique shortnames are used for across CanIfTxPduCfg across all config sets*/
+/*(This check is valid for Pre-compile ana Post-build)*/
+context CanIf
+if( (this.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent, "EcuC")) && (this.parent.ecuC.getChildByName("EcucPostBuildVariants") == null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitCfg.canIfTxPduCfg.shortName)+" used for CanIfTxPduCfg must be unique across all CanIfInitCfgs":
+let Tx_ShortNames = this.canIfInitCfg.canIfTxPduCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Tx_ShortNames).size>0)
+;
+
+context CanIfInitCfg
+if( (this.parent.CanIf_WhichVariant()>1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfTxPduCfg.shortName)+" used for CanIfTxPduCfg must be unique across all CanIfInitCfgs.":
+let Tx_ShortNames = this.canIfTxPduCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Tx_ShortNames).size>0)
+;
+
+
+
+/*Ensure unique shortnames are used for across canIfRxPducfg across all config sets*/
+/*(This check is valid for Pre-compile ana Post-build)*/
+context CanIf
+if( (this.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent, "EcuC")) && (this.parent.ecuC.getChildByName("EcucPostBuildVariants") == null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitCfg.canIfRxPduCfg.shortName)+"used for CanIfRxPduCfg must be unique across all CanIfInitCfgs":
+let Rx_ShortNames = this.canIfInitCfg.canIfRxPduCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Rx_ShortNames).size>0)
+;
+
+context CanIfInitCfg
+if( (this.parent.CanIf_WhichVariant()>1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfRxPduCfg.shortName)+"used for CanIfRxPduCfg must be unique across all CanIfInitCfgs.":
+let Rx_ShortNames = this.canIfRxPduCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Rx_ShortNames).size>0)
+;
+
+
+/*Ensure unique shortnames are used for across canIfHrhCfg across all config sets*/
+/*(This check is valid for Pre-compile ana Post-build)*/
+context CanIf
+if( (this.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent, "EcuC")) && (this.parent.ecuC.getChildByName("EcucPostBuildVariants") == null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.shortName)+" for canIfHrhCfg are used in more than one CanIfInitCfgs. Shortnames for CanIfHrhCfgs must be unique across all CanIfInitCfgs.":
+let Hrh_shortnames = this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Hrh_shortnames).size>0)
+;
+
+context CanIfInitCfg
+if( (this.parent.CanIf_WhichVariant()>1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitHohCfg.canIfHrhCfg.shortName)+" for canIfHrhCfg are used in more than one CanIfInitCfgs. Shortnames for CanIfHrhCfgs must be unique across all CanIfInitCfgs.":
+let Hrh_shortnames = this.canIfInitHohCfg.canIfHrhCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Hrh_shortnames).size>0)
+;
+
+/*Ensure unique shortnames are used for across canIfHthCfg across all config sets*/
+/*(This check is valid for Pre-compile ana Post-build)*/
+context CanIf
+if( (this.CanIf_WhichVariant() > 1) && (CanIf_IsModulePresentInDataModel(this.parent, "EcuC")) && (this.parent.ecuC.getChildByName("EcucPostBuildVariants") == null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitCfg.canIfInitHohCfg.canIfHthCfg.shortName)+" used for canIfHthCfg must be unique across all CanIfInitCfgs.":
+let Hth_ShortNames = this.canIfInitCfg.canIfInitHohCfg.canIfHthCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Hth_ShortNames).size>0)
+;
+
+context CanIfInitCfg
+if( (this.parent.CanIf_WhichVariant()>1) && (CanIf_IsModulePresentInDataModel(this.parent.parent, "EcuC")) && (this.parent.parent.ecuC.getChildByName("EcucPostBuildVariants") != null) )
+ERROR "The shortnames "+CanIf_AreThereDuplicateNames(this.canIfInitHohCfg.canIfHthCfg.shortName)+" used for canIfHthCfg must be unique across all CanIfInitCfgs.":
+let Hth_ShortNames = this.canIfInitHohCfg.canIfHthCfg.shortName:
+!(CanIf_AreThereDuplicateNames(Hth_ShortNames).size>0)
+;
+
+/*Ensure CanIfInitHohCfg are referring to corresponding CanConfigSet i.e. not cross references are made*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR ""+this.shortName+" has a cross referenced configuration to CanConfigSet.":
+let IndexOfCanIfCfgSet = this.CanIf_GetIndexofCfgSet():
+let IndexOfCanCfgSet = this.parent.parent.can.get(0).canConfigSet.indexOf(this.canIfInitHohCfg.get(0).canIfInitRefCfgSet):
+IndexOfCanIfCfgSet == IndexOfCanCfgSet
+;
+
+
+/*Validation check to ensure that no Rx-Pdus are referring to HRHs of a different config set*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfRxPduCfgs "+this.canIfRxPduCfg.select(e|e.canIfRxPduHrhIdRef.exists(e1|e1.parent.parent != this)).shortName+" in "+this.shortName+" has its CanIfRxPduHrhIdRef referred to a CanIfHrhCfg of another config set. This type of configuration is not allowed. CanIfRxPduHrhIdRef must refer to CanIfHrhCfg of same config set.":
+let HrhRefdInThisCfgSet = this.canIfRxPduCfg.canIfRxPduHrhIdRef:
+!(HrhRefdInThisCfgSet.exists(e|e.parent.parent != this))
+;
+
+
+/*Validation to ensure that no Tx-Pdus are referring to HTHs of a different config set*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfTxPduCfgs "+this.canIfTxPduCfg.select(e|e.canIfTxPduHthIdRef.parent.parent != this).shortName+"in "+this.shortName+" has its canIfTxPduHthIdRef referred to a CanIfHthCfg of another config set. This type of configuration is not allowed. CanIfRxPduHrhIdRef must refer to CanIfHrhCfg of same config set.":
+let HthRefdInThisCfgSet = this.canIfTxPduCfg.canIfTxPduHthIdRef:
+!(HthRefdInThisCfgSet.exists(e|e.parent.parent != this))
+;
+
+/*Validation to ensure that CanIfHrhCanHandleTypeRef in CanIfHrhCfg is referenced to the appropriate CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1)  ERROR "The CanIfHrhCfgs "+this.canIfInitHohCfg.canIfHrhCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhCanHandleTypeRef.parent) != this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross-referenced canIfHrhCanHandleTypeRef. This type of configuration is not allowed.":
+let HrhRefdToCanHOHList = this.canIfInitHohCfg.canIfHrhCfg.canIfHrhCanHandleTypeRef:
+!(HrhRefdToCanHOHList.exists(e1|((Ecu)this.parent.parent).can.get(0).canConfigSet.indexOf(e1.parent) != this.CanIf_GetIndexofCfgSet()))
+;
+
+/*Validation to ensure that CanIfHrhIdSymRef in CanIfHrhCfg is referenced to the appropriate CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1)  ERROR "The CanIfHrhCfgs "+this.canIfInitHohCfg.canIfHrhCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhIdSymRef.parent) != this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross-referenced CanIfHrhIdSymRef. This type of configuration is not allowed.":
+let HrhRefdToCanHOHList = this.canIfInitHohCfg.canIfHrhCfg.canIfHrhIdSymRef:
+!( HrhRefdToCanHOHList.exists(e1|((Ecu)this.parent.parent).can.get(0).canConfigSet.indexOf(e1.parent) != this.CanIf_GetIndexofCfgSet()) )
+;
+
+/*Validation to ensure that CanIfHrhCanCtrlIdRef in CanIfHrhCfg is referenced to the appropriate CanController\ CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+
+/*
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfHrhCfgs "+this.canIfInitHohCfg.canIfHrhCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhCanCtrlIdRef.canIfCtrlCanCtrlIdRef.parent)!= this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross referenced canIfHrhCanCtrlIdRef.":
+let HrhRefdToCanCtrlList = this.canIfInitHohCfg.canIfHrhCfg:
+!( HrhRefdToCanCtrlList.exists(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhCanCtrlIdRef.canIfCtrlCanCtrlIdRef.parent)!= this.CanIf_GetIndexofCfgSet()) )
+; */
+
+
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfHrhCfgs "+this.canIfInitHohCfg.canIfHrhCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhCanCtrlIdRef.canIfCtrlCanCtrlIdRef.parent)!= this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross referenced canIfHrhCanCtrlIdRef.":
+let HrhRefdToCanCtrlList = this.canIfInitHohCfg.canIfHrhCfg:
+!( HrhRefdToCanCtrlList.exists(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHrhCanHandleTypeRef.parent)!= this.CanIf_GetIndexofCfgSet()) )
+;
+
+
+
+/*Validation to ensure that CanIfHthCanHandleTypeRef in CanIfHthCfg is referenced to the appropriate CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1)  ERROR "The CanIfHthCfgs "+this.canIfInitHohCfg.canIfHthCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHthCanHandleTypeRef.parent) != this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross-referenced CanIfHthCanHandleTypeRef. This type of configuration is not allowed.":
+let HthRefdToCanHOHList = this.canIfInitHohCfg.canIfHthCfg.canIfHthCanHandleTypeRef:
+!( HthRefdToCanHOHList.exists(e1|((Ecu)this.parent.parent).can.get(0).canConfigSet.indexOf(e1.parent) != this.CanIf_GetIndexofCfgSet()) )
+;
+
+
+/*Validation to ensure that CanIfHthIdSymRef in CanIfHthCfg is referenced to the appropriate CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1)  ERROR "The CanIfHthCfgs "+this.canIfInitHohCfg.canIfHthCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHthIdSymRef.parent) != this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross-referenced CanIfHthIdSymRef. This type of configuration is not allowed.":
+let HthRefdToCanHOHList = this.canIfInitHohCfg.canIfHthCfg.canIfHthIdSymRef:
+!( HthRefdToCanHOHList.exists(e1|((Ecu)this.parent.parent).can.get(0).canConfigSet.indexOf(e1.parent) != this.CanIf_GetIndexofCfgSet()) )
+;
+
+/*Validation to ensure that CanIfHthCanCtrlIdRef in CanIfHrhCfg is referenced to the appropriate CanController\ CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfHthCfgs "+this.canIfInitHohCfg.canIfHthCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHthCanCtrlIdRef.canIfCtrlCanCtrlIdRef.parent)!= this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross referenced canIfHthCanCtrlIdRef.":
+let HthRefdToCanCtrlList = this.canIfInitHohCfg.canIfHthCfg:
+!( HthRefdToCanCtrlList.exists(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfHthCanHandleTypeRef.parent)!= this.CanIf_GetIndexofCfgSet()) )
+;
+
+
+/*Validation to ensure that CanIfRxPduControllerRef in CanIfRxPduCfg is referenced to the appropriate CanController\ CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfRxPduCfgs "+this.canIfRxPduCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfRxPduControllerRef.canIfCtrlCanCtrlIdRef.parent)!=this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross referenced CanIfRxPduControllerRef.":
+let rxPduList = this.canIfRxPduCfg:
+!( rxPduList.exists(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfRxPduHrhIdRef.get(0).canIfHrhCanHandleTypeRef.parent)!=this.CanIf_GetIndexofCfgSet()) )
+;
+
+/* FC_VariationPoint_START */
+/*Validation to ensure that CanIfTxPduControllerRef in CanIfTxPduCfg is referenced to the appropriate CanController\ CanConfigSet in CanDrv*/
+/*(This check is valid only for Post-build)*/
+
+context CanIfInitCfg if(this.parent.CanIf_WhichVariant()>1) ERROR "The CanIfTxPduCfgs "+this.canIfTxPduCfg.select(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfTxPduControllerRef.canIfCtrlCanCtrlIdRef.parent)!=this.CanIf_GetIndexofCfgSet()).shortName+" in "+this.shortName+" have cross referenced CanIfTxPduControllerRef.":
+let txPduList = this.canIfTxPduCfg:
+!( txPduList.exists(e|this.parent.parent.can.get(0).canConfigSet.indexOf(e.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.parent)!=this.CanIf_GetIndexofCfgSet()) )
+;
+/* FC_VariationPoint_END */
+
+/*--------------------------------------------------------*/
+
+/*Validation to ensure that no Dynamic Tx-Pdus are multiplexed i.e not referenced to Basic HTH
+(Because the CanId will be chnaging hence HTH id generation would be a problem*/
+context CanIfTxPduCfg if(this.canIfTxPduType == "DYNAMIC") ERROR ""+this.shortName+" in CanIfTxPduCfg of "+this.parent.shortName+" is multiplexed, i.e referenced to a BASIC HTH. Dynamic Tx-Ids cannot be multiplexed.":
+!(this.canIfTxPduHthIdRef.canIfHthCanHandleTypeRef.canHandleType == "BASIC")
+;
+
+/* FC_VariationPoint_START */
+/*-----------------------------------------------------------*/
+/*Validation to ensure that when canIfPublicTxBuffering is configured TRUE, there must be Tx-multiplexing;
+ie atleast one configset has CanIfInitCfgNumberOfTxBuffers >0*/
+context CanIfPublicCfg if(this.canIfPublicTxBuffering) ERROR "None of the CanIfInitCfgs support Tx-BasicCan (Tx-multiplexing); CanIfPublicTxBuffering can be configured FALSE.":
+this.parent.canIfInitCfg.exists(e|e.canIfInitCfgNumberOfTxBuffers >0)
+;
+
+/*Validation to ensure that when canIfPublicRxBuffering is configured TRUE, there must be Rx-multiplexing;
+ie atleast one configset has CanIfRxPduCfgs with canIfRxPduReadData as TRUE*/
+context CanIfPublicCfg if(this.canIfPublicRxBuffering) ERROR "None of the CanIfRxPduCfgs have canIfRxPduReadData as TRUE; CanIfPublicRxBuffering can be configured FALSE.":
+this.parent.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduReadData)
+;
+/* FC_VariationPoint_END */
+/*-----------------------------------------------------------*/
+
+/*Validation check to ensure that the parametre CanIfInitRefCfgSet is always parametre
+NOTE: Though this paramtre is mandatory, the check is added to ensure that there is not exceptions seen*/
+context CanIfInitCfg ERROR "The parametre CanIfInitRefCfgSet for "+this.shortName+" cannot be left unconfigured.":
+!(this.canIfInitHohCfg.get(0).canIfInitRefCfgSet == null)
+;
+/*Validation check to ensure that number of configsets in CanDrv and CanIf are same*/
+context CanIf if(this.CanIf_WhichVariant()>1) WARNING "The number of CanConfigSets in CanDrv and the number of CanIfInitCfgs are not same.":
+this.canIfInitCfg.size == this.parent.can.get(0).canConfigSet.size
+;
+
+
+/*Validations added for AR40.8.0.1, for CSCRM00558730*/
+
+/*Validation to display warning message for the Tx-Pdus with CanIfTxPduUserTxConfirmationUL unconfigured*/
+context CanIfTxPduCfg  WARNING "The Tx-Pdu "+this.shortName+" has its CanIfTxPduUserTxConfirmationUL parameter left unconfigured so the value shall be set to USER by default.":
+!(this.canIfTxPduUserTxConfirmationUL==null || this.canIfTxPduUserTxConfirmationUL == "")
+;
+
+/*Validation to display warning message for the Rx-Pdus with CanIfRxPduUserRxIndicationUL unconfigured*/
+context CanIfRxPduCfg WARNING "The Rx-Pdu "+this.shortName+" has its CanIfRxPduUserRxIndicationUL parameter left unconfigured so the value shall be set to USER by default.":
+!(this.canIfRxPduUserRxIndicationUL == null || this.canIfRxPduUserRxIndicationUL == "")
+;
+
+/*----------------------------------------------------------------*/
+
+/*Validation to ensure that when CANIF_PUBLIC_WAKEUP_CHECK_VALID_BY_NM is TRUE, then CANIF_PUBLIC_WAKEUP_CHECK_VALID_API is also TRUE*/
+context CanIfPublicCfg if(this.canIfPublicWakeupCheckValidByNM != null && this.canIfPublicWakeupCheckValidByNM) ERROR "When CanIfPublicWakeupCheckValidByNM is configured TRUE, CanIfPublicWakeupCheckValidApi shall also be TRUE":
+this.canIfPublicWakeupCheckValidApi
+;
+
+/*Validation check to ensure that atleast one NM-RxPdu is configured when canIfPublicWakeupCheckValidByNM is configured TRUE*/
+context CanIfPublicCfg if(this.canIfPublicWakeupCheckValidByNM != null && this.canIfPublicWakeupCheckValidByNM) ERROR "CanIfPublicWakeupCheckValidByNM is configured TRUE but there are no CANNM Rx-Pdus configured":
+this.parent.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "CAN_NM")
+;
+
+
+/*Validation check to diaplay INFO message when not all controllers have a NM-Rx-Pdu configured under them, when canIfPublicWakeupCheckValidByNM is configured TRUE*/
+context CanIfPublicCfg if(this.canIfPublicWakeupCheckValidByNM != null && this.canIfPublicWakeupCheckValidByNM) WARNING "INFO: CanIfPublicWakeupCheckValidByNM is configured TRUE but the following controllers -"+CanIf_CtrlsNotHavingNmRxPdu()+" do not have a NM-Rx-Pdu configured under them. CanIf_Validation() would return E_NOT_OK for these controllers.":
+CanIf_DoAllCtrlsHaveNmRxPdu()
+;
+
+/*Validation to check that the difference between Rx-Pdu ranges is less than 536870911*/
+context CanIf if(this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.exists(e|e.canIfHrhRangeCfg.size>0)) ERROR "The HRHs "+canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.select(e|(e.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId - e.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId)>536870911)+" have Range of CanIds exceeding 536870911":
+let hrhList = this.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.select(e|e.canIfHrhRangeCfg.size>0):
+!( hrhList.exists(e|(e.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduUpperCanId - e.canIfHrhRangeCfg.get(0).canIfHrhRangeRxPduLowerCanId)>536870911) )
+;
+
+/* Validation to check if CanIfReadBufferId is true when J1939 is configured as upper layer for Rx PDU */
+context CanIf if( (this.canIfInitCfg.canIfRxPduCfg != null) && (this.canIfInitCfg.canIfRxPduCfg.size > 0) )
+ERROR "J1939 is selected as upper layer for Rx PDUs "+this.canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "J1939").shortName+", but CanIfReadBufferId is either not configured or configured as False. Please configure CanIfReadBufferId as True to use J1939 as upper layer." :
+let RxPduList = this.canIfInitCfg.canIfRxPduCfg.exists(e|e.canIfRxPduUserRxIndicationUL != null && e.canIfRxPduUserRxIndicationUL == "J1939") :
+(RxPduList == false)? true : ( (this.canIfPublicCfg.canIfReadBufferId != null && this.canIfPublicCfg.canIfReadBufferId == true)?true:false )
+;
+
+/*Validation to display warning message if CanIfPublicTxConfirmPollingSupport is configured FALSE*/
+context CanIfPublicCfg WARNING "It is recommended to configure CanIfPublicTxConfirmPollingSupport as TRUE; If not, the busoff may be considered as recovered even if there has been no successful reception or transmission (after the recovery time).":
+this.canIfPublicTxConfirmPollingSupport
+;
+
+/* Display warning message if Tx Cancellation is enabled in CanIf since CAN Driver doesn't support it. */
+context CanIfCtrlDrvCfg WARNING "Tx Cancellation is NOT supported in CAN Driver. So, please configure CanIfCtrlDrvTxCancellation in "+this.shortName+" as FALSE." :
+!(this.canIfCtrlDrvTxCancellation)
+;
+
+
+context CanIfPrivateCfg
+    ERROR "CUBEC compatible execution settings for Integer checked. Please uncheck the same in the path (Window->Preferences->Bct->Cubec Compatible Execution)":
+    CanIf_CubecCompatabalityCheckEnabled() ? (this.canIfDummyInteger == null) : true
+;
+
+context CanIfPrivateCfg
+    ERROR "CUBEC compatible execution settings for Float checked. Please uncheck the same in the path (Window->Preferences->Bct->Cubec Compatible Execution)":
+    CanIf_CubecCompatabalityCheckEnabled() ? (this.canIfDummyFloat == null) : true
+;
+
+context CanIfPrivateCfg
+    ERROR "CUBEC compatible execution settings for Boolean checked. Please uncheck the same in the path (Window->Preferences->Bct->Cubec Compatible Execution)":
+    CanIf_CubecCompatabalityCheckEnabled() ? (this.canIfDummyBoolean == null) : true
+;
+
+context CanIfPrivateCfg
+    ERROR "CUBEC compatible execution settings for String checked. Please uncheck the same in the path (Window->Preferences->Bct->Cubec Compatible Execution) ":
+    CanIf_CubecCompatabalityCheckEnabled() ? (this.canIfDummyString == null) : true
+;
+
+context CanIfPrivateCfg
+    ERROR "CUBEC compatible execution settings for Reference checked. Please uncheck the same in the path (Window->Preferences->Bct->Cubec Compatible Execution) ":
+    CanIf_CubecCompatabalityCheckEnabled() ? (this.canIfDummyReference == null) : true
+;
+
+/*Validation to check if any TxPdu has DLC value greater than the CanIfMaxDlc value when Calibration and FD is supported*/
+context CanIf if(this.canIfPublicCfg.canIfCalibrationSupport.canIfCalibration && this.canIfPublicCfg.CanIf_CanFDSupported())
+    ERROR "CanIfTxPdu "+CanIf_MaxDlcCheck()+" has the DLC value greater than the CanIfMaxDlc value of the controller it is configured to. Please set a CanIfTxPduDlc value less than or equal to CanIfMaxDlc value":
+    CanIf_MaxDlcCheck().size == 0
+;
+
+/************************************************************************************************************/
+
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.3; 0     24.09.2015 BSH4KOR
+*   CSCRM00982700	[CanIf4.0] Remove script code related to TC17xx CPU type
+* 
+* AR40.18.0.2; 0     11.09.2015 BSH4KOR
+*   CSCRM00707993	[ComM 40] :Bus wake up inhibition
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00784039;CSCRM00892934;CSCRM00893937;CSCRM00894635;CSCRM00934603;CSCRM0
+*   0832240;CSCRM00882025;CSCRM00882331;CSCRM00902183;CSCRM00910861;CSCRM0093820
+*   1;CSCRM00947770
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00893279;CSCRM00835761;CSCRM00878627;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 1     03.06.2015 BSH4KOR
+*   CSCRM00594833;CSCRM00850621;CSCRM00874858;CSCRM00797149;CSCRM00878842
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00699825;CSCRM00850625;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 1     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00778731	[CanIf] Add validation check for PduLength
+*   CSCRM00796889	[ComStd][CanIf] Porting of all the changes from AR40.16.0.2 to
+*    AR40.16.2.0
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788996	[ComStd][CanIf] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00778731	[CanIf] Add validation check for PduLength
+* 
+* AR40.16.0.0; 3     22.01.2015 BSH4KOR
+*   CSCRM00766604	[ComStd4.0_CanIf_CanSm]: Fix all the BCT errors & warnings in 
+*   Problems Log for ComSrv modules
+*   CSCRM00752788	[ComStd][CanIf] provide XCP direct HW write access
+*   CSCRM00752781	[ComStd][CanIf 4.0] - PDU for XCP shall have no DLC check --> 
+*   Validator
+*   CSCRM00763480	[ComStd][CanIf] Update doors specifications for Aspice 
+*   compliant
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/
+

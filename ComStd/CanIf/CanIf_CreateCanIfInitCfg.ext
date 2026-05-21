@@ -1,0 +1,616 @@
+/*
+*BCT Revision number : Rev21-CUBAS AR40.18.0.0
+*/
+import fibexcore::corecommunication;
+import system::cancommunication;
+
+import AUTOSAR_Can::EcucModuleDefs;
+import AUTOSAR_Can::EcucModuleDefs::Can;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet::CanController;
+import AUTOSAR_Can::EcucModuleDefs::Can::CanConfigSet::CanHardwareObject;
+import AUTOSAR_CanIf::EcucModuleDefs;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfInitHohCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfInitHohCfg::CanIfHrhCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfInitHohCfg::CanIfHrhCfg::CanIfHrhRangeCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfInitHohCfg::CanIfHthCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfRxPduCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfRxPduCfg::CanIfRxPduCanIdRange;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfInitCfg::CanIfTxPduCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfTrcvDrvCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfPublicCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfPrivateCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfDispatchCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfCtrlDrvCfg;
+import AUTOSAR_CanIf::EcucModuleDefs::CanIf::CanIfCtrlDrvCfg::CanIfCtrlCfg;
+import AUTOSAR_PduR::EcucModuleDefs;
+import AUTOSAR_PduR::EcucModuleDefs::PduR;
+import AUTOSAR_PduR::EcucModuleDefs::PduR::PduRRoutingTables::PduRRoutingTable;
+import AUTOSAR_Com::EcucModuleDefs;
+import AUTOSAR_Com::EcucModuleDefs::Com;
+import AUTOSAR_IpduM::EcucModuleDefs;
+import AUTOSAR_IpduM::EcucModuleDefs::IpduM;
+import system::fibex4multiplatform;
+import system::fibexcore::corecommunication;
+
+extension  PduR_CreatePduR;
+extension  Ecuc_CreateEcuc;
+extension  Com_CreateComIPdu;
+extension  templates::EcuExtractor;
+extension  IpduM_CreateIpduM;
+extension  IpduM_CreateIpduMTxPathway;
+extension  IpduM_CreateIpduMRxPathway;
+extension  IpduM_Constants;
+extension  PduR_CreateGatewayCan;
+extension  PduR_CreateGateway;
+extension  org::eclipse::xtend::util::stdlib::io;
+extension CanIf_CreateVendor;
+extension CanIf_CreateCanIfDefault;
+
+
+/*
+creates the CanIfInitCfg container
+*/
+create CanIfInitCfg this createCanIfInitCfg(CanIf canIf,Can can):
+ 	setShortName("CanIfInitCfg_"+canIf.CanIfInitCfgs.size)->
+ 	CanIfInitHohCfgs.add(createCanIfInitHohCfg(canIf,can))
+;
+
+
+/*
+creates the CanIfInitHohCfg container
+*/
+create CanIfInitHohCfg this createCanIfInitHohCfg(CanIf canIf,Can can):
+     if(canIf != null && !(canIf.CanIfCtrlDrvCfgs.isEmpty))
+     then
+     	 (
+		 setContainerReference(canIf.CanIfCtrlDrvCfgs.first(),"CanIfCtrlDrvInitHohConfigRef",this)
+		 )->
+	setShortName("CanIfInitHohCfg_"+canIf.CanIfInitCfgs.CanIfInitHohCfgs.size)->
+    /* Testzweck mrz2si: Orginally software was not able to handle a list of CanConfigSets */
+    /* .first() taken to make it compilable                                                */
+	if(can.CanConfigSets.first() != null )
+	then
+		(
+		setContainerReference(this,"CanIfInitRefCfgSet",can.CanConfigSets.first())
+		)
+;
+
+/*
+creates the CanIfHrhCfg container
+*/
+create CanIfHrhCfg this createCanIfInitHrhCfg(CanHardwareObject canHwObject, FrameTriggering frameTriggering, CanController canCommunicationController, CanIf canIf, PduR pduR, Com com):
+	setShortName(canHwObject.shortName)->
+	(
+		if(canHwObject.CanHandleType != null && canHwObject.CanHandleType.toString().toUpperCase() == "BASIC")
+		then(
+				setAttributeValue(this, "CanIfHrhSoftwareFilter", true)->
+				createCanIfHrhRangeConfig(this, canHwObject.CanIdType,canIf)
+		    )
+	    else(
+				setAttributeValue(this, "CanIfHrhSoftwareFilter", false)
+		    )
+	)->
+	setContainerReference(this, "CanIfHrhIdSymRef", canHwObject)->
+	setContainerReference(this, "CanIfHrhCanHandleTypeRef", canHwObject)->
+    if(!(canIf.CanIfCtrlDrvCfgs.isEmpty)  &&  !(canIf.CanIfCtrlDrvCfgs.first().CanIfCtrlCfgs.isEmpty)) then
+    	(
+	    	canIf.CanIfCtrlDrvCfgs.first().CanIfCtrlCfgs.selectFirst(canIfCtrlCfg|canCommunicationController.shortName == canIfCtrlCfg.shortName).createCanIfHrhCanCtrlIdRef(this, canHwObject, (CanFrameTriggering)frameTriggering, canCommunicationController, canIf, pduR, com)
+		)
+;
+
+
+ /*
+ *BCT-3544 This method to fill the reference of Corresponding CanController reference to the attribute CanIfHrhCanCtrlIdRef
+ */
+private createCanIfHrhCanCtrlIdRef(CanIfCtrlCfg canIfCtrlCfg, CanIfHrhCfg canIfHrhCfg, CanHardwareObject canHwObject, CanFrameTriggering frameTriggering, CanController cancontroller, CanIf canIf, PduR pduR, Com com):
+	(
+		if(cancontroller.shortName == canIfCtrlCfg.shortName) then
+			(
+				setContainerReference(canIfHrhCfg, "CanIfHrhCanCtrlIdRef", canIfCtrlCfg)->
+				(
+					/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+					if(canIf != null && canIf.CanIfInitCfgs.first() != null) then
+						(
+							/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+							canIf.CanIfInitCfgs.first().CanIfRxPduCfgs.add(getCanIfRxPduCfg(canIfHrhCfg, frameTriggering, cancontroller, canIfCtrlCfg, canIf, pduR, com))
+						)
+				)
+
+			)
+	)->
+	true
+;
+
+/*
+creates the CanIfHrhRangeCfg container
+*/
+private create CanIfHrhRangeCfg this createCanIfHrhRangeConfig(CanIfHrhCfg canIfHrhCfg, CanIdType canIdType,CanIf canIf):
+	setShortName("CanIfHrhRangeCfg_"+canIf.CanIfInitCfgs.CanIfInitHohCfgs.CanIfHrhCfgs.size)->
+	canIfHrhCfg.CanIfHrhRangeCfgs.add(this)->
+	updateDefaultCanIfHrhRangeCfg(this)->
+	//setAttributeValue(this,"CanIfHrhRangeRxPduLowerCanId",0)->
+	//setAttributeValue(this,"CanIfHrhRangeRxPduUpperCanId",0)->
+	setAttributeValue(this,"CanIfHrhRangeRxPduRangeCanIdType",canIdType.toString())
+
+;
+
+/*
+creates the CanIfHthCfg container
+*/
+create CanIfHthCfg this getCanIfInitHthCfg(CanHardwareObject canHwObject, FrameTriggering frameTriggering, CanController canCommunicationController, CanIf canIf, PduR pduR, Com com):
+	setShortName(canHwObject.shortName)->
+	setContainerReference(this, "CanIfHthIdSymRef", canHwObject)->
+	setContainerReference(this, "CanIfHthCanHandleTypeRef", canHwObject)->
+	(
+		if(canIf.CanIfCtrlDrvCfgs != null  && !(canIf.CanIfCtrlDrvCfgs.CanIfCtrlCfgs.isEmpty))
+		then(
+				canIf.CanIfCtrlDrvCfgs.first().CanIfCtrlCfgs.selectFirst(canIfCtrlCfg|canCommunicationController.shortName == canIfCtrlCfg.shortName).createCanIfHthCanCtrlIdRef(this, canCommunicationController, canHwObject, frameTriggering, canIf, pduR, com)
+			)
+	)
+
+;
+
+/*
+ *	BCT-3544 This method to fill the reference of Corresponding CanController reference to the attribute CanIfHthCanCtrlIdRef
+ */
+private createCanIfHthCanCtrlIdRef(CanIfCtrlCfg canIfCtrlCfg, CanIfHthCfg canIfHthCfg, CanController cancontroller, CanHardwareObject canHwObject,
+																			FrameTriggering frameTriggering, CanIf canIf, PduR pduR, Com com):
+	(
+		if(cancontroller.shortName == canIfCtrlCfg.shortName)
+		then(
+				setContainerReference(canIfHthCfg, "CanIfHthCanCtrlIdRef", canIfCtrlCfg)->
+				(
+					/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+					if(canIf != null && canIf.CanIfInitCfgs.first() != null)
+					then(
+							/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+							canIf.CanIfInitCfgs.first().CanIfTxPduCfgs.add(getCanIfTxPduCfg(canIfHthCfg, frameTriggering, cancontroller, canIfCtrlCfg, canIf, pduR, com))
+						)
+				)
+			)
+	)->
+	true
+;
+
+/*
+creates the CanIfTxPduCfg container
+*/
+private create CanIfTxPduCfg this getCanIfTxPduCfg(CanIfHthCfg canIfInitHthCfg, FrameTriggering frameTriggering, CanController canCommunicationController,
+																				CanIfCtrlCfg canIfCtrlCfg, CanIf canIf,PduR pduR,Com com):
+	let frame=frameTriggering.frame:
+	(
+		if(frame!=null)
+		then(
+				setAttributeValue(this,"CanIfTxPduCanIdType",frameTriggering.canAddressingMode.toString()+"_CAN")->
+				setAttributeReference(this,"CanIfTxPduCanId",frameTriggering.identifier)->
+				(
+					if(frame.frameLength != null)
+					then(
+							setAttributeValue(this,"CanIfTxPduDlc",frame.frameLength)
+						)
+				)
+			)
+	)->
+	this.setShortName(canIfInitHthCfg.shortName)->
+	/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+	if(canIf!=null && canIf.CanIfInitCfgs.first() !=null && canIf.CanIfInitCfgs.first().CanIfTxPduCfgs.size >= 0 )
+	then(
+   			setAttributeValue(this,"CanIfTxPduId",canIf.CanIfInitCfgs.first().CanIfTxPduCfgs.size)
+    )->
+    updateCanIfVendor(this,canIfCtrlCfg)->
+    //updateDefaultCanIfTxPduCfg(this)->
+	// Added by karthik to support BCT-3509, B58 Project and requested by External Starkie Roger
+	//setContainerReference(this,"CanIfTxPduControllerRef", canIfCtrlCfg)->
+	setAttributeValue(this,"CanIfTxPduReadNotifyStatus",false)->
+
+	/* setCanIfTxPduBswSchExclAreaIdRef()-> */
+	setAttributeValue(this,"CanIfTxPduType","STATIC")->
+
+	setContainerReference(this,"CanIfTxPduHthIdRef",canIfInitHthCfg)->
+	//this.setCanIfTTTxFrameTriggering(getCanIfTTTxFrameTriggering())->
+
+	/*BCT-3544
+	*
+	*/
+	   checkTxPduAndCreateRoutingPath(this,frame,canIfInitHthCfg,canCommunicationController,frameTriggering,pduR,com, canIf)
+
+;
+
+/*BCT-3544
+* method to get all pdus from PduToframeMappings and create RoutingPath for TxPdus
+*/
+private checkTxPduAndCreateRoutingPath(CanIfTxPduCfg canIfTxPduCfg,Frame frame,CanIfHthCfg canIfInitHthCfg,CanController canController,FrameTriggering frameTriggering,PduR pduR,Com com, CanIf canIf):
+	let pduToFrameMappingList = frame.pduToFrameMappings:
+	if (!(pduToFrameMappingList.isEmpty)) then
+	(
+	   checkPduTriggering(pduToFrameMappingList, frameTriggering).createRoutingPathForTxPdu(canIfTxPduCfg,canIfInitHthCfg,canController,frameTriggering,pduR,com, canIf)
+		//pduToFrameMappingList.createRoutingPathForTxPdu(canIfTxPduCfg,canIfInitHthCfg,canController,frameTriggering,pduR,com, canIf)
+	)
+;
+
+// 63802 -->
+private List[PduToFrameMapping] checkPduTriggering(List[PduToFrameMapping] pduToFrameMappings, FrameTriggering frameTriggering):
+    pduToFrameMappings.select(e|e.checkPduPort(frameTriggering))
+;
+
+// 63802 --> Check Pdus in PduToFrameMapping are configured in PduTriggering. Also the PduPorts in PduTriggering is configured in selected Ecu's CommunicationConnector
+private boolean checkPduPort(PduToFrameMapping pduToFrameMapping, FrameTriggering frameTriggering):
+
+    if (!frameTriggering.pduTriggerings.isEmpty) then
+    (
+          // Verifying both Ipdus in PduTriggering.Ipdu and PduToFrameMapping.Pdu are same instance
+          let pduTriggering = frameTriggering.pduTriggerings.selectFirst(e|e.pduTriggering.iPdu == pduToFrameMapping.pdu):
+          // Verifying Ipdus is configured in Ecus PduPort
+          (( pduTriggering!= null) && (!pduTriggering.pduTriggering.iPduPorts.isEmpty) && (pduTriggering.pduTriggering.iPduPorts.selectFirst(ipduPort | getMap(IPduPort, "IPduPorts").contains(ipduPort)) != null))
+    )
+   /* else
+    (
+          // Verifying both Ipdus in PduTriggering.Ipdu and PduToFrameMapping.Pdu are same instance
+          let pduTriggering1 = frameTriggering.physicalChannel.pduTriggerings.selectFirst(e|e.iPdu == pduToFrameMapping.pdu):
+          // Verifying Ipdus is configured in Ecus PduPort
+         (( pduTriggering1 != null) && (!pduTriggering1.iPduPorts.isEmpty) && (pduTriggering1.iPduPorts.selectFirst(ipduPort | getMap(IPduPort, "IPduPorts").contains(ipduPort)) != null))
+    )*/
+
+;
+
+/*BCT-3544
+* Creating RoutingPath for TxPdus and creating comIPdus for ISignalIPdus
+*
+*/
+private createRoutingPathForTxPdu(PduToFrameMapping pduToFrameMapping,CanIfTxPduCfg canIfTxPduCfg,CanIfHthCfg canIfInitHthCfg,CanController canController,FrameTriggering frameTriggering,PduR pduR,Com com, CanIf canIf):
+	let pdu=pduToFrameMapping.pdu:
+	setMap(String,"PduName",null)->
+	(
+		if (canIfInitHthCfg.shortName.contains(canController.shortName)) then
+			(
+				setMap(String,"PduName",pdu.shortName+"_"+canController.shortName)
+			)
+		else(
+				setMap(String,"PduName",pdu.shortName)
+			)
+	)->
+	(
+		if((getMap(String,"PduName")!=null)&&(pdu!=null))
+		then
+			(
+				let pduName=getMap(String,"PduName"):
+				(
+
+					if(ISignalIPdu.isInstance(pdu))    then
+                    (
+                        (
+
+                           (
+                               if(isGatewayPdu(pdu,getMap(List[IPduMapping], "IPduMappings")))then
+                                (
+
+                                  let ipduMappings =  getIpdusfromTargetMapping(getMap(List[IPduMapping], "IPduMappings"), pdu):
+                                  if(ipduMappings.size > 1) then (
+                                       (
+                                            handleGatewayCanTransmitPduUsecase2( ipduMappings, canIfTxPduCfg, pdu, canIf, pduR )->
+                                            setContainerReference(canIfTxPduCfg,"CanIfTxPduRef", getEcuCPdu(pdu.shortName+"_PduR2CanIf"))
+                                        )
+                                   )
+
+                                   else if (ipduMappings.size == 1 ) then
+                                   (
+                                        handleGatewaCanTransmitPdu( ipduMappings.first(), canIfTxPduCfg, pdu, canIf, pduR )
+
+                                   )
+
+
+                                )
+                                else
+                                 (
+
+                                   let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, pduName+"_Com2CanIf"):
+                                   let srcPdu = createEcucPdu(pdu, pduName+"_Com2PduR"):
+                                   let destPdu = createEcucPdu(pdu, pduName+"_PduR2CanIf"):
+                                   createPduRSrcPdu(routingPath, srcPdu)->
+                                   createPduRDestPdu(routingPath, destPdu)->
+
+                                   //createPduRRoutingPath( pduR, pdu, pduName+"_Com2CanIf", pduName+"_Com2PduR", pduName+"_PduR2CanIf")->
+                                   (
+                                       if((com!=null)&&(com.ComConfig!=null)) then
+                                        (
+                                            ComIpduCreation(com.ComConfig, pdu, pduName, "SEND", "CAN", srcPdu)->
+                                            setContainerReference(canIfTxPduCfg,"CanIfTxPduRef", destPdu)
+                                        )
+                                   )
+                                )
+                            )->
+
+                            setAttributeValue(canIfTxPduCfg, "CanIfTxPduUserTxConfirmationName", "PduR_CanIfTxConfirmation")->
+                            setAttributeValue(canIfTxPduCfg, "CanIfTxPduUserTxConfirmationUL", "PDUR")
+
+
+                        )
+                    )
+
+
+
+
+
+				/*	else if(DcmIPdu.isInstance(pdu)) then
+                        (
+                            let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, pduName+"_CanTp2CanIf"):
+	                        let srcPdu = createEcucPdu(pdu, pduName+"_CanTp2PduR"):
+	                        let destPdu = createEcucPdu(pdu, pduName+"_PduR2CanIf"):
+	                        createPduRSrcPdu(routingPath, srcPdu)->
+	                        createPduRDestPdu(routingPath, destPdu)->
+	                        //createPduRRoutingPath(pduR,pdu,pduName+"_CanTp2CanIf", pduName+"_CanTp2PduR", pduName+"_PduR2CanIf")->
+	                        //createEcucPdu(pdu,pduName+"_CanTp2CanIf")->
+	                        setContainerReference(canIfTxPduCfg,"CanIfTxPduRef", destPdu)->
+	                        setAttributeValue(canIfTxPduCfg, "CanIfTxPduUserTxConfirmationUL", "CAN_TP")
+                        ) */
+
+					else if(NmPdu.isInstance(pdu)) then
+					(
+						//createPduRRoutingPath(pduR, pdu, pduName+"_Com2CanNm", pduName+"_Com2PduR", pduName+"_PduR2CanNm")->
+
+		  	   			let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, pduName+"_Com2CanNm"):
+                        let srcPdu = createEcucPdu(pdu, pduName+"_Com2PduR"):
+                        let destPdu = createEcucPdu(pdu, pduName+"_PduR2CanNm"):
+                        createPduRSrcPdu(routingPath, srcPdu)->
+                        createPduRDestPdu(routingPath, destPdu)->
+
+						if((com!=null)&&(com.ComConfig!=null)) then
+                            (
+                                ComIpduCreation(com.ComConfig, pdu,pduName,"SEND", "CAN", srcPdu)
+                        )->
+						setContainerReference(canIfTxPduCfg,"CanIfTxPduRef", createEcucPdu(pdu,pduName+"_CanNm2CanIf"))->
+						setAttributeValue(canIfTxPduCfg, "CanIfTxPduUserTxConfirmationName", "CanNm_TxConfirmation")
+					)
+
+				else if (MultiplexedIPdu.isInstance(pdu)) then
+					(
+						let ipduM = ((getIpduM() == null) ? createIpduM() : getIpduM()):
+						// Create communication between IpduM to CanIf
+						// Target 	   : IpduM to CanIf
+						// Source 	   : IpduM to PduR
+						// Destination : PduR to CanIf
+						//createPduRRoutingPath(pduR,pdu,MULTIPLEXIPDU_CANIF_TRANSMIT_TARGET(pduName), MULTIPLEXIPDU_CANIF_TRANSMIT_SOURCE(pduName), MULTIPLEXIPDU_CANIF_TRANSMIT_DESTINATION(pduName))->
+
+						let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, MULTIPLEXIPDU_CANIF_TRANSMIT_TARGET(pduName)):
+                        let srcPdu = createEcucPdu(pdu, MULTIPLEXIPDU_CANIF_TRANSMIT_SOURCE(pduName)):
+                        let destPdu = createEcucPdu(pdu, MULTIPLEXIPDU_CANIF_TRANSMIT_DESTINATION(pduName)):
+                        createPduRSrcPdu(routingPath, srcPdu)->
+                        createPduRDestPdu(routingPath, destPdu)->
+
+						// set reference IpduM2PduR in CanIfTxPduRef
+						setContainerReference(canIfTxPduCfg,"CanIfTxPduRef", destPdu)->
+						createIpduMTxPathway(pduR, com.ComConfig, ipduM, (MultiplexedIPdu) pdu, CAN_PROTOCOL())->
+						createPduRBswModules(pduR,"IpduM")->
+						setAttributeValue(canIfTxPduCfg, "CanIfTxPduUserTxConfirmationUL", "PDUR")
+					)
+				)
+
+			)
+	)->
+	true
+;
+
+
+/*
+creates the CanIfTTTxFrameTriggering container
+*/
+private create CanIfTTTxFrameTriggering this getCanIfTTTxFrameTriggering():
+	setShortName("CanIfTTTxFrameTriggering")/*->
+	setCanIfTTTxJoblistTimeMark()->
+	setCanIfTTTxHwObjectTriggerIdRef()
+	*/
+;
+
+
+
+
+/*
+creates the CanIfRxPduCfg container
+*/
+private create CanIfRxPduCfg this getCanIfRxPduCfg(CanIfHrhCfg canIfInitHrhCfg, CanFrameTriggering frameTriggering, CanController canCommunicationController,
+																CanIfCtrlCfg canIfCtrlCfg, CanIf canIf, PduR pduR, Com com):
+	let frame=frameTriggering.frame:
+	(
+		if(frame!=null)
+		then(
+				setAttributeValue(this,"CanIfRxPduCanIdType",frameTriggering.canAddressingMode.toString()+"_CAN")->
+				if(frameTriggering.identifier != null) then (
+				setAttributeValue(this,"CanIfRxPduCanId",frameTriggering.identifier)
+				)->
+				(
+					if(frame.frameLength != null)
+					then(
+							setAttributeValue(this,"CanIfRxPduDlc",frame.frameLength)
+						)
+				)
+			)
+	)->
+	setShortName(canIfInitHrhCfg.shortName)->
+
+	setContainerReference(this,"CanIfRxPduHrhIdRef", canIfInitHrhCfg)->
+	/* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+	if(canIf != null && canIf.CanIfInitCfgs.first() != null )
+	then
+		(
+		    /* Testzweck mrz2si: CanIfInitCfgs is extended to a list, short term solution first element taken */
+    		setAttributeValue(this,"CanIfRxPduId",canIf.CanIfInitCfgs.first().CanIfRxPduCfgs.size)
+   		)->
+
+	 // Added by karthik to support BCT-, B58 Project and requested by External Starkie Roger
+	setContainerReference(this,"CanIfRxPduControllerRef", canIfCtrlCfg)->
+	//setAttributeValue(this,"CanIfRxPduReadData",false)->
+
+	//setAttributeValue(this,"CanIfRxPduReadNotifyStatus",false)->
+	/*setCanIfRxPduBswSchExclAreaIdRef()->	*/
+	//this.setCanIfRxPduCanIdRange(getCanIfRxPduCanIdRange(this))->
+	//this.setCanIfTTRxFrameTriggering(getCanIfTTRxFrameTriggering(this))->
+	/*
+	*  BCT-3544
+	*/
+  // updateDefaultCanIfRxPduCfg(this)->
+   updateDefaultCanIfRxPduCfg(this)->
+   updateVendorCanIfRxPduCfg(this,canIfCtrlCfg)->
+
+   checkRxPduAndCreateRoutingPath(this,frame,canIfInitHrhCfg,canCommunicationController,frameTriggering,pduR,com,canIf)
+;
+
+
+
+/*BCT-3544
+* This method to create all pdus from PduToframeMappings for the specific frame triggering and create the PduR RoutingPath for Rx-Pdus
+*/
+private checkRxPduAndCreateRoutingPath(CanIfRxPduCfg canIfRxPduCfg,Frame frame,CanIfHrhCfg canIfInitHrhCfg,CanController canController,FrameTriggering frameTriggering,PduR pduR,Com com, CanIf canIf):
+	let pduToFrameMappingList = frame.pduToFrameMappings:
+	if(!pduToFrameMappingList.isEmpty)
+	then(
+			checkPduTriggering(pduToFrameMappingList, frameTriggering).createRoutingPathForRxPdu(canIfRxPduCfg,canIfInitHrhCfg,canController,frameTriggering,pduR,com, canIf)
+		)
+;
+
+/*BCT-3544
+* Creating RoutingPath for RxPdus and creating comIPdus for ISignalIPdus
+*
+*/
+private createRoutingPathForRxPdu(PduToFrameMapping pduToFrameMapping,CanIfRxPduCfg canIfRxPduCfg,CanIfHrhCfg canIfInitHrhCfg,CanController canController,FrameTriggering frameTriggering,PduR pduR,Com com, CanIf canIf):
+	let pdu=pduToFrameMapping.pdu:
+	setMap(String,"PduName",null)->
+	(
+	if(canIfInitHrhCfg.shortName.contains(canController.shortName))
+	then(
+		setMap(String,"PduName",pdu.shortName+"_"+canController.shortName)
+		)
+	else(setMap(String,"PduName",pdu.shortName))
+	)->
+	(
+	if((getMap(String,"PduName")!=null) &&(pdu!=null))
+	then(
+		let pduName = getMap(String,"PduName"):
+		(
+		if(ISignalIPdu.isInstance(pdu)) then
+        (
+          (
+            (
+                 if(isGatewayPdu(pdu,getMap(List[IPduMapping], "IPduMappings"))) then
+                    (
+                        let ipduMappings =  getIpdusfromSrouceMapping(getMap(List[IPduMapping], "IPduMappings"), pdu):
+                        if (ipduMappings.size > 1 ) then (
+                            (
+                                handleGatewaCanReceivePduUsecase2(canIfRxPduCfg, pdu, ipduMappings, canIf, pduR)
+                            )
+                        )
+                        else if (ipduMappings.size == 1) then
+                        (
+
+                               handleGatewaCanReceivePdu(ipduMappings.first(), canIfRxPduCfg, pdu, canIf, pduR)
+                        )
+
+                    )
+
+                else (
+                   //createPduRRoutingPath( pduR, pdu, pduName+"_CanIf2Com", pduName+"_CanIf2PduR", pduName+"_PduR2Com")->
+
+                   let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, pduName+"_CanIf2Com"):
+                   let srcPdu = createEcucPdu(pdu, pduName+"_CanIf2PduR"):
+                   let destPdu = createEcucPdu(pdu, pduName+"_PduR2Com"):
+                   createPduRSrcPdu(routingPath, srcPdu)->
+                   createPduRDestPdu(routingPath, destPdu)->
+                   (
+                       if((com!=null)&&(com.ComConfig!=null)) then
+                        (
+                            ComIpduCreation(com.ComConfig, pdu,pduName,"RECEIVE", "CAN", destPdu)->
+                            setContainerReference(canIfRxPduCfg,"CanIfRxPduRef", srcPdu)
+                        )
+                    )
+                )
+            )->
+
+            setAttributeValue(canIfRxPduCfg, "CanIfRxPduUserRxIndicationName", "PduR_CanIfRxIndication")->
+            setAttributeValue(canIfRxPduCfg, "CanIfRxPduUserRxIndicationUL", "PDUR")
+
+          )
+        )
+		/*else if(DcmIPdu.isInstance(pdu))
+		then(
+			createPduRRoutingPath( pduR,pdu,pduName+"_CanIf2CanTp", pduName+"_CanIf2PduR", pduName+"_PduR2CanTp")->
+			createEcucPdu(pdu,pduName+"_CanIf2CanTp")->
+			setContainerReference(canIfRxPduCfg,"CanIfRxPduRef", getEcuCPdu(pduName+"_CanIf2CanTp"))
+			)
+			*/
+		else if(NmPdu.isInstance(pdu)) then
+		(
+		    //createPduRRoutingPath(pduR, pdu, pduName+"_CanIf2CanNm", pduName+"_CanIf2PduR", pduName+"_PduR2CanNm")->
+
+		    let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, pduName+"_CanNm2Com"):
+            let destPdu = createEcucPdu(pdu, pduName+"_PduR2Com"):
+            createPduRSrcPdu(routingPath, createEcucPdu(pdu, pduName+"_CanNm2PduR"))->
+            createPduRDestPdu(routingPath, destPdu)->
+
+             if((com!=null)&&(com.ComConfig!=null)) then
+              (
+                  ComIpduCreation(com.ComConfig, pdu,pduName,"RECEIVE", "CAN", destPdu)
+              )->
+
+			setContainerReference(canIfRxPduCfg,"CanIfRxPduRef", createEcucPdu(pdu,pduName+"_CanIf2CanNm"))->
+			setAttributeValue(canIfRxPduCfg, "CanIfRxPduUserRxIndicationName", "CanNm_RxIndication")->
+			setAttributeValue(canIfRxPduCfg, "CanIfRxPduUserRxIndicationUL", "CanNm")
+		)
+
+		else if (MultiplexedIPdu.isInstance(pdu)) then
+			(
+				let ipduM = ((getIpduM() == null) ? createIpduM() : getIpduM()):
+						 // Create communication between CanIf to IpduM
+						 // Target 	   : CanIf to IpduM
+						 // Source 	   : CanIf to PduR
+						 // Destination : PduR to IpduM
+				//createPduRRoutingPath(pduR,pdu,MULTIPLEXIPDU_CANIF_RECEIVER_TARGET(pduName), MULTIPLEXIPDU_CANIF_RECEIVER_SOURCE(pduName), MULTIPLEXIPDU_CANIF_RECEIVER_DESTINATION(pduName))->
+
+			    let routingPath = (PduRRoutingPath) createPduRRoutingPath( pduR, MULTIPLEXIPDU_CANIF_RECEIVER_TARGET(pduName)):
+                let srcPdu = createEcucPdu(pdu, MULTIPLEXIPDU_CANIF_RECEIVER_SOURCE(pduName)):
+                let destPdu = createEcucPdu(pdu, MULTIPLEXIPDU_CANIF_RECEIVER_DESTINATION(pduName)):
+                createPduRSrcPdu(routingPath, srcPdu)->
+                createPduRDestPdu(routingPath, destPdu)->
+
+				// Set reference CanIf2PduR in CanIfRxPduRef
+				setContainerReference(canIfRxPduCfg,"CanIfRxPduRef", srcPdu)->
+
+				//createPduRRoutingPath(pduR,pdu,MULTIPLEXIPDU_RECEIVER_TARGET(pduName), MULTIPLEXIPDU_RECEIVER_SOURCE(pduName), MULTIPLEXIPDU_RECEIVER_DESTINATION(pduName))->
+				createIpduMRxPathway(pduR, com.ComConfig, ipduM, (MultiplexedIPdu)pdu, CAN_PROTOCOL())->
+				createPduRBswModules(pduR,"IpduM")->
+				setAttributeValue(canIfRxPduCfg, "CanIfRxPduUserRxIndicationUL", "PDUR")
+			)
+
+		)
+		)
+	)->
+	true
+;
+/*
+creates the CanIfRxPduCanIdRange container
+*/
+
+private create CanIfRxPduCanIdRange this getCanIfRxPduCanIdRange(CanIfRxPduCfg canIfRxPduCfg):
+	setShortName("CanIfRxPduCanIdRange")->
+	/*setCanIfRxPduCanIdRangeLowerCanId()->
+	setCanIfRxPduCanIdRangeUpperCanId
+	*/
+	canIfRxPduCfg.setCanIfRxPduCanIdRange(this)
+;
+
+
+
+/*
+creates the CanIfTTRxFrameTriggering container
+*/
+private create CanIfTTRxFrameTriggering this getCanIfTTRxFrameTriggering(CanIfRxPduCfg canIfRxPduCfg):
+	setShortName("CanIfTTRxFrameTriggering")->
+	/*setCanTTRxJoblistTimeMark()->
+	setCanIfTTRxHwObjectTriggerIdRef()
+	*/
+	canIfRxPduCfg.setCanIfTTRxFrameTriggering(this)
+;
+
+
+

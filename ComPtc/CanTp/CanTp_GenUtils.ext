@@ -1,0 +1,643 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:EXT$
+* $Name______:CanTp_GenUtils$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::CanTpModule;
+import bsw::EcuCModule;
+import bsw::PduRModule;
+
+extension utilities::CanTp_ModelUtils;
+extension utilities::CanTp_CodeFile_Constants;
+extension utilities::CanTp_Model_Constants;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension utilities::CanTp_ValGenUtils;
+extension utilities::CanTp_MathUtils;
+extension templates::mathlib;
+
+/*
+ * extensions to generate structure: 35094 as per CanTp mapping document start
+ * ---------------------------------------------------------------------------
+ */
+
+/* 1. combine rx and tx connections, return a combined collection */
+
+cached List[EObject] combineRxAndTxConnections ( CanTpConfig this ) :
+    let list = createEmptyList() :
+           list.addAll(sortConnectionsById(getAllTxConnections()) ) ->
+           list.addAll(sortConnectionsById(getAllRxConnections()) ) ->
+           list
+/* -> operator used only to split one long expression into readable parts. */
+;
+
+
+String getAxBxCxOfConnection( Object someConnection ) :
+    ( ((EObject)someConnection).isConnectionRx() )
+        ? ( (((CanTpRxNSdu)someConnection).parent.parent.canTpGeneral.canTpOSTimerUse.toString().compareTo("CyclicCount") != 0) ? (getArBrCrOfRxConnection( (CanTpRxNSdu)someConnection)) : (getRoundedArBrCrOfRxConnection( (CanTpRxNSdu)someConnection)) )
+        : ( (((CanTpTxNSdu)someConnection).parent.parent.canTpGeneral.canTpOSTimerUse.toString().compareTo("CyclicCount") != 0) ? (getAsBsCsOfTxConnection( (CanTpTxNSdu)someConnection)) : (getRoundedAsBsCsOfTxConnection( (CanTpTxNSdu)someConnection)) )
+;
+
+/*
+ * extensions to generate structure: 35095 as per CanTp mapping document start
+ * ---------------------------------------------------------------------------
+ */
+Boolean isRxConnectionParamUnique( CanTpRxNSdu rxConnection ) :
+    (getStruct35095().indexOf(rxConnection.get35095Params()) == -1)
+        ? true
+        : false
+;
+
+/*
+ * connection related extension utilities
+ */
+
+/* 1. find out direction of any Connection */
+String direction( Object someConnection ) :
+    ( isConnectionRx(someConnection) )
+        ? MODEL_NSDU_DIRECTION_RX()
+        : MODEL_NSDU_DIRECTION_TX()
+;
+
+/*  get TxNSduId for a Connection (TxNSduId is alone checked as CanTp owns TxNSduId & PduR owns RxNSduId) */
+Integer getNSduId( Object someConnection ) :
+    ( isConnectionRx(someConnection) )
+        ? 0
+        : ((CanTpTxNSdu)someConnection).canTpTxNSduId
+;
+/* extensions to generate struct: 35093  */
+
+/*  retrieve NSduShortName from PduR(here the RxNSdu Shortnames and TxConfirmationSdu Shortnames are referred from PduR)*/
+String getReqdNSduShortName( EObject connection ) :
+  let getShortName = (EObject)( isConnectionRx(connection)
+        ? ("PduRConf_PduRSrcPdu_"+getRxNSduShortName((CanTpRxNSdu)connection))
+        : ("PduRConf_PduRDestPdu_"+getTxNSduShortName((CanTpTxNSdu)connection))) :
+getShortName
+;
+
+/* retrieve TxNpduShortName from CanIf ( CanIf is the owner of the CanTpTxPdu/CanTpTxFcNPdu so the Short names are referred accordingly) */
+String getReqdTxNPduShortName( Object connection ) :
+    isConnectionRx(connection)?
+   ( getCanTpTxFcNPduShortNameForRx(connection)) :
+    ( getCanTpTxFcNPduShortNameForTx( connection )) ;
+
+/* retrieve TxFcNpdu ShortName from CanIf */
+String getCanTpTxFcNPduShortNameForRx(Object connection ) :
+((((CanTpRxNSdu)connection).canTpTxFcNPdu == null) || (((CanTpRxNSdu)connection).canTpTxFcNPdu.canTpTxFcNPduRef == null )) ? "CANTP_NO_TX" :
+"CanIfConf_CanIfTxPduCfg_"+ecu((EObject)connection).canIf.canIfTxPduShortName(((CanTpRxNSdu)connection).canTpTxFcNPdu.canTpTxFcNPduRef)
+ ;
+
+/* retrieve TxNpdu ShortName from CanIf */
+String getCanTpTxFcNPduShortNameForTx(Object connection ) :
+((((CanTpTxNSdu)connection).canTpTxNPdu == null ) || (((CanTpTxNSdu)connection).canTpTxNPdu.canTpTxNPduRef == null )) ? "CANTP_NO_TX" :
+"CanIfConf_CanIfTxPduCfg_"+ecu((EObject)connection).canIf.canIfTxPduShortName(((CanTpTxNSdu)connection).canTpTxNPdu.canTpTxNPduRef)
+;
+
+/* Checks if a TxNSdu connection has a corresponding valid TxNPdu configured */
+Boolean isCanTpRxFcNPduNull(CanTpTxNSdu canTpTxNSdu) :
+(canTpTxNSdu.canTpRxFcNPdu != null) ?
+((canTpTxNSdu.canTpRxFcNPdu.canTpRxFcNPduRef != null ) ?
+false : true) : (true)
+;
+
+/* Checks if a RxNSdu connection has a corresponding valid TxFcNPdu configured */
+Boolean isCanTpTxFcNPduNull(CanTpRxNSdu canTpRxNSdu) :
+(canTpRxNSdu.canTpTxFcNPdu != null) ?
+((canTpRxNSdu.canTpTxFcNPdu.canTpTxFcNPduRef != null ) ?
+false : true) : (true)
+;
+
+
+/* extensions to generate struct: 35093 end
+*  gets RxNPduId (or RxFcNPduId) for any connection */
+Integer getRxNPduId( Object someConnection ) :
+    ( isConnectionRx(someConnection) )
+        ? ((CanTpRxNSdu) someConnection).canTpRxNPdu.canTpRxNPduId
+        : (((CanTpTxNSdu) someConnection).canTpRxFcNPdu == null ? 0 : ((CanTpTxNSdu) someConnection).canTpRxFcNPdu.canTpRxFcNPduId)
+;
+
+/* gets RxNPduRef (or RxFcNPduRef) for any connection */
+Pdu getRxNPduRef( Object someConnection ) :
+    ( isConnectionRx(someConnection) )
+        ? ((CanTpRxNSdu) someConnection).canTpRxNPdu.canTpRxNPduRef
+        : ( isCanTpRxFcNPduNull((CanTpTxNSdu)someConnection) ? (0): (((CanTpTxNSdu) someConnection).canTpRxFcNPdu.canTpRxFcNPduRef))
+;
+
+/*  gets TxNPduRef (or TxFcNPduRef) for any connection */
+Pdu getTxNPduRef( Object someConnection ) :
+    ( isConnectionRx(someConnection) )
+        ? (isCanTpTxFcNPduNull((CanTpRxNSdu)someConnection)? (0): (((CanTpRxNSdu) someConnection).canTpTxFcNPdu.canTpTxFcNPduRef))
+        : ((CanTpTxNSdu) someConnection).canTpTxNPdu.canTpTxNPduRef
+;
+
+/*  get channelId of an Rx or Tx connection */
+Integer getChannelId( Object this ) :
+(isConnectionRx(this) ? (((CanTpRxNSdu)this).parent.parent.canTpChannel).indexOf((CanTpChannel)(((CanTpRxNSdu)(this)).parent)): (((CanTpTxNSdu)this).parent.parent.canTpChannel).indexOf((CanTpChannel)(((CanTpTxNSdu)(this)).parent)))
+;
+/*  get Communication Type for a connection
+*  get a string in format required in .c file. */
+String getCommTypeString( Object connection ) :
+    ( isConnectionRx(connection) )
+        ?  getFormattedCommunicationTypeEnumStr(((CanTpRxNSdu) connection).canTpRxTaType.toString())
+        :  getFormattedCommunicationTypeEnumStr(((CanTpTxNSdu) connection).canTpTxTaType.toString())
+;
+
+/*  get formatted string of PaddingActivation enum. */
+String getPaddingTypeStr( Object connection ) :
+    ( isConnectionRx(connection) )
+        ?  getFormattedPaddingEnumStr(((CanTpRxNSdu) connection).canTpRxPaddingActivation.toString())
+        :  getFormattedPaddingEnumStr(((CanTpTxNSdu) connection).canTpTxPaddingActivation.toString())
+;
+
+private String getFormattedCommunicationTypeEnumStr(String commType) :
+    switch(commType) {
+        case MODEL_COMM_TYPE_FUNCTIONAL(): COMMUNICATION_TYPE_FUNCTIONAL()
+        case MODEL_COMM_TYPE_PHYSICAL():   COMMUNICATION_TYPE_PHYSICAL()
+        default : COMMUNICATION_TYPE_PHYSICAL()
+    }
+;
+
+private String getFormattedPaddingEnumStr(String padding) :
+    switch(padding) {
+        case MODEL_PADDING_TYPE_OFF(): PADDING_ACTIVATION_TYPE_OFF()
+        case MODEL_PADDING_TYPE_ON() : PADDING_ACTIVATION_TYPE_ON()
+        case MODEL_PADDING_TYPE_TXON() : PADDING_ACTIVATION_TYPE_TXON()
+        default : PADDING_ACTIVATION_TYPE_ON()
+    }
+;
+
+String getPrintableAddressingFormat( String addrFrmt ) :
+    switch(addrFrmt) {
+        case MODEL_ADDRESSING_FORMAT_TYPE_MIXED(): ADDRESSING_FORMAT_TYPE_MIXED()
+        case MODEL_ADDRESSING_FORMAT_TYPE_EXTENDED(): ADDRESSING_FORMAT_TYPE_EXTENDED()
+        case MODEL_ADDRESSING_FORMAT_TYPE_STANDARD(): ADDRESSING_FORMAT_TYPE_STANDARD()
+        default : ADDRESSING_FORMAT_TYPE_STANDARD()
+    }
+;
+
+/*  Get STmin Offset for the Tx N-Sdu */
+Integer getSTMinOffset( Object connection ) :
+    (isConnectionRx(connection))
+        ? 0
+        : ( isCanTpOsTimerUse_Project_AutosarSpecific( ((EObject) connection).canTp().canTpConfig.canTpGeneral )
+        ? 0
+        : ((((CanTpTxNSdu) connection).canTpOffsetCorrectionForSTmin != null) ? ((CanTpTxNSdu) connection).canTpOffsetCorrectionForSTmin : 0))
+;
+
+/*  Get STmin To be used in TxConnection where FC is not supported */
+Integer getSTMinNoFC( Object connection ) :
+    (isConnectionRx(connection)) ? 0
+        : calculateSTMinNoFC ((CanTpTxNSdu) connection)
+;
+
+Integer calculateSTMinNoFC (CanTpTxNSdu connection) :
+	if ( (connection.canTpTxNSduFCActivation != null) && (connection.canTpTxNSduFCActivation.toString().compareTo("CANTP_FC_OFF") == 0)) then
+		( (connection.canTpSTminForNoFC == null) ? 0 :  extractMantissaFrmFloatValue(connection.canTpSTminForNoFC * 1000000) ) else 0
+;
+
+/*  get Time out index for a connection */
+Integer getTimeOutIndexOfConnection( Object connection ) :
+    ( isConnectionRx(connection) )
+        ? getStruct35094().indexOf( ((CanTpRxNSdu) connection).getArBrCrOfRxConnection() )
+        : getStruct35094().indexOf( ((CanTpTxNSdu) connection).getAsBsCsOfTxConnection() )
+;
+
+/*  get Time out index for a connection */
+Integer getRoundedTimeOutIndexOfConnection( Object connection ) :
+    ( isConnectionRx(connection) )
+        ? getStruct35094().indexOf( ((CanTpRxNSdu) connection).getRoundedArBrCrOfRxConnection() )
+        : getStruct35094().indexOf( ((CanTpTxNSdu) connection).getRoundedAsBsCsOfTxConnection() )
+;
+
+
+/*  get CanFD support  */
+Boolean isCanFdSupported( CanTpConfig CanTp ) :
+    CanTp.canTpGeneral.canTpFlexibleDataRateSupport
+;
+
+Boolean isCanFdSupported( Object connection ) :
+    ( isConnectionRx(connection) )
+        ?  ((CanTpRxNSdu) connection).parent.parent.isCanFdSupported()
+        :  ((CanTpTxNSdu) connection).parent.parent.isCanFdSupported()
+;
+
+/*  get CanFD TxDl for a connection */
+/*  Rx-connection: TxDl is set statically to 8 because this always fits to transmit a FC frame */
+Integer getCanFdTxDl( Object connection ) :
+    ( isConnectionRx(connection) || (!isCanFdSupported(connection)))
+        ?  8
+        :  ((CanTpTxNSdu) connection).canTpTxNPdu.canTpTxNPduRef.pduLength
+;
+
+/*  get CanFD RxDl for a connection */
+/*  Rx-connection: TxDl is set statically to 8 because this always fits to transmit a FC frame */
+Integer getCanFdRxDl( Object connection ) :
+    ( !isConnectionRx(connection) || (!isCanFdSupported(connection)))
+        ?  8
+        :  ((CanTpRxNSdu) connection).canTpRxNPdu.canTpRxNPduRef.pduLength
+;
+
+Integer getCanFdMaxTxDl(CanTpConfig CanTp) :
+    let list = {8} :
+    combineRxAndTxConnections(CanTp).forAll(e|list.add(getCanFdTxDl(e))->true)->
+    list.sortBy(e|e).last()
+;
+
+
+Integer getCanFdMaxRxDl(CanTpConfig CanTp) :
+    let list = {8} :
+    combineRxAndTxConnections(CanTp).forAll(e|list.add(getCanFdRxDl(e))->true)->
+    list.sortBy(e|e).last()
+;
+
+/*  get RxConnectionIndex refering to table 35095.
+*  proper index returned for RxNSdu only...
+*  in case of a TxNSdu, '0' is returned.  */
+Integer getRxConnectionIndexOfConnection( Object connection ) :
+    ( isConnectionRx(connection) )
+        ? getStruct35095().indexOf( ((CanTpRxNSdu) connection).get35095Params() )
+        : 0
+;
+
+/*  sort connection based on Id. */
+List[EObject] sortConnectionsById( List[EObject] connections ) :
+    connections.sortBy(e| getNSduId(e) )
+;
+
+/*  sort connections based on RxNPduId/RxFcNPduId */
+List[EObject] sortConnectionsByRxNpduId(List[EObject] connections ) :
+    connections.sortBy(e| getRxNPduId(e) )
+;
+
+/*  extension used to build a list of connections which is used
+*  as a reference to generate 35091 and 35092.
+*  add only those connections to this list, who have a unique
+*  combination of PduId, Ref and NTa/NSa
+*  do select only if refonnection has an Rx Npdu
+*  else return true. */
+
+Boolean containsConnection(List[EObject] this, EObject refConnection) :
+
+       ( ( refConnectionContainsRxNpdu(refConnection) != null ) &&
+        ((select(e| isPduIdRefCombinationSame(refConnection, e)
+          && isNXaSame(refConnection, e))).size == 0))
+        ? false : true ;
+
+/* extension used to build a list of connections which is used
+*  as a reference to generate 35091 and 35092.
+*  add only those connections to this list, who have a unique
+*  combination of PduId  */
+
+Boolean containsConnectionWithSamePduIdRefOnly(List[EObject] this, EObject refConnection) :
+    ( refConnectionContainsRxNpdu(refConnection) != null ) &&
+     (select(e| isPduIdRefCombinationSame(refConnection, e)).size == 0)
+        ? false
+        : true
+;
+
+/* check if the passed connection objects have the same
+*  PduRef/Id combination.  */
+
+
+EObject refConnectionContainsRxNpdu(EObject refConnection) :
+ ( isConnectionRx(refConnection) )
+        ? ((CanTpRxNSdu) refConnection).canTpRxNPdu
+        : ((CanTpTxNSdu) refConnection).canTpRxFcNPdu
+;
+
+/* check if passed connection objects have the same pduId and Pduref. */
+Boolean isPduIdRefCombinationSame(EObject refNSdu, EObject jthNSdu) :
+    ( getRxNPduId(refNSdu) == getRxNPduId(jthNSdu)
+          && getRxNPduRef(refNSdu) == getRxNPduRef(jthNSdu) )
+      ? true
+      : false
+;
+
+/* check if passed connection objects have the same N Ta/ N Sa. */
+Boolean isNXaSame(EObject refNSdu, EObject jthNSdu) :
+    ( getNXaForStruct35092(refNSdu) == getNXaForStruct35092(jthNSdu) )
+        ? true
+        : false
+;
+
+/*
+ * extensions to generate struct: 35091 start
+ *----------------------------------------------------------------- */
+/* find out the total number of nPdus which have the same combination of N Ta/N Sa as
+*  the passed NPdu */
+
+Integer getTotalNumOfIdx( EObject nPdu ) :
+       getUniqueRxNPdus().select(e|isPduIdRefCombinationSame(nPdu, (EObject)e) ).size
+;
+ /*-------------------------------------------------------------------
+ * extensions to generate struct: 35091 end
+ */
+
+/*
+ * extensions to generate struct: 35092 start
+ *----------------------------------------------------------------- */
+/* get String to generate second column for 35092  */
+
+
+/* get index of the RxConnection from structure 35093
+*  which as the passed combination of PduId/Ref and N Xa */
+
+String getRxConnectionIndex( Object connection ) :
+    getConnectionIndex(((EObject) connection).canTp().canTpConfig.combineRxAndTxConnections().
+        selectFirst(e|isPduIdRefCombinationSame((EObject)connection, (EObject)e)
+                         && isNXaSame((EObject)connection, (EObject)e)
+                         && isConnectionRx(e)))
+;
+
+/* get String to generate third column for 35092  */
+String getTxConnectionIndex( Object connection ) :
+    getConnectionIndex(((EObject) connection).canTp().canTpConfig.combineRxAndTxConnections().
+         selectFirst(e|isPduIdRefCombinationSame((EObject)connection, (EObject)e)
+                         && isNXaSame((EObject)connection, (EObject)e)
+                         && !isConnectionRx(e)))
+;
+
+String getConnectionIndex( EObject nsdu ) :
+    (nsdu != null)
+        ? nsdu.canTp().canTpConfig.combineRxAndTxConnections().indexOf(nsdu)
+        : CANTP_CONN_NUM()
+;
+
+Integer getNXa( Object someConnection ) :
+    isConnectionRx( someConnection )
+        ? ( (((CanTpRxNSdu) someConnection).canTpRxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0) ?
+        (((CanTpRxNSdu) someConnection).canTpNAe != null ? ((CanTpRxNSdu) someConnection).canTpNAe.canTpNAe : 0):
+        (((CanTpRxNSdu) someConnection).canTpNSa != null ? ((CanTpRxNSdu) someConnection).canTpNSa.canTpNSa : 0))
+        : ( (((CanTpTxNSdu) someConnection).canTpTxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0) ?
+        (((CanTpTxNSdu) someConnection).canTpNAe != null ? ((CanTpTxNSdu) someConnection).canTpNAe.canTpNAe : 0):
+		(((CanTpTxNSdu) someConnection).canTpNTa != null ? ((CanTpTxNSdu) someConnection).canTpNTa.canTpNTa : 0))
+;
+/* a special extension version for structure 35092  */
+Integer getNXaForStruct35092( Object someConnection ) :
+    isConnectionRx( someConnection )
+        ? ( (((CanTpRxNSdu) someConnection).canTpRxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0) ?
+        (((CanTpRxNSdu) someConnection).canTpNAe != null ? ((CanTpRxNSdu) someConnection).canTpNAe.canTpNAe : 0):
+        (((CanTpRxNSdu) someConnection).canTpNTa != null ? ((CanTpRxNSdu) someConnection).canTpNTa.canTpNTa : 0))
+        : ( (((CanTpTxNSdu) someConnection).canTpTxAddressingFormat.toString().compareTo("CANTP_MIXED") == 0) ?
+        (((CanTpTxNSdu) someConnection).canTpNAe != null ? ((CanTpTxNSdu) someConnection).canTpNAe.canTpNAe : 0):
+        (((CanTpTxNSdu) someConnection).canTpNSa != null ? ((CanTpTxNSdu) someConnection).canTpNSa.canTpNSa : 0))
+;
+
+/*-------------------------------------------------------------------
+ * extensions to generate struct: 35092 end
+ */
+
+/*------------------------------------------------
+ * extensions to generate struct
+ * get AddressingFormat Enumeration in required format to generate in .c file  */
+
+String getFormattedAddrFormatString( Object connection ) :
+    (isConnectionRx(connection) )
+        ? getPrintableAddressingFormat(((CanTpRxNSdu)connection).canTpRxAddressingFormat.toString())
+        : getPrintableAddressingFormat(((CanTpTxNSdu)connection).canTpTxAddressingFormat.toString())
+;
+
+/* extensions for cfg.h file */
+private String getCanTpOsTimerUse(CanTpGeneral this) :
+    canTpOSTimerUse.toString()
+;
+
+Boolean isCanTpOsTimerUse_Project_AutosarSpecific(CanTpGeneral this) :
+    (getCanTpOsTimerUse().compareTo(MODEL_OSTIMERUSE_TYPE_PROJECT_SPECIFIC())==0
+        || getCanTpOsTimerUse().compareTo(MODEL_OSTIMERUSE_TYPE_AUTOSAR_SPECIFIC())==0)
+            ? true
+            : false
+;
+
+private Boolean isCanTpOSTimerUse_CyclicCount(CanTpGeneral this) :
+    (getCanTpOsTimerUse().compareTo(MODEL_OSTIMERUSE_TYPE_CYCLIC_COUNT())==0
+        || getCanTpOsTimerUse().compareTo("")==0)
+            ? true
+            : false
+;
+/* outcome of the extension decides the constant #define CANTP_OSTIMER_USE */
+Boolean isCanTpOStimerUse(CanTpGeneral this) :
+    isCanTpOsTimerUse_Project_AutosarSpecific() && !isCanTpOSTimerUse_CyclicCount()
+;
+/*
+ * we have kept a store which holds structure(s) to be generated in the .c file
+ * here we define some operations to get rows, add rows to that store.
+ */
+Void addTimeOutRowTo35094(String entry) :
+    MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35094(), ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35094())).add(entry))
+;
+
+List[String] getStruct35094() :
+    MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35094())
+;
+Void addRowToStruct35095(String entry) :
+    MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35095(), ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35095())).add(entry))
+;
+
+List[String] getStruct35095() :
+    MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35095())
+;
+
+Void addRowToListUniqueRxNPdus( EObject connection ) :
+    MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_RXNPDUS(), ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_RXNPDUS())).add(connection))
+;
+
+Void addRowToStruct35091( EObject connection ) :
+    MODEL_PROPS_HOLDER().setProperty(MODEL_PROPS_KEY_35091(), ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35091())).add(connection))
+;
+
+List[EObject] getUniqueRxNPdus() :
+    ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_RXNPDUS()))
+;
+
+List[EObject] getStruct35091() :
+    ((List)MODEL_PROPS_HOLDER().getProperty(MODEL_PROPS_KEY_35091()))
+;
+
+String getPaddingValue(Object connection, CanTpConfig  canTpConfig) :
+  ((getAllRxConnections(canTpConfig).indexOf(connection) >= 0 ) ) ?
+  (getRxPaddingValue(connection)) : (getTxPaddingValue(connection)) ;
+
+
+String getRxPaddingValue(Object connection) :
+((((CanTpRxNSdu)connection).canTpRxPaddingValue != null ) && (((CanTpRxNSdu)connection).canTpRxPaddingActivation.toString() != MODEL_PADDING_TYPE_OFF() )) ?
+ (getHexString(((CanTpRxNSdu)connection).canTpRxPaddingValue.toString()))   :
+"0x00"
+    ;
+
+
+String getTxPaddingValue(Object connection) :
+((((CanTpTxNSdu)connection).canTpTxPaddingValue != null ) && (((CanTpTxNSdu)connection).canTpTxPaddingActivation.toString() != MODEL_PADDING_TYPE_OFF() )) ?
+ (getHexString(((CanTpTxNSdu)connection).canTpTxPaddingValue.toString()))   :
+"0x00"
+    ;
+
+String getFCActivation(Object connection) :
+  ( isConnectionRx(connection) ) ? (getRxFCActivation ((CanTpRxNSdu)connection)) : (getTxFCActivation ((CanTpTxNSdu)connection))
+;
+
+String getRxFCActivation (CanTpRxNSdu connection) :
+	( ( connection.canTpRxTaType.compareTo("CANTP_FUNCTIONAL") == 0 ) ? "FALSE" : ( ( connection.canTpRxNSduFCActivation != null ) ? ( if connection.canTpRxNSduFCActivation.compareTo("CANTP_FC_OFF") == 0 then "FALSE" else "TRUE" ) : "TRUE" ) )
+;
+
+String getTxFCActivation (CanTpTxNSdu connection) :
+	( ( connection.canTpTxTaType.compareTo("CANTP_FUNCTIONAL") == 0 ) ? "FALSE" : ( ( connection.canTpTxNSduFCActivation != null ) ?  ( if connection.canTpTxNSduFCActivation.compareTo("CANTP_FC_OFF") == 0 then "FALSE" else "TRUE" ): "TRUE" ) )
+;
+
+String getTCEnable(Object connection) :
+      isConnectionRx(connection)
+      ?   "FALSE"
+      :   ( ( (CanTpTxNSdu) connection).canTpTc  != false ? "TRUE" : "FALSE" )
+;
+
+Boolean canTpAddressingFormatCheck(CanTpConfig this) :
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxAddressingFormat.toString().compareTo("CANTP_EXTENDED")==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_EXTENDED")==0).size +
+    canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxAddressingFormat.toString().compareTo("CANTP_MIXED")==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_MIXED")==0).size) ==
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.size + canTpChannel.canTpTxNSdu.size) ||
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxAddressingFormat.toString().compareTo("CANTP_STANDARD")==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_STANDARD")==0).size) ==
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.size + canTpChannel.canTpTxNSdu.size)
+;
+
+Boolean canTpPaddingActivationCheck(CanTpConfig this) :
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_OFF())==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_OFF())==0).size) ==
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.size + canTpChannel.canTpTxNSdu.size) ||
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_ON())==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_ON())==0).size) ==
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.size + canTpChannel.canTpTxNSdu.size) ||
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpRxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_TXON())==0).size +
+    canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpTxPaddingActivation.toString().compareTo(MODEL_PADDING_TYPE_TXON())==0).size) ==
+    (canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.size + canTpChannel.canTpTxNSdu.size)
+;
+
+String canTpGetAddressingFormat(CanTpConfig this) :
+	 let list = createEmptyList() :
+	 list.addAll(canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.canTpRxAddressingFormat) ->
+	 list.addAll(canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.canTpTxAddressingFormat) ->
+	 list.first().toString()
+;
+
+String canTpGetPaddingAct(CanTpConfig this) :
+	 let list = createEmptyList() :
+	 list.addAll(canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.canTpRxPaddingActivation) ->
+	 list.addAll(canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.canTpTxPaddingActivation) ->
+	 list.first().toString()
+;
+
+String canTpGetPaddingActivation(CanTpConfig this) :
+	canTpGetPaddingAct().compareTo(MODEL_PADDING_TYPE_OFF()) == 0 ?
+	PADDING_ACTIVATION_TYPE_OFF() : ( canTpGetPaddingAct().compareTo(MODEL_PADDING_TYPE_ON()) == 0 ?
+	PADDING_ACTIVATION_TYPE_ON() : PADDING_ACTIVATION_TYPE_TXON())
+;
+
+Boolean checkDuplicateRxFCUsed (CanTpConfig this):
+	let cantptxnsdu = (this.canTpChannel.canTpTxNSdu.canTpRxFcNPdu.size > 0) ? (this.canTpChannel.canTpTxNSdu.select(e|e.canTpRxFcNPdu!=null).select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_STANDARD")==0).size) : 0 :
+	let cantptxnsdu_toset = (this.canTpChannel.canTpTxNSdu.canTpRxFcNPdu.size > 0)? (this.canTpChannel.canTpTxNSdu.select(e|e.canTpRxFcNPdu!=null).select(e|e.canTpTxAddressingFormat.toString().compareTo("CANTP_STANDARD")==0).canTpRxFcNPdu.canTpRxFcNPduRef.toSet().toList().size) : 0 :
+	(cantptxnsdu == cantptxnsdu_toset)? false: true
+;
+
+String canTpGetFCActivation (CanTpConfig this):
+	let cantptxnsdufcacton = this.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|(e != null)&&(e.canTpTxTaType.compareTo("CANTP_PHYSICAL") == 0)).select(e|( e.canTpTxNSduFCActivation == null ) || ( e.canTpTxNSduFCActivation.compareTo("CANTP_FC_OFF") != 0 )).size :
+	let cantprxnsdufcacton = this.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|(e != null)&&(e.canTpRxTaType.compareTo("CANTP_PHYSICAL") == 0)).select(e|( e.canTpRxNSduFCActivation == null ) || ( e.canTpRxNSduFCActivation.compareTo("CANTP_FC_OFF") != 0 )).size :
+	let cantptxnsdusize = this.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|(e != null)&&(e.canTpTxTaType.compareTo("CANTP_PHYSICAL") == 0)).size :
+	let cantprxnsdusize = this.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|(e != null)&&(e.canTpRxTaType.compareTo("CANTP_PHYSICAL") == 0)).size :
+	if ((cantptxnsdufcacton + cantprxnsdufcacton) == ( cantptxnsdusize + cantprxnsdusize ) ) then "CANTP_ON" else "CANTP_OFF"
+;
+
+String canTpGetCanTpTcPerConn(CanTpConfig this):
+    this.canTpChannel.canTpTxNSdu.size > 0
+    ?    (this.canTpChannel.canTpTxNSdu.select(e|e.canTpTc != false).size > 0 ?  "STD_ON" : "STD_OFF" )
+    :   "STD_OFF"
+
+;
+
+/* To generate unique TxNPdu size  */
+Integer GetuniqueTxNPduSize(CanTpConfig this):
+
+let cantptxnpdu =  (List[CanTpTxNPduRef]) (this.canTpChannel.canTpTxNSdu.size > 0)
+                     ?  (this.canTpChannel.canTpTxNSdu.select(e|e.canTpTxNPdu != null).canTpTxNPdu.canTpTxNPduRef)
+                     :  {}  :
+let cantptxfcnpdu = (List[CanTpTxFcNPduRef]) (this.canTpChannel.canTpRxNSdu.size > 0)
+                     ? ( (this.canTpChannel.canTpRxNSdu.select(e|e.canTpTxFcNPdu != null).size > 0) ? ( this.canTpChannel.canTpRxNSdu.select(e|e.canTpTxFcNPdu != null).canTpTxFcNPdu.canTpTxFcNPduRef ) : {} )
+                     : {} :
+
+cantptxnpdu.addAll(cantptxfcnpdu).toSet().toList().size
+;
+
+
+Boolean CheckTxNSduSize(CanTpConfig this):
+canTpChannel.canTpTxNSdu.size > 0 ? true : false
+;
+
+Boolean CheckRxNSduSize(CanTpConfig this):
+canTpChannel.canTpRxNSdu.size > 0 ? true : false
+;
+
+Boolean CheckRxFcNPduSize(CanTpConfig this):
+((CheckTxNSduSize()) && (canTpChannel.canTpTxNSdu.select(e|e.canTpRxFcNPdu != null).size > 0)) ? true : false
+;
+
+Boolean CheckTxFcNPduSize(CanTpConfig this):
+((CheckRxNSduSize()) && (canTpChannel.canTpRxNSdu.select(e|e.canTpTxFcNPdu != null).size > 0)) ? true : false
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.10.0.0; 0     29.05.2015 DDO5KOR
+*   CSCRM00671514_CanFD_Feature_Verified_by_Koegel Udo
+* 
+* AR40.8.0.0; 0     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.7.0.0; 4     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* AR40.7.0.0; 3     20.11.2013 PMJ3KOR
+*   CSCRM00592456
+* 
+* AR40.7.0.0; 2     28.10.2013 PMJ3KOR
+*   CSCRM00582064 : CanTp Adapt Burst Mode Transmit From RxIndication- Fix for 
+*   the wrong validation errors
+* 
+* AR40.7.0.0; 1     19.09.2013 NAL2KOR
+*   CSCRM00530613_CanTpIndividualRxTx
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* AR40.6.0.0; 9     22.05.2013 NAL2KOR
+*   CSCRM00489424_CanTpCubecback
+* 
+* AR40.6.0.0; 8     21.05.2013 NAL2KOR
+*   CSCRM00358534_CanTpTxPerConn
+* 
+* AR40.6.0.0; 7     18.04.2013 NAL2KOR
+*   April Baseline Merge
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

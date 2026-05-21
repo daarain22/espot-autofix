@@ -1,0 +1,568 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_RxCbk_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_PduProtectionUtil»
+«EXTENSION rba_ComScl_PduUtil»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_ComScl_RxCbk_C»
+«EXTENSION rba_ComScl_SignalUtil»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_Nds_CcUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+«REM»
+    FUNCTION     : PrintRxCbk
+    DESCRIPTION  : Prints the RxCbk source file(s).
+                   If nodebased, print a file for every transmitter, else one file with all flags.
+«ENDREM»
+«DEFINE PrintRxCbk FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased()»
+        «REM» if node based, print a file for each transmitter«ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuReceivePdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintRxCbkFile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM»Else print only one RxCbk source file.«ENDREM»
+        «EXPAND PrintRxCbkFile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintRxCbkFile
+    DESCRIPTION  : prints the RxCbk.c. The file name and the content depends on the transmitter's name.
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintRxCbkFile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "Com.h"
+    «IF this.rba_Nds_ExistsRbaNdsCc()»
+        #include "Dem.h"
+        #include "Dem_EventId_Cfg.h"
+    «ENDIF»
+    «REM»if rba_Nds_isE2EConfiguredForRxPdus(this) -> returns always false. Needed??«ENDREM»
+    «IF  false-»
+        #include E2E_P02_H
+        #include RBA_COMSCL_E2ECONFIG_PROJECT_H
+        #include RBA_COMSCL_E2ECONFIG_CUSTOMER_H
+    «ENDIF-»
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+    /******************************************************************************/
+    /* Alive counter signals                                                      */
+    /******************************************************************************/
+    «REM» If the configuration is nodeBased ==> _<transmitter» otherwise is an empty String «ENDREM-»
+    «LET (transmitter == null) ? ( "" ) :( "_" + transmitter ) AS nodeBased»
+    «LET this.rba_ComScl_getReceivePdusAppTransmitter(transmitter) AS rxPduList»
+
+    «REM» Print ALIVECOUNTER SIGNALS (only Signals that are not configured as part of a SignalGroup) «ENDREM-»
+    «EXPAND PrintAliveCounterVariables(rxPduList, nodeBased) FOR this»
+
+    «REM» Print RxCbk functions «ENDREM-»
+    «FOREACH rxPduList AS rxPdu-»
+        «LET rxPdu.rba_Nds_PduRef.rba_Nds_Name AS rxPduName»
+    /****************************************************************************/
+    /* Rx callback: «rxPduName» */
+    /****************************************************************************/
+    boolean Com_RxCbk_«rxPduName»(PduIdType ComPduId, const uint8* PduPtr)
+    {
+        uint32 l_TransferData_Producer;
+        «IF rxPdu.rba_Nds_PduUserCallout  != null && rxPdu.rba_Nds_PduUserCallout  != ""»
+            boolean l_UserCalloutVal = TRUE;
+        «ENDIF»
+        «REM» Check that the PDU contains Alive counter or Checksum signal and
+              a PduMonitoring.Alivecounter or PduMonitoring.Checksum is configured. «ENDREM»
+        «LET (rxPdu.rba_ComScl_isChecksumConfigured() ) || (rxPdu.rba_ComScl_isAliveCounterConfigured()) AS isChkOrAcConfigured»
+        «REM» Check that AliveConter/Checksum and PduMonitoring.Alivecounter/Checksum are configured for CC «ENDREM»
+        «LET (rba_ComScl_getChecksumName(rxPdu) == "E2E_P02Protect") || (rba_ComScl_getAliveCounterName(rxPdu) == "E2E_P02Protect") AS isChkOrAcConfiguredForCC»
+
+        «REM» TODO: check to be extended with Pdumonitoring with Alivecounter and checksum. «ENDREM»
+        «IF isChkOrAcConfigured-»
+            /* Initialize with TRUE -> no error per default */
+            boolean l_IsPduValid_B = (boolean)TRUE;
+            «IF isChkOrAcConfiguredForCC-»
+                «EXPAND PrintCCDeclareVarAndInit(rxPduName) FOR this»
+            «ENDIF-»
+        «ENDIF»
+
+        /* Get transfer data */
+        l_TransferData_Producer = g_TransferData_Producer«transmitter»[RxPduFlagsId_«rxPduName-»];
+        /* Increment PDU RX counter */
+        l_TransferData_Producer += C_ComSclVal_TransferCounterInc;
+        /* Clear error flags */
+        ComScl_ResBit(l_TransferData_Producer, C_ComSclMask_TransferFlags);
+
+        «REM» PARAM_UNUSED to avoid warning of unused parameter in case no checksum/alivecounter is configured «ENDREM»
+        PARAM_UNUSED(ComPduId);
+        «IF !isChkOrAcConfigured»
+            PARAM_UNUSED(PduPtr);
+        «ENDIF-»
+
+        «IF isChkOrAcConfiguredForCC-»
+            if (l_RetVal_B == E2E_E_OK)
+            {
+        «ENDIF-»
+
+        «LET rxPdu.rba_ComScl_isDataCorruptConfigured() AS isDataCorrupt»
+
+        «REM» Evaluate the Checksum «ENDREM»
+        «IF rxPdu.rba_ComScl_isChecksumConfigured()»
+            «EXPAND PrintChecksumValidation(isDataCorrupt) FOR rxPdu»
+        «ENDIF»
+
+        «REM» Evaluate the AliveCounter «ENDREM»
+        «IF rxPdu.rba_ComScl_isAliveCounterConfigured()»
+            «EXPAND PrintAliveCounterValidation(isDataCorrupt) FOR rxPdu»
+        «ENDIF»
+
+        «REM» Print the DataCorrupt Error (CC) or the DLC Error (DGS) «ENDREM»
+        «EXPAND PrintDataCorruptORDLCError(isDataCorrupt) FOR rxPdu»
+
+        /* Update transfer data */
+        g_TransferData_Producer«transmitter»[RxPduFlagsId_«rxPduName-»] = (uint8)l_TransferData_Producer;
+
+        «REM» SignalGroups RxCbk «ENDREM»
+        «FOREACH rxPdu.rba_Nds_ReceiveSignalGroupNetworkPort AS rxSigGrpNetPort»
+            «LET rxSigGrpNetPort.rba_Nds_SignalGroupInstanceRef AS sigGrpInst»
+            «LET sigGrpInst.rba_Nds_SignalGroupRef AS sigGrp»
+            «LET (rba_ComScl_isChecksumConfigured(rxSigGrpNetPort) ) ||
+                 (rba_ComScl_isAliveCounterConfigured(rxSigGrpNetPort)) AS isSigGrpChkOrAcConfigured»
+                /* Rx Signalgroup: «sigGrp.rba_Nds_Name» */
+            «IF isChkOrAcConfigured »
+                if ((l_IsPduValid_B)
+                «IF  sigGrpInst.rba_Nds_UpdateBitPosition != null-»
+                    && (rba_ComScl_DecodeSignal_UB(PduPtr, «sigGrpInst.rba_Nds_UpdateBitPosition», 1,
+                        (boolean)TRUE, «rxPdu.rba_Nds_PduRef.rba_Nds_Length»))
+                «ENDIF-»
+                )
+            «ENDIF»
+                {
+                    boolean l_IsSigGrpValid_B = (boolean)TRUE;
+                    uint32 l_TransferDataSigGrp_Producer;
+                    /* Get transfer data */
+                    l_TransferDataSigGrp_Producer = g_TransferDataSigGrp_Producer«transmitter»[RxSigGrpFlagsId_«sigGrp.rba_Nds_Name»];
+                    /* Increment SignalGroup RX counter */
+                    l_TransferDataSigGrp_Producer += C_ComSclVal_TransferCounterInc;
+                    /* Clear error flags */
+                    ComScl_ResBit(l_TransferDataSigGrp_Producer, C_ComSclMask_TransferFlags);
+
+            «LET rba_Nds_getEcuSignalInstancesChk(rxSigGrpNetPort) AS sigInstChkList-»
+            «LET rba_Nds_getEcuSignalInstancesAc(rxSigGrpNetPort) AS sigInstAcList-»
+
+            «REM» Checksum of the SignalGroup «ENDREM»
+            «IF rxSigGrpNetPort.rba_ComScl_isChecksumConfigured()»
+                «EXPAND PrintChecksumValidation(isDataCorrupt) FOR rxSigGrpNetPort-»
+            «ENDIF»
+
+            «REM» AliveCounter of the SignalGroup «ENDREM»
+            «IF rxSigGrpNetPort.rba_ComScl_isAliveCounterConfigured()»
+                «EXPAND PrintAliveCounterValidation(isDataCorrupt) FOR rxSigGrpNetPort»
+            «ENDIF»
+
+                    /* Update transfer data */
+                    g_TransferDataSigGrp_Producer«transmitter»[RxSigGrpFlagsId_«sigGrp.rba_Nds_Name»] = (uint8)l_TransferDataSigGrp_Producer;
+                }
+            «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+        «ENDFOREACH»
+        «REM» END SignalGroups RxCbk «ENDREM»
+
+        «IF (rba_ComScl_getChecksumName(rxPdu) == "E2E_P02Protect") || (rba_ComScl_getAliveCounterName(rxPdu) == "E2E_P02Protect")-»
+                /* Indicate Com module about the E2E_P02Check algorithm result for further IPDU processing */
+                return (l_RxIpduReceiverStateType->Status  == E2E_P02STATUS_OK);
+            }
+            else
+            {
+                return FALSE;
+            }
+        «ELSE-»
+            «IF rxPdu.rba_Nds_PduUserCallout  != null && rxPdu.rba_Nds_PduUserCallout  != ""»
+                /* Call the PduUserCallout function «rxPdu.rba_Nds_PduUserCallout» */
+                l_UserCalloutVal = «rxPdu.rba_Nds_PduUserCallout»(ComPduId, PduPtr);
+                return l_UserCalloutVal;
+            «ELSE»
+                return TRUE;
+            «ENDIF»
+        «ENDIF-»
+        }
+        «ENDLET»«ENDLET»«ENDLET»«ENDLET»
+    «ENDFOREACH»
+    «ENDLET»«ENDLET»
+«ENDDEFINE»
+
+
+
+«REM» Print ALIVECOUNTER SIGNALS variables (only Signals that are not configured as part of a SignalGroup) «ENDREM-»
+«DEFINE PrintAliveCounterVariables(List[rba_Nds_ReceivePdu] rxPduList, String nodeBased) FOR rba_Nds»
+    «FOREACH rxPduList AS rxPdu-»
+        «FOREACH rxPdu.rba_Nds_ReceiveSignalNetworkPort.
+            select(e|!e.rba_Nds_isGroupSignal() &&e.rba_Nds_isAliveCounter()).rba_Nds_getSignal() AS rbaNdsSignal-»
+            «IF ((rba_ComScl_getChecksumName(rxPdu) != "E2E_P02Protect") || (rba_ComScl_getAliveCounterName(rxPdu) != "E2E_P02Protect"))-»
+                «rba_Nds_getType(rbaNdsSignal)» g_ComScl_BufferedRxAliveCounter«nodeBased»_«rxPdu.rba_Nds_PduRef.rba_Nds_Name»;
+            «ENDIF»
+        «ENDFOREACH-»
+        «FOREACH rxPdu.rba_Nds_getSignalGroups() AS sigGrp»
+            «REM» Get only the Signals thar are configured within a SignalGroup for thar ReceivePdu «ENDREM»
+            «FOREACH rba_Nds_getSignals(rxPdu, sigGrp).rba_Nds_filterSignalTypeAc() AS sig»
+                «IF ((rba_ComScl_getChecksumName(rxPdu) != "E2E_P02Protect") || (rba_ComScl_getAliveCounterName(rxPdu) != "E2E_P02Protect"))»
+                    «rba_Nds_getType(sig)» g_ComScl_BufferedRxAliveCounter«nodeBased»_«sigGrp.rba_Nds_Name»;
+                «ENDIF»
+            «ENDFOREACH»
+        «ENDFOREACH»
+    «ENDFOREACH-»
+«ENDDEFINE»
+
+
+«DEFINE PrintCCDeclareVarAndInit(String rxPduName) FOR rba_Nds»
+    /* Local variable declarations concerned with E2E_P02Check evaluation */
+    E2E_RxIpduInfo* l_RxIpduInfo;
+    E2E_P02ConfigType *l_RxIpduConfigType;
+    E2E_P02ReceiverStateType *l_RxIpduReceiverStateType;
+
+    /* Temp variable used as reference to the E2E_P02Check algorithm result */
+    Std_ReturnType l_RetVal_B;
+
+    /* Temp variable used as reference to the E2E_RxIpduInfo structure */
+    l_RxIpduInfo = &E2E_RxIpdu[C_«rxPduName»_N];
+
+    /* Temp variable used as reference to the static configuration */
+    l_RxIpduConfigType = &(l_RxIpduInfo->Config);
+
+    /* Temp variable used as reference to the port/data communication state */
+    l_RxIpduReceiverStateType = &(l_RxIpduInfo->State);
+
+    /* Indication to the E2E library that a new data is been recieved */
+    l_RxIpduReceiverStateType->NewDataAvailable = TRUE;
+    /* Return value data for the evaluation of the E2E_P02Check algorithm */
+    l_RetVal_B = E2E_P02Check (l_RxIpduConfigType, l_RxIpduReceiverStateType, PduPtr);
+«ENDDEFINE»
+
+«DEFINE PrintDataCorruptORDLCError(Boolean isDataCorrupt) FOR rba_Nds_ReceivePdu»
+    «IF isDataCorrupt»
+        if (l_IsPduValid_B) {
+            /* Report 'no DataCorrupt error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("DATACORRUPT") FOR this-»
+        }
+        else
+        {
+            /* Report 'DataCorrupt error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("DATACORRUPT") FOR this-»
+        }
+    «ELSEIF this.rba_ComScl_ExistsDLCProtection()»
+        /* Report 'no DLC error' */
+        «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("DLC") FOR this-»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM» Evaluate the Checksum for a ReceivePdu «ENDREM»
+«DEFINE PrintChecksumValidation(Boolean isDataCorrupt) FOR rba_Nds_ReceivePdu-»
+    «LET this.rba_Nds_getEcuSignalInstancesChk() AS sigInstList»
+    «FOREACH sigInstList AS sigInst-»
+        «LET sigInst.rba_Nds_SignalRef AS signal-»
+        /* Checksum evaluation - «signal.rba_Nds_Name» */
+        {
+        «IF rba_ComScl_getChecksumName(this) == "E2E_P02Protect" -»
+            if (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_WRONGCRC)
+        «ELSE-»
+            «signal.rba_Nds_getType()-» l_Checksum = 0;
+            l_Checksum = rba_ComScl_DecodeSignal_«rba_ComScl_getSignalDataTypePostFix(signal)-»(PduPtr,
+            «sigInst.rba_Nds_BitPosition-», «signal.rba_Nds_BitSize-»,
+            «IF sigInst.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                (boolean)FALSE
+            «ELSE-»
+                (boolean)TRUE
+            «ENDIF-»
+            , «this.rba_Nds_PduRef.rba_Nds_Length-»);
+
+            «LET "" + sigInst.rba_Nds_BitPosition + ", " + signal.rba_Nds_BitSize AS sBitPosAndSize-»
+            if («rba_ComScl_getChecksumName(this)-»(PduPtr, «this.rba_Nds_PduRef.rba_Nds_Length-»,
+                «sigInst.rba_Nds_BitPosition-», «signal.rba_Nds_BitSize-», &l_Checksum
+            «FOREACH rba_ComScl_getChecksumParams(this) AS param-»
+                , «param-»
+            «ENDFOREACH-»
+            ) )
+            «ENDLET-»
+        «ENDIF-»
+        {
+        «IF !isDataCorrupt-»
+            /* Report 'no checksum error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("CHECKSUM") FOR this-»
+        «ELSE-»
+            /* Nothing to do, checksum is ok */
+        «ENDIF-»
+        }
+        else
+        {
+            /* Set checksum error flag */
+            ComScl_SetBit(l_TransferData_Producer, C_ComSclFlag_TransferCHK);
+        «IF !isDataCorrupt-»
+            /* Report 'checksum error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("CHECKSUM") FOR this-»
+        «ENDIF-»
+            /* Invalidate PDU */
+            l_IsPduValid_B = (boolean)FALSE;
+        }
+    }
+        «ENDLET-»
+    «ENDFOREACH-»
+    «ENDLET»
+«ENDDEFINE-»
+
+«REM» Evaluate the Checksum for a ReceiveSignalGroupNetworkPort «ENDREM»
+«DEFINE PrintChecksumValidation(Boolean isDataCorrupt) FOR rba_Nds_ReceiveSignalGroupNetworkPort-»
+    «LET this.rba_Nds_getEcuSignalInstancesChk() AS sigInstList»
+    «LET this.parent AS rxPdu»
+    «FOREACH sigInstList AS sigInst-»
+        «LET sigInst.rba_Nds_SignalRef AS signal-»
+        /* Checksum evaluation - «signal.rba_Nds_Name» */
+        {
+        «IF rba_ComScl_getChecksumName(this) == "E2E_P02Protect" -»
+            if (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_WRONGCRC)
+        «ELSE-»
+            «signal.rba_Nds_getType()-» l_Checksum = 0;
+            l_Checksum = rba_ComScl_DecodeSignal_«rba_ComScl_getSignalDataTypePostFix(signal)-»(PduPtr,
+            «sigInst.rba_Nds_BitPosition-», «signal.rba_Nds_BitSize-»,
+            «IF sigInst.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                (boolean)FALSE
+            «ELSE-»
+                (boolean)TRUE
+            «ENDIF-»
+            , «rxPdu.rba_Nds_PduRef.rba_Nds_Length-»);
+
+            «LET this.rba_Nds_getStartbyteSigGrp() AS startByteSigGrp»
+            «LET this.rba_Nds_getByteLenSigGrp() AS byteLenSigGrp»
+
+            if («rba_ComScl_getChecksumName(this)-»(PduPtr+«startByteSigGrp», «byteLenSigGrp»,
+                «sigInst.rba_Nds_BitPosition-((Integer)startByteSigGrp)*8», «signal.rba_Nds_BitSize»
+                , &l_Checksum
+            «FOREACH rba_ComScl_getChecksumParams(this) AS param-»
+                , «param-»
+            «ENDFOREACH-»
+            ) )
+            «ENDLET-»«ENDLET-»
+        «ENDIF-»
+        {
+        «IF !isDataCorrupt-»
+            /* Report 'no checksum error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("CHECKSUM") FOR this-»
+        «ELSE-»
+            /* Nothing to do, checksum is ok */
+        «ENDIF-»
+        }
+        else
+        {
+            /* Set checksum error flag */
+            ComScl_SetBit(l_TransferDataSigGrp_Producer, C_ComSclFlag_TransferCHK);
+        «IF !isDataCorrupt-»
+            /* Report 'checksum error' */
+            «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("CHECKSUM") FOR this-»
+        «ENDIF-»
+            /* Invalidate SignalGroup */
+            l_IsSigGrpValid_B = (boolean)FALSE;
+        }
+    }
+        «ENDLET-»
+    «ENDFOREACH-»
+    «ENDLET»«ENDLET»
+«ENDDEFINE-»
+
+«REM» Evaluate the AliveCounter «ENDREM»
+«DEFINE PrintAliveCounterValidation(Boolean isDataCorrupt) FOR rba_Nds_ReceivePdu-»
+    «LET this.rba_Nds_getEcuSignalInstancesAc() AS sigInstList»
+    «FOREACH sigInstList AS sigInst-»
+        «LET sigInst.rba_Nds_SignalRef AS signal-»
+        /* Alive counter evaluation - «signal.rba_Nds_Name»*/
+        if (l_IsPduValid_B)
+        {
+        «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+            if ((l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_REPEATED) &&
+            (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_WRONGSEQUENCE)  &&
+            (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_OKSOMELOST))
+        «ELSE-»
+            «signal.rba_Nds_getType()-» l_AliveCounter = 0;
+            «signal.rba_Nds_getType()-» l_AliveCounterOld = g_ComScl_BufferedRxAliveCounter_«this.rba_Nds_PduRef.rba_Nds_Name-»;
+            l_AliveCounter = rba_ComScl_DecodeSignal_«rba_ComScl_getSignalDataTypePostFix(signal)-»(PduPtr,
+            «sigInst.rba_Nds_BitPosition-»,«signal.rba_Nds_BitSize-»,
+            «IF sigInst.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                (boolean)FALSE
+            «ELSE-»
+                (boolean)TRUE
+            «ENDIF-»
+            , «this.rba_Nds_PduRef.rba_Nds_Length-»);
+
+            if («rba_ComScl_getAliveCounterName(this)-»(l_AliveCounter, &g_ComScl_BufferedRxAliveCounter_«this.rba_Nds_PduRef.rba_Nds_Name-»
+            «FOREACH rba_ComScl_getAliveCounterParams(this) AS param-»
+                , «param-»
+            «ENDFOREACH-»
+            ))
+            {
+            «IF !isDataCorrupt-»
+                /* Report 'no alive counter error' */
+                «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("ALIVECOUNTER") FOR this-»
+            «ELSE-»
+                /* Nothing to do, alive counter is ok */
+            «ENDIF-»
+            }
+            else
+            {
+            «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+                if (rba_ComScl_IsRxMsgCntMonReq_«this.rba_Nds_PduRef.rba_Nds_Name-»_B())
+                {
+            «ENDIF-»
+            /* Set Alive Counter error flag */
+            ComScl_SetBit(l_TransferData_Producer, C_ComSclFlag_TransferAC);
+
+            «IF !isDataCorrupt-»
+            /* Report 'alive counter error' */
+                «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("ALIVECOUNTER") FOR this-»
+            «ENDIF-»
+            /* Invalidate PDU */
+            l_IsPduValid_B = (boolean)FALSE;
+
+            «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+                }
+            «ENDIF-»
+                }
+        «ENDIF-»
+            }
+        «ENDLET-»
+    «ENDFOREACH-»
+    «ENDLET»
+«ENDDEFINE-»
+
+
+«REM» Evaluate the AliveCounter «ENDREM»
+«DEFINE PrintAliveCounterValidation(Boolean isDataCorrupt) FOR rba_Nds_ReceiveSignalGroupNetworkPort-»
+    «LET this.rba_Nds_getEcuSignalInstancesAc() AS sigInstList»
+    «LET this.rba_Nds_getSignalGroup().rba_Nds_Name AS name»
+    «LET this.parent AS rxPdu»
+    «FOREACH sigInstList AS sigInst-»
+        «LET sigInst.rba_Nds_SignalRef AS signal-»
+        /* Alive counter evaluation - «signal.rba_Nds_Name»*/
+        if (l_IsSigGrpValid_B)
+        {
+        «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+            if ((l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_REPEATED) &&
+            (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_WRONGSEQUENCE)  &&
+            (l_RxIpduReceiverStateType->Status  != E2E_P02STATUS_OKSOMELOST))
+        «ELSE-»
+            «signal.rba_Nds_getType()-» l_AliveCounter = 0;
+            «signal.rba_Nds_getType()-» l_AliveCounterOld = g_ComScl_BufferedRxAliveCounter_«name-»;
+            l_AliveCounter = rba_ComScl_DecodeSignal_«rba_ComScl_getSignalDataTypePostFix(signal)-»(PduPtr,
+            «sigInst.rba_Nds_BitPosition-»,«signal.rba_Nds_BitSize-»,
+            «IF sigInst.rba_Nds_ByteOrder.toString() == "MOTOROLA"-»
+                (boolean)FALSE
+            «ELSE-»
+                (boolean)TRUE
+            «ENDIF-»
+            , «rxPdu.rba_Nds_PduRef.rba_Nds_Length-»);
+
+            if («rba_ComScl_getAliveCounterName(this)-»(l_AliveCounter, &g_ComScl_BufferedRxAliveCounter_«name-»
+            «FOREACH rba_ComScl_getAliveCounterParams(this) AS param-»
+                , «param-»
+            «ENDFOREACH-»
+            ))
+            {
+            «IF !isDataCorrupt-»
+                /* Report 'no alive counter error' */
+                «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError("ALIVECOUNTER") FOR this-»
+            «ELSE-»
+                /* Nothing to do, alive counter is ok */
+            «ENDIF-»
+            }
+            else
+            {
+            «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+                if (rba_ComScl_IsRxMsgCntMonReq_«name-»_B())
+                {
+            «ENDIF-»
+            /* Set Alive Counter error flag */
+            ComScl_SetBit(l_TransferDataSigGrp_Producer, C_ComSclFlag_TransferAC);
+
+            «IF !isDataCorrupt-»
+            /* Report 'alive counter error' */
+                «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_Error("ALIVECOUNTER") FOR this-»
+            «ENDIF-»
+            /* Invalidate SignalGroup */
+            l_IsSigGrpValid_B = (boolean)FALSE;
+
+            «IF rba_ComScl_getAliveCounterName(this) == "E2E_P02Protect"-»
+                }
+            «ENDIF-»
+                }
+        «ENDIF-»
+            }
+        «ENDLET-»
+    «ENDFOREACH-»
+    «ENDLET»«ENDLET»«ENDLET»
+«ENDDEFINE-»
+
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.2.0.1; 0     22.08.2014 BSH4KOR
+*   CSCRM00711123	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 1     03.06.2014 BSH4KOR
+*   CSCRM00677464 	[rba_NDS][rba_ComScl]Transfer components from GIT to BASD
+*
+* AR40.1.0.0; 0     30.04.2014 BSH4KOR
+*   CSCRM00661364	Transfer the components rba_NDS and rba_ComScl from the GIT
+*   intoo BASD cm.
+*   CSCRM00662149	[ComStd]Integration tasks for April baseline
+*
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

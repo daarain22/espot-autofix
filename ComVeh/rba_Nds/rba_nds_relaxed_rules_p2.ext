@@ -1,0 +1,1181 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>*/
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+import bsw::rba_Nds_DgsModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::mathlib;
+extension templates::maputil;
+extension rba_Nds_SignalConvUtil;
+extension rba_Nds_MathUtil;
+extension rba_nds_signals;
+
+/*********************************************************************************************************************/
+/*  This function checks if the signal is of type UNSIGNED and has a BitSize of 32 Bit                               */
+/*  Returns TRUE if UNSIGNED 32 Bit signal, otherwise FALSE                                                          */
+private Boolean rba_Nds_IsSignalUnsigned32Bit( rba_Nds_Signal signal ):
+
+    if( signal == null )then(
+       false
+    )else(
+        if( signal.rba_Nds_Encoding == "UNSIGNED" && signal.rba_Nds_BitSize == 32 )then
+        (
+            true
+        )else(
+            false
+        )
+    )
+;
+
+
+private Void aFunction( List[Integer] aList ):
+    info("HALLO")
+;
+
+/*********************************************************************************************************************/
+/*  rba_Nds_SignalProcessingOverlapCheck returns true if none of                                                     */
+/*  a) SignalConversion                                                                                              */
+/*  b) SignalEvaluation                                                                                              */
+/*  c) NetworkRepresentation                                                                                         */
+/*  overlap with others from this ReceiveSignalProcessing.                                                           */
+/*  False will be returned, if 2 or more ranges of any type from above overlap.                                      */
+/*  This function generates the information which ranges overlap each other                                          */
+/*                                                                                                                   */
+/*  1st Step:   extract the ranges of SignalEvaluation and SignalConversion or NetworRepresentation                  */
+/*  2nd Step:   evaluate the extracted ranges and print the ranges when overlap                                      */
+Boolean rba_Nds_SignalProcessingOverlapCheck( rba_Nds_ReceiveSignalProcessing recSignalProc, String errorPropertyName):
+
+    let returnValue = rba_Nds_IsSignalUnsigned32Bit(recSignalProc.rba_Nds_ReceiveNetworkPortRef.
+    rba_Nds_SignalInstanceRef.rba_Nds_SignalRef) == true ? ( //in case of UNSIGNED 32 bit signal
+        //set default output values
+        recSignalProc.setProperty("BOOL", true)->           //true does not trigger the check
+        recSignalProc.setProperty(errorPropertyName, "")->  //empty output String
+        //print an information
+        info(" UNSIGNED 32Bit signals (" + recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.
+        rba_Nds_SignalRef.shortName + ") are currently not supported by the relaxed_rules checks.")->
+        //get bool return value ( == true)
+        recSignalProc.getProperty("BOOL")
+    ):( //signal is not UNSIGNED 32 Bit, continue with function
+
+    //list with SignalConversions
+    //possible undesirable output: empty List
+    let conversionList = recSignalProc.rba_Nds_ReceiveSignalConversion:
+
+    //list with SignalEvaluations
+    //possible undesirable output: empty List
+    let evaluationList = !recSignalProc.getReferrers().isEmpty ? (
+      !recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).isEmpty ? (
+        recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).parent != null ? (
+          recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).parent.
+          rba_Nds_Dgs_ReceiveSignalEvaluation
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //Lists to save the min./max. values of the signalConversions, signalEvaluations (and NetworkRepresentation) ranges
+    let minValList = {}:
+    let maxValList = {}:
+
+    //list with the names of the conversions/evaluations/netReprs
+    let nameList = {}:
+
+    //output String
+    let outputString = recSignalProc.shortName + " --> ":
+
+    //1st Step: extract SignalConversion/NetworkRepresentation ranges
+    //If the conversionList is not empty call extractConversionRange function for every SignalConversion
+    //junk1 is not used
+    let junk1 = !conversionList.isEmpty ?
+    (
+      //indices list for the signalConversions
+      let conversionIndices = 0.upTo(conversionList.size-1):
+
+      //for every SignalConversion add the min value to minValList
+      //                           add the max value to maxValList
+      //                           add the conversion name to nameList
+      //outputString is used to complete the conversion name.
+      conversionIndices.extractConversionRange(conversionList, minValList, maxValList, nameList, outputString)
+    ):(
+      //If there are no signalConversions, check if there is one (!) NetworkRepresentation.
+      //Get a List with all NetworkRepresentations for the respective Signal of this RxSignalProcessing
+      //possible undesirable output: empty List
+      let NetReprList = recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef != null ?
+      (
+        recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef != null ?
+        (
+          recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+          rba_Nds_NetworkRepresentation
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      ):
+
+      //If there is one (!) NetRepr consider its range for this check
+      //If there are more than one NetRepr do not consider any of them for this check
+      if( NetReprList.size == 1 )then
+      (
+        NetReprList.get(0).extractNetReprRange(minValList, maxValList, nameList, outputString)
+      )
+    ):
+
+    //Independent of the amount of NetRepr always consider the signalEvaluations
+    //1st Step: extract SignalEvaluation ranges
+    //If the evaluationList is not empty call extractEvaluationRange function for every SignalEvaluation
+    //junk2 is not used
+    let junk2 = !evaluationList.isEmpty ?
+    (
+      //indices list for the signalEvaluations
+      //if evaluationList is empty
+      //--> conversionIndices is empty as well
+      let evaluationIndices = 0.upTo(evaluationList.size-1):
+
+      //for every SignalEvaluation add the min value to minValList
+      //                           add the max value to maxValList
+      //                           add the evaluation name to nameList
+      //outputString is used to complete the evaluation name
+      evaluationIndices.extractEvaluationRange(evaluationList, minValList, maxValList, nameList, outputString)
+    ):(
+      null
+    ):
+
+    //after filling the minValList and maxValList
+    //get the indices if maxValList.size == minValList.size
+    //possible undesirable output: empty List
+    let rangesIndices = maxValList.size == minValList.size ? 0.upTo(maxValList.size-1) : {}:
+
+    //set default output values
+    recSignalProc.setProperty("BOOL", true)->           //true does not trigger the check
+    recSignalProc.setProperty(errorPropertyName, "")->  //empty output String
+
+    //2nd Step: evaluate the extracted ranges and print the ranges when overlap
+    //Only if minValList.size == maxValList.size check if ranges overlap each other
+    minValList.size == maxValList.size ?
+    (   //for every entry in min/max list check if overlap
+        rangesIndices.ReceiveSignalProcessingOverlapCheck(minValList, maxValList, nameList, recSignalProc,
+        errorPropertyName)
+    ):(   //otherwise an error occured
+        error("An error occured during rba_Nds_SignalProcessingOverlapCheck()")
+    )->
+
+    //get the boolean return value from the properties
+    //true -> no overlaps
+    //false there is one or more overlaps in this ReceiveSignalProcessing
+    recSignalProc.getProperty("BOOL")
+    ):
+    returnValue
+;
+
+/*********************************************************************************************************************/
+/*  extractConversionRange extracts the min and max value and the name of the indexed signalConversion and stores it */
+/*  in the lists minValList, maxValList and nameList.                                                                */
+/*  the output String supplements the SignalConversion name, to identify to which RecveiveSignalProcessing           */
+/*  the conversion name belongs.                                                                                     */
+/*                                                                                                                   */
+/*  There are 3 variants of the covered range:                                                                       */
+/*  1) a networRepresentation is configured                                                                          */
+/*  2) one ore more single InputValues                                                                               */
+/*  3) one or more InputValueRanges                                                                                  */
+/*  extractConversionRange adds all available ranges to the respective lists.                                        */
+private Void extractConversionRange(Integer index, List[rba_Nds_ReceiveSignalConversion] conversionList,
+List[Integer] minValList, List[Integer] maxValList, List[String] nameList, String output):
+
+    //get the indexed SignalConversion
+    //possible undesirable output: none
+    let sigConv = conversionList.get(index):
+
+    //supplement the output String
+    let ouputString = output + sigConv.shortName + " --> ":
+
+    //get the NetworkRepresentation, if available
+    //possible undesirable output: null
+    let NetRepr = sigConv.rba_Nds_InputType != null ?
+    (
+      sigConv.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput != null ?
+      (
+        sigConv.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef != null ?
+        (
+          sigConv.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef
+        ):(
+          null
+        )
+      ):(
+        null
+      )
+    ):(
+      null
+    ):
+
+    //get the InputValue List[String], if available
+    //possible undesirable output: empty List
+    let InputValueList = sigConv.rba_Nds_InputType != null ? (
+      sigConv.rba_Nds_InputType.rba_Nds_ValueInput != null ? (
+        sigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValue
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //InputValueList indices
+    //possible undesirable output: empty List
+    //if InputValueList is empty InputValueListIndices is also empty
+    let InputValueListIndices = 0.upTo(InputValueList.size-1):
+
+    //get the InputValueRange List, if available
+    //possible undesirable output: empty List
+    let InputValueRangeList = sigConv.rba_Nds_InputType != null ? (
+      sigConv.rba_Nds_InputType.rba_Nds_ValueInput != null ? (
+        sigConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueRange
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //InputValueRangeList indices
+    //possible undesirable output: empty List
+    //if InputValueRangeList is empty InputValueRangeListIndices is also empty
+    let InputValueRangeListIndices = 0.upTo(InputValueRangeList.size-1):
+
+    //If the Networkrepresentation is not null (= available)...
+    if( NetRepr != null ) then
+    ( //add min value of NetRepr to the minValList
+      minValList.add(NetRepr.rba_Nds_getMinimumReal().rba_Nds_roundToNearest())->
+      //add max value of NetRepr to the maxValList
+      maxValList.add(NetRepr.rba_Nds_getMaximumReal().rba_Nds_roundToNearest())->
+      //add NetRepr name supplemented with the output String to the NameList
+      nameList.add(ouputString + NetRepr.shortName)
+    )->
+
+    //If InputValueListIndices is not empty (= available),
+    //add InputValues to minValList and maxValList and the Conversion name to the nameList.
+    //Do this for every InputValue in InputValueList.
+    if( !InputValueListIndices.isEmpty ) then(
+      let output_string = ouputString + sigConv.rba_Nds_InputType.rba_Nds_ValueInput.shortName:
+      InputValueListIndices.extractInputValueRange_v1(InputValueList, minValList, maxValList, nameList, output_string)
+    )->
+
+    //If InputValueRangeListIndices is not empty (=available),
+    //add InputValueRanges to minValList and maxValList and the conversion name to the nameList.
+    //Do this for every InputValueRange in InputValueRangeList.
+    if( !InputValueRangeListIndices.isEmpty ) then(
+      InputValueRangeListIndices.extractInputValueRange_v2(InputValueRangeList, minValList, maxValList, nameList,
+      ouputString)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  extractEvaluationRange extracts the min and max value and the name of the indexed signalEvaluation and stores it */
+/*  in the lists minValList, maxValList and nameList.                                                                */
+/*  The output String supplements the SignalEvaluation name, to identify to which RecveiveSignalProcessing           */
+/*  the evaluation belongs.                                                                                     */
+/*                                                                                                                   */
+/*  There are 3 variants of the covered range:                                                                       */
+/*  1) a networRepresentation is configured                                                                          */
+/*  2) one ore more single InputValues                                                                               */
+/*  3) one or more InputValueRanges                                                                                  */
+/*  extractEvaluationnRange adds all available ranges to the respective lists.                                        */
+private Void extractEvaluationRange(Integer index, List[rba_Nds_Dgs_ReceiveSignalEvaluation] evaluationList,
+List[Integer] minValList, List[Integer] maxValList, List[String] nameList, String output):
+
+    //get the indexed SignalEvaluation
+    //possible undesirable output: none
+    let sigEval = evaluationList.get(index):
+
+    //supplement the output String
+    let outputString = output + sigEval.shortName + " --> ":
+
+    //get the NetworkRepresentation, if available
+    //possible undesirable output: null
+    let NetRepr = sigEval.rba_Nds_Dgs_SignalValues != null ? (
+      sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria != null ? (
+        sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType != null ? (
+          sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+          rba_Nds_Dgs_NetworkRepresentationInput != null ? (
+            sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+            rba_Nds_Dgs_NetworkRepresentationInput.rba_Nds_Dgs_NetworkRepresentationRef != null ? (
+              sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+              rba_Nds_Dgs_NetworkRepresentationInput.rba_Nds_Dgs_NetworkRepresentationRef
+            ):(
+              null
+            )
+          ):(
+            null
+          )
+        ):(
+          null
+        )
+      ):(
+        null
+      )
+    ):(
+      null
+    ):
+
+    //get the SignalValue InputValue List[String], if available
+    //possible undesirable output: empty List
+    let InputValueList = sigEval.rba_Nds_Dgs_SignalValues != null ? (
+      sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria != null ? (
+        sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType != null ? (
+          sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+          rba_Nds_Dgs_ValueInput != null ? (
+            sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+            rba_Nds_Dgs_ValueInput.rba_Nds_Dgs_InputValue
+          ):(
+            {} //empty List
+          )
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //InputValueList indices
+    //possible undesirable output: empty List
+    //if InputValueList is empty InputValueListIndices is also empty
+    let InputValueListIndices = 0.upTo(InputValueList.size-1):
+
+    //get the SignalValue InputValueRange List, if available
+    //possible undesirable output: empty List
+    let InputValueRangeList = sigEval.rba_Nds_Dgs_SignalValues != null ? (
+      sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria != null ? (
+        sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType != null ? (
+          sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+          rba_Nds_Dgs_ValueInput != null ? (
+            sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.rba_Nds_Dgs_InputType.
+            rba_Nds_Dgs_ValueInput.rba_Nds_Dgs_InputValueRange
+          ):(
+            {} //empty List
+          )
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //InputValueRangeList indices
+    //possible undesirable output: empty List
+    //if InputValueRangeList is empty InputValueRangeListIndices is also empty
+    let InputValueRangeListIndices = 0.upTo(InputValueRangeList.size-1):
+
+    //If the Networkrepresentation is not null (= available)...
+    if( NetRepr != null )then
+    ( //add min NetRepr value to the minValList
+      minValList.add(NetRepr.rba_Nds_getMinimumReal().rba_Nds_roundToNearest())->
+      //add max NetRepr value to the maxValList
+      maxValList.add(NetRepr.rba_Nds_getMaximumReal().rba_Nds_roundToNearest())->
+      //add NetRepr name to the NameList
+      nameList.add(outputString + NetRepr.shortName)
+    )->
+
+    //If InputValueListIndices is not empty (= available),
+    //add InputValues to minValList and maxValList and the evaluation name to the nameList.
+    //Do this for every InputValue in InputValueList.
+    if( !InputValueListIndices.isEmpty ) then(
+      let output_string = outputString + sigEval.rba_Nds_Dgs_SignalValues.rba_Nds_Dgs_InputEvaluationCriteria.
+      rba_Nds_Dgs_InputType.rba_Nds_Dgs_ValueInput.shortName:
+      InputValueListIndices.extractInputValueRange_v1(InputValueList, minValList, maxValList, nameList, output_string)
+    )->
+
+    //If InputValueRangeListIndices is not empty (=available),
+    //add InputValueRanges to minValList and maxValList and the evaluation name to the nameList.
+    //Do this for every InputValueRange in InputValueRangeList.
+    if( !InputValueRangeListIndices.isEmpty ) then(
+      InputValueRangeListIndices.extractInputValueRange_v3(InputValueRangeList, minValList, maxValList, nameList,
+      outputString)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  extractInputValueRange_v1 converts the indexed InputValue from String to Integer and adds it to                  */
+/*  MinValList/MaxValList, and adds the output String to the nameList.                                               */
+/*  The output String contains the ReceiveSignalProcessing name, the SignalConversion name and the ValueInput name   */
+private Void extractInputValueRange_v1(Integer index, List[String] inputValueList, List[Integer] minValList,
+List[Integer] maxValList, List[String] nameList, String ouputString):
+
+    //get the indexed inputValue
+    //possible undesirable output: null
+    let inputValue = inputValueList.get(index).rba_Nds_asReal(null):
+
+    //add to minValList, maxValList and nameList
+    if( inputValue != null ) then(
+      minValList.add(inputValue.rba_Nds_roundToNearest())->
+      maxValList.add(inputValue.rba_Nds_roundToNearest())->
+      nameList.add(ouputString)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  extractInputValueRange_v2 converts the indexed InputValueRange from String to Integer and adds the values to     */
+/*  MinValList/MaxValList, and adds the output String to the nameList.                                               */
+/*  The output String contains the ReceiveSignalProcessing name, the SignalConversion name and the InputValueRange   */
+/*  name.                                                                                                            */
+private Void extractInputValueRange_v2(Integer index, List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput::
+rba_Nds_InputValueRange] inputValueRangeList, List[Integer] minValList, List[Integer] maxValList,
+List[String] nameList, String output):
+
+    //get indexed min & max range value
+    //possible undesirable output: null
+    let inputValueRangeMin = inputValueRangeList.get(index).rba_Nds_MinimumInputValue != null ? (
+      inputValueRangeList.get(index).rba_Nds_MinimumInputValue.rba_Nds_asReal(null)
+    ):(
+      null
+    ):
+    let inputValueRangeMax = inputValueRangeList.get(index).rba_Nds_MaximumInputValue != null ? (
+      inputValueRangeList.get(index).rba_Nds_MaximumInputValue.rba_Nds_asReal(null)
+    ):(
+      null
+    ):
+
+    //add to minValList, maxValList and nameList
+    if( inputValueRangeMin != null && inputValueRangeMax != null ) then(
+      minValList.add(inputValueRangeMin.rba_Nds_roundToNearest())->
+      maxValList.add(inputValueRangeMax.rba_Nds_roundToNearest())->
+      nameList.add(output + inputValueRangeList.get(index).shortName)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  Same functionality as extractInputValueRange_v2 but instead of SignalConversion for SignalEvaluation             */
+private Void extractInputValueRange_v3(Integer index, List[bsw::rba_Nds_Dgs::rba_Nds_Dgs_SignalEvaluations::
+rba_Nds_Dgs_ReceiveSignalEvaluations::rba_Nds_Dgs_ReceiveSignalEvaluation::rba_Nds_Dgs_SignalValues::
+rba_Nds_Dgs_InputEvaluationCriteria::rba_Nds_Dgs_InputType::rba_Nds_Dgs_ValueInput::rba_Nds_Dgs_InputValueRange]
+inputValueRangeList, List[Integer] minValList, List[Integer] maxValList, List[String] nameList, String output):
+
+    //get indexed min & max range value
+    //possible undesirable output: null
+    let inputValueRangeMin = inputValueRangeList.get(index).rba_Nds_Dgs_MinimumInputValue != null ? (
+      inputValueRangeList.get(index).rba_Nds_Dgs_MinimumInputValue.rba_Nds_asReal(null)
+    ):(
+      null
+    ):
+    let inputValueRangeMax = inputValueRangeList.get(index).rba_Nds_Dgs_MaximumInputValue != null ? (
+      inputValueRangeList.get(index).rba_Nds_Dgs_MaximumInputValue.rba_Nds_asReal(null)
+    ):(
+      null
+    ):
+
+    //add to minValList, maxValList and nameList
+    if( inputValueRangeMin != null && inputValueRangeMax != null ) then(
+      minValList.add(inputValueRangeMin.rba_Nds_roundToNearest())->
+      maxValList.add(inputValueRangeMax.rba_Nds_roundToNearest())->
+      nameList.add(output + inputValueRangeList.get(index).shortName)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  extractNetReprRange adds the min and max value of the NetRepr to the minValList and maxValList,                  */
+/*  and the NetRepr name supplemented with the output String to the nameList.                                        */
+private Void extractNetReprRange(rba_Nds_NetworkRepresentation NetRepr, List[Integer] minValList,
+List[Integer] maxValList, List[String] nameList, String output):
+
+    let minValue = NetRepr.rba_Nds_getMinimumReal().rba_Nds_roundToNearest():
+    let maxValue = NetRepr.rba_Nds_getMaximumReal().rba_Nds_roundToNearest():
+
+    //add to minValList, maxValList and nameList
+    if( minValue != null && maxValue != null )then
+    (
+      minValList.add(minValue)->
+      maxValList.add(maxValue)->
+      nameList.add(output + NetRepr.shortName)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  ReceiveSignalProcessingOverlapCheck calls ReceiveSignalProcessingOverlapCheck_pt2                                */
+private Void ReceiveSignalProcessingOverlapCheck(Integer index, List[Integer] minValList, List[Integer] maxValList,
+List[String] nameList, rba_Nds_ReceiveSignalProcessing recSignalProc, String errorPropertyName ):
+
+    //Integer list from 0 to the index minus 1
+    //used as a loop in a loop over the SignalConversion & SignalEvaluation ranges
+    let indices = 0.upTo(index-1):
+
+    //calls OverlapInformationOutput for every entry in indices list
+    indices.ReceiveSignalProcessingOverlapCheck_pt2(index, minValList, maxValList, nameList, recSignalProc,
+    errorPropertyName)
+;
+
+/*********************************************************************************************************************/
+/* ReceiveSignalProcessingOverlapCheck_pt2 checks if two ranges overlap each other and prints the overlap range      */
+private Void ReceiveSignalProcessingOverlapCheck_pt2( Integer indexA, Integer indexB, List[Integer] MinValues,
+List[Integer] MaxValues, List[String] nameList, rba_Nds_ReceiveSignalProcessing recSignalProc,
+String errorPropertyName ):
+
+    //Case 1:
+    let overlapRange1 = MaxValues.get(indexA) <= MaxValues.get(indexB) && MaxValues.get(indexA) >=
+    MinValues.get(indexB) && MinValues.get(indexA) <= MinValues.get(indexB) ?
+    /*
+      --------------
+      | NetRepr A  |
+      --------------
+            ----------------
+            | NetRepr B    |
+            ----------------
+    */
+    (
+        //Integer list of the overlapping range
+        MinValues.get(indexB).upTo(MaxValues.get(indexA))
+    ):( null ):
+
+    //Case 2:
+    let overlapRange2 = MinValues.get(indexA) >= MinValues.get(indexB) && MinValues.get(indexA) <=
+    MaxValues.get(indexB) && MaxValues.get(indexA) <= MaxValues.get(indexB) ?
+    /*
+            --------------
+            |  NetRepr A |
+            --------------
+         -----------------------
+         |        NetRepr B    |
+         -----------------------
+    */
+    (
+        ////Integer list of the overlapping values
+        MinValues.get(indexA).upTo(MaxValues.get(indexA))
+    ):( null ):
+
+    //Case 3:
+    let overlapRange3 = MinValues.get(indexA) >= MinValues.get(indexB) && MinValues.get(indexA) <=
+    MaxValues.get(indexB) && MaxValues.get(indexA) >= MaxValues.get(indexB) ?
+    /*
+                    --------------
+                    | NetRepr A  |
+                    --------------
+            ----------------
+            | NetRepr B    |
+            ----------------
+    */
+    (
+        //Integer list of the overlapping values
+        MinValues.get(indexA).upTo(MaxValues.get(indexB))
+    ):( null ):
+
+    //Case 4:
+    let overlapRange4 = MinValues.get(indexB) >= MinValues.get(indexA) && MinValues.get(indexB) <=
+    MaxValues.get(indexA) && MaxValues.get(indexB) <= MaxValues.get(indexA) ?
+    /*
+      ------------------------------
+      | NetRepr A                  |
+      ------------------------------
+            ----------------
+            | NetRepr B    |
+            ----------------
+    */
+    (
+        //Integer list of the overlapping values
+        MinValues.get(indexB).upTo(MaxValues.get(indexB))
+    ):( null ):
+
+    //complements the output String
+    let outputString = nameList.get(indexA) +" and "+ nameList.get(indexB) +" overlap each other in the range from ":
+
+    //prints the output dependend on the case from above
+    overlapRange1 == null ?
+    (
+        overlapRange2 == null ?
+        (
+            overlapRange3 == null ?
+            (
+                overlapRange4 == null ?
+                (
+                    Void // output stays as it is
+                ):(
+                    recSignalProc.setProperty("BOOL", false)-> //triggers output
+                    recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) +
+                    (outputString + overlapRange4.get(0) + " to " + overlapRange4.get(overlapRange4.size-1)) + "\n" )
+                )
+            ):(
+                recSignalProc.setProperty("BOOL", false)-> //triggers output
+                recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) +
+                (outputString + overlapRange3.get(0) + " to " + overlapRange3.get(overlapRange3.size-1)) + "\n" )
+            )
+        ):(
+            recSignalProc.setProperty("BOOL", false)-> //triggers output
+            recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + (outputString +
+            overlapRange2.get(0) + " to " + overlapRange2.get(overlapRange2.size-1)) + "\n" )
+        )
+    ):(
+        recSignalProc.setProperty("BOOL", false)-> //triggers output
+        recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + (outputString +
+        overlapRange1.get(0) + " to " + overlapRange1.get(overlapRange1.size-1)) + "\n" )
+    )
+;
+
+/*********************************************************************************************************************/
+/*  This function returns true if the whole signal range is considered in the ReceiveSignalProcessing either by      */
+/*  a) SignalConversion                                                                                              */
+/*  b) SignalEvaluation                                                                                              */
+/*  c) NetworkRepresentation                                                                                         */
+/*  False will be returned, if a part of the signal range is not covered by any of those 3                           */
+/*  This function generates the information which range of which signal is not fully covered                         */
+/*                                                                                                                   */
+/*  1st Step:   extract the ranges of SignalEvaluation and SignalConversion or NetworRepresentation                  */
+/*  2nd Step:   consolidate the extracted ranges to make sure no ranges overlap                                      */
+/*  3rd Step:   evaluate the consolidated ranges and print the uncovered signal ranges                               */
+Boolean rba_Nds_UnusedSignalProcessingRangeCheck(rba_Nds_ReceiveSignalProcessing recSignalProc,
+String errorPropertyName ):
+
+    //get the related singal
+    //possible undesirable output: null
+    let signal = recSignalProc.rba_Nds_ReceiveNetworkPortRef != null ?
+    (
+      recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef != null ?
+      (
+        recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef
+      ):(
+        null
+      )
+    ):(
+      null
+    ):
+
+    let returnValue = rba_Nds_IsSignalUnsigned32Bit(signal) == true ? ( //in case of UNSIGNED 32 bit signal
+        //set default output values
+        recSignalProc.setProperty("BOOL", true)->           //true does not trigger the check
+        recSignalProc.setProperty(errorPropertyName, "")->  //empty output String
+        //get bool return value ( == true)
+        recSignalProc.getProperty("BOOL")
+    ):( //signal is not UNSIGNED 32 Bit, continue with function
+
+    //get signal min & max value
+    //if signal is not null
+    //possible undesirable output: null
+    let signalMax = signal != null ? signal.rba_Nds_getMaximumReal().rba_Nds_roundToNearest() : null:
+    let signalMin = signal != null ? signal.rba_Nds_getMinimumReal().rba_Nds_roundToNearest() : null:
+
+    //conversionList contains all SignalConversions referring to this ReceiveSignalProcessing
+    //possible undesirable output: empty List
+    let conversionList = recSignalProc.rba_Nds_ReceiveSignalConversion:
+
+    //evaluationList contains all SignalEvaluations referring to this ReceiveSignalProcessing
+    //possible undesirable output: empty List
+    let evaluationList = !recSignalProc.getReferrers().isEmpty ? (
+      !recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).isEmpty ? (
+        recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).parent != null ? (
+          recSignalProc.getReferrers().typeSelect(rba_Nds_Dgs_ReceiveSignalProcessingRef).parent.
+          rba_Nds_Dgs_ReceiveSignalEvaluation
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      )
+    ):(
+      {} //empty List
+    ):
+
+    //Lists to save the min./max. values of the signalConversions, signalEvaluations (and NetworkRepresentation) ranges
+    let minValList = {}:
+    let maxValList = {}:
+
+    //list to save the names of the SignalConversions, SignalEvaluations (and NetworRepresentation)
+    //NOT USED in this function, needed to use functions:
+    //extractConversionRange, extractEvaluationRange and extractNetReprRange
+    let nameList = {}:
+
+    //output String
+    let outputString = recSignalProc.shortName + " has unused range from ":
+
+    //1st Step: extract SignalConversion/NetworkRepresentation ranges
+    //If the conversionList is not empty call extractConversionRange function for every SignalConversion
+    //junk1 is not used
+    let junk1 = !conversionList.isEmpty ?
+    (
+      //indices list for the signalConversions
+      //if size = 1 --> conversionIndices = 0.upTo(0) = {0}
+      let conversionIndices = 0.upTo(conversionList.size-1):
+
+      //for every SignalConversion add the min value to minValList
+      //                           add the max value to maxValList
+      //                           add the conversion name to nameList
+      //outputString is used to complete the conversion name,
+      //but has no meaning in this function, becuase the nameList is not used
+      conversionIndices.extractConversionRange(conversionList, minValList, maxValList, nameList, outputString)
+    ):(
+      //If there are no signalConversions, check if there is one (!) NetworkRepresentation
+      //Get a List with all NetworkRepresentations for the respective Signal of this RxSignalProcessing
+      //possible undesirable output: empty List
+      let NetReprList = recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef != null ?
+      (
+        recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef != null ?
+        (
+          recSignalProc.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+          rba_Nds_NetworkRepresentation
+        ):(
+          {} //empty List
+        )
+      ):(
+        {} //empty List
+      ):
+
+      //If there is one (!) NetRepr consider its range for this check
+      //If there are more than one NetRepr do not consider any of them for this check
+      if( NetReprList.size == 1 )then
+      (
+        //extractNetReprRange adds the min value to minValList
+        //                    adds the max value to maxValList
+        //                    adds the NetworkRepresentation name to nameList
+        //outputString is used to complete the NetworkRepresentation name
+        //becuase the nameList is not used the outputString has no meaning in this function
+        NetReprList.get(0).extractNetReprRange(minValList, maxValList, nameList, outputString)
+      )
+    ):
+
+    //1st Step: extract SignalEvaluation ranges
+    //Independent of the amount of NetReprs and SignalConversions always consider the SignalEvaluations
+    //If the evaluationList is not empty call extractEvaluationRange function for every SignalEvaluation
+    //junk2 is not used
+    let junk2 = !evaluationList.isEmpty ?
+    (
+      //indices list for the signalEvaluations
+      //if size = 1 --> conversionIndices = 0.upTo(0) = {0}
+      let evaluationIndices = 0.upTo(evaluationList.size-1):
+
+      //for every SignalEvaluation add the min value to minValList
+      //                           add the max value to maxValList
+      //                           add the evaluation name to nameList
+      //outputString is used to complete the evaluation name,
+      //but has no meaning in this function, becuase the nameList is not used
+      evaluationIndices.extractEvaluationRange(evaluationList, minValList, maxValList, nameList, outputString)
+    ):(
+      null
+    ):
+
+    //SORT MinValList here
+
+    //after filling the minValList and maxValList
+    //get the indices if maxValList.size == minValList.size
+    //possible undesirable output: empty List
+    let indices = maxValList.size == minValList.size ? 0.upTo(maxValList.size-1) : {}:
+
+    //Integer lists where the min(lower) & max(upper) values of the COVERED ranges are stored
+    let lowerAntiGap = {}:
+    let upperAntiGap = {}:
+
+    //temp. map for editing variables after deklaration
+    let map = createMap():
+
+    //this list remembers the already considered indices (of the minValList/maxValList),
+    //to avoid considering them again
+    let alreadyConsideredIndices = {}:
+
+    //set the default output properties
+    recSignalProc.setProperty("BOOL", true)->           //true does not trigger the check
+    recSignalProc.setProperty(errorPropertyName, "")->  //empty String, no information
+
+    //temp variables MIN & MAX from minValList and maxValList are stored in the map
+    //the initial pair are the first min. and max. values of minValList and maxValList
+    //MIN & MAX are Integers
+    if( !minValList.isEmpty )then
+    (
+      map.put("MIN", minValList.get(0))
+    )->
+    if( !maxValList.isEmpty )then
+    (
+      map.put("MAX", maxValList.get(0))
+    )->
+
+    //2nd Step: consolidate the extraceted ranges
+    //UnusedSignalProcessingRangeCheck_p2 is called for every index of minValList/maxValList
+    //UnusedSignalProcessingRangeCheck_p2 needs minValList, maxValList, map, signalMin and signalMax as input
+    //UnusedSignalProcessingRangeCheck_p2 fills upperAntiGap, lowerAntiGap and alreadyConsideredIndices
+    //UnusedSignalProcessingRangeCheck_p2 considers each range (minValList.get(x) to maxValList.get(x))
+    //and consolidates ranges if they overlap. The outcome are ranges that do not overlap each other anymore.
+    //These ranges are saved in lowerAntiGap and upperAntiGap.
+    //An error occures with unsigned 32bit ReceiveSignalProcessings.
+    indices.UnusedSignalProcessingRangeCheck_p2(minValList, maxValList, map, lowerAntiGap, upperAntiGap,
+    (Integer)signalMin, (Integer)signalMax, alreadyConsideredIndices)->
+
+    //3rd Step: evaluate consolidated ranges
+    //if not a single range is configured lower- and upperAntiGap lists are empty and the whole signal range is unused
+    if( lowerAntiGap.isEmpty && upperAntiGap.isEmpty )then(
+      //no used ranges in upper- and lowerAntiGap list
+      //-> whole signal range is unused
+      recSignalProc.setProperty("BOOL", false)-> //triggers output
+      recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + outputString +
+      signalMin + " to " + signalMax + "\n" )
+    )->
+    //UnusedSignalProcessingRangeCheck_p4 evaluates lowerAntiGap and upperAntiGap and prints the unused signal ranges.
+    //An error occures with unsigned 32bit ReceiveSignalProcessings.
+    UnusedSignalProcessingRangeCheck_p4(outputString, lowerAntiGap, upperAntiGap, (Integer)signalMin,
+    (Integer)signalMax, recSignalProc, errorPropertyName)->
+
+    //get the return value
+    //if true   --> whole signal range is covered
+    //if false  --> not the whole signal range is covered
+    recSignalProc.getProperty("BOOL")
+    ):
+    returnValue
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p2 fills the Lists upperAntiGap, lowerAntiGap and alreadyConsideredIndices      */
+/*  UnusedSignalProcessingRangeCheck_p2 considers each range (minValList.get(x) to maxValList.get(x))                */
+/*  and consolidates ranges if they overlap. The outcome are ranges that do not overlap each other anymore.          */
+/*  These ranges are saved in lowerAntiGap and upperAntiGap.                                                         */
+/*  An error occures with 32bit ReceiveSignalProcessings.                                                            */
+private Void UnusedSignalProcessingRangeCheck_p2( Integer index, List[Integer] minValList, List[Integer] maxValList,
+Object map, List[Integer] lowerAntiGap, List[Integer] upperAntiGap, Integer signalMin, Integer signalMax,
+List[Integer] alreadyConsideredIndices ):
+
+    //Indices for a 2nd iteration over the ranges (minValList.get(x) to maxValList.get(x))
+    //does not contain indices equals and smaller than the current index.
+    //if (index+1) > (minValList.size-1) --> indices is empty
+    let indices = (index+1).upTo(minValList.size-1):
+
+    //If the current index is in the alreadyConsideredIndices list, skip further processing for this range...
+    if( !alreadyConsideredIndices.contains(index) )then
+    (
+      //...else call UnusedSignalProcessingRangeCheck_p3 for every entry in indices
+      //UnusedSignalProcessingRangeCheck_p3 checks if the current(index) range overlaps with any other(indices).
+      //If 2 ranges overlap UnusedSignalProcessingRangeCheck_p3 merges the ranges togehther into one range.
+      //min and max value of the merged range is stored in the map.
+      //In overlap case the index of the overlapping range is stored in alreadyConsideredIndices.
+      indices.UnusedSignalProcessingRangeCheck_p3( minValList, maxValList, map, alreadyConsideredIndices)->
+
+      //After merging ranges togehther, it needs to be checked if at least one
+      //part of the merged range is within the signal range. If true add the min
+      //and max value to lowerAntiGap/upperAntiGap lists.
+      if( map.get("MAX") >= signalMin && map.get("MIN") <= signalMax ) then
+      (
+        lowerAntiGap.add((Integer)map.get("MIN"))->
+        upperAntiGap.add((Integer)map.get("MAX"))
+      )->
+
+      //add the current index to the already considered indices
+      alreadyConsideredIndices.add(index)
+    )->
+
+    //After adding the merged range to the AntiGap lists
+    //set the map values(MIN & MAX) to the next(index+1) range.
+    if( index+1 <= minValList.size-1 )then
+    (
+      map.put("MIN", minValList.get(index+1))->
+      map.put("MAX", maxValList.get(index+1))
+    )
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p3 checks if 2 ranges (one from map, other from minValList and maxValList)      */
+/*  overlap with each other. If they do overlap:                                                                     */
+/*  1st Step:   merge ranges togehther, store new min & max values in the map                                        */
+/*  2nd Step:   store the index of the minValList/maxValList range in the alreadyConsideredIndices list              */
+private Void UnusedSignalProcessingRangeCheck_p3( Integer indexB, List[Integer] minValList, List[Integer] maxValList,
+Object map, List[Integer] alreadyConsideredIndices ):
+
+    //proceed only if current index is not already considered
+    if( !alreadyConsideredIndices.contains(indexB) )then
+    (
+
+      //get the min. & max. values from the map
+      let maxValue_A = (Integer)map.get("MAX"):
+      let minValue_A = (Integer)map.get("MIN"):
+
+      //get the min. & max. value of the range with indexB
+      let minValue_B = minValList.get(indexB):
+      let maxValue_B = maxValList.get(indexB):
+
+      //if the max. value of range A is bigger than the min. value of range B
+      //and the max value of range B is bigger than the max. value of range A
+      //--> there is no gap between range A and B
+      /*
+        -------------------------
+        |  range A              |
+        -------------------------
+                            ---------------------
+                            |  range B          |
+                            ---------------------
+      */
+      if( (maxValue_A+1) >= minValue_B && maxValue_B > maxValue_A && minValue_B >= minValue_A ) then
+      (
+        //indices for a recursive call of this function
+        let recursiveIndices = 1.upTo(indexB-1):
+        //set MAX to the max. value of range B
+        map.put("MAX", maxValue_B)->
+        //add index of range B to already considered ranges
+        alreadyConsideredIndices.add(indexB)->
+        //calls UnusedSignalProcessingRangeCheck_p9 if recursiveIndices is not empty.
+        //UnusedSignalProcessingRangeCheck_p9 calls UnusedSignalProcessingRangeCheck_p3 if current index is not
+        //already considered (= is in alreadyConsideredIndices included)
+        if( !recursiveIndices.isEmpty )then
+        (
+          recursiveIndices.UnusedSignalProcessingRangeCheck_p3( minValList, maxValList, map, alreadyConsideredIndices)
+        )
+      )->
+
+      //if the max. value of range B is bigger (or even) than the min. value of range A
+      //and the min. value of range A is bigger than the min. value of range B
+      //--> there is no gap between range A and B
+      /*
+                    -------------------------
+                    |  range A              |
+                    -------------------------
+           ---------------------
+           |  range B          |
+           ---------------------
+      */
+      if( maxValue_B >= (minValue_A-1) && minValue_B < minValue_A && maxValue_B <= maxValue_A ) then
+      (
+        //indices for a recursive call of this function
+        let recursiveIndices = 1.upTo(indexB-1):
+        //change MIN to the min. value of range B
+        map.put("MIN", minValue_B)->
+        //add index of range B to already considered ones
+        alreadyConsideredIndices.add(indexB)->
+        //calls UnusedSignalProcessingRangeCheck_p9 if recursiveIndices is not empty.
+        //UnusedSignalProcessingRangeCheck_p9 calls UnusedSignalProcessingRangeCheck_p3 if current index is not
+        //already considered (= is in alreadyConsideredIndices included)
+        if( !recursiveIndices.isEmpty )then
+        (
+          recursiveIndices.UnusedSignalProcessingRangeCheck_p3( minValList, maxValList, map, alreadyConsideredIndices)
+        )
+      )->
+
+      //if the max. value of range A is smaller than the max. value of range B
+      //and the min. value of range A is bigger than the min. value of range B
+      //--> there is no gap between NetworkRepresentation A and B
+      /*
+                    --------------
+                    |  range A   |
+                    --------------
+           -------------------------------
+           |  range B                    |
+           -------------------------------
+      */
+      if( maxValue_B > maxValue_A && minValue_B < minValue_A) then
+      (
+        //indices for a recursive call of this function
+        let recursiveIndices = 1.upTo(indexB-1):
+        //change MIN & MAX to the values of range B
+        map.put("MIN", minValue_B)->
+        map.put("MAX", maxValue_B)->
+        //add index of range B to already considered ones
+        alreadyConsideredIndices.add(indexB)->
+        //calls UnusedSignalProcessingRangeCheck_p9 if recursiveIndices is not empty.
+        //UnusedSignalProcessingRangeCheck_p9 calls UnusedSignalProcessingRangeCheck_p3 if current index is not
+        //already considered (= is in alreadyConsideredIndices included)
+        if( !recursiveIndices.isEmpty )then
+        (
+          recursiveIndices.UnusedSignalProcessingRangeCheck_p3( minValList, maxValList, map, alreadyConsideredIndices)
+        )
+      )->
+
+      //if the max. value of range B is smaller (or even) than the max. value of range A
+      //and the min. value of range B is bigger (or even) than the min. value of range A
+      //--> there is no gap between NetworkRepresentation A and B
+      /*
+        -----------------------------
+        |  range A                  |
+        -----------------------------
+                -------------
+                |  range B  |
+                -------------
+      */
+      if( maxValue_B <= maxValue_A && minValue_B >= minValue_A) then
+      (
+        //add index of range B to already considered ones
+        alreadyConsideredIndices.add(indexB)
+      )
+    )
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p4 evaluates lowerAntiGap and upperAntiGap and prints the uncovered signal range*/
+/*  1st Step:   merge lowerAntiGap and upperAntiGap into on list and sort it by minimum range value                  */
+/*  2nd Step:   find the uncovered ranges and print them                                                             */
+private Void UnusedSignalProcessingRangeCheck_p4(String output, List[Integer] lowerAntiGap,
+List[Integer] upperAntiGap, Integer signalMin, Integer signalMax, rba_Nds_ReceiveSignalProcessing recSignalProc,
+String errorPropertyName):
+
+    //If lowerAntiGap and upperAntiGap are empty or not of same size, skip all processing (ERROR CASE)
+    if( !lowerAntiGap.isEmpty && lowerAntiGap.size == upperAntiGap.size ) then
+    (
+      //indices of lowerAntiGap and upperAntiGap list
+      let AntiGapIndices = 0.upTo(lowerAntiGap.size-1):
+
+      //empty List for merged and sorted AntiGaps
+      let antiGapSorted = {}:
+
+      //1st Step:
+      //call UnusedSignalProcessingRangeCheck_p5 for every enty in AntiGapIndices
+      //to sort the ranges by min value and store it into 'antiGapSorted'
+      AntiGapIndices.UnusedSignalProcessingRangeCheck_p5(lowerAntiGap, upperAntiGap,
+      antiGapSorted)->
+
+      //2nd Step: find the uncovered ranges and print them
+      antiGapSorted.UnusedSignalProcessingRangeCheck_p7( output, signalMin, signalMax, recSignalProc,
+      errorPropertyName)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p5 merges lowerAntiGap and upperAntiGap into antiGapSorted list and sorts       */
+/*  the ranges in antiGapSorted list by min. range value.                                                            */
+private Void UnusedSignalProcessingRangeCheck_p5(Integer index, List[Integer] lowerAntiGap,
+List[Integer] upperAntiGap, List[Integer] antiGapSorted):
+
+    //indices for a 2nd iteration over the entries of lowerAntiGap and upperAntiGap
+    let indices = 1.upTo(lowerAntiGap.size-1):
+
+    //map to store the absolute minimal value and its position
+    let map = createMap():
+
+    //fill map by default with first value of lowerAntiGap
+    map.put("MIN", lowerAntiGap.get(0))->    //stores the minimal value
+    map.put("POS", 0)->                      //stores the position of the value
+
+    //call UnusedSignalProcessingRangeCheck_p6 for every value of indices
+    //corresponds an iteration over all ranges in lower & upper AntiGap.
+    //UnusedSignalProcessingRangeCheck_p6 compares the min value of the indexed range with the min value stored
+    //in the map. It stores the smaller value and its position in the map, to use it for
+    //compariosn in the next iteration.
+    indices.UnusedSignalProcessingRangeCheck_p6( lowerAntiGap, map )->
+
+    //After findig the smallest value add the values of lowerAntiGap & upperAntiGap to the sorted list 'antiGapSorted'.
+    //You get the values by the position of the smalles value stored in the map.
+    antiGapSorted.add(lowerAntiGap.get((Integer)map.get("POS")))->
+    antiGapSorted.add(upperAntiGap.get((Integer)map.get("POS")))->
+
+    //After adding the range to the sorted List remove the values from the lowerAntiGap and upperAntiGap list
+    lowerAntiGap.remove(lowerAntiGap.get((Integer)map.get("POS")))->
+    upperAntiGap.remove(upperAntiGap.get((Integer)map.get("POS")))
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p6 compares the min value of the indexed range with the min value of the map.   */
+/*  UnusedSignalProcessingRangeCheck_p6 stores the smaller value and its position in the lowerAntiGap list           */
+/*  in the map, to use it for compariosn in the next iteration.                                                      */
+private Void UnusedSignalProcessingRangeCheck_p6(Integer index, List[Integer] lowerAntiGap, Object map):
+
+    //get the mimimum value from the map
+    let minVal_A = (Integer)map.get("MIN"):
+
+    //get the indexed value from the lowerAntiGap list
+    let minVal_B = lowerAntiGap.get(index):
+
+    //compare A and B
+    if( minVal_B < minVal_A )then
+    (
+      //overwrite the map with value B
+      //and its position in the lowerAntiGap list
+      map.put("MIN", minVal_B)->
+      map.put("POS", index)
+    )
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p7 compares the ranges in antiGapSorted with the signal range                   */
+/*  and prints the signal range parts that are not covered by the ReceiveSignalProcessing.                           */
+private Void UnusedSignalProcessingRangeCheck_p7( List[Integer] antiGapSorted, String output, Integer signalMin,
+Integer signalMax, rba_Nds_ReceiveSignalProcessing recSignalProc, String errorPropertyName):
+
+  //Indices list of the ranges in antiGapSorted
+  //indexed are the number of ranges, not the number of values in antiGapSorted!
+  //antiGapSorted.size is always even, so antiGapSorted.size/2 always return an Integer value
+  /* structure of antiGapSorted:
+  -----------   -----------   -----------   -----------   -----------
+  | range 1 |   | range 2 |   | range 3 |   | range 4 |   | range 5 |   ...
+  -----------   -----------   -----------   -----------   -----------
+  each range consits of a min and a max value -->
+  {1.min, 1.max, 2.min, 2.max, 3.min, 3.max, 4.min, 4.max, 5.min, 5.max}*/
+  //if antiGapSorted.size = 2 --> (antiGapSorted.size/2)-2 = -1 --> indices is an empty list
+  let indices = 0.upTo(((antiGapSorted.size)/2)-2):
+
+  //print the unused range from the min. signal value to the smallest covered value
+  if( signalMin < antiGapSorted.get(0) && antiGapSorted.get(0) <= signalMax ) then
+  (
+    recSignalProc.setProperty("BOOL", false)-> //triggers output
+    recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + (output + signalMin +
+    " to " + (antiGapSorted.get(0)-1)) + "\n" )
+  )->
+
+  //prints the unused range if the whole signal range is not covered
+  //this is the case, if either the smallest value of antiGapSorted is bigger than the max value of the signal range
+  //or the biggest value of antiGapSorted is smaller than the min value of the signal range
+  if( antiGapSorted.get(0) > signalMax || antiGapSorted.get(antiGapSorted.size-1) < signalMin ) then
+  (
+    recSignalProc.setProperty("BOOL", false)-> //triggers output
+    recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + (output + signalMin +
+    " to " + signalMax ) + "\n" )
+  )->
+
+  //UnusedSignalProcessingRangeCheck_p8 prints the unused range(s) limited by two used ranges
+  //if the indices are not empty.
+  if( !indices.isEmpty ) then
+  (
+    //calls UnusedRangeInformationOutput_pt8() for every entry in indices
+    indices.UnusedSignalProcessingRangeCheck_p8(antiGapSorted, output, signalMin, recSignalProc, errorPropertyName)
+  )->
+
+  //prints the unsed range from the highest used value to the max. signal value
+  if( signalMin <= antiGapSorted.get(antiGapSorted.size-1) && antiGapSorted.get(antiGapSorted.size-1) < signalMax )then
+  (
+    recSignalProc.setProperty("BOOL", false)-> //triggers output
+    recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + (output +
+    (antiGapSorted.get(antiGapSorted.size-1)+1) + " to " + signalMax) + "\n" )
+  )
+;
+
+/*********************************************************************************************************************/
+/*  UnusedSignalProcessingRangeCheck_p8 compares the max value of the indexed range (2*index)+1) with the min        */
+/*  value of the next range (2*(index+1)).                                                                           */
+/*  If there is a uncovered range between those 2 values the range is added to the output string                     */
+/*  If max value of the indexed range (2*index)+1) is smaller than the min signal value, use the min signal          */
+/*  value instead.                                                                                                   */
+private Void UnusedSignalProcessingRangeCheck_p8(Integer index, List[Integer] antiGapSorted, String output,
+Integer signalMin, rba_Nds_ReceiveSignalProcessing recSignalProc, String errorPropertyName):
+
+    //prints the range from the min signal value to the lowest used value in the signal range
+    //if the considered range is beyond the signal range
+    if( antiGapSorted.get((2*index)+1) < signalMin ) then
+    (
+      recSignalProc.setProperty("BOOL", false)-> //triggers output
+      recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + output + signalMin +
+      " to " + (antiGapSorted.get(2*(index+1))-1) + "\n" )
+    )else
+    ( //prints the unused range between the upper value of a used range and the lower value of the next used range
+      recSignalProc.setProperty("BOOL", false)-> //triggers output
+      recSignalProc.setProperty(errorPropertyName, recSignalProc.getProperty(errorPropertyName) + output +
+      ( antiGapSorted.get((2*index)+1) +1 ) + " to " + ( antiGapSorted.get(2*(index+1)) -1 ) + "\n" )
+    )
+;
+
+

@@ -1,0 +1,131 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_LoIfDTxToUp_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»Import BSW modules«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::PduRModule»
+«IMPORT bsw::EcuCModule»
+
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+
+«REM»Main xpand file to generate the structure Pdur_canIfTxToUp«ENDREM»
+«REM» READABILITY OF CODE«ENDREM»
+«DEFINE Xpand_loIf_DTxToUp FOR PduR -»«LET PduR_getLoIfDBswModulesName() AS LoIfBswModList -»
+    «IF LoIfBswModList.exists(e|e != null)»
+        «FOREACH LoIfBswModList AS pdurbswmod ITERATOR i»
+            «EXPAND printLoIfDTxToUpTable(pdurbswmod.shortName) FOR this»
+        «ENDFOREACH»
+    «ENDIF»«ENDLET»
+«ENDDEFINE»
+
+«REM»Main xpand file to generate the structure Pdur_LoIfDTxToUp
+structure with COM/CDD-IF/FRIF/LINIF/FRIF as source and FRIF as destination «ENDREM»
+«REM»READABILITY OF CODE«ENDREM»
+
+«DEFINE printLoIfDTxToUpTable(String modname) FOR PduR»«LET PduR_getAllIfModuleOwnedDestPdus(modname) AS DestPduList -»
+«REM»Get all the XxxIf Dest Pdu«ENDREM»«
+IF DestPduList.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this »
+#if defined(PDUR_CONFIG_SINGLE_IFTX_UP )
+#define PduR_«modname»TxToUp NULL_PTR
+#else
+«LET PduR_getEmptyList() AS pdurDestList -»
+«setProperty(up_ifTxConfirmation(),pdurDestList)»
+static CONST(PduR_RT_LoIfTxToUp, PDUR_CONST ) PduR_«modname»TxToUp [] = { «
+FOREACH DestPduList AS loifdest ITERATOR iter -»«
+    IF loifdest.PduR_calculateIfDestPadder(DestPduList,modname) != null -»«
+        EXPAND addInvalidHandler(loifdest.shortName, loifdest.PduR_calculateIfDestPadder(DestPduList,modname),modname)»«
+    ENDIF»«
+    LET PduR_getUpIfBswModulesName() AS pdurbswmod -»«
+    IF pdurbswmod.exists(e|e != null) -»«
+        FOREACH pdurbswmod.shortName AS upModName ITERATOR i»«
+                IF loifdest.PduR_OwnerIFPduSrcHandleId(upModName) != null && PduR_isModuleNonTriggerTransmit(loifdest,modname) && !PduR_IsEntryFound(pdurDestList,loifdest.pduRDestPduRef.shortName) -»«
+                PduR_AddEntryToList(pdurDestList,loifdest.pduRDestPduRef.shortName)»
+«IF loifdest.parent.PduR_isMulticastRouteExists() -»
+«element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PduR_MF_"+upModName+"_TxConfirmation_Func")) -»
+{ «loifdest.PduR_OwnerIFPduSrcHandleId(upModName)», (PduR_upIfTxConfirmationFP) PduR_MF_«upModName»_TxConfirmation } «ELSE -»
+«element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PduR_RF_"+upModName+"_TxConfirmation_Func")) -»
+{ «loifdest.PduR_OwnerIFPduSrcHandleId(upModName)» , (PduR_upIfTxConfirmationFP) PduR_RF_«upModName»_TxConfirmation} «ENDIF»«
+    ELSE»«
+    IF !PduR_IsEntryFound(pdurDestList,loifdest.pduRDestPduRef.shortName)»«
+                FOREACH PduR_getLoIfBswModulesName() AS srcmodname ITERATOR iter »«
+                LET srcmodname.shortName.toUpperCase() AS losrcmodname»«
+                LET loifdest.PduR_OwnerLoIFPduSrcHandleId(PduR_getModNameIfFirstMiddleCaps(losrcmodname)) AS SrcPduId»«
+                IF  SrcPduId != null && !PduR_isFifo(loifdest) && !PduR_isBuf(loifdest) && !PduR_IsEntryFound(pdurDestList,loifdest.pduRDestPduRef.shortName)»«PduR_AddEntryToList(pdurDestList,loifdest.pduRDestPduRef.shortName)»
+        «element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PduR_GF_DDIf_NoBuf_TxConfirmation_Func")) -»
+{ «loifdest.PduR_loIfTxPduIds(modname)», (PduR_upIfTxConfirmationFP) PduR_GF_DDIf_NoBuf_TxConfirmation }«
+                ELSEIF  SrcPduId != null && PduR_isBuf(loifdest) && !PduR_IsEntryFound(pdurDestList,loifdest.pduRDestPduRef.shortName)»«PduR_AddEntryToList(pdurDestList,loifdest.pduRDestPduRef.shortName)»
+        «element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PduR_GF_DDIf_Buf_TxConfirmation_Func")) -»
+{ «PduR_indexOfDestPduInGwIf(loifdest)», (PduR_upIfTxConfirmationFP) PduR_GF_DDIf_Buf_TxConfirmation }«
+                ELSEIF  SrcPduId != null && PduR_isFifo(loifdest) && !PduR_IsEntryFound(pdurDestList,loifdest.pduRDestPduRef.shortName)»«PduR_AddEntryToList(pdurDestList,loifdest.pduRDestPduRef.shortName)»
+        «element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PduR_GF_DDIf_FIFO_TxConfirmation_Func")) -»
+{ «PduR_indexOfDestPduInGwIf(loifdest)», (PduR_upIfTxConfirmationFP) PduR_GF_DDIf_FIFO_TxConfirmation }«
+                ENDIF»«
+                ENDLET -»«
+                ENDLET -»«
+                ENDFOREACH -»«
+    ENDIF -»«
+    ENDIF -»«
+    ENDFOREACH -»«
+    ENDIF»«
+    ENDLET -»«
+IF iter.lastIteration -»
+    /* Index: «iter.counter0»  SrcPdu: «loifdest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName»  DestPdu: «loifdest.pduRDestPduRef.shortName»*/«
+        ELSE -»
+,   /* Index: «iter.counter0»  SrcPdu: «loifdest.PduR_parentOfDestPath().pduRSrcPdu.pduRSrcPduRef.shortName»  DestPdu: «loifdest.pduRDestPduRef.shortName»*/«
+        ENDIF»«
+ENDFOREACH»
+};
+«ENDLET -»
+#endif  /* PDUR_CONFIG_SINGLE_IFTX_UP */
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this » «
+ENDIF»«ENDLET»«
+ENDDEFINE»
+«DEFINE addInvalidHandler(String rp,Integer index,String modname) FOR Object»«IF index < 0 -»«ERROR "RP ->" + rp +" PDUR_IH_"+modname+"Tx_TxConfirmation -> "+index»«ELSEIF index > 0»
+«element().setProperty(up_ifTxConfirmation(), ((List[String])element().getProperty(up_ifTxConfirmation())).add("PDUR_IH_"+modname+"Tx_TxConfirmation_Func")) -»
+{  0,(PduR_upIfTxConfirmationFP)PDUR_IH_«modname»Tx_TxConfirmation },«
+EXPAND addInvalidHandler(rp,index-1,modname) FOR this -»«
+ENDIF»«
+ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

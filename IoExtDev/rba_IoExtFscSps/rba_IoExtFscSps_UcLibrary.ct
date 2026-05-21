@@ -1,0 +1,532 @@
+* ########################################################################################################## *
+* Subroutines:                                                                                               *
+*       FscSps_SwitchOn                                                                                      *
+*       FscSps_SwitchOff                                                                                     *
+*       FscSps_HsIdleDiag                                                                                    *
+*       FscSps_LsIdleDiag                                                                                    *
+* ---------------------------------------------------------------------------------------------------------- *
+* Ressource mapping:                                                                                         *
+* ==================                                                                                         *
+*                                                                                                            *
+* reg_GPR0 = scratch register                                                                                *
+* reg_GPR1 = scratch register                                                                                *
+* reg_GPR2 = scratch register  ( often used for addr of .._SetVdsON_.. )                                     *
+* reg_GPR3 = scratch register  ( often used for addr of .._SetVdsOL_.. )                                     *
+* reg_GPR4 = scratch register  ( often used for addr of .._SetVdsOFF_.. )                                    *
+* reg_GPR5 = ir (scratch register)                                                                           *
+* reg_GPR6 = predriver stati  (bit coded - 1=off,0=on)                                                       *
+* reg_GPR7 = predriver locked (bit coded - 1=locked)                                                         *
+*                                                                                                            *
+* reg_Jmp1 - used for several jumps                                                                          *
+* reg_Jmp2 - ..._MainLoop ( used to return to main loop from everywhere                                      *
+*                                                                                                            *
+* c1       - short term timer  (used for Testpulse,...)                                                      *
+* row1     - short term row                                                                                  *
+*                                                                                                            *
+* c2       - measurement timer (used for different timings during measurement)                               *
+* row2     - measurement row   (loaded with the different measurement states)                                *
+*                                                                                                            *
+* c3       - idle diag timer   (used always with the same timing value)                                      *
+* row3     - idle diag row     (loaded with the different stages)                                            *
+*                                                                                                            *
+* c4       -                                                                                                 *
+* row4     -                                                                                                 *
+*                                                                                                            *
+* row5     - status update     (loaded with the different update states)                                     *
+*                                                                                                            *
+* ########################################################################################################## *
+
+**************************************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+*  ######  ##      ## #### ########  ######  ##     ##     #######  ##    ##
+* ##    ## ##  ##  ##  ##     ##    ##    ## ##     ##    ##     ## ###   ##
+* ##       ##  ##  ##  ##     ##    ##       ##     ##    ##     ## ####  ##
+*  ######  ##  ##  ##  ##     ##    ##       #########    ##     ## ## ## ##
+*       ## ##  ##  ##  ##     ##    ##       ##     ##    ##     ## ##  ####
+* ##    ## ##  ##  ##  ##     ##    ##    ## ##     ##    ##     ## ##   ###
+*  ######   ###  ###  ####    ##     ######  ##     ##     #######  ##    ##
+*
+* input Parameter
+*   (stab)      address base must be set
+*   (dfsct)     output shortcut must be set
+*   (reg_GPR2)  addr of FscSps_SetVdsON
+*   (reg_GPR6)  predriver stati  (bit coded - 1=off,0=on)
+*   (reg_GPR7)  predriver locked (bit coded - 1=locked)
+*
+* runtime FscSps_Switch
+*     locked  :  6
+*     on      :  17 + 2(.._SetVdsON)
+*
+**************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+FscSps_SwitchOn:              load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                              shr8      reg_GPR5;  * shift high byte (own stages mask) into low byte
+                                                   * b0000000000000100
+
+                              * check lock (execute switch OFF if not locked)
+                              cp        reg_GPR7                      reg_GPR0;
+                              and       reg_GPR0;
+                              jarr      FscSps_SwitchOn_Exec          all0;
+
+                              rfs;
+
+                              * Abort a possibly running offset compensation
+                              * by calling .._SetVdsON function
+FscSps_SwitchOn_Exec:         cp        reg_GPR2                      jr1;
+                              * to be able to make a call inside a called subroutine
+                              * we must rescue the original aux register.
+                              * The register which is used as stack must not be used in the subroutine
+                              cp        reg_Aux                       reg_GPR2;
+                              jtsf      jr1;
+                              cp        reg_GPR2                      reg_Aux;
+
+                              * Switch on predriver
+                              stos      on                            keep                keep;
+
+                              * Update internal predriver status to ON ( bit=0 )
+                              not       reg_GPR5;  * b0000000000000100 -> b1111111111111011
+                              and       reg_GPR6;
+
+                              * set TST_SCH the stage is ON and not locked
+                              load      FSCSPS_OFFS_DIAG              reg_GPR0            ofs;
+                              ldirl     bit_TST_SCH                   rst;
+                              or        reg_GPR0;
+                              store     reg_GPR0                      FSCSPS_OFFS_DIAG    ofs;
+
+                              rfs;
+
+**************************************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+*  ######  ##      ## #### ########  ######  ##     ##     #######  ######## ########
+* ##    ## ##  ##  ##  ##     ##    ##    ## ##     ##    ##     ## ##       ##
+* ##       ##  ##  ##  ##     ##    ##       ##     ##    ##     ## ##       ##
+*  ######  ##  ##  ##  ##     ##    ##       #########    ##     ## ######   ######
+*       ## ##  ##  ##  ##     ##    ##       ##     ##    ##     ## ##       ##
+* ##    ## ##  ##  ##  ##     ##    ##    ## ##     ##    ##     ## ##       ##
+*  ######   ###  ###  ####    ##     ######  ##     ##     #######  ##       ##
+*
+* input Parameter
+*   (stab)     address base must be set
+*   (dfsct)    output shortcut must be set
+*   (reg_GPR4) addr of FscSps_SetVdsOFF
+*   (reg_GPR6) predriver stati  (bit coded - 1=off,0=on)
+*   (reg_GPR7) predriver locked (bit coded - 1=locked)
+*
+* runtime FscSps_Switch
+*     locked   :  6
+*     off->off :  14
+*     on ->off :  21 + 2(.._SetVdsOFF)
+*
+**************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+FscSps_SwitchOff:             load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                              shr8      reg_GPR5;  * shift high byte (own stages mask) into low byte
+                                                   * b0000000000000100
+
+                              * check lock (execute switch OFF if not locked)
+                              cp        reg_GPR7                      reg_GPR0;
+                              and       reg_GPR0;
+                              jarr      FscSps_SwitchOff_Exec         all0;
+
+                              rfs;
+
+                              * Switch off predriver before altering the VDS threshold
+FscSps_SwitchOff_Exec:        stos      off                           keep                keep;
+
+                              * call .._SetVdsOFF function
+                              cp        reg_GPR4                      jr1;
+                              * to be able to make a call inside a called subroutine
+                              * we must rescue the original aux register.
+                              * The register which is used as stack must not be used in the subroutine
+                              cp        reg_Aux                       reg_GPR4;
+                              jtsf      jr1;
+                              cp        reg_GPR4                      reg_Aux;
+
+                              * check current state (execute delay only if ON before)
+                              cp        reg_GPR6                      reg_GPR0;
+                              and       reg_GPR0;
+                              jarr      FscSps_SwitchOff_Delay        all0;
+
+                              rfs;
+
+                              * Update status of predriver to switch-off (bit=1)
+FscSps_SwitchOff_Delay:       or        reg_GPR6;
+
+                              * Delay next IDLE diagnosis by TSTPLSOFF-time
+                              stal      al4;
+                              load      FSCSPS_OFFS_TSTPLSOFF         reg_GPR5            ofs;
+                              cp        cnt3                          reg_GPR0;
+                              sub       reg_GPR0                      reg_GPR5            reg_GPR0;
+                              cp        reg_GPR0                      cnt3;
+                              stal      al3;
+
+                              rfs;
+
+
+************************************************************************************
+*  ######  ########    ###    ######## ########
+* ##    ##    ##      ## ##      ##    ##
+* ##          ##     ##   ##     ##    ##
+*  ######     ##    ##     ##    ##    ######
+*       ##    ##    #########    ##    ##
+* ##    ##    ##    ##     ##    ##    ##
+*  ######     ##    ##     ##    ##    ########
+* ######## ########  ######  ######## ########  ##     ## ##        ######  ########
+*    ##    ##       ##    ##    ##    ##     ## ##     ## ##       ##    ## ##
+*    ##    ##       ##          ##    ##     ## ##     ## ##       ##       ##
+*    ##    ######    ######     ##    ########  ##     ## ##        ######  ######
+*    ##    ##             ##    ##    ##        ##     ## ##             ## ##
+*    ##    ##       ##    ##    ##    ##        ##     ## ##       ##    ## ##
+*    ##    ########  ######     ##    ##         #######  ########  ######  ########
+*
+* input Parameter
+*   (stab)     address base must be set
+*   (dfsct)    output shortcut must be set
+*   (reg_GPR2) addr of FscSps_SetVdsON
+*   (reg_GPR3) addr of FscSps_SetVdsOL
+*   (reg_GPR4) addr of FscSps_SetVdsOFF
+*   (reg_GPR6) predriver stati  (bit coded - 1=off,0=on)
+*   (reg_GPR7) predriver locked (bit coded - 1=locked)
+*
+*
+*   -------+================+               +-------
+*          |                |               |
+*    ori   |      on        |      off      | restore
+*          |                |               |
+*   -------+                +===============+-------
+*
+* runtime subroutine FscSps_TstPls
+*  4 - if no test pulse request
+*
+* xx - in case we do testpulse it depends on configured wait times
+*                                                                           *
+************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              *         vds signal                    src signal          vds linked          vds other
+FscSps_TestPulse:             endiags   off                           keep                off                 keep;
+
+                              * ################################################################## *
+                              * ON phase                                                           *
+                              *                                                                    *
+                              * ON time is exact the DisableWindow time which is needed to get     *
+                              * a stable input and output signal for the error evaluation.         *
+                              * It is also exact the test pulse On time                            *
+                              * So it is an optimum between the minimum required time to get       *
+                              * to get a stable signals for error detection and also maximum       *
+                              * time which can be used before the connected actuator react on the  *
+                              * signal change                                                      *
+                              *                                                                    *
+                              * Turn on predriver                                                  *
+                              * -> linked signal must also be ON during the test pulse             *
+                              * ################################################################## *
+                              * setup VDS threshold for ON via FscSps_SetVdsON
+                              * and stop the offset compensation in case we have a measurement on this sequencer
+                              *   This is a subroutine call inside a subroutine.
+                              *   There is no need to rescue the aux register because we jump to idle instead of rfs afterwards
+                              cp        reg_GPR2                      jr1;
+                              jtsf      jr1;
+
+                              * Start ON phase
+                              ldcd      rst                           ofs                 on                  on   FSCSPS_OFFS_TSTPLSON  c1;
+
+                                  * reset test pulse request ( because nothing else to do )
+                                  ldirl     0                             rst;
+                                  store     reg_GPR5                      FSCSPS_OFFS_TSTPLSREQ  ofs;
+
+                                  * unlock the stage
+                                  load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                                  shr8      reg_GPR5;  * shift high byte (own stages mask) into low byte
+                                  not       reg_GPR5;  * b0000000000000100 -> b1111111111111011
+                                  and       reg_GPR7;
+
+                                  * load current diag value ( because nothing else to do )
+                                  load      FSCSPS_OFFS_DIAG              reg_GPR0            ofs;
+
+                                  * preload test pulse finished and SCH tested flag ( because nothing else to do )
+                                  ldirl     bits_FIN_TST_SCH              rst;
+
+                                  * setup wait condition
+                                  cwer      FscSps_TstPlsOn_Check         cc_C1overflow       row1;
+
+                              * row1 hold timer        -> .._TstPlsOn_Timeout -> go to next state
+                              wait      row1;
+
+                              * CHECK if there is a SCH
+FscSps_TstPlsOn_Check:        jocr      FscSps_TstPlsOff              cc_Sc1VdsFbkLo;
+
+                              * SCH - lock signal
+                              load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                              shr8      reg_GPR5;  * shift high byte (own stages mask) into low byte
+                              or        reg_GPR7;
+
+                              * SCH - set error bits
+                              ldirl     bits_FIN_ERR_TST_SCH          rst;
+
+                              * ################################################################## *
+                              * OFF phase                                                          *
+                              *                                                                    *
+                              * Turn off predriver before altering the VDS threshold               *
+                              * Actually the testpulse begins already here                         *
+                              * -> linked signal must also be ON during the test pulse             *
+                              * ################################################################## *
+                              * Switch off predriver before altering the VDS threshold
+                              *         signal state                  linked signal still on
+FscSps_TstPlsOff:             stos      off                           keep                keep;
+
+                              * setup VDS threshold for OFF via FscSps_SetVdsOFF
+                              *   This is a subroutine call inside a subroutine.
+                              *   There is no need to rescue the aux register because we jump to idle instead of rfs afterwards
+                              cp        reg_GPR4                      jr1;
+                              jtsf      jr1;
+
+                              * Start OFF timer
+                              ldcd      rst                           ofs                 keep                keep   FSCSPS_OFFS_TSTPLSOFF c1;
+
+                                  * store the error/tested information for the ON phase - hold in GPR5/ir
+                                  or        reg_GPR0;
+                                  store     reg_GPR0                      FSCSPS_OFFS_DIAG    ofs;
+
+                                  * preload jr1 with the correct IdlDiag routine
+                                  ldjr1     FscSps_HsIdleDiag;
+                                  * HS if the TYP_IDLEWAIT = 0xFFFF
+                                  load      FSCSPS_OFFS_TYP_IDLEWAIT      reg_GPR5            ofs;
+                                  or        reg_GPR5;
+                                  jarr      2                             all1;
+                                  ldjr1     FscSps_LsIdleDiag;
+
+                                  * setup wait condition
+                                  cwer      FscSps_TstPlsOff_Check        cc_C1overflow       row1;
+
+                              * row1 hold timer        -> .._TstPlsOn_Timeout -> go to next state
+                              wait      row1;
+
+                              * Execute IDLE diagnosis - this safe diagnosis information for OFF phase
+                              *   This is a subroutine call inside a subroutine.
+                              *   There is no need to rescue the aux register because we jump to idle instead of rfs afterwards
+FscSps_TstPlsOff_Check:       jtsf      jr1;
+
+                              * ################################################################## *
+                              * Restore linked signal (lowbyte of FSCSPS_OFFS_MAK)                 *
+                              * currently it is on during the complete testpulse                   *
+                              * so it must be switched off if LOCKED or OFF                        *
+                              * ################################################################## *
+FscSps_TstPls_RestoreLnk:     load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                              ldirh     0                             _rst;   * clear high byte by overwrite with 0
+                              not       reg_GPR5;  * b0000000000000100 -> b1111111111111011
+
+                              * check if linked signal is configured
+                              or        reg_GPR5;
+                              jarr      FscSps_TstPls_RestoreSig      all1;
+
+                              * check if linked signal is locked
+                              cp        reg_GPR7                      reg_GPR0;
+                              or        reg_GPR0;
+                              jarr      FscSps_TstPls_RestoreLnkOFF   all1;
+
+                              not       reg_GPR5;  * b1111111111111011 -> b0000000000000100
+
+                              * check if linked signal should ON (up to here it is ON)
+                              cp        reg_GPR6                      reg_GPR0;
+                              and       reg_GPR0;
+                              jarr      FscSps_TstPls_RestoreLnkEnd   all0;
+
+                              * switch off linked signal
+FscSps_TstPls_RestoreLnkOFF:  stos      keep                          off                 keep;
+
+                              *         vds signal                    src signal          vds linked          vds other
+FscSps_TstPls_RestoreLnkEnd:  endiags   keep                          keep                on                  keep;
+
+                              * ################################################################## *
+                              * Restore signal (lowbyte of FSCSPS_OFFS_MAK)                        *
+                              * currently it is off at the end of the testpulse                    *
+                              * so it must be switched on if not LOCKED and ON                     *
+                              * ################################################################## *
+FscSps_TstPls_RestoreSig:     load      FSCSPS_OFFS_MSK               reg_GPR5            ofs;
+                              shr8      reg_GPR5;  * shift high byte (own stages mask) into low byte
+                                                   * b0000000000000100
+                              not       reg_GPR5;  * b0000000000000100 -> b1111111111111011
+
+                              * check if signal should be OFF (up to here it is OFF)
+                              cp        reg_GPR6                      reg_GPR0;
+                              or        reg_GPR0;
+                              jarr      FscSps_TstPls_End             all1;
+
+                              * check if signal is locked
+                              cp        reg_GPR7                      reg_GPR0;
+                              or        reg_GPR0;
+                              jarr      FscSps_TstPls_End             all1;
+
+
+                              * restore VDS threshold for ON via FscSps_SetVdsON
+                              * and stop the offset compensation in case we have a measurement on this sequencer
+                              *   This is a subroutine call inside a subroutine.
+                              *   There is no need to rescue the aux register because we jump to idle instead of rfs
+                              cp        reg_GPR2                      jr1;
+                              jtsf      jr1;
+
+                              * switch ON signal
+                              stos      on                            keep                keep;
+
+                              *         vds signal                    src signal          vds linked          vds other
+FscSps_TstPls_End:            endiags   on                            keep                keep                keep;
+
+                              * Delay next idle diagnosis and current measurement
+                              ldirl     0                             rst;
+                              cp        reg_GPR5                      cnt3;
+                              cp        reg_GPR5                      cnt2;
+
+                              * Go back to IDLE
+                              jmpf      jr2;
+
+
+***********************************************************************************************************************
+* ##     ##  ######     #### ########  ##       ########    ########  ####    ###     ######
+* ##     ## ##    ##     ##  ##     ## ##       ##          ##     ##  ##    ## ##   ##    ##
+* ##     ## ##           ##  ##     ## ##       ##          ##     ##  ##   ##   ##  ##
+* #########  ######      ##  ##     ## ##       ######      ##     ##  ##  ##     ## ##   ####
+* ##     ##       ##     ##  ##     ## ##       ##          ##     ##  ##  ######### ##    ##
+* ##     ## ##    ##     ##  ##     ## ##       ##          ##     ##  ##  ##     ## ##    ##
+* ##     ##  ######     #### ########  ######## ########    ########  #### ##     ##  ######
+*
+* input Parameter
+*   (stab)  address base must be set
+*   (dfsct) output shortcut must be set
+*
+*       1 = diag data
+*     | |             | CHECKPATTERN  |            PAYLOAD            |
+*     +-V-+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+*     | 1 |   |   |   | 0 | 1 | 0 | 1 |OFF|FIN|OL |SCC|SCH|OL |SCC|SCH| buffStatReg_u16
+*     +---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+*     |   |<--stage-->|               |   |   |  tested   |  error    |
+*     |   |   index   |               |                               |
+*
+***********************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              * preload the tested flags for OFF phase ( OL,SCC=short circuit cold)
+FscSps_HsIdleDiag:            ldirl     bits_TST_OL_SCC               rst;
+
+                              * check SCC error
+FscSps_HsIdleDiag_checkSCC:   jocr      FscSps_HsIdleDiag_checkOL     sc1v;
+
+                              * overload error and tested flags (SCC=short circuit cold)
+                              ldirl     bits_ERR_SCC_TST_OL_SCC       rst;
+                              jmpr      FscSps_HsIdleDiag_return;
+
+                              * check OL error
+FscSps_HsIdleDiag_checkOL:    jocr      FscSps_HsIdleDiag_return      _sc1s;
+
+                              * overload error and tested flags (OL=open load)
+                              ldirl     bits_ERR_OL_TST_OL_SCC        rst;
+
+                              * Safe new diagnosis data
+FscSps_HsIdleDiag_return:     load      FSCSPS_OFFS_DIAG              reg_GPR0            ofs;
+                              or        reg_GPR0;
+                              store     reg_GPR0                      FSCSPS_OFFS_DIAG    ofs;
+
+                              rfs;
+
+***********************************************************************************************************************
+* ##        ######     #### ########  ##       ########    ########  ####    ###     ######
+* ##       ##    ##     ##  ##     ## ##       ##          ##     ##  ##    ## ##   ##    ##
+* ##       ##           ##  ##     ## ##       ##          ##     ##  ##   ##   ##  ##
+* ##        ######      ##  ##     ## ##       ######      ##     ##  ##  ##     ## ##   ####
+* ##             ##     ##  ##     ## ##       ##          ##     ##  ##  ######### ##    ##
+* ##       ##    ##     ##  ##     ## ##       ##          ##     ##  ##  ##     ## ##    ##
+* ########  ######     #### ########  ######## ########    ########  #### ##     ##  ######
+*
+* input Parameter
+*   (stab)     address base must be set
+*   (dfsct)    output shortcut must be set
+*   (reg_GPR2) must not be used
+*   (reg_GPR3) addr of FscSps_SetVdsOL
+*   (reg_GPR4) addr of FscSps_SetVdsOFF
+*
+*       1 = diag data
+*     | |             | CHECKPATTERN  |            PAYLOAD            |
+*     +-V-+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+*     | 1 |   |   |   | 0 | 1 | 0 | 1 |OFF|FIN|OL |SCC|SCH|OL |SCC|SCH| buffStatReg_u16
+*     +---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+*     |   |<--stage-->|               |   |   |  tested   |  error    |
+*     |   |   index   |               |                               |
+*
+***********************************************************************************************************************
+* <--- Label              ---><COMMAND ><--- Arg 1                ---><--- Arg 2      ---><--- Arg 3      --->
+                              * set the tested flags for OFF phase ( OL,SCC=short circuit cold)
+FscSps_LsIdleDiag:            load      FSCSPS_OFFS_DIAG              reg_GPR0            ofs;
+                              ldirl     bits_TST_OL_SCC               rst;
+                              or        reg_GPR0;
+                              store     reg_GPR0                      FSCSPS_OFFS_DIAG    ofs;
+
+                              * check if there is an error
+                              jocr      FscSps_LsIdleDiag_Error       cc_Sc1VdsFbkLo;
+
+                              rfs;  *------- exit in case of no error
+
+                              * emergency exit in case the PWM toggles
+FscSps_LsIdleDiag_Error:      jcrf      jr2                           crb_stPwm           high;
+                              * ############################################################# *
+                              * We have an error - SCC or OL                                  *
+                              * Setup the OL threshold to distinguish between SCC or OL Error *
+                              * ############################################################# *
+                              * setup FscSps_SetVdsOL function
+                              cp        reg_GPR3                      jr1;
+                              * to be able to make a call inside a called subroutine
+                              * we must rescue the original aux register.
+                              * The register which is used as stack must not be used in the subroutine
+                              cp        reg_Aux                       reg_GPR3;
+                              jtsf      jr1;
+
+                              * wait (FSCSPS_OFFS_TYP_IDLEWAIT-time) for settling bias and threshold
+                              ldcd      rst                           ofs                 keep                keep  FSCSPS_OFFS_TYP_IDLEWAIT c1;
+
+                                  * preload error bit with OL Error
+                                  ldirl     bits_ERR_TST_OL               rst;
+
+                                  * current diag value
+                                  load      FSCSPS_OFFS_DIAG              reg_GPR0            ofs;
+
+                                  * setup wait condition
+                                  cwer      FscSps_LsIdleDiag_ErrIdent    cc_C1overflow       row1;
+
+                              * row1 hold timer
+                              wait      row1;
+
+                              * emergency exit in case the PWM toggels
+FscSps_LsIdleDiag_ErrIdent:   jcrf      jr2                           crb_stPwm           high;
+                              jocr      FscSps_LsIdleDiag_return      cc_Sc1VdsFbkHi;
+                              * overload error with SCC error
+                              ldirl     bits_ERR_TST_SCC              rst;
+
+                              * set the error bit and store new diag value
+FscSps_LsIdleDiag_return:     or        reg_GPR0;
+                              store     reg_GPR0                      FSCSPS_OFFS_DIAG    ofs;
+
+                              * restore .._SetVdsOFF
+                              cp        reg_GPR4                      jr1;
+                              jtsf      jr1;
+
+                              *restore the return addr for the rfs command
+                              cp        reg_GPR3                      reg_Aux;
+
+                              * Turn on bias again in case it was turned off during ..._SetVdsOL
+                              * Simply turn on all LS bias sources which we are allowed to drive
+                              * Basically all should already be on,
+                              * so only the one which was perhaps turned off will be turned on again
+                              bias      ls                            on;
+
+                              * exit subroutine
+                              rfs; * ---------------exit after error detection
+
+

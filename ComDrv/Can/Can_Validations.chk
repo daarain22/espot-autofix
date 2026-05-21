@@ -1,0 +1,213 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Can$
+* $Class_____:CHK$
+* $Name______:Can_Validations$
+* $Variant___:AR40_COMMON.18.0.1$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::CanModule;
+import bsw::CanIfModule;
+extension templates::Can_Generate_Genutils;
+extension validator::Can_Validator_Genutils;
+extension validator::Can_Validator_Error_Messages;
+extension validator::rba_Can_Validator_Genutils;
+extension validator::rba_Can_Validator_Error_Messages;
+extension templates::Can_Generate_Model_Constants;
+
+
+
+context Ecu ERROR NO_CAN_ERROR() :can.size>0;
+
+context CanConfigSet ERROR NO_CNTRLS_ERROR() :this.canController.size>0;
+
+context CanConfigSet ERROR NO_HWOBJ_ERROR()  :this.canHardwareObject.size>0;
+
+context Ecu ERROR CANIF_NOT_CONFIGURED() :canIf != null;
+
+/* Changed the context from Can to CanHardwareObject for Error Navigation*/
+context CanHardwareObject ERROR HWOBJECT_UNIQUE_ID_UNIQUE(): this.validatehwobjid();
+
+/* Changed the context from Can to CanController for Error Navigation*/
+context CanController ERROR CNTRL_UNIQUE_ID_ERROR():
+  ((CanConfigSet)this.eContainer).canController.forAll(e1| !( (e1 != this) && (e1.canControllerId == this.canControllerId))  );
+
+context CanGeneral WARNING this.BUSOFF_NOT_CONFIGURED(): (this.canBusoffProcessing.toString() == "")? false:true;
+
+context Can ERROR CANGENERAL_ERROR() : canGeneral!=null;
+
+context CanHardwareObject ERROR this.CANHWOBJ_CNTRL_REF_ERROR() : this.validateCanhardwareObjectsControllerRef();
+
+context CanController ERROR this.NR_OF_CONTRLS_FOR_CTRL_TYPE_NONE_ERROR() : this.validateNrOfCntrlsForCtrlTypeNone();
+
+context Can ERROR this.CAN_NO_CPUTYPE_SELECTED() : this.canGeneral.getCpuType() != "";
+
+
+/* Validation for Can Controller parameters */
+context CanController ERROR this.ZeroValuesEntered() : this.validateControllerParameters();
+
+context CanConfigSet if(this.canHardwareObject.exists(e|e.canObjectType.toString().toUpperCase() == "TRANSMIT")) ERROR this.CanIfHthConfigNotConfigured() :
+(((Ecu)(this.parent.parent)).canIf.canIfInitCfg.get(this.parent.canConfigSet.indexOf(this)).canIfInitHohCfg.get(0).canIfHthCfg.size>0);
+
+context CanConfigSet if(this.canHardwareObject.exists(e|e.canObjectType.toString().toUpperCase() == "RECEIVE")) ERROR this.CanIfHrhConfigNotConfigured() :
+(((Ecu)(this.parent.parent)).canIf.canIfInitCfg.get(this.parent.canConfigSet.indexOf(this)).canIfInitHohCfg.get(0).canIfHrhCfg.size>0);
+
+context CanHardwareObject if isTransmit() ERROR this.HTH_UNUSED_ERROR() : this.validateHth();
+
+context CanHardwareObject if isReceive() ERROR this.HRH_UNUSED_ERROR() : this.validateHrh();
+
+
+
+
+/* Validation error for Baud Rate parameters */
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForPropSeg() : this.validatePropSeg()
+;
+
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForPSeg1() : this.validatePSeg1()
+;
+
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForPSeg2() : this.validatePSeg2()
+;
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForBRP() : !(this.canControllerBaudrateConfig.exists(e|e.canBrp == 0))
+;
+
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForSJW() : !(this.canControllerBaudrateConfig.exists(e|e.canControllerSyncJumpWidth == 0))
+;
+
+context CanController if(CanControllerBaudrateConfig.getProperty("canControllerFdBaudrateConfig") == null) ERROR this.ZeroValuesEnteredForBaudRate() : !(this.canControllerBaudrateConfig.exists(e|e.canControllerBaudRate == 0))
+;
+
+/* validation error for Can Lite configuration */
+context CanGeneral ERROR "Can Driver Lite configuration and CANIF Lite configuration has to be enabled or disabled simultaneously" :
+(this.canLiteConfiguration == true && ((Ecu)(this.parent.parent)).canIf.canIfPublicCfg.canIfPublicCanIfLiteConfiguration == true) || (this.canLiteConfiguration == false && ((Ecu)(this.parent.parent)).canIf.canIfPublicCfg.canIfPublicCanIfLiteConfiguration == false);
+
+context CanConfigSet ERROR "Can Driver Lite (Bootloader CAN configuration) implies following processing: Busoff=polling, Wakeup=off, ErrorPassive = off, CanDevErrorDetection = false" :
+((this.parent.canGeneral.canLiteConfiguration == false) ||
+     ((this.parent.canGeneral.canLiteConfiguration == true) &&
+     ((this.parent.canGeneral.canBusoffProcessing.toString().toUpperCase() == "POLLING"))  &&
+     (!this.canController.canWakeupProcessing.exists(e|e.toString() != "OFF")) &&
+     ((this.parent.canGeneral.canErrorPassiveProcessing.toString().toUpperCase() == "OFF")) &&
+     ((this.parent.canGeneral.canDevErrorDetection == false))
+));
+
+/*When CanLite is on mixed mode for Tx and Rx HardwareObjects are not supported*/
+context Can if(this.canGeneral.canLiteConfiguration == true) ERROR TxMixedModeError() : this.TxMsgsNotInMixedMode();
+context Can if(this.canGeneral.canLiteConfiguration == true) ERROR RxMixedModeError() : this.RxMsgsNotInMixedMode();
+
+context CanGeneral ERROR "Can Driver Lite (Bootloader CAN configuration) has no support for: Wakeup, Multiplexed transaction, Trigger transmit (only if supported in the hardware)" :
+  this.validateCanLiteCanGeneralFeatures();
+
+/********************************************************************************/
+/* 				CAN ID and FILTER MASK RANGE CHECK								*/
+/********************************************************************************/
+/*the below validation checks are to check if the Id configured for the msgs are within the range based on standard and extended */
+context CanHardwareObject if (this.canIdType.toString() == "EXTENDED") ERROR this.shortName + ":Cannot have the Id value beyond the limit 0x1fffffff": this.canIdValue<=536870911
+;
+context CanHardwareObject if (this.canIdType.toString() == "STANDARD") ERROR this.shortName + ":Cannot have the Id value beyond the limit 0x7ff": this.canIdValue<=2047
+;
+/*the below validation checks are to make sure the filtermask reference value for standard and extended id's are well within the range*/
+context CanHardwareObject if((this.canFilterMaskRef != null) && (this.canFilterMaskRef.canFilterMaskValue > 2047))
+	ERROR this.shortName + " : Standard ID cannot have Mask value greater than 2047":(this.canIdType.toString() != "STANDARD")
+;
+context CanHardwareObject if((this.canFilterMaskRef != null) && (this.canFilterMaskRef.canFilterMaskValue > 536870911))
+	ERROR this.shortName + " : Extended ID cannot have Mask value greater than 536870911":(this.canIdType.toString() != "EXTENDED")
+;
+/********************************************************************************/
+/* 					Filter Mask configuration check								*/
+/********************************************************************************/
+context CanHardwareObject if((this.canObjectType.toString() == "RECEIVE") && (this.canHandleType.toString() == "BASIC"))
+							 ERROR this.CAN_FILTERMASK_MISSING_ERROR() : (this.canFilterMaskRef != null)
+;
+
+context CanHardwareObject if((this.canObjectType.toString() == RX()) && (this.canHandleType.toString() == BASIC_CAN()) && (this.canIdType.toString() == STANDARD()))
+							 ERROR this.BASIC_STANDARD_FILTERMASK_ERROR() : (this.canFilterMaskRef.canFilterMaskValue!= 2047)
+;
+context CanHardwareObject if((this.canObjectType.toString() == RX()) && (this.canHandleType.toString() == BASIC_CAN()) && (this.canIdType.toString() == EXTENDED()))
+							 ERROR this.BASIC_EXTENDED_FILTERMASK_ERROR() : (this.canFilterMaskRef.canFilterMaskValue!= 536870911)
+;
+context CanHardwareObject if((this.canObjectType.toString() == RX()) && (this.canHandleType.toString() == FULL_CAN()) && (this.canIdType.toString() == STANDARD()))
+							 ERROR this.FULL_STANDARD_FILTERMASK_ERROR() : ((this.canFilterMaskRef == null) || (this.canFilterMaskRef.canFilterMaskValue== 2047))
+;
+context CanHardwareObject if((this.canObjectType.toString() == RX()) && (this.canHandleType.toString() == FULL_CAN()) && (this.canIdType.toString() == EXTENDED()))
+							 ERROR this.FULL_EXTENDED_FILTERMASK_ERROR() : ((this.canFilterMaskRef == null) || (this.canFilterMaskRef.canFilterMaskValue== 536870911))
+;
+/********************************************************************************/
+/*		To check if different parameters within the hardware object is defined. */
+/********************************************************************************/
+context CanHardwareObject  ERROR this.shortName + ":CanObjectType is not configured please configure either to TRANSMIT or RECEIVE. " :
+	(this.canObjectType.toString() != "" )
+;
+
+/* Changed the context to CanConfigSet for Error Navigation*/
+context CanConfigSet ERROR CAN_FILTER_MASK_UNIQUE_SHORTNAME_ERROR() :
+	this.canController.canFilterMask.forAll(e1| !(this.canController.canFilterMask.exists(e2| (e1 != e2) && (e1.shortName == e2.shortName) )) );
+
+/********************************************************************************/
+/*		Validation for two hardware handles having the same CAN ID. */
+/********************************************************************************/
+context CanController WARNING RX_SAME_CAN_ID(): this.validateRxId() ;
+
+context CanController ERROR RX_TX_SAME_CAN_ID() : this.validateRxTxId() ;
+
+/**************************************************************************************/
+/*      To check if same hardware Node is mapped to multiple controllers in same config set    */
+/**************************************************************************************/
+context CanConfigSet if(CanController.getProperty("canHardwareNodeId") != null)  ERROR this.shortName + " : Same Hardware Node cannot be mapped to multiple controllers in the same config set " :this.validateHwNodeId();
+
+ 
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40_COMMON.18.0.1; 0     28.08.2015 ROP6KOR
+*   CSCRM00882710 : Remove the parameter "CanCpuType" from Can module and access
+*    CpuType information from rba_ComDrv.
+* 
+* AR40_COMMON.17.10.0; 1     29.05.2015 ROP6KOR
+*   Updated comments for CanLite validations.
+* 
+* AR40_COMMON.17.10.0; 0     28.05.2015 ROP6KOR
+*   CSCRM00832418: CAN Lite needs to support interrupts.Added validation to 
+*   throw an error if Det is enabled in CanLite.
+* 
+* AR40_COMMON.17.0.0; 1     27.04.2015 ROP6KOR
+*   updated Comments
+* 
+* AR40_COMMON.17.0.0; 0     22.04.2015 ROP6KOR
+*   
+*   CSCRM00778218 : Removed ShortName validation for Containers "CanController" 
+*   "CanHardwareObject" and modified ShortName validation for "CanFilterMask" to
+*    check for duplicate values in corresponding "CanConfigSet" container.
+* 
+* AR40_COMMON.14.0.0; 4     30.06.2014 VNU5KOR
+*   Use of parenthesis
+* 
+* AR40_COMMON.14.0.0; 3     30.06.2014 VNU5KOR
+*   Validation Check condition for Fdbaudrateconfig added
+* 
+* AR40_COMMON.14.0.0; 2     25.06.2014 VNU5KOR
+*   validation checks for CanBrp ,SJWand Baudrate updated
+* 
+* AR40_COMMON.14.0.0; 1     20.06.2014 VNU5KOR
+*   Validation check for same HardwareNodeId
+* 
+* AR40_COMMON.14.0.0; 0     16.06.2014 VNU5KOR
+*   Revision Update
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

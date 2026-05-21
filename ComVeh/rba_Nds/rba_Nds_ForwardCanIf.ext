@@ -1,0 +1,314 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::EcuCModule;
+import bsw::CanModule;
+import bsw::CanIfModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::maputil;
+extension rba_Nds_ForwardEcuC4CanIf;
+extension rba_Nds_ForwardCan;
+extension rba_Nds_ShortNamesUtils;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardCanIf(Autosar model):
+    if(model.rba_Nds != null) then (
+        let canConnectors = model.rba_Nds.rba_Nds_Ecu.rba_Nds_Connectors.rba_Nds_CanConnector:
+        let canControllers = canConnectors.rba_Nds_CanControllerRef:
+        let canReceiveFrames = canConnectors.rba_Nds_CanReceiveFrame:
+        let canTransmitFrames = canConnectors.rba_Nds_CanTransmitFrame:
+        let canIfInitCfg = model.canIf.canIfInitCfg.first():
+
+        // Controllers
+        info("") ->
+        info("Creating controller configurations:") ->
+        info("-----------------------------------") ->
+        model.canIf.canIfCtrlDrvCfg.first().canIfCtrlCfg.fwdAll(canControllers.createCanIfCtrlCfg(canControllers)) ->
+
+        // Hardware object handles
+        info("") ->
+        info("Creating hardware receive handles, not multiplexed:") ->
+        info("----------------------------------") ->
+        canIfInitCfg.canIfInitHohCfg.first().canIfHrhCfg.fwdAll(canReceiveFrames.select(e|!e.isReceiveFrameMultiplexed()).createCanIfHrhCfg(canReceiveFrames)) ->
+        info("") ->
+        info("Creating hardware receive handles, multiplexed:") ->
+        info("----------------------------------") ->
+        canIfInitCfg.canIfInitHohCfg.first().canIfHrhCfg.fwdAll(canConnectors.createMultiplexedCanIfHrhCfgs()) ->
+        info("") ->
+        info("Creating hardware transmit handles, not multiplexed:") ->
+        info("----------------------------------------------------") ->
+        canIfInitCfg.canIfInitHohCfg.first().canIfHthCfg.fwdAll(canTransmitFrames.select(e|e.isFrameMultiplexed() == false).createCanIfHthCfg(canTransmitFrames)) ->
+        info("") ->
+        info("Creating hardware transmit handles, multiplexed:") ->
+        info("------------------------------------------------") ->
+        canIfInitCfg.canIfInitHohCfg.first().canIfHthCfg.fwdAll(canConnectors.createMultiplexedCanIfHthCfg()) ->
+
+        // PDUs
+        info("") ->
+        info("Creating receive PDUs, not multiplexed:") ->
+        info("----------------------") ->
+        canIfInitCfg.canIfRxPduCfg.fwdAll(canReceiveFrames.select(e|!e.isReceiveFrameMultiplexed()).createCanIfRxPduCfg(canReceiveFrames)) ->
+        info("") ->
+        info("Creating receive PDUs, multiplexed:") ->
+        info("----------------------") ->
+        canIfInitCfg.canIfRxPduCfg.fwdAll(canReceiveFrames.select(e|e.isReceiveFrameMultiplexed()).createMultiplexedCanIfRxPduCfg(canReceiveFrames)) ->
+        info("") ->
+        info("Creating transmit PDUs:") ->
+        info("-----------------------") ->
+        canIfInitCfg.canIfTxPduCfg.fwdAll(canTransmitFrames.createCanIfTxPduCfg(canTransmitFrames)) ->
+        info("") ->
+
+        // Default settings
+        model.canIf.canIfCtrlDrvCfg.first().canIfCtrlCfg.select(e|e.canIfCtrlWakeupSupport == null).fwdCanIfCtrlWakeupSupport(false) ->
+        canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduReadData == null).fwdCanIfRxPduReadData(false) ->
+        canIfInitCfg.canIfRxPduCfg.select(e|e.canIfRxPduReadNotifyStatus == null).fwdCanIfRxPduReadNotifyStatus(false) ->
+        canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduReadNotifyStatus == null).fwdCanIfTxPduReadNotifyStatus(false) ->
+        canIfInitCfg.canIfTxPduCfg.select(e|e.canIfTxPduType == null || e.canIfTxPduType == "").fwdCanIfTxPduType("STATIC")->
+
+        // CanIfPublicCfg
+        if(model.canIf.canIfPublicCfg.canIfPublicTxBuffering == null) then (
+            // if null, forward true, if multiplexed, else false
+            model.canIf.canIfPublicCfg.fwdCanIfPublicTxBuffering(canTransmitFrames.exists(e|e.isFrameMultiplexed()))
+
+        ) else if (model.canIf.canIfPublicCfg.canIfPublicTxBuffering == false && canTransmitFrames.exists(e|e.isFrameMultiplexed())) then (
+            // if false, but a frame is multiplexed, forward true
+            model.canIf.canIfPublicCfg.fwdCanIfPublicTxBuffering(true)
+        )
+
+
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    )->
+    model
+;
+
+/****************/
+/* CanIfCtrlCfg */
+/****************/
+private create CanIfCtrlCfg createCanIfCtrlCfg(rba_Nds_CanController rbaNdsCanController, List[rba_Nds_CanController] rbaNdsCanControllers):
+    let name = rbaNdsCanController.getCanIfCtrlCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfCtrlId(rbaNdsCanControllers.indexOf(rbaNdsCanController)) ->
+    this.fwdCanIfCtrlCanCtrlIdRef(rbaNdsCanController.getCanController())
+;
+
+private cached String getCanIfCtrlCfgName(rba_Nds_CanController rbaNdsCanController):
+    rbaNdsCanController.rba_Nds_getCanIfCtrlCfgName()
+;
+
+/***************/
+/* CanIfHrhCfg */
+/***************/
+private create CanIfHrhCfg createCanIfHrhCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[rba_Nds_CanReceiveFrame] rbaNdsCanReceiveFramess):
+    let name = rbaNdsCanReceiveFrame.getCanIfHrhCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfHrhCanCtrlIdRef(((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.fwdCanIfHrhCanHandleTypeRef(rbaNdsCanReceiveFrame.getCanHardwareObject()) ->
+    this.fwdCanIfHrhIdSymRef(rbaNdsCanReceiveFrame.getCanHardwareObject()) ->
+    this.fwdCanIfHrhSoftwareFilter(rbaNdsCanReceiveFrame.rba_Nds_CanClass == "BASIC_CAN") ->
+    if(this.canIfHrhSoftwareFilter) then (
+        this.fwdCanIfHrhListCfg(rbaNdsCanReceiveFrame.createCanIfHrhListCfg())
+    )
+;
+
+private create CanIfHrhListCfg createCanIfHrhListCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    this.fwdShortName("CanIfHrhListCfg") ->
+    this.canIfHrhListCanId.fwd(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue)
+;
+
+private List[CanIfHrhCfg] createMultiplexedCanIfHrhCfgs(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanReceiveFrame.select(e|e.isReceiveFrameMultiplexed()).createMultiplexedCanIfHrhCfg(rbaNdsCanConnector.getMultiplexedReceiveFrameFilterMasks())
+;
+
+// Create a multiplexed CanIfHrhCfg based on the canFilterMaskValue
+private create CanIfHrhCfg createMultiplexedCanIfHrhCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[Integer] multiplexedFilterMaskValue):
+    let name = rbaNdsCanReceiveFrame.getCanIfHrhCfgName():
+    let multiplexedFilterMaskValue = rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue:
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfHrhCanCtrlIdRef(((Autosar)(rbaNdsCanReceiveFrame.parent.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.fwdCanIfHrhCanHandleTypeRef(rbaNdsCanReceiveFrame.getCanHardwareObject()) ->
+    this.fwdCanIfHrhIdSymRef(rbaNdsCanReceiveFrame.getCanHardwareObject()) ->
+    this.fwdCanIfHrhSoftwareFilter(true) ->
+    this.fwdCanIfHrhListCfg(multiplexedFilterMaskValue.createCanIfHrhListCfg(rbaNdsCanReceiveFrame))
+;
+
+private create CanIfHrhListCfg createCanIfHrhListCfg(Integer filterMaskValue, rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    let rbaNdsCanConnector = rbaNdsCanReceiveFrame.parent:
+    this.fwdShortName("CanIfHrhListCfg") ->
+    this.canIfHrhListCanId.fwdAll(filterMaskValue.getMultiplexedCanReceiveFrames(rbaNdsCanReceiveFrame.parent).rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue)
+;
+
+private CanIfHrhCfg getCanIfHrhCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[rba_Nds_CanReceiveFrame] rbaNdsCanReceiveFrames):
+    ((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).canIf.canIfInitCfg.canIfInitHohCfg.canIfHrhCfg.selectByKey(rbaNdsCanReceiveFrame.getCanIfHrhCfgName()).first()
+;
+
+private cached String getCanIfHrhCfgName(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.isReceiveFrameMultiplexed() ? (
+        "CanIfHrhCfg_NdsMultiplexing_" + rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name
+    ) : (
+        "CanIfHrhCfg_" + rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.rba_Nds_Name + "_" + rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name
+    )
+;
+
+private cached Object getCanReceiveFrameFilterMaskValueMap(rba_Nds_CanConnector rbaNdsCanConnector):
+    let map = createMap():
+    rbaNdsCanConnector.rba_Nds_CanReceiveFrame.select(e| e.rba_Nds_CanFilterMaskRef != null).putCanReceiveFrameFilterMaskValue(map) ->
+    map
+;
+
+private rba_Nds_CanReceiveFrame putCanReceiveFrameFilterMaskValue(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, Object canReceiveFramePriorityMap):
+    let filterMaskValue = rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue:
+    let value = (Integer)canReceiveFramePriorityMap.get(filterMaskValue):
+
+    // Update map content (key = rbaNdsFramePriority, value = number of frames with the corresponding rbaNdsFramePriority)
+    value == null ? canReceiveFramePriorityMap.put(filterMaskValue, 1) : canReceiveFramePriorityMap.put(filterMaskValue, (value + 1)) ->
+
+    rbaNdsCanReceiveFrame
+;
+
+cached boolean isReceiveFrameMultiplexed(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    let rbaNdsFilterMask = rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef:
+    let map = rbaNdsCanReceiveFrame.parent.getCanReceiveFrameFilterMaskValueMap():
+    (rbaNdsFilterMask != null) && (rbaNdsFilterMask.rba_Nds_FilterMaskValue != null) && (map.get(rbaNdsFilterMask.rba_Nds_FilterMaskValue) > 1)
+;
+
+cached List[Integer] getMultiplexedReceiveFrameFilterMasks(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanReceiveFrame.select(e|e.isReceiveFrameMultiplexed()).rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue.toSet().sortBy(e|e)
+;
+
+cached rba_Nds_CanReceiveFrame getFirstMultiplexedCanReceiveFrame(Integer multiplexedFilterMaskValue, rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanReceiveFrame.selectFirst(e|e.rba_Nds_CanFilterMaskRef != null && e.rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue == multiplexedFilterMaskValue)
+;
+
+cached List[rba_Nds_CanReceiveFrame] getMultiplexedCanReceiveFrames(Integer multiplexedFilterMaskValue, rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.rba_Nds_CanReceiveFrame.select(e|e.rba_Nds_CanFilterMaskRef != null && e.rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue == multiplexedFilterMaskValue)
+;
+
+
+/***************/
+/* CanIfHthCfg */
+/***************/
+private create CanIfHthCfg createCanIfHthCfg(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame, List[rba_Nds_CanTransmitFrame] rbaNdsCanTransmitFrames):
+    let name = rbaNdsCanTransmitFrame.getCanIfHthCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfHthCanCtrlIdRef(((Autosar)(rbaNdsCanTransmitFrame.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.fwdCanIfHthCanHandleTypeRef(rbaNdsCanTransmitFrame.getCanHardwareObject()) ->
+    this.fwdCanIfHthIdSymRef(rbaNdsCanTransmitFrame.getCanHardwareObject())
+;
+
+private List[CanIfHthCfg] createMultiplexedCanIfHthCfg(rba_Nds_CanConnector rbaNdsCanConnector):
+    rbaNdsCanConnector.getMultiplexedTransmitFramePriorities().createMultiplexedCanIfHthCfg(rbaNdsCanConnector)
+;
+
+private create CanIfHthCfg createMultiplexedCanIfHthCfg(Integer multiplexedFramePriority, rba_Nds_CanConnector rbaNdsCanConnector):
+    let name = multiplexedFramePriority.getFirstMultiplexedCanTransmitFrame(rbaNdsCanConnector).getCanIfHthCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfHthCanCtrlIdRef(((Autosar)(rbaNdsCanConnector.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanConnector.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.fwdCanIfHthCanHandleTypeRef(multiplexedFramePriority.getFirstMultiplexedCanTransmitFrame(rbaNdsCanConnector).getCanHardwareObject()) ->
+    this.fwdCanIfHthIdSymRef(multiplexedFramePriority.getFirstMultiplexedCanTransmitFrame(rbaNdsCanConnector).getCanHardwareObject())
+;
+
+private CanIfHthCfg getCanIfHthCfg(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame, List[rba_Nds_CanTransmitFrame] rbaNdsCanTransmitFrames):
+    ((Autosar)(rbaNdsCanTransmitFrame.eRootContainer)).canIf.canIfInitCfg.canIfInitHohCfg.canIfHthCfg.selectByKey(rbaNdsCanTransmitFrame.getCanIfHthCfgName()).first()
+;
+
+private cached String getCanIfHthCfgName(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    rbaNdsCanTransmitFrame.isFrameMultiplexed() ? (
+        "CanIfHthCfg_" + "NdsMultiplexing_" + rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.rba_Nds_Name + "_Priority" + rbaNdsCanTransmitFrame.rba_Nds_FramePriority
+    ) : (
+        "CanIfHthCfg_" + rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.rba_Nds_Name + "_" + rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Name
+    )
+;
+
+/*****************/
+/* CanIfRxPduCfg */
+/*****************/
+private create CanIfRxPduCfg createCanIfRxPduCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[rba_Nds_CanReceiveFrame] rbaNdsCanReceiveFrames):
+    let name = rbaNdsCanReceiveFrame.getCanIfRxPduCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfRxPduCanId(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanIfRxPduCanIdType(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType == "CAN_EXTENDED" ? "EXTENDED_CAN" : "STANDARD_CAN") ->
+    this.fwdCanIfRxPduDlc(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Length) ->
+    this.fwdCanIfRxPduId(rbaNdsCanReceiveFrames.indexOf(rbaNdsCanReceiveFrame)) ->
+    this.fwdCanIfRxPduUserRxIndicationUL(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_PduInstance.first().rba_Nds_PduRef.rba_Nds_PduType.getUpperLayer()) ->
+    this.fwdCanIfRxPduControllerRef(((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.canIfRxPduHrhIdRef.fwd(rbaNdsCanReceiveFrame.getCanIfHrhCfg(rbaNdsCanReceiveFrames)) ->
+    this.fwdCanIfRxPduRef(rbaNdsCanReceiveFrame.getPdu())
+;
+// Create a multiplexed CanIfRxPduCfg. This contains more than one canIfRxPduHrhIdRef.
+private create CanIfRxPduCfg createMultiplexedCanIfRxPduCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[rba_Nds_CanReceiveFrame] rbaNdsCanReceiveFrames):
+    let name = rbaNdsCanReceiveFrame.getCanIfRxPduCfgName():
+    this.fwdShortName(name) ->
+    info("-> " + name) ->
+    this.fwdCanIfRxPduCanId(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanIfRxPduCanIdType(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType == "CAN_EXTENDED" ? "EXTENDED_CAN" : "STANDARD_CAN") ->
+    this.fwdCanIfRxPduDlc(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Length) ->
+    this.fwdCanIfRxPduId(rbaNdsCanReceiveFrames.indexOf(rbaNdsCanReceiveFrame)) ->
+    this.fwdCanIfRxPduUserRxIndicationUL(rbaNdsCanReceiveFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_PduInstance.first().rba_Nds_PduRef.rba_Nds_PduType.getUpperLayer()) ->
+    this.fwdCanIfRxPduControllerRef(((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanReceiveFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.canIfRxPduHrhIdRef.fwdAll(rbaNdsCanReceiveFrame.getMultiplexedCanIfHrhCfg(rbaNdsCanReceiveFrames)) ->
+    this.fwdCanIfRxPduRef(rbaNdsCanReceiveFrame.getPdu())
+;
+
+private cached List[CanIfHrhCfg] getMultiplexedCanIfHrhCfg(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame, List[rba_Nds_CanReceiveFrame] rbaNdsCanReceiveFrames):
+    let multiplexedCanFilterMaskValue = rbaNdsCanReceiveFrame.rba_Nds_CanFilterMaskRef.rba_Nds_FilterMaskValue:
+    let multiplexedReceiveFrames = multiplexedCanFilterMaskValue.getMultiplexedCanReceiveFrames((rba_Nds_CanConnector)rbaNdsCanReceiveFrame.parent):
+    multiplexedReceiveFrames.getCanIfHrhCfg(rbaNdsCanReceiveFrames)
+;
+
+private cached String getCanIfRxPduCfgName(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    rbaNdsCanReceiveFrame.rba_Nds_getCanIfRxPduCfgName()
+;
+
+private Pdu getPdu(rba_Nds_CanReceiveFrame rbaNdsCanReceiveFrame):
+    ((Autosar)(rbaNdsCanReceiveFrame.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef.EcuC_getCanIfRxPduName()).first()
+;
+
+/*****************/
+/* CanIfTxPduCfg */
+/*****************/
+private create CanIfTxPduCfg createCanIfTxPduCfg(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame, List[rba_Nds_CanTransmitFrame] rbaNdsCanTransmitFrames):
+    let name = rbaNdsCanTransmitFrame.getCanIfTxPduCfgName():
+    this.fwdShortName(name) ->
+    rbaNdsCanTransmitFrame.isFrameMultiplexed() ? info("-> " + name + "   (multiplexed, HTH '" + rbaNdsCanTransmitFrame.getCanIfHthCfgName() + "')") : info("-> " + name) ->
+    this.fwdCanIfTxPduCanId(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_IdentifierValue) ->
+    this.fwdCanIfTxPduCanIdType(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_CanIdentifierType == "CAN_EXTENDED" ? "EXTENDED_CAN" : "STANDARD_CAN") ->
+    this.fwdCanIfTxPduDlc(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_Length) ->
+    this.fwdCanIfTxPduId(rbaNdsCanTransmitFrames.indexOf(rbaNdsCanTransmitFrame)) ->
+    this.fwdCanIfTxPduUserTxConfirmationUL(rbaNdsCanTransmitFrame.rba_Nds_CanFrameTriggeringRef.rba_Nds_FrameRef.rba_Nds_PduInstance.first().rba_Nds_PduRef.rba_Nds_PduType.getUpperLayer()) ->
+    this.fwdCanIfTxPduControllerRef(((Autosar)(rbaNdsCanTransmitFrame.eRootContainer)).canIf.canIfCtrlDrvCfg.canIfCtrlCfg.selectByKey(rbaNdsCanTransmitFrame.parent.rba_Nds_CanControllerRef.getCanIfCtrlCfgName()).first()) ->
+    this.fwdCanIfTxPduHthIdRef(rbaNdsCanTransmitFrame.getCanIfHthCfg(rbaNdsCanTransmitFrames)) ->
+    this.fwdCanIfTxPduRef(rbaNdsCanTransmitFrame.getPdu())
+;
+
+private cached String getCanIfTxPduCfgName(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    rbaNdsCanTransmitFrame.rba_Nds_getCanIfTxPduCfgName()
+;
+
+private Pdu getPdu(rba_Nds_CanTransmitFrame rbaNdsCanTransmitFrame):
+    ((Autosar)(rbaNdsCanTransmitFrame.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef.EcuC_getCanIfTxPduName()).first()
+;
+
+/*****************/
+/* getUpperLayer */
+/*****************/
+private String getUpperLayer(String rbaNdsType):
+    switch (rbaNdsType)
+    {
+        case "APPLICATION" : "PDUR"
+        case "NM" : "CAN_NM"
+        case "TP" : "CAN_TP"
+        case "XCP" : "XCP"
+        default : "CDD"
+    }
+;

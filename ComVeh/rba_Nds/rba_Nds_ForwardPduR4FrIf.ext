@@ -1,0 +1,141 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::counter;
+extension rba_Nds_ForwardEcuC4Com;
+extension rba_Nds_ForwardEcuC4FrIf;
+extension rba_Nds_ForwardPduR4CDD;
+extension rba_Nds_PduEcuUtil;
+
+/*****************/
+/* Root function */
+/*****************/
+Autosar rba_Nds_ForwardPduR4FrIf(Autosar model):
+if(model.rba_Nds != null) then (
+    isPduRModelAvailable(model) ? (
+        model.createPduRRoutingPaths()
+        //model.createPduRGeneral() ->
+    ) : (
+        info("") ->
+        info(">>> PduR model not available. Forwarding not executed. <<<") ->
+        info("")
+        )
+    ) else (
+        info("") ->
+        info(">>> rba_Nds is not configured. Nothing to forward. <<<") ->
+        info("")
+    ) ->
+    model
+;
+
+private boolean isPduRModelAvailable(Autosar this):
+    // check if module is available
+    Autosar.getProperty("pduR") != null
+;
+
+/*******************/
+/* PduRRoutingPath */
+/*******************/
+private Autosar createPduRRoutingPaths(Autosar model):
+    let pduRRoutingPaths = model.pduR.pduRRoutingTables.pduRRoutingTable.first().pduRRoutingPath:
+    pduRRoutingPaths.fwdAll(model.rba_Nds.rba_Nds_getEcuReceivePdusFlexRayApp().createRxPduRRoutingPaths()) ->
+    pduRRoutingPaths.fwdAll(model.rba_Nds.rba_Nds_getEcuTransmitPdusFlexRayApp().createTxPduRRoutingPaths()) ->
+    model
+;
+
+/** RX **/
+private List[PduRRoutingPath] createRxPduRRoutingPaths(List[rba_Nds_ReceivePdu] rbaNdsRxPdus):
+    let pduRRoutingPaths = {}:
+    pduRRoutingPaths.addAll(rbaNdsRxPdus.select(e|e.rba_Nds_UserDefinedLayer == null || e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "FAN_OUT").createRxPduRRoutingPath()) ->
+    pduRRoutingPaths.addAll(rbaNdsRxPdus.select(e|e.rba_Nds_UserDefinedLayer != null && e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "REDIRECTION").PduR_createRxRedirectionRoutingPaths4FrIf()) ->
+    pduRRoutingPaths
+;
+
+private create PduRRoutingPath createRxPduRRoutingPath(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    this.fwdShortName(rbaNdsRxPdu.rba_Nds_PduRef.getPduRRoutingPathRxName()) ->
+    this.fwdPduRSrcPdu(rbaNdsRxPdu.rba_Nds_PduRef.createRxPduRSrcPdu()) ->
+    this.pduRDestPdu.fwdAll(rbaNdsRxPdu.rba_Nds_PduRef.createRxPduRDestPdus()) ->
+    // If monitoring is FAN_OUT, create second destination pdu
+    if(rbaNdsRxPdu.rba_Nds_UserDefinedLayer != null && rbaNdsRxPdu.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "FAN_OUT") then (
+        this.pduRDestPdu.fwd(rbaNdsRxPdu.PduR_RxFanOutDestPdu())
+    )
+;
+
+String getPduRRoutingPathRxName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + "_FrRx"
+;
+
+private create PduRSrcPdu createRxPduRSrcPdu(rba_Nds_Pdu rbaNdsPdu):
+    //smm3si this.fwdShortName("PduRSrcPdu") ->
+    this.fwdShortName(rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduRSourcePduHandleId(counterGet("PduRSourcePduHandleId").toInteger()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getFrIfRxPduName()).first()) ->
+    counterInc("PduRSourcePduHandleId")
+;
+
+private List[PduRDestPdu] createRxPduRDestPdus(rba_Nds_Pdu rbaNdsPdu):
+    let pduRDestPdu = {}:
+    pduRDestPdu.add(rbaNdsPdu.createRxPduRDestPdu()) ->
+    pduRDestPdu
+;
+
+private create PduRDestPdu createRxPduRDestPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("PduRDestPdu_RX_" + rbaNdsPdu.EcuC_getComRxPduName()) ->
+    this.fwdPduRDestPduHandleId(0) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComRxPduName()).first())
+;
+
+/** TX **/
+private List[PduRRoutingPath] createTxPduRRoutingPaths(List[rba_Nds_TransmitPdu] rbaNdsTxPdus):
+    let pduRRoutingPaths = {}:
+    pduRRoutingPaths.addAll(rbaNdsTxPdus.select(e|e.rba_Nds_UserDefinedLayer == null || e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "FAN_OUT").createTxPduRRoutingPath()) ->
+    pduRRoutingPaths.addAll(rbaNdsTxPdus.select(e|e.rba_Nds_UserDefinedLayer != null && e.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "REDIRECTION").PduR_createTxRedirectionRoutingPaths4FrIf()) ->
+    pduRRoutingPaths
+;
+
+private create PduRRoutingPath createTxPduRRoutingPath(rba_Nds_TransmitPdu rbaNdsTxPdu):
+    this.fwdShortName(rbaNdsTxPdu.rba_Nds_PduRef.getPduRRoutingPathTxName()) ->
+    this.fwdPduRSrcPdu(rbaNdsTxPdu.rba_Nds_PduRef.createTxPduRSrcPdu()) ->
+    this.pduRDestPdu.fwdAll(rbaNdsTxPdu.rba_Nds_PduRef.createTxPduRDestPdus()) ->
+    // If monitoring is FAN_OUT, create second destination pdu
+    if(rbaNdsTxPdu.rba_Nds_UserDefinedLayer != null && rbaNdsTxPdu.rba_Nds_UserDefinedLayer.rba_Nds_ExtendedRouting == "FAN_OUT") then (
+        this.pduRDestPdu.fwd(rbaNdsTxPdu.PduR_TxFanOutDestPdu())
+    )
+;
+
+String getPduRRoutingPathTxName(rba_Nds_Pdu rbaNdsPdu):
+    rbaNdsPdu.rba_Nds_Name + "_FrTx"
+;
+
+private create PduRSrcPdu createTxPduRSrcPdu(rba_Nds_Pdu rbaNdsPdu):
+    //smm3si this.fwdShortName("PduRSrcPdu") ->
+    this.fwdShortName(rbaNdsPdu.EcuC_getComTxPduName()) ->
+    this.fwdPduRSourcePduHandleId(counterGet("PduRSourcePduHandleId").toInteger()) ->
+    this.fwdPduRSrcPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getComTxPduName()).first()) ->
+    counterInc("PduRSourcePduHandleId")
+;
+
+private List[PduRDestPdu] createTxPduRDestPdus(rba_Nds_Pdu rbaNdsPdu):
+    let pduRDestPdu = {}:
+    pduRDestPdu.add(rbaNdsPdu.createTxPduRDestPdu()) ->
+    pduRDestPdu
+;
+
+private create PduRDestPdu createTxPduRDestPdu(rba_Nds_Pdu rbaNdsPdu):
+    this.fwdShortName("PduRDestPdu_TX_" + rbaNdsPdu.EcuC_getFrIfTxPduName()) ->
+    this.fwdPduRDestPduDataProvision("PDUR_TRIGGERTRANSMIT") ->
+    this.fwdPduRDestPduHandleId(0) ->
+    this.fwdPduRTransmissionConfirmation(true) ->
+    this.fwdPduRDestPduRef(((Autosar)(rbaNdsPdu.eRootContainer)).ecuC.ecucPduCollection.pdu.selectByKey(rbaNdsPdu.EcuC_getFrIfTxPduName()).first())
+;
+
+/*******************/
+/* PduRPduRGeneral */
+/*******************/
+//private Autosar createPduRGeneral(Autosar model):
+//   let pduRGeneral = model.pduR.pduRGeneral:
+//    pduRGeneral.fwdPduRFrIfSupport(true)
+//;

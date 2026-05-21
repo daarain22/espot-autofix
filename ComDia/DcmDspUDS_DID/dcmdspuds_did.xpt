@@ -1,0 +1,724 @@
+«IMPORT bsw»
+«IMPORT bsw::rba_DcmDspUDS_DIDModule»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION scripts::templates::dcmdspuds::dcmdspuds_did::DcmDspUDS_DID»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+
+«REM»--------------------------------------------------
+------------------------------------------------------------------«ENDREM»
+«REM»------------------------- Entry point ------------------------------------------------------------------------------«ENDREM»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«DEFINE startFunction FOR Autosar»
+    «FILE "DcmDspUDS_DID_Cfg.c"»
+        «Copyright_getComment()»
+        #include "DcmDspUDS_DID_cfg.h"
+        «IF this.rba_DcmDspUDS_DID != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.size > 0 && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.size > 0-»
+        #include "rba_bswsrv.h"
+        /* This Buffer contains the max. number of configured Bytes in EEP/DID or AVS/DID-config */
+        static uint8 didTempBuffer_a[«getMaxNumOfEEPorDIDBytes(this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.numberOfBytes, this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.dcmDspDataReference.getChildByName("DcmDspDataSize"))»];
+        «REM»This is for DID EEP-Legacy if it's configured«ENDREM»              #include "Eep.h"
+        #include "dcmdspuds_appl_pub.h"
+        // for checking requested status as New or Continue
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_RDBI_ReqSt;
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_WDBI_ReqSt;
+        «ELSEIF this.rba_DcmDspUDS_DID != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.size > 0-»
+        #include "rba_bswsrv.h"
+        /* This Buffer contains the max. number of configured Bytes in EEP/DID or AVS/DID-config */
+        static uint8 didTempBuffer_a[«getMaxNumOfEEPorDIDBytes(this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.numberOfBytes, this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.numberOfBytes)»];
+        «REM»This is for DID EEP-Legacy if it's configured«ENDREM»              #include "Eep.h"
+        #include "dcmdspuds_appl_pub.h"
+        // for checking requested status as New or Continue
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_RDBI_ReqSt;
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_WDBI_ReqSt;
+        «ELSEIF this.rba_DcmDspUDS_DID != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID.size > 0 && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS != null && this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.size > 0-»»
+        #include "rba_bswsrv.h"
+        /* This Buffer contains the max. number of configured Bytes in EEP/DID or AVS/DID-config */
+        static uint8 didTempBuffer_a[«getMaxNumOfEEPorDIDBytes(this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.dcmDspDataReference.getChildByName("DcmDspDataSize"), this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.dcmDspDataReference.getChildByName("DcmDspDataSize"))»];
+        «REM»This is for DID EEP-Legacy if it's configured«ENDREM»              #include "Eep.h"
+        #include "dcmdspuds_appl_pub.h"
+        // for checking requested status as New or Continue
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_RDBI_ReqSt;
+        static VAR(Dcm_GetReqStatus_t, AUTOMATIC) DcmDspUds_WDBI_ReqSt;
+        «ENDIF-»
+
+        «REM»Check for AVS/ATS Configuration, if not configured then write dummy functions that fits to our DID-configuration«ENDREM»
+        «IF ((this.rba_DcmDspUDS_DID != null) && (this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleATS.size > 0 )) ||
+            ((this.rba_DcmDspUDS_DID != null) && (this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS.size > 0 ))-»
+            «FOREACH this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleATS AS cs»
+                «EXPAND controlSimpleATS(cs)»
+            «ENDFOREACH»
+                void DcmDspUds_DID_ATS_ResetAll(void)
+                {
+                    «FOREACH this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleATS AS controlSimple»
+                        DcmDspUds_DID_ResetActVal(«controlSimple.ats_id»);
+                    «ENDFOREACH»
+                    «IF this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleATS.size>0»
+                    «registerSWService(this,"DcmDspUds_DID_ATS_ResetAll","void",{},{},{},{"DcmDspUds_DID_ResetActVal"})»
+                    «ENDIF»
+                }
+            «FOREACH this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.controlSimpleAVS AS cs»
+                «EXPAND controlSimpleAVS(cs)»
+            «ENDFOREACH»
+        «ELSE»
+        /***********************************************/
+        /* Dummyfunctions if no ATS /AVS is configured */
+        /***********************************************/
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_MIL_STA( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) ControlOptionRecord , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_MIL_RCTECU( P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_MIL_Read( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data)
+        {
+            return (E_NOT_OK);
+        }
+
+        void DcmDspUds_DID_ATS_ResetAll(void) {
+
+
+
+        }
+
+		FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_EGR_STA( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) ControlOptionRecord , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+		{
+		 return (E_NOT_OK);
+		}
+
+		FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_EGR_RCTECU( P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+		{
+		    return (E_NOT_OK);
+
+		}
+
+		FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_EGR_Read( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data)
+		{
+
+		    return (E_NOT_OK);
+
+		}
+
+		FUNC(Std_ReturnType,DCM_APPL_CODE) DcmDspUds_DID_EGR_FCSF (P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) ErrorCode)
+		{
+
+		    return (E_NOT_OK);
+
+		}
+
+		FUNC(Std_ReturnType,DCM_APPL_CODE) DcmDspUds_DID_EGR_RTDF (P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) ErrorCode)
+		{
+		    return (E_NOT_OK);
+
+		}
+        /***************************************************************************************************
+         *  Read function for AVS configuration with short name: Testx
+         *
+         *  and
+         *
+         *  Write function for AVS configuration with short name: Testx
+         *
+         ***************************************************************************************************/
+
+
+        FUNC(Std_ReturnType, DCM_CODE) DcmDspUds_DID_C100h_Read(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_C100h_Write( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+
+        FUNC(Std_ReturnType, DCM_CODE) DcmDspUds_DID_C101h_Read(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_C101h_Write( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_CODE) DcmDspUds_DID_C102h_Read(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_C102h_Write( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_CODE) DcmDspUds_DID_C103h_Read(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+        {
+            return (E_NOT_OK);
+        }
+
+        FUNC(Std_ReturnType, DCM_APPL_CODE) DcmDspUds_DID_C103h_Write( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+        {
+            return (E_NOT_OK);
+        }
+
+
+        «ENDIF-»
+        «REM»------------------------- eepAdaptDGS_DID --------------------------------------------------------------------------«ENDREM»
+        «REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+        «IF this.rba_DcmDspUDS_DID != null-»
+        «FOREACH this.rba_DcmDspUDS_DID.rba_DcmDspUDS_DID_DataSet.eepAdaptDGS_DID AS ep»
+            «EXPAND eepAdaptDGS(ep)»
+        «ENDFOREACH»
+        «ENDIF-»
+        «REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+    «ENDFILE»
+
+
+    «FILE "DcmDspUDS_DID_Cfg.h"»
+        «Copyright_getComment()»
+
+        #ifndef _DcmDspUDS_DID_CFG_H_
+        #define _DcmDspUDS_DID_CFG_H_
+        #include "DcmDspUDS_DID.h"
+
+        void DcmDspUds_DID_ATS_ResetAll(void);
+
+        #endif
+    «ENDFILE»
+«ENDDEFINE»
+
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«REM»--------------------- C-File generation ATS-part--------------------------------------------------------------------«ENDREM»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+
+
+«DEFINE controlSimpleATS(bsw::rba_DcmDspUDS_DIDModule::controlSimpleATS controlSimple) FOR Autosar»
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc")!=null»
+/***************************************************************************************************
+ *
+ * «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ ***************************************************************************************************/
+/* MISRA RULE 16.7 VIOLATION: P2VAR used for compatibility with Application software */
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc")»( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) ControlOptionRecord , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+{
+    VAR (Std_ReturnType, AUTOMATIC) stRet_u8;
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==16»
+    VAR (uint16, AUTOMATIC) dValue_u16;
+        /* IGNORE RULE 2824: Pointer cannot be NULL. Hence warning suppressed */
+    dValue_u16 = (uint16)(((uint16)ControlOptionRecord[0]) << 8) + (uint16)(ControlOptionRecord[1]);/* foo */
+    stRet_u8 = DcmDspUds_DID_SetActVal_u16(«controlSimple.ats_id», dValue_u16, ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc"),"Std_ReturnType",{1,1},{"uint8","Dcm_NegativeResponseCodeType"},{"ControlOptionRecord","ErrorCode"},{"DcmDspUds_DID_SetActVal_u16"})»
+    «ENDIF»
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==8»
+    stRet_u8 = DcmDspUds_DID_SetActVal_u8(«controlSimple.ats_id», ControlOptionRecord[0], ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc"),"Std_ReturnType",{1,1},{"uint8","Dcm_NegativeResponseCodeType"},{"ControlOptionRecord","ErrorCode"},{"DcmDspUds_DID_SetActVal_u8"})»
+    «ENDIF»
+    return (stRet_u8);
+}
+«ENDIF»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReturnControlToEcuFnc")!=null»
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReturnControlToEcuFnc")»( P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+{
+    return DcmDspUds_DID_DisableActVal(«controlSimple.ats_id», ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReturnControlToEcuFnc"),"Std_ReturnType",{1},{"Dcm_NegativeResponseCodeType"},{"ErrorCode"},{"DcmDspUds_DID_DisableActVal"})»
+}
+
+«ENDIF»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")!=null && controlSimple.useATSForReadFunctionGeneration»
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")»( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data)
+{
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==16»
+    return DcmDspUds_DID_ReadActVal_u16(«controlSimple.ats_id», Data);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc"),"Std_ReturnType",{1},{"uint8"},{"Data"},{"DcmDspUds_DID_ReadActVal_u16"})»
+    «ENDIF»
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==8»
+    return DcmDspUds_DID_ReadActVal_u8(«controlSimple.ats_id», Data);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc"),"Std_ReturnType",{1},{"uint8"},{"Data"},{"DcmDspUds_DID_ReadActVal_u8"})»
+    «ENDIF»
+}
+
+«ENDIF»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataFreezeCurrentStateFnc")!=null»
+FUNC(Std_ReturnType,DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataFreezeCurrentStateFnc")» (P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) ErrorCode)
+{
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==16»
+    return DcmDspUds_DID_FrzCurState_u16(«controlSimple.ats_id», ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataFreezeCurrentStateFnc"),"Std_ReturnType",{1},{"uint8*"},{"ErrorCode"},{"DcmDspUds_DID_FrzCurState_u16"})»
+    «ENDIF»
+    «IF (controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null ) && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")==8»
+    return DcmDspUds_DID_FrzCurState_u8(«controlSimple.ats_id», ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataFreezeCurrentStateFnc"),"Std_ReturnType",{1},{"uint8*"},{"ErrorCode"},{"DcmDspUds_DID_FrzCurState_u8"})»
+    «ENDIF»
+}
+
+«ENDIF»
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataResetToDefaultFnc")!=null»
+FUNC(Std_ReturnType,DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataResetToDefaultFnc")» (P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) ErrorCode)
+{
+    return DcmDspUds_DID_ResetToDefault(«controlSimple.ats_id», ErrorCode);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataResetToDefaultFnc"),"Std_ReturnType",{1},{"uint8*"},{"ErrorCode"},{"DcmDspUds_DID_ResetToDefault"})»
+}
+«ENDIF»
+«ENDDEFINE»
+
+
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«REM»-----------------------Header File generation ATS part--------------------------------------------------------------«ENDREM»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+
+«DEFINE controlSimpleHeader(bsw::rba_DcmDspUDS_DIDModule::controlSimple controlSimple) FOR Autosar»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc")!=null»
+/***************************************************************************************************
+ *
+ * «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ ***************************************************************************************************/
+
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataShortTermAdjustmentFnc")»( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) ControlOptionRecord , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode);
+«ENDIF»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReturnControlToEcuFnc")!=null»
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReturnControlToEcuFnc")»( P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode);
+«ENDIF»
+«ENDDEFINE»
+
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«REM»--------------------- C-File generation AVS-part--------------------------------------------------------------------«ENDREM»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+
+«DEFINE controlSimpleAVS(bsw::rba_DcmDspUDS_DIDModule::controlSimpleAVS controlSimple) FOR Autosar»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")!=null && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null»
+/***************************************************************************************************
+ *  Read function for AVS configuration with short name: «controlSimple.shortName»
+ *  «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ *
+ ***************************************************************************************************
+ */
+FUNC(Std_ReturnType, DCM_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    VAR(Std_ReturnType, AUTOMATIC) stRet_u8;
+    «IF controlSimple.parameterContainer!=null && controlSimple.swap-»
+        P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) swapPtr=Data;
+
+    «ENDIF»
+
+
+    stRet_u8 = DcmDspUds_DID_GetAvsId(«controlSimple.avs_id», «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")»>>3, Data);
+
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc"),"Std_ReturnType",{1},{"uint8"},{"Data"},{"DcmDspUds_DID_GetAvsId"})»
+
+    «IF controlSimple.parameterContainer!=null && controlSimple.swap»
+        /* all configured elements within data will be swapped according to their data type */
+        «getSwapCommands(controlSimple.parameterContainer)»
+    «ENDIF»
+
+
+
+    return (stRet_u8);
+}
+«ENDIF»
+
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc")!=null && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null»
+/***************************************************************************************************
+ * Write function for AVS configuration with short name: «controlSimple.shortName»
+ * «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ ***************************************************************************************************/
+
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc")»( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+{
+    VAR(Std_ReturnType, AUTOMATIC) stRet_u8;
+    «IF controlSimple.parameterContainer!=null && controlSimple.swap-»
+        P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) swapPtr=Data;
+
+        /* all configured elements within data will be swapped according to their data type */
+        «getSwapCommands(controlSimple.parameterContainer)»
+    «ENDIF»
+
+
+    «IF controlSimple.avsInterfaceType=="STORE"»
+        stRet_u8 = DcmDspUds_DID_StoreAvsId(«controlSimple.avs_id», «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")»>>3, Data, ErrorCode);
+        «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc"),"Std_ReturnType",{1,1},{"uint8","Dcm_NegativeResponseCodeType"},{"Data","ErrorCode"},{"DcmDspUds_DID_StoreAvsId"})»
+    «ELSEIF controlSimple.avsInterfaceType=="SET"»
+        stRet_u8 = DcmDspUds_DID_SetAvsId(«controlSimple.avs_id», «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")»>>3, Data, ErrorCode);
+        «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc"),"Std_ReturnType",{1,1},{"uint8","Dcm_NegativeResponseCodeType"},{"Data","ErrorCode"},{"DcmDspUds_DID_SetAvsId"})»
+    «ELSE»
+        This is an error! The avsInterface type "«controlSimple.avsInterfaceType»" is not known in the generator code!
+    «ENDIF»
+
+    return (stRet_u8);
+}
+«ENDIF»
+«ENDDEFINE»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«REM»--------------------- C-File generation eepAdaptDGS Part -----------------------------------------------------------«ENDREM»
+«REM»--------------------------------------------------------------------------------------------------------------------«ENDREM»
+«DEFINE eepAdaptDGS(bsw::rba_DcmDspUDS_DIDModule::eepAdaptDGS_DID controlSimple) FOR Autosar»
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadDataLengthFnc")!=null && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null»
+/***************************************************************************************************
+ *  ReadDataLength function for EepAdaptDGS with shortname: «controlSimple.shortName»
+ *  DID Reference: «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ *
+ ***************************************************************************************************
+ */
+FUNC(Std_ReturnType, DCM_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadDataLengthFnc")»(P2VAR(uint16, AUTOMATIC, DCM_INTERN_DATA)DidLength)
+{
+    VAR(Std_ReturnType, AUTOMATIC) stRet_u8 = E_OK;
+    /* IGNORE RULE 2814: Pointer cannot be NULL. Hence warning suppressed */
+    *DidLength = (uint16)(sizeof(EEP_DA_«controlSimple.eep_Element_Name.subString(4,controlSimple.eep_Element_Name.length)») * 8);
+    return (stRet_u8);
+}
+«registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadDataLengthFnc"),"Std_ReturnType",{1},{"uint16"},{"DidLength"},{""})-»
+«ENDIF»
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")!=null && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null»
+/***************************************************************************************************
+ *  Read function for EepAdaptDGS with shortname: «controlSimple.shortName»
+ *  DID Reference: «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ *
+ ***************************************************************************************************
+ */
+FUNC(Std_ReturnType, DCM_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc")»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data)
+{
+    VAR (Std_ReturnType, AUTOMATIC) stRet_u8;
+    if(Dcm_DspReadDidOpStatus_u8 != DCM_PENDING)
+    {
+        DcmDspUds_RDBI_ReqSt = DCM_ST_NEWREQUEST ;
+    }
+    else
+    {
+        DcmDspUds_RDBI_ReqSt = DCM_ST_CONTINUE ;
+    }
+    stRet_u8 =  DcmDspUds_Read_Eeprom(«controlSimple.eep_Element_Name», Data, DcmDspUds_RDBI_ReqSt, DCM_SWAP_«controlSimple.dataType.toUpperCase()», 1, «getNumOfElements(controlSimple.dataType,controlSimple.numberOfBytes)»);
+    return (stRet_u8);
+    «registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataReadFnc"),"Std_ReturnType",{1},{"uint8"},{"Data"},{"DcmDspUds_Read_Eeprom"})»
+}
+«ENDIF»
+«IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc")!=null && controlSimple.dcmDspDataReference.getChildByName("DcmDspDataSize")!=null»
+/***************************************************************************************************
+ * Write function for EepAdaptDGS with shortname «controlSimple.shortName»
+ * DID Reference: «controlSimple.dcmDspDataReference.shortName» - «controlSimple.doc»
+ *
+ ***************************************************************************************************/
+«FOREACH dcm.dcmConfigSet.dcmDsp.dcmDspDataInfo AS di»
+    «IF controlSimple.dcmDspDataReference.getChildByName("DcmDspDataInfoRef").toString().contains(di.dcmDspDataInfo__KEY)»
+        «IF di.dcmDspDataFixedLength == true»
+/* MISRA RULE 16.7 VIOLATION: P2VAR used for compatibility with Application software */
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc")»( P2VAR(uint8, DCM_VAR, DCM_INTERN_DATA) Data , P2VAR(Dcm_NegativeResponseCodeType, AUTOMATIC, DCM_INTERN_DATA) ErrorCode)
+{
+    VAR (Std_ReturnType, AUTOMATIC) stRet_u8 = E_OK;
+    /* IGNORE RULE 2814: Pointer cannot be NULL. Hence warning suppressed */
+    *ErrorCode = 0x00;
+    /*Copy all data to static temp. buffer didTempBuffer_a[] */
+    /* IGNORE RULE 2824: Pointer cannot be NULL. Hence warning suppressed */
+    rba_BswSrv_MemCopy8(&didTempBuffer_a[0], &Data[0], (uint32)«controlSimple.numberOfBytes»);
+    status_wdbi_eep = dcmdspuds_write_eeprom(«controlSimple.eep_Element_Name»,&didTempBuffer_a[0],ErrorCode,DcmDspUds_WDBI_ReqSt);
+    if(status_wdbi_eep != DCM_E_PENDING)
+    {
+        DcmDspUds_WDBI_ReqSt = DCM_ST_NEWREQUEST ;
+        if(status_wdbi_eep == E_NOT_OK)
+        {
+            *ErrorCode = DCM_E_CONDITIONSNOTCORRECT;
+            stRet_u8 = E_NOT_OK;
+        }
+        else
+        {
+            /*Do Nothing*/
+        }
+    }
+    else
+    {
+        *ErrorCode = 0x00;
+        stRet_u8 = DCM_E_PENDING;
+        DcmDspUds_WDBI_ReqSt = DCM_ST_CONTINUE;
+    }
+    return (stRet_u8);
+}
+«registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc"),"Std_ReturnType",{1,1},{"uint8","Dcm_NegativeResponseCodeType"},{"Data","ErrorCode"},{"dcmdspuds_write_eeprom"})»
+        «ELSE»
+/* MISRA RULE 16.7 VIOLATION: P2VAR used for compatibility with Application software */
+FUNC(Std_ReturnType, DCM_APPL_CODE) «controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc")»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Data, VAR(uint16,AUTOMATIC)DataLength, P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) ErrorCode)
+{
+    VAR (Std_ReturnType, AUTOMATIC) stRet_u8 = E_OK;
+    /* IGNORE RULE 2814: Pointer cannot be NULL. Hence warning suppressed */
+    *ErrorCode = 0x00;
+    if (DataLength  == (uint16)(«controlSimple.numberOfBytes»))
+    {
+        /*Copy all data to static temp. buffer didTempBuffer_a[] */
+        /* IGNORE RULE 2824: Pointer cannot be NULL. Hence warning suppressed */
+        rba_BswSrv_MemCopy8(&didTempBuffer_a[0], &Data[0], (uint32)«controlSimple.numberOfBytes»);
+        status_wdbi_eep = dcmdspuds_write_eeprom(«controlSimple.eep_Element_Name»,&didTempBuffer_a[0],ErrorCode,DcmDspUds_WDBI_ReqSt);
+        if(status_wdbi_eep != DCM_E_PENDING)
+        {
+            DcmDspUds_WDBI_ReqSt = DCM_ST_NEWREQUEST ;
+            if(status_wdbi_eep == E_NOT_OK)
+            {
+                *ErrorCode = DCM_E_CONDITIONSNOTCORRECT;
+                stRet_u8 = E_NOT_OK;
+            }
+            else
+            {
+                /*Do Nothing*/
+            }
+        }
+        else
+        {
+            *ErrorCode = 0x00;
+            stRet_u8 = DCM_E_PENDING;
+            DcmDspUds_WDBI_ReqSt = DCM_ST_CONTINUE;
+        }
+    }
+    else
+    {
+        *ErrorCode = DCM_E_INCORRECTMESSAGELENGTHORINVALIDFORMAT;
+        stRet_u8 = E_NOT_OK;
+    }
+    return (stRet_u8);
+}
+«registerSWService(this,controlSimple.dcmDspDataReference.getChildByName("DcmDspDataWriteFnc"),"Std_ReturnType",{1,1},{"uint8","uint16","Dcm_NegativeResponseCodeType"},{"Data","DataLength","ErrorCode"},{"dcmdspuds_write_eeprom"})»
+        «ENDIF»
+    «ENDIF»
+«ENDFOREACH»
+«ENDIF»
+«ENDDEFINE»
+
+«DEFINE generatePaVaSt FOR Autosar»
+«REM»Check for AVS/ATS Configuration, if not configured then write empty pavastfile«ENDREM»
+«REM»Check for AVS/ATS Configuration, if configured then write pavastfile«ENDREM»
+«IF this.rba_DcmDspUDS_DID == null»
+    «FILE "DcmDspUDS_DID_AVS_ATS_gen_Cfg_pavast.xml"-»
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!DOCTYPE MSRSW PUBLIC "-//MSR//DTD MSR SOFTWARE DTD:V2.2.2:RB17:LAI:IAI:XML:MSRSW.DTD//EN" "msrsw_v222_rb17.xml.dtd">
+<MSRSW>
+  <CATEGORY>PaVaSt</CATEGORY>
+  <ADMIN-DATA>
+     <LANGUAGE>en</LANGUAGE>
+     <COMPANY-DOC-INFOS>
+        <COMPANY-DOC-INFO>
+          <COMPANY-REF>RB</COMPANY-REF>
+          <SDGS>
+             <SDG GID="RBHead-NESTOR-Keywords">
+                <SD GID="Filename"></SD>
+                <SD GID="Author"></SD>
+                <SD GID="Function"></SD>
+                <SD GID="Domain"></SD>
+                <SD GID="User"></SD>
+                <SD GID="Date"></SD>
+                <SD GID="Class"></SD>
+                <SD GID="Name"></SD>
+                <SD GID="Variant"></SD>
+                <SD GID="Revision"></SD>
+                <SD GID="Type"></SD>
+                <SD GID="State"></SD>
+                <SD GID="FDEF"></SD>
+                <SD GID="History"></SD>
+             </SDG>
+          </SDGS>
+        </COMPANY-DOC-INFO>
+     </COMPANY-DOC-INFOS>
+     <DOC-REVISIONS>
+        <DOC-REVISION>
+          <DATE>2005-06-09</DATE>
+        </DOC-REVISION>
+     </DOC-REVISIONS>
+  </ADMIN-DATA>
+  <SW-SYSTEMS>
+     <SW-SYSTEM>
+        <LONG-NAME>EDC/ME(D) 17</LONG-NAME>
+        <SHORT-NAME>MEDC17</SHORT-NAME>
+        <SW-DATA-DICTIONARY-SPEC>
+          <SW-CLASS-INSTANCES>
+          </SW-CLASS-INSTANCES>
+          <SW-CLASSES>
+          </SW-CLASSES>
+        </SW-DATA-DICTIONARY-SPEC>
+        <SW-COMPONENT-SPEC>
+        </SW-COMPONENT-SPEC>
+        <SW-INSTANCE-SPEC>
+          <SW-INSTANCE-TREE ID="ID91882387651768"><SHORT-NAME>MEDC17</SHORT-NAME>
+             <CATEGORY>PaCoIn</CATEGORY>
+          </SW-INSTANCE-TREE>
+        </SW-INSTANCE-SPEC>
+     </SW-SYSTEM>
+  </SW-SYSTEMS>
+</MSRSW>
+    «ENDFILE»
+«ELSE»
+    «FOREACH this.rba_DcmDspUDS_DID.rba_DcmDspUDS_SW_Interface AS swInterface»
+    «FILE swInterface.functionPartName+"_Cfg_pavast.xml"-»
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE MSRSW PUBLIC "-//MSR//DTD MSR SOFTWARE DTD:V2.2.2:RB17:LAI:IAI:XML:MSRSW.DTD//EN" "msrsw_v222_rb17.xml.dtd">
+<!-- File is updated by LwsUpdater version 2.3 by dra1cob at 13:04:25, 09 November 2010 -->
+<MSRSW>
+      <CATEGORY>PaVaSt</CATEGORY>
+      <ADMIN-DATA>
+         <LANGUAGE>en</LANGUAGE>
+         <COMPANY-DOC-INFOS>
+            <COMPANY-DOC-INFO>
+              <COMPANY-REF>RB</COMPANY-REF>
+              <SDGS>
+                 <SDG GID="RBHead-eASEE-Keywords">
+                    <SD GID="Filename">dcmdspuds_did_manual_pavast.xml</SD>
+                    <SD GID="Author"/>
+                    <SD GID="Function">Autosar 4.0.2 Platform C4 demonstrator</SD>
+                    <SD GID="Domain">SDOM</SD>
+                    <SD GID="User">SON2SI</SD>
+                    <SD GID="Date">25.01.2013</SD>
+                    <SD GID="Class">TDATA</SD>
+                    <SD GID="Name">dcmdspuds_did_manual</SD>
+                    <SD GID="Variant">4.1.0</SD>
+                    <SD GID="Revision">0</SD>
+                    <SD GID="Type">XML</SD>
+                    <SD GID="State">AVAILABLE</SD>
+                    <SD GID="UniqueName"/>
+                    <SD GID="Component"/>
+                    <SD GID="Generated"/>
+                    <SD GID="History">
+
+    4.1.0; 0     25.01.2013 SON2SI
+      Update for BSW 12.12 delivery
+
+    4.0.0; 0     20.08.2012 MBA2SI
+      For AR4.0 Demonstrator:
+      - Add configure examples services WDBI, IOCBI, SECA and mcop-usage
+      from Dsld_DsdStatemachine.
+      - Add AccPr but only temporary (discussionabout AccPr ongoing).
+      - DiagAdap configured
+      - 10 DID for RDBI, IOCBI configured
+      - Service RMBA added, implemented with DiagAdap
+
+    </SD>
+                 </SDG>
+              </SDGS>
+            </COMPANY-DOC-INFO>
+         </COMPANY-DOC-INFOS>
+      </ADMIN-DATA>
+      <SW-SYSTEMS>
+         <SW-SYSTEM>
+            <LONG-NAME>MEDC17</LONG-NAME>
+            <SHORT-NAME>MEDC17</SHORT-NAME>
+            <SW-DATA-DICTIONARY-SPEC>
+              <SW-SERVICES>
+        «FOREACH swInterface.cFunctions AS cFunc»
+            <SW-SERVICE>
+                <SHORT-NAME>«cFunc.functionName»</SHORT-NAME>
+                <CATEGORY>STANDARD</CATEGORY>
+                <SW-SERVICE-RETURN>
+                    <SW-DATA-DEF-PROPS>
+                        <SW-CLASS-REF>«cFunc.returnType»</SW-CLASS-REF>
+                    </SW-DATA-DEF-PROPS>
+                </SW-SERVICE-RETURN>
+                <SW-SERVICE-ARGS>
+                «FOREACH cFunc.functionParameterContainer AS parameter»
+                        <SW-SERVICE-ARG>
+                          <SHORT-NAME>«parameter.parameterName»</SHORT-NAME>
+                          <SW-DATA-DEF-PROPS>
+                          «writePointerDereferenceBegin(parameter.parameterPointerDereference)»
+                              <SW-DATA-DEF-PROPS>
+                                <SW-BASE-TYPE-REF>«parameter.parameterDataType»</SW-BASE-TYPE-REF>
+                              </SW-DATA-DEF-PROPS>
+                          «writePointerDereferenceEnd(parameter.parameterPointerDereference)»
+                          </SW-DATA-DEF-PROPS>
+                        </SW-SERVICE-ARG>
+                «ENDFOREACH»
+                «IF cFunc.calledFunctionsContainer.size>0»
+                </SW-SERVICE-ARGS>
+                    <SW-SERVICE-ACCESSED-ELEMENT-SETS>
+                      <SW-SERVICE-ACCESSED-ELEMENT-SET>
+                         <SW-ACCESSED-SERVICES>
+                         «FOREACH cFunc.calledFunctionsContainer AS calledFunc»
+                         <SW-ACCESSED-SERVICE>
+                              <SW-SERVICE-REF>«calledFunc.calledFunctionName»</SW-SERVICE-REF>
+                         </SW-ACCESSED-SERVICE>
+                         «ENDFOREACH»
+                         </SW-ACCESSED-SERVICES>
+                      </SW-SERVICE-ACCESSED-ELEMENT-SET>
+                    </SW-SERVICE-ACCESSED-ELEMENT-SETS>
+                 «ENDIF»
+            </SW-SERVICE>
+            «ENDFOREACH»
+            </SW-SERVICES>
+            </SW-DATA-DICTIONARY-SPEC>
+            <SW-COMPONENT-SPEC>
+              <SW-COMPONENTS>
+                 <SW-FEATURE>
+                 <LONG-NAME/>
+                 <SHORT-NAME>DcmDspUDS_DID</SHORT-NAME>
+                 <CATEGORY>FCT-PART</CATEGORY>
+                 <SW-FEATURE-OWNED-ELEMENTS>
+                   <SW-FEATURE-ELEMENTS>
+                     <SW-SERVICE-REFS>
+                    «FOREACH swInterface.cFunctions AS cFunc»
+                        <SW-SERVICE-REF>«cFunc.functionName-»</SW-SERVICE-REF>
+                    «ENDFOREACH»
+                    </SW-SERVICE-REFS>
+                   </SW-FEATURE-ELEMENTS>
+                 </SW-FEATURE-OWNED-ELEMENTS>
+                 <SW-FEATURE-INTERFACES>
+                   <SW-FEATURE-INTERFACE>
+                     <SHORT-NAME>«swInterface.functionPartName-»_Ex</SHORT-NAME>
+                     <CATEGORY>EXPORT</CATEGORY>
+                     <SW-INTERFACE-EXPORTS>
+                       <SW-INTERFACE-EXPORT>
+                         <SW-FEATURE-ELEMENTS>
+                           <SW-SERVICE-REFS>
+                            «FOREACH swInterface.cFunctions AS cFunc»
+                                <SW-SERVICE-REF>«cFunc.functionName-»</SW-SERVICE-REF>
+                            «ENDFOREACH»
+                            </SW-SERVICE-REFS>
+                         </SW-FEATURE-ELEMENTS>
+                       </SW-INTERFACE-EXPORT>
+                     </SW-INTERFACE-EXPORTS>
+                   </SW-FEATURE-INTERFACE>
+                   <SW-FEATURE-INTERFACE>
+                     <SHORT-NAME>«swInterface.functionPartName-»_Im</SHORT-NAME>
+                     <CATEGORY>IMPORT</CATEGORY>
+                     <SW-INTERFACE-IMPORTS>
+                       <SW-INTERFACE-IMPORT>
+                         <SW-FEATURE-ELEMENTS>
+                           <SW-VARIABLE-REFS/>
+                         </SW-FEATURE-ELEMENTS>
+                       </SW-INTERFACE-IMPORT>
+                     </SW-INTERFACE-IMPORTS>
+                   </SW-FEATURE-INTERFACE>
+                 </SW-FEATURE-INTERFACES>
+               </SW-FEATURE>
+              </SW-COMPONENTS>
+            </SW-COMPONENT-SPEC>
+         </SW-SYSTEM>
+      </SW-SYSTEMS>
+      <MATCHING-DCIS>
+         <MATCHING-DCI>
+            <SHORT-LABEL>ArIf</SHORT-LABEL>
+         </MATCHING-DCI>
+         <MATCHING-DCI>
+            <SHORT-LABEL>PaCoIn</SHORT-LABEL>
+         </MATCHING-DCI>
+         <MATCHING-DCI>
+            <SHORT-LABEL>PaVaSt</SHORT-LABEL>
+         </MATCHING-DCI>
+         <MATCHING-DCI>
+            <SHORT-LABEL>ProCol</SHORT-LABEL>
+         </MATCHING-DCI>
+      </MATCHING-DCIS>
+</MSRSW>
+    «ENDFILE»
+    «ENDFOREACH»
+«ENDIF»
+«ENDDEFINE»

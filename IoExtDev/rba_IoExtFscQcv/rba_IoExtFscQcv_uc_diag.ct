@@ -1,0 +1,54 @@
+* #################################################################################################
+*
+* (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+*
+* #################################################################################################
+*
+*    __   __   ___  ___
+*   /_ / /  / /__  /    /__/
+*  /__/ /__/ __ / /__  /  /
+*
+*
+* #################################################################################################
+*                                                                                                 *
+* FscQcv_ISR_ADiag                                                                                *
+* ================                                                                                *
+*                                                                                                 *
+* #################################################################################################
+
+* ----------------------------------------------------------------------------------------------- *
+*                                                                                                 *
+* InterruptServiceRoutine Diag                                                                    *
+*                                                                                                 *
+* ----------------------------------------------------------------------------------------------- *
+#variant begin FSCQCV_VARIANT_QCV0
+FscQcv_ISR_Diag_0:      stos    off off off;
+#variant end FSCQCV_VARIANT_QCV0
+#variant begin FSCQCV_VARIANT_QCV1
+FscQcv_ISR_Diag_1:      stos    off off off;
+#variant end FSCQCV_VARIANT_QCV1
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Count the interrupts...
+                        load    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTINTSEQ reg_GPR0 _ofs;
+                        addi    reg_GPR0    1   reg_GPR0;
+                        store   reg_GPR0    RBA_IOEXTFSCSRV_DRAMWORD_ADDR_QCV_CTINTSEQ    _ofs;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Load test-ID for auto diagnosis
+                        ldirl   FSCQCV_CONST_AUTODIAG   rst;
+                        * FscQcv_StartDiag(Test-ID, SigNum, Timestamp)
+                        * GPR5: Test-ID
+                        ldjr1   FscQcv_ReqTest;
+                        jmpf    jr1;           * FscQcv_ReqTest returns to FscQcv_ISR_ADiag_exit *
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * patch the IRQ return address (6 MSBs are write protected)               *
+FscQcv_ISR_ADiag_exit:  ldjr1   FscQcv_PostRun;
+                        cp      jr1 reg_IrqStatus;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        rstreg  halt;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * goto  FscQcv_PostRun                                                    *
+                        iret    continue        rst;
+*                                                                                                 *
+* ----------------------------------------------------------------------------------------------- *

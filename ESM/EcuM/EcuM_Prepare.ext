@@ -1,0 +1,347 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:EXT$
+ * $Name______:EcuM_Prepare$
+ * $Variant___:AR40.5.1.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::EcuMModule;
+
+/**********************************************************************************************************************
+Function Name: EcuM_Prepare
+
+Parameter    : auto ->  Autosar model
+
+Return Value : Nil
+
+Description  : This method will invokes the Generate Id routines for EcuMWakeupSource,EcuMResetMode,EcuMSleepMode and
+               EcuMShutdownCause containers for all EcuM Configsets
+
+**********************************************************************************************************************/
+EcuM_Prepare (Autosar auto):
+    /*A List to store All Configured EcuM Configsets. The same configuration container is used multiple times, 
+    so this list is created*/
+    let EcuMConfig = auto.ecuM.eContents.typeSelect(EcuMConfiguration):
+    
+    /*Iterate EcuM Configsets and Invoke Generate Id routine for EcuMWakeupSource */
+    EcuMConfig.select(e|EcuM_GenerateId_EcuMWakeupSources (e))->
+    
+    /*Iterate EcuM Configsets and Invoke Generate Id routine for EcuMResetMode */
+    EcuMConfig.select(e|EcuM_GenerateId_ResetModes (e))->
+    
+    /*Iterate EcuM Configsets and Invoke Generate Id routine for EcuMShutdownCause */
+    EcuMConfig.select(e|EcuM_GenerateId_ShutdownCauses (e))->
+    
+    /*Iterate EcuM Configsets and Invoke Generate Id routine for EcuMSleepMode */
+    EcuMConfig.select(e|EcuM_GenerateId_SleepModes (e))
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_GenerateId_EcuMWakeupSources
+
+Parameter    : EcuMConfiguration ->  EcuMConfiguration container model
+
+Return Value : Nil
+
+Description  : This is the main method for Wakeup Source Id generation. This will initiate the Wakeup Source Id 
+               Generation process, by triggering  subroutines responsible for Forwarding of Basic Wakeup sources and 
+               Id generation for all wakeup sources in the following order.
+                    a. Basic Wakeup Sources (Wakeup source Id from 0 to 4)
+                    b. Non Basic Wakeup Sources (5 to Total Number of wakeup sources -1)
+
+**********************************************************************************************************************/
+private EcuM_GenerateId_EcuMWakeupSources (EcuMConfiguration EcuMConfig):
+
+    /*A list to store the short name of Basic Wakeup sources. This list is a static referance list */
+    let BasicWakeups = {"ECUM_WKSOURCE_POWER" , "ECUM_WKSOURCE_RESET" , "ECUM_WKSOURCE_INTERNAL_RESET" ,
+        "ECUM_WKSOURCE_INTERNAL_WDG" , "ECUM_WKSOURCE_EXTERNAL_WDG" }:
+        
+    /*A list to Collect the non Basic Wakeup Sources.This is derived from EcuMWakeupSource Container configuration 
+    and this list is mutually exclusively with BasicWakeups list*/
+    let NonBasicWakeups = EcuMConfig.ecuMCommonConfiguration.ecuMWakeupSource.reject
+        (e|(e.shortName == "ECUM_WKSOURCE_POWER") || (e.shortName == "ECUM_WKSOURCE_RESET") || 
+            (e.shortName == "ECUM_WKSOURCE_INTERNAL_RESET") || (e.shortName == "ECUM_WKSOURCE_INTERNAL_WDG") || 
+                (e.shortName == "ECUM_WKSOURCE_EXTERNAL_WDG") ).sortBy(e|e.shortName):
+                
+    /*Forward the Basic wakeup sources (shortnames) irrespective of what is configured in EcuMWakeupSource Container*/
+    BasicWakeups.select(e|EcuM_BasicWakeupSources_Forwarding(e,EcuMConfig))->
+    
+    /*Generate Id and Timeout value For the Basic wakeup Sources irrespective of Configuration*/
+    BasicWakeups.select(e|EcuM_BasicWkpSrc_Idgen(e, EcuMConfig.ecuMCommonConfiguration.ecuMWakeupSource, 
+        BasicWakeups.indexOf(e)))->
+    
+    /*Generate Id For the List of Non Basic wakeup Sources irrespective of what is configured in EcuMWakeupSourceID.
+    The Id generation will start from 5, since ids 0 to 4 is reserved for basic wakeup sources*/
+    NonBasicWakeups.select(e|e.setEcuMWakeupSourceId(NonBasicWakeups.indexOf(e)+5))
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_BasicWkpSrc_Idgen
+
+Parameter    : wkpSrcname ->  Shortname of Wakeup Source , WakeupSources -> Wakeup Source Container Model,
+               index -> Iterator of BasicWakeups List in EcuM_GenerateId_Wakeup method
+
+Return Value : Nil
+
+Description  : This method sets the correct EcuMWakeupSourceId and EcuMVlidationTimeout parameters for basic wakeup 
+               sources as mentioned in Autosar 4.02 SWS. This method will overwrite the existing configurations for
+               the above metioned parameters.
+
+**********************************************************************************************************************/
+private EcuM_BasicWkpSrc_Idgen (String wkpSrcname, List[EcuMWakeupSource] WakeupSources , Integer index):
+
+    /* A temporary list used to store the mapping indices of Basic wakeup sources Shortname and its WakeupSource Id*/
+    let list_WkpSrcmapping ={}:
+    
+    /*Iterate the available wakeup sources and store the index of matching Basic wakeup sources in correct order*/
+    WakeupSources.select(e|(e.shortName == wkpSrcname)?list_WkpSrcmapping.add(WakeupSources.indexOf(e)):null)->
+    
+    /*set the EcuMWakeuSourceId parameter with the corresponding Id.The existing configuration (if any) will be
+    over writtern with this value*/
+    WakeupSources.get(list_WkpSrcmapping.first()).setEcuMWakeupSourceId(index)->
+    
+    /*Since the basic wakeup sources does not need any any validation, the validation Timeout value is not required.
+    The existing configuration (if any) will be over writtern with 0*/
+    WakeupSources.get(list_WkpSrcmapping.first()).setEcuMValidationTimeout(0.0)
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_BasicWakeupSources_Forwarding
+
+Parameter    : Wakeupname ->  Shortname of Wakeup Source , EcuMConfig -> Iterated EcuMConfiguration Container Model.
+               
+Return Value : Nil
+
+Description  : This method Forwards the Basic Wakeup sources irrespective of the configuration. This is to ensure the 
+               presence of all Basic wakeup sources Configuration. This method will create a new EcuMWakeupSource 
+               container with the passed wakeup source name, if wakeup source with the same short name is not available.
+               Otherwise it will merge with the existing configuration.
+
+**********************************************************************************************************************/
+private create EcuMWakeupSource this EcuM_BasicWakeupSources_Forwarding (String Wakeupname, EcuMConfiguration EcuMConfig):
+    
+    /*Forward Basic wakeup source shortname to the newly created model*/
+    this.fwdShortName(Wakeupname)->
+    
+    /*Merge the Created Model with the Actual EcuMWakeupSource Model, for the iterated EcuM configset*/
+    EcuMConfig.ecuMCommonConfiguration.ecuMWakeupSource.fwd(this)
+   
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_GenerateId_ResetModes
+
+Parameter    : EcuMConfig ->  EcuMConfiguration Container Model
+
+Return Value : Nil
+
+Description  : This is the main method for Reset Mode Id generation. This will initiate the Reset Mode Id 
+               Generation process, by triggering  subroutines responsible for Forwarding of Basic Reset modes and 
+               Id generation for all Reset Modes in the following order.
+                    a. Basic Reset Modes (Reset Mode Id from 0 to 2)
+                    b. Non Basic Reset Modes (2 to Total Number of Reset Modes -1)
+
+**********************************************************************************************************************/
+private EcuM_GenerateId_ResetModes (EcuMConfiguration EcuMConfig):
+
+     /*A list to store the short name of Basic Reset Modes. This list is a static referance list */
+    let BasicResetModes = {"ECUM_RESET_MCU" , "ECUM_RESET_WDGM" , "ECUM_RESET_IO"} :
+   
+   /*A list to Collect the non Basic Reset Modes.This is derived from EcuMResetMode Container configuration and this 
+   list is  mutually exclusively with BasicResetModes list*/ 
+    let NonBasicResetModes = EcuMConfig.ecuMFlexConfiguration.ecuMResetMode.reject(e|(e.shortName == "ECUM_RESET_MCU")
+        || (e.shortName == "ECUM_RESET_WDGM")||(e.shortName == "ECUM_RESET_IO")).sortBy(e|e.shortName):
+   
+   /*Forward the Basic Reset Modes (shortnames) irrespective of what is configured in EcuMResetMode Container*/
+    BasicResetModes.select(e|EcuM_BasicResetModes_Forwarding(e,EcuMConfig))->
+    
+   /*Generate Id For the Basic Reset Modes irrespective of Configuration*/
+    BasicResetModes.select(e|BasicResetModeIdgen(e, EcuMConfig.ecuMFlexConfiguration.ecuMResetMode,
+        BasicResetModes.indexOf(e)))->
+    
+    /*Generate Id For the List of Non Basic Reset Modes irrespective of what is configured in EcuMResetModeId.
+    The Id generation will start from 3, since ids 0 to 2 is reserved for basic Reset Modes*/ 
+    NonBasicResetModes.select(e|e.setEcuMResetModeId(NonBasicResetModes.indexOf(e)+3))
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_BasicResetModes_Forwarding
+
+Parameter    : ResetModeName ->  Shortname of ResetMode ,EcuMConfig ->  EcuMConfiguration Container Model
+
+Return Value : Nil
+
+Description  : This method Forwards the Basic Reset Modes irrespective of configuration. This is to ensure the 
+               presence of all Basic reset modes Configuration. This method will create a new EcuMeEesetMode container 
+               with the passed ResetModeName, if ResetMode with same shortname is not available. Otherwise it 
+               will merge with the existing configuration.
+
+**********************************************************************************************************************/
+private create EcuMResetMode this EcuM_BasicResetModes_Forwarding (String ResetModeName, EcuMConfiguration EcuMConfig):
+
+    /*Forward Basic ResetMode shortname to the newly created model*/
+    this.fwdShortName(ResetModeName)->
+    
+    /*Merge the Created Model with the Actual EcuMResetMode Model, for the iterated EcuM configset*/
+    EcuMConfig.ecuMFlexConfiguration.ecuMResetMode.fwd(this)
+;
+
+
+/**********************************************************************************************************************
+Function Name: BasicResetModeIdgen
+
+Parameter    : ResetModeName ->  Shortname of ResetMode , ResetMode -> ResetMode Container Model,
+               index -> Iterator of BasicResetModes List in EcuM_GenerateId_ResetModes method
+
+Return Value : Nil
+
+Description  : This method sets the correct EcuMResetMode parameter for basic ResetModes ( ECUM_RESET_MCU, 
+               ECUM_RESET_WDGM, ECUM_RESET_IO). This method will overwrite the existing configurations for
+               the above metioned parameters.
+
+**********************************************************************************************************************/
+private BasicResetModeIdgen (String ResetModeName, List[EcuMResetMode] ResetMode , Integer index):
+    
+    /*Iterate the Basic ResetModes and set EcuMResetModeId parameter with the correct id. 
+    This will overwrite the existing EcuMResetModeId if configured.*/
+    ResetMode.select(e|(e.shortName == ResetModeName)?e.setEcuMResetModeId(index):null)
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_GenerateId_ShutdownCauses
+
+Parameter    : EcuMConfig ->  EcuMConfiguration Container Model
+
+Return Value : Nil
+
+Description  : This is the main method for EcuMShutdowncauseId generation. This will initiate the Shutdown Cause Id 
+               Generation process, by triggering  subroutines responsible for Forwarding of Basic Shutdown Causes and 
+               Id generation for allShutdown Causes in the following order.
+                    a. Basic ShutdownCauses (ShutdownCause Id from 0 to 3)
+                    b. Non Basic ShutdownCauses (2 to Total Number of ShutdownCauses -1)
+
+**********************************************************************************************************************/
+private EcuM_GenerateId_ShutdownCauses (EcuMConfiguration EcuMConfig):
+
+    /*A list to store the short names of Basic ShutdownCauses. This list is a static referance list */
+    let BasicShutdownCauses = {"ECUM_CAUSE_UNKNOWN","ECUM_CAUSE_ECU_STATE","ECUM_CAUSE_WDGM","ECUM_CAUSE_DCM"} :
+    
+    /*A list to Collect  non Basic ShutdownCauses.This is derived from EcuMShutdownCause Container configuration and 
+    this list is  mutually exclusively with BasicResetModes list*/    
+    let NonBasicShutdownCauses = EcuMConfig.ecuMFlexConfiguration.ecuMShutdownCause.reject
+        (e|(e.shortName == "ECUM_CAUSE_UNKNOWN") || (e.shortName == "ECUM_CAUSE_ECU_STATE") || 
+            (e.shortName == "ECUM_CAUSE_WDGM") || (e.shortName == "ECUM_CAUSE_DCM")).sortBy(e|e.shortName):
+    
+    /*Forward the Basic ShutdownCauses (shortnames) irrespective of what is configured in EcuMShutdownCause Container*/
+    BasicShutdownCauses.select(e|EcuM_BasicShutdownCauses_Forwarding(e,EcuMConfig))->
+    
+    /*Generate Id For the Basic ShutdownCauses irrespective of Configuration*/
+    BasicShutdownCauses.select(e|BasicShutdownCauseIdgen(e, EcuMConfig.ecuMFlexConfiguration.
+        ecuMShutdownCause,BasicShutdownCauses.indexOf(e)))->
+        
+    /*Generate Id For the List of Non Basic ShutdownCauses irrespective of what is configured in EcuMShutdownCauseId.
+    The Id generation will start from 4, since ids 0 to 4 is reserved for basic EcuMShutdownCauses*/     
+    NonBasicShutdownCauses.select(e|e.setEcuMShutdownCauseId(NonBasicShutdownCauses.indexOf(e)+4))
+
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_BasicShutdownCauses_Forwarding
+
+Parameter    : ShutdownCause ->  Shortname of EcuMShutdownCause, EcuMConfig ->  EcuMConfiguration Container Model
+
+Return Value : Nil
+
+Description  : This method Forwards the Basic Shutdown Causes irrespective of configuration. This is to ensure the 
+               presence of all BasicSHutdown Causes in Configuration. This method will create a new EcuMShutdownCause 
+               container with the passed ShutdownCause name, if Shutdown Cause with the same shortName is not available.
+               Otherwise it will merge with the existing configuration.
+
+**********************************************************************************************************************/
+private create EcuMShutdownCause this EcuM_BasicShutdownCauses_Forwarding (String ShutdownCause, EcuMConfiguration EcuMConfig):
+
+    /*Forward Basic ShutdownCause shortname to the newly created model*/
+    this.fwdShortName(ShutdownCause)->
+    
+    /*Merge the Created Model with the Actual EcuMShutdownCause Model, for the iterated EcuM configset*/
+    EcuMConfig.ecuMFlexConfiguration.ecuMShutdownCause.fwd(this)
+;
+
+
+/**********************************************************************************************************************
+Function Name: BasicShutdownCauseIdgen
+
+Parameter    : ShutdownCauseName ->  Shortname of ShutdownCause , ShutdownCause -> ShutdownCause Container Model,
+               index -> Iterator of BasicShutdownCauses List in EcuM_GenerateId_ShutdownCause method
+
+Return Value : Nil
+
+Description  : This method sets the correct EcuMResetMode parameter for basic ShutdownCauses (ECUM_CAUSE_UNKNOWN,
+               ECUM_CAUSE_ECU_STATE, ECUM_CAUSE_WDGM, ECUM_CAUSE_DCM). This method will overwrite any existing 
+               configurations for the above metioned parameters.
+
+**********************************************************************************************************************/
+private BasicShutdownCauseIdgen (String ShutdownCauseName, List[EcuMShutdownCause] ShutdownCause , Integer index):
+
+    /*Iterate Basic ShutdownCauses and set EcuMShutdownCauseId parameter with the correct id. 
+    This will overwrite the existing EcuMResetModeId(if configured).*/    
+    ShutdownCause.select(e|(e.shortName == ShutdownCauseName) ?e.setEcuMShutdownCauseId(index):null)
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_GenerateId_SleepModes
+
+Parameter    : EcuMConfig ->  EcuMConfiguration Container Model
+
+Return Value : Nil
+
+Description  : This is the main method for EcuMSleepModeId generation. This will set set the correct id to 
+               EcuMSleepModeId parameter in ascending order starting from 0. During this process the valuses of above 
+               mentioned parameter will be overwrittern(if any).
+
+**********************************************************************************************************************/
+
+private EcuM_GenerateId_SleepModes (EcuMConfiguration EcuMConfig):
+
+    /*A list to store EcuMSleepMode container values sorted in ascending order*/
+    let SleepModes = EcuMConfig.ecuMCommonConfiguration.ecuMSleepMode.sortBy(e|e.shortName):
+    
+    /*Iterate configured EcuMSleepModes and set the correct id to EcuMSleepModeId parameter. This will overwrite the 
+    existing EcuMResetModeId(if configured).*/
+    SleepModes.select(e|e.setEcuMSleepModeId(SleepModes.indexOf(e)))
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.5.1.0; 0     15.10.2014 RRJ2COB
+ *    CSCRM00636797:EcuM Auto Id Generation
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

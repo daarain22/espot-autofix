@@ -1,0 +1,123 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanTp$
+* $Class_____:EXT$
+* $Name______:CanTp_CanIf_Aspects$
+* $Variant___:AR40.8.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import ecuc;
+import bsw::CanTpModule;
+import bsw::CanIfModule;
+
+around *CanTp_Aspect_isRXPduPresentinCanTp(CanIfRxPduCfg this):
+let cantp = ((Ecu)(this.parent.parent.parent)).canTp:
+let cantprxpdu = (cantp != null)? (cantp.canTpConfig.canTpChannel.canTpRxNSdu.size > 0 ?
+								   cantp.canTpConfig.canTpChannel.canTpRxNSdu.canTpRxNPdu.canTpRxNPduRef.shortName : {}) : {} :
+let cantptxpdu = (cantp != null)? (cantp.canTpConfig.canTpChannel.canTpTxNSdu.size > 0 ?
+								   (cantp.canTpConfig.canTpChannel.canTpTxNSdu.exists(e|e.canTpRxFcNPdu != null) ?
+								    cantp.canTpConfig.canTpChannel.canTpTxNSdu.select(e|e.canTpRxFcNPdu != null).canTpRxFcNPdu.canTpRxFcNPduRef.shortName : {}) : {}) : {} :
+
+(cantprxpdu.size > 0 || cantptxpdu.size > 0) ?
+cantprxpdu.addAll(cantptxpdu).select(e|e != null).exists(e|e.compareTo(canIfRxPduRef.shortName) == 0) : false
+;
+
+around *CanTp_Aspect_isTXPduPresentinCanTp(CanIfTxPduCfg this):
+let cantp = ((Ecu)(this.parent.parent.parent)).canTp:
+let cantptxpdu = (cantp != null)? (cantp.canTpConfig.canTpChannel.canTpTxNSdu.size > 0 ?
+								   cantp.canTpConfig.canTpChannel.canTpTxNSdu.canTpTxNPdu.canTpTxNPduRef.shortName : {}) : {} :
+let cantprxpdu = (cantp != null)? (cantp.canTpConfig.canTpChannel.canTpRxNSdu.size > 0 ?
+								   (cantp.canTpConfig.canTpChannel.canTpRxNSdu.exists(e|e.canTpTxFcNPdu != null)?
+								   cantp.canTpConfig.canTpChannel.canTpRxNSdu.select(e|e.canTpTxFcNPdu != null).canTpTxFcNPdu.canTpTxFcNPduRef.shortName : {}) :{}): {} :
+
+(cantprxpdu.size > 0 || cantptxpdu.size > 0) ?
+cantprxpdu.addAll(cantptxpdu).select(e|e !=null).exists(e|e.compareTo(canIfTxPduRef.shortName) == 0) : false
+;
+
+/* CanTp */
+around *CanTp_Aspect_generateCanIfTxTrgtPduIdForCanTp(CanIfTxPduCfg this):
+	let cantp = ((Autosar)eRootContainer).ecu.canTp:
+	(cantp==null)
+	? ""
+	:(getTxTrgtIdFromCantp(cantp,this))
+;
+String getTxTrgtIdFromCantp(CanTp this,CanIfTxPduCfg txPdu):
+	let canTpChannelList = (canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0)):
+	let canTpTxChnlId = (List[CanTpTxNSdu])(canTpChannelList.size >0? (canTpChannelList.canTpTxNSdu.select(e|e.canTpTxNPdu.canTpTxNPduRef.shortName == txPdu.canIfTxPduRef.shortName)):{}):
+	let canTpRxChnlId = (List[CanTpRxNSdu])((canTpConfig.canTpChannel.canTpRxNSdu.size >0) ? (canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.select(e|e.canTpTxFcNPdu!=null && e.canTpTxFcNPdu.canTpTxFcNPduRef == txPdu.canIfTxPduRef)):{}):
+	(canTpTxChnlId!=null && canTpTxChnlId.size >0) ? "CanTpConf_CanTpTxNPdu_"+canTpTxChnlId.first().canTpTxNPdu.shortName : (canTpRxChnlId!=null && canTpRxChnlId.size>0  ? "CanTpConf_CanTpTxFcNPdu_"+canTpRxChnlId.first().canTpTxFcNPdu.shortName : "")
+;
+
+around *CanTp_Aspects_getCanIfRxPduName(CanIfRxPduCfg this):
+       let cantp = ((Autosar)this.eRootContainer).ecu.canTp:
+       (cantp==null)
+            ? ""
+            :((cantp.canTpConfig.canTpChannel.canTpRxNSdu.size==0)
+               ? ""
+                :getCanIfRxPduName(cantp,this))
+;
+
+String getCanIfRxPduName(CanTp this,CanIfRxPduCfg rxPdu):
+     let cantpNpduId = (List[CanTpRxNPdu])(canTpConfig.canTpChannel.canTpRxNSdu.size >0 ?(canTpConfig.canTpChannel.select(e|e.canTpRxNSdu.size > 0).canTpRxNSdu.canTpRxNPdu.select(e|e.canTpRxNPduRef == rxPdu.canIfRxPduRef)):{}):
+     let canTpFcNpduId = (List[CanTpRxFcNPdu])(canTpConfig.canTpChannel.canTpTxNSdu.size > 0 ? (canTpConfig.canTpChannel.select(e|e.canTpTxNSdu.size > 0).canTpTxNSdu.select(e|e.canTpRxFcNPdu != null).canTpRxFcNPdu.select(e|e.canTpRxFcNPduRef == rxPdu.canIfRxPduRef)):{}):
+     "CanTpConf_"+((cantpNpduId != null && cantpNpduId.size >0)
+        ? "CanTpRxNPdu_"+cantpNpduId.first().shortName
+         : ((canTpFcNpduId !=null && canTpFcNpduId.size>0)
+           ? "CanTpRxFcNPdu_"+canTpFcNpduId.first().shortName
+            : ""))
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.8.0.0; 0     17.06.2014 NAL2KOR
+*   CSCRM00671487
+* 
+* AR40.7.0.0; 2     20.10.2013 HNH2ABT
+*   CSCRM00583641
+* 
+* AR40.7.0.0; 1     19.09.2013 NAL2KOR
+*   CSCRM00530613_CanTpIndividualRxTx
+* 
+* AR40.7.0.0; 0     31.07.2013 NAL2KOR
+*   CSCRM00545006_COMASSO_Changes
+* 
+* AR40.6.0.0; 4     17.06.2013 NAL2KOR
+*   CSCRM00543069_CanTpCanIfAspects
+* 
+* AR40.6.0.0; 3     18.04.2013 NAL2KOR
+*   April Baseline Merge
+* 
+* AR40.6.0.0; 2     16.04.2013 NAL2KOR
+*   SchM & BAMF review fixes
+* 
+* AR40.6.0.0; 1     09.04.2013 NAL2KOR
+*   Aspects Updated
+* 
+* AR40.6.0.0; 0     21.03.2013 NAL2KOR
+*   CSCRM00509573_CanTpBAMFChanges
+* 
+* AR40.5.0.0; 0     21.01.2013 AMN2KOR
+*   Update for "null-exceptions" removal with BCT 1.6.0a
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+/* FC_VariationPoint_END */

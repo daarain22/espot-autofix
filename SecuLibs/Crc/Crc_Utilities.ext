@@ -1,0 +1,575 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2014 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Crc$
+* $Class_____:EXT$
+* $Name______:Crc_Utilities$
+* $Variant___:AR40.6.1.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw::CrcModule;
+import AUTOSAR_Mcu::EcucModuleDefs::Mcu::McuRbCpuInformation;
+
+/* error messages */
+String Crc_Prv_HW32_NOTSUPPORTED() :
+    "The Crc32 calculation is not supported for the current hardware.\n"+
+    "For details see logfile Crc_Error_Report.txt.";
+String Crc_Prv_HW16_NOTSUPPORTED() :
+    "The Crc16 calculation is not supported for the current hardware.\n"+
+    " For details see logfile Crc_Error_Report.txt.";
+String Crc_Prv_HW8_NOTSUPPORTED() :
+    "The Crc8 calculation is not supported for the current hardware.\n"+
+    " For details see logfile Crc_Error_Report.txt.";
+String Crc_Prv_HW8H2F_NOTSUPPORTED() :
+    "The Crc8H2F calculation is not supported for the current hardware.\n"+
+    " For details see logfile Crc_Error_Report.txt.";
+String Crc_Prv_HW_MACHINETYPE() :
+    "Crc calculation is configured to HARDWARE but no machine type or more than one is selected (see CrcRbHWSelection)";
+String Crc_Prv_8_MODE() :
+    "Crc8 is enabled but not configured";
+String Crc_Prv_8H2F_MODE() :
+    "Crc8H2F is enabled but not configured";
+String Crc_Prv_16_MODE() :
+    "Crc16 is enabled but not configured";
+String Crc_Prv_32_MODE() :
+    "Crc32 is enabled but not configured";
+String Crc_Prv_INVALID_COREDIST() :
+    "Hardware configuration for one or more cores is missing";
+String Crc_Prv_HW_INVALIDREVISION() :
+    "The selected autosar revision is not supported for Crc hardware calculation ";
+String Crc_Prv_HW_INVALIDCORECONFIG() :
+    "Not all or more than available cores are configured for Crc calculation (in container CrcRbHWConfiguration) ";
+String Crc_Prv_HW_INVALID_HWUNITS() :
+    "Following Crc hardware units are not available :";
+String Crc_Prv_HW_DOUBLE_HWUNITS() :
+    "Following Crc hardware units are configured more than once :";
+String CRC_Prv_NOCRCHWUNIT() :
+    "Following Crc variants are configured to HARDWARE but the assignment of Crc hardware units is not correct \n"+
+    "for these Crc variants (in container CrcRbHWConfiguration) : \n";
+
+
+/*
+ * returns a list with the duplicates
+ */
+List[Object] Crc_Prv_getDuplictes(Collection l):
+    let duplicates={}:
+    let foundValues= {}.toSet():
+    l.forAll(e|(foundValues.contains(e) ? duplicates.add(e) : foundValues.add(e))->true)->
+    duplicates
+;
+
+/*
+ * returns a list with the invalids in collection l, valid list is RefList
+ */
+List[Object] Crc_Prv_getInvalids(Collection l, Collection RefList):
+    let invalids={}:
+    let valids={}:
+
+    l.forAll(e|(RefList.contains(e) ? valids.add(e) : invalids.add(e))->true)->
+    invalids
+;
+
+/*
+ * returns a list with the valids in collection l, valid list is RefList
+ */
+List[Object] Crc_Prv_getValids(Collection l, Collection RefList):
+    let invalids={}:
+    let valids={}:
+
+    l.forAll(e|(RefList.contains(e) ? valids.add(e) : invalids.add(e))->true)->
+    valids
+;
+
+/* Returns true if the Mcu is present in configuration tree */
+Boolean Crc_IsModuleMcuExistent(Autosar this):
+    this.getAllModules().select(e|e.name == "Mcu").name.size >  0
+;
+
+/* Utility functions depending on hardware -> must be adapted for new hardware */
+/*******************************************************************************/
+cached List[String] Crc_Prv_getCrc32HWList ():
+    { "MCU_RB_IFX_UC1",
+	  "MCU_RB_JDP_UC1",
+	  "RH850_R1x",
+	  "RH850_P1x" }
+;
+
+cached List[String] Crc_Prv_getCrc16HWList ():
+     { "RH850_R1x",
+       "RH850_P1x" }
+;
+
+cached List[String] Crc_Prv_getCrc8HWList ():
+     { "RH850_P1x" }
+;
+
+cached List[String] Crc_Prv_getCrc8H2FHWList ():
+     { "RH850_P1x" }
+;
+
+Integer Crc_Prv_getNumberCoresForHW (Autosar this):
+
+    switch (Crc_Prv_getHW())
+    {
+        case "MCU_RB_IFX_UC1": 2
+        case "MCU_RB_JDP_UC1": 2
+        case "RH850_R1x": 1
+        case "RH850_P1x" : 2
+        default : 0
+    }
+;
+
+Boolean Crc_Prv_specialHW (Autosar this):
+    if ( (true == crc.crcRbHWSelection.crcRbJDP_or_IFX.first()) && (Crc_IsModuleMcuExistent()) )
+    then
+        (if ( (mcu.mcuRbCpuInformation.mcuRbMachineDev == "MCU_RB_JDP_UC1_DEV1_ALL")
+               ||
+             (mcu.mcuRbCpuInformation.mcuRbMachineDev == "MCU_RB_IFX_UC1_DEV2_ALL") )
+          then
+             true
+          else
+             false
+          )
+    else
+       false
+;
+
+/*
+ * returns true if the crc32 calculation on hardware is supported for the current machine type
+ */
+Boolean Crc_Prv_getvalidCrc32HW (Autosar this):
+
+    if Crc_Prv_getHWList().size == 0
+    then
+       /* empty hardware list throw an error in a special check */
+       true
+    else
+	    if Crc_Prv_specialHW()
+	    then
+	       false
+	    else
+	       Crc_Prv_getCrc32HWList().exists(e|e == Crc_Prv_getHW())
+;
+
+/*
+ * returns true if the crc16 calculation on hardware is supported for the current machine type
+ */
+Boolean Crc_Prv_getvalidCrc16HW (Autosar this):
+
+    Crc_Prv_getCrc16HWList().exists(e|e == Crc_Prv_getHW())
+;
+
+/*
+ * returns true if the crc8 calculation on hardware is supported for the current machine type
+ */
+Boolean Crc_Prv_getvalidCrc8HW (Autosar this):
+
+    Crc_Prv_getCrc8HWList().exists(e|e == Crc_Prv_getHW())
+;
+
+/*
+ * returns true if the crc8h2f calculation on hardware is supported for the current machine type
+ */
+Boolean Crc_Prv_getvalidCrc8H2FHW (Autosar this):
+
+    Crc_Prv_getCrc8H2FHWList().exists(e|e == Crc_Prv_getHW())
+;
+
+/*
+ * get current machine family from Mcal or if Mcal not exist get CRC machine type
+ */
+cached List[String] Crc_Prv_getHWList (Autosar this) :
+
+    let hwlist={}:
+
+    if (crc.crcRbHWSelection.size > 0)
+    then
+        (if ( (true == crc.crcRbHWSelection.crcRbJDP_or_IFX.first()) && (Crc_IsModuleMcuExistent()) )
+        then
+            hwlist.add(mcu.mcuRbCpuInformation.mcuRbMachineFam))->
+        (if (true == crc.crcRbHWSelection.crcRbRH850_R1x.first())
+        then
+           hwlist.add("RH850_R1x"))->
+        (if (true == crc.crcRbHWSelection.crcRbRH850_P1x.first())
+        then
+            hwlist.add("RH850_P1x"))->
+    hwlist
+;
+
+String Crc_Prv_getHW (Autosar this) :
+    Crc_Prv_getHWList().first()
+;
+
+/*
+ * returns the configured number of the crc hardware unit for the given core number and the crc8h2f calculation
+ */
+String Crc_Prv_getCrc8H2FHWUnit (Crc this, Integer Core):
+
+    if crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc8h2fHW.first() == 255
+    then
+       "HW_UNDEFINED"
+    else
+       crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc8h2fHW.first()
+;
+
+/*
+ * returns the configured number of the crc hardware unit for the given core number and the crc8 calculation
+ */
+String Crc_Prv_getCrc8HWUnit (Crc this, Integer Core):
+
+    if crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc8HW.first() == 255
+    then
+       "HW_UNDEFINED"
+    else
+       crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc8HW.first()
+;
+
+/*
+ * returns the configured number of the crc hardware unit for the given core number and the crc16 calculation
+ */
+String Crc_Prv_getCrc16HWUnit (Crc this, Integer Core):
+
+    if crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc16HW.first() == 255
+    then
+       "HW_UNDEFINED"
+    else
+       crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc16HW.first()
+;
+
+/*
+ * returns the configured number of the crc hardware unit for the given core number and the crc32 calculation
+ */
+String Crc_Prv_getCrc32HWUnit (Crc this, Integer Core):
+
+    if crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc32HW.first() == 255
+    then
+       "HW_UNDEFINED"
+    else
+       crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRblogCoreNo == Core).crcRbCrc32HW.first()
+;
+
+/*
+ * returns a list with valid crc hardware units for the current hardware
+ */
+cached List[Integer] Crc_Prv_getvalidHWUnits (Autosar this):
+    let Lst = {0,1,2,3,4,5,6,7}:
+    let valids={}:
+
+    if (Crc_Prv_getHW().contains("JDP") || Crc_Prv_getHW().contains("IFX"))
+    then valids.addAll(Crc_Prv_getValids(Lst, {0,1}))->
+    if Crc_Prv_getHW().contains("RH850_R1x")
+    then valids.addAll(Crc_Prv_getValids(Lst, {0,1,2,3}))->
+    if Crc_Prv_getHW().contains("RH850_P1x")
+    then valids.addAll(Crc_Prv_getValids(Lst, {0,1,2,3,4,5,6,7}))->
+
+    valids
+;
+
+/*
+ * returns a list with invalid crc hardware units for the current hardware
+ */
+cached List[Object] Crc_Prv_getInvalidHWConfigurations (Autosar this):
+    let HWUnitList = {}:
+
+    if Crc_Prv_getHWList().size == 0
+    then
+       HWUnitList
+    else
+        (
+	    HWUnitList.addAll(
+	      crc.crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc8h2fHW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crc.crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc8HW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crc.crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc16HW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crc.crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc32HW).reject(e|e==255))->
+
+	    Crc_Prv_getInvalids(HWUnitList, Crc_Prv_getvalidHWUnits())
+	    )
+;
+
+/*
+ * returns a list with double configured each hw units
+ */
+cached List[Object] Crc_Prv_getDoubleHWConfigurations (Crc this):
+    let HWUnitList = {}:
+
+    if (true == crcRbHWSelection.crcRbJDP_or_IFX.first())
+    then
+    (
+        HWUnitList.addAll(
+          crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc8h2fHW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc8HW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc16HW).reject(e|e==255))->
+	    HWUnitList.addAll(
+	      crcRbHWConfiguration.crcRbHWCoreConfiguration.collect(e|e.crcRbCrc32HW).reject(e|e==255))
+    )->
+
+    Crc_Prv_getDuplictes(HWUnitList)
+;
+
+/*
+ * returns a list with all configured cores e.g. logical core numbers with valid crc hw units
+ */
+cached List[Object] Crc_Prv_getConfiguredCores (Crc this):
+    let CoreList = {}:
+
+    CoreList.addAll(
+      crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|(e.crcRbCrc8h2fHW != 255 ||
+                                                              e.crcRbCrc8HW != 255 ||
+                                                              e.crcRbCrc16HW != 255 ||
+                                                              e.crcRbCrc32HW != 255)
+      ).crcRblogCoreNo)->
+    CoreList
+;
+
+/*
+ * returns a list with all cores without a hardware configuration
+ */
+cached List[Object] Crc_Prv_getNotConfiguredCores (Crc this):
+    let CoreList = {}:
+
+    CoreList.addAll(
+      crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|(e.crcRbCrc8h2fHW == 255 &&
+                                                              e.crcRbCrc8HW == 255 &&
+                                                              e.crcRbCrc16HW == 255 &&
+                                                              e.crcRbCrc32HW == 255)
+      ).crcRblogCoreNo)->
+    CoreList
+;
+
+/*
+ * returns a list with the logical core numbers of the core with crc hw units for crc8
+ */
+cached List[Object] Crc_Prv_getCrc8Units (Crc this):
+    let CoreList = {}:
+
+    CoreList.addAll(
+      crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRbCrc8HW != 255).crcRblogCoreNo)->
+    CoreList
+;
+
+/*
+ * returns a list with the logical core numbers of the core with crc hw units for crc8h2f
+ */
+cached List[Object] Crc_Prv_getCrc8h2fUnits (Crc this):
+    let CoreList = {}:
+
+    CoreList.addAll(
+      crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRbCrc8h2fHW != 255).crcRblogCoreNo)->
+    CoreList
+;
+
+/*
+ * returns a list with the logical core numbers of the core with crc hw units for crc16
+ */
+cached List[Object] Crc_Prv_getCrc16Units (Crc this):
+    let CoreList = {}:
+
+    CoreList.addAll(
+      crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRbCrc16HW != 255).crcRblogCoreNo)->
+    CoreList
+;
+
+/*
+ * returns a list with the logical core numbers of the core with crc hw units for crc32
+ */
+cached List[Object] Crc_Prv_getCrc32Units (Crc this):
+    let CoreList = {}:
+
+    if (crcRbHWConfiguration.size > 0)
+    then
+       CoreList.addAll(
+          crcRbHWConfiguration.crcRbHWCoreConfiguration.select(e|e.crcRbCrc32HW != 255).crcRblogCoreNo)->
+    CoreList
+;
+
+cached List[String] Crc_Prv_getinvalidCrcHWConf (Autosar this):
+
+    let Lst = {}:
+
+    if Crc_Prv_getModeList(crc.crcGeneral,"HARDWARE").exists(e|e.contains("8H2F"))
+      && (Crc_Prv_getCrc8h2fUnits(crc).size != Crc_Prv_getNumberCoresForHW())
+    then
+       Lst.add("Crc_8h2f")->
+    if Crc_Prv_getModeList(crc.crcGeneral,"HARDWARE").exists(e|e.contains("8"))
+      && (Crc_Prv_getCrc8Units(crc).size != Crc_Prv_getNumberCoresForHW())
+    then
+       Lst.add("Crc_8")->
+    if Crc_Prv_getModeList(crc.crcGeneral,"HARDWARE").exists(e|e.contains("16"))
+      && (Crc_Prv_getCrc16Units(crc).size != Crc_Prv_getNumberCoresForHW())
+    then
+       Lst.add("Crc_16")->
+    if Crc_Prv_getModeList(crc.crcGeneral,"HARDWARE").exists(e|e.contains("32"))
+      && (Crc_Prv_getCrc32Units(crc).size != Crc_Prv_getNumberCoresForHW())
+    then
+       Lst.add("Crc_32")->
+    Lst
+;
+
+/* Utility functions depending on crc modes
+/*******************************************
+/*
+ * returns the table name of the given crc variant
+ */
+String Crc_Prv_getTableName (String Crcvariant):
+
+    switch (Crcvariant)
+    {
+        case "8H2F" : "CRC_8_H2F_Tbl[]"
+        case "8" : "CRC_8_H1D_Tbl[]"
+        case "16" : "CRC_16_H1021_Tbl[]"
+        case "32" : "CRC_32_REVH04C11DB7_Tbl[]"
+        default: ""
+    }
+;
+
+/*
+ * returns a list of crc modes with the value given in parameter mode
+ */
+cached List[Object] Crc_Prv_getModeList(CrcGeneral this, String mode):
+
+    let list = {crc32Mode,
+                crc16Mode,
+                crc8Mode,
+                crc8H2FMode}.select(e|e.endsWith(mode)):
+
+    Crc_Prv_clearCrcConfiguration (this, list)->
+    list
+;
+
+/*
+ * returns a list with all crc modes
+ */
+cached List[String] Crc_Prv_getAllModeList(CrcGeneral this):
+
+    let list = {crc32Mode,
+                crc16Mode,
+                crc8Mode,
+                crc8H2FMode}.select(e|e.length > 0):
+
+    Crc_Prv_clearCrcConfiguration (this, list)->
+    list
+;
+
+/*
+ * returns true if the crc mode given by the parameters mode and Crcvariant are configured
+ */
+Boolean Crc_Prv_IsCrcModeExistent (CrcGeneral this, String mode, String Crcvariant):
+    let crcString = "CRC_"+Crcvariant+"_"+mode:
+
+    (Crc_Prv_getAllModeList(this)).exists(e|e == crcString)
+;
+
+/*
+ * returns true if the crc mode given by parameter mode is configured for at least one crc variant
+ */
+Boolean Crc_Prv_IsModeExistent (CrcGeneral this, String mode):
+    (Crc_Prv_getModeList(this, mode)).size > 0
+;
+
+/*
+ * returns true if crc32 is configured to TABLE or to HARDWARE with additional TABLE calculation
+ */
+Boolean Crc_Prv_TableModeRequired (Autosar this, String Crcvariant) :
+
+    if (Crcvariant == "32")
+    then
+     	( ( (Crc_Prv_IsCrcModeExistent(crc.crcGeneral, "HARDWARE", Crcvariant))
+        	 &&
+         	(Crc_Prv_getHW().contains("JDP") || Crc_Prv_getHW().contains("IFX"))
+      	  )
+         ||
+         (Crc_Prv_IsCrcModeExistent(crc.crcGeneral, "TABLE", Crcvariant))
+        )
+    else
+       (Crc_Prv_IsCrcModeExistent(crc.crcGeneral, "TABLE", Crcvariant))
+;
+
+/*
+ * returns the number of bits
+ */
+Integer Crc_Prv_getBitNum (String CrcMode):
+
+    if CrcMode.length < 3
+    then
+       CrcMode.asInteger()
+    else
+       CrcMode.subString(0,1).asInteger()
+;
+
+/*
+ * delete crc modes in the list if crc variant is disabled
+ */
+Crc_Prv_clearCrcConfiguration (CrcGeneral this, List[String] list):
+
+    (if !crc32
+    then
+       list.remove(crc32Mode))->
+    (if !crc16
+    then
+       list.remove(crc16Mode))->
+    (if !crc8
+    then
+       list.remove(crc8Mode))->
+    (if !crc8H2F
+    then
+       list.remove(crc8H2FMode))
+;
+
+/*
+ * returns true if at least one crc variant or version info is enabled
+ */
+Boolean Crc_Prv_isCrcEnabled (CrcGeneral this):
+
+    (crc8H2F || crc8 || crc16 || crc32)
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.1.0; 0     30.03.2015 ASS2FR
+ *   CSCRM00732411: update utility functions because of the changed definition 
+ *   of containers crcRbRevision, CrcRbHWSelection and CrcRbHWConfiguration
+ * 
+ * AR40.6.0.0; 0     27.11.2014 ASS2FR
+ *   CSCRM00757548:  no check of hardware configurations if software solution is
+ *    selected
+ * 
+ * AR40.5.1.0; 4     27.10.2014 ASS2FR
+ *   update after review of Crc_Design_Doc (review-protocol 
+ *   Review14_3285_Crc_MIS_AR40_5_1_0_0)
+ * 
+ * AR40.5.1.0; 3     29.09.2014 ASS2FR
+ *   do not support CRC32 calculation on hardware for IFX Dev2
+ * 
+ * AR40.5.1.0; 2     03.09.2014 ASS2FR
+ *   update after review of expected results
+ * 
+ * AR40.5.1.0; 1     31.07.2014 ASS2FR
+ *   update after review and tests
+ * 
+ * AR40.5.1.0; 0     28.05.2014 ASS2FR
+ *   CSCRM00615566: prototype
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

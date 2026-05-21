@@ -1,0 +1,440 @@
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartools.bsw.codegen.rba_Trcv
+ *    Package/Class Name                    :    templates/rba_Trcv/rba_Trcv_cfg_c.xpt
+ *    Current Version                    :    1.0
+ *  Author(s)                       :   Juergen Schaeffer (CDG-SMT/ESB2)
+ *  Date Created                    :   17-August-2011
+ *
+ *    Description: This Template is to generate .c code for printing
+ AUTOSAR RBA_TRCV module. This is the main template that will in
+  turn call all the other templates for different containers
+ *
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *     rba_Trcv_generator.oaw|
+ *         |
+ *         |
+ *         |
+ *         _ rba_Trcv_cfgc.xpt                (Current Template)
+ *           |
+ *             |
+ *             |_ copyright.xpt
+ *             |
+ *              |_ templates::rba_Trcv::rba_Trcv_cfgc_channelconfig
+ *
+ */
+«ENDREM»
+«REM»Import Block«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::FrTrcvModule»
+«IMPORT bsw::CanTrcvModule»
+«IMPORT emf»
+«REM» End of Import Block«ENDREM»
+
+«REM»Extension Block«ENDREM»
+«EXTENSION templates::rba_Trcv::common::rba_Trcv_constants»
+«EXTENSION templates::rba_Trcv::common::rba_Trcv_genutils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+
+«REM»End of Extension Block«ENDREM»
+
+«REM»Main Block«ENDREM»
+«DEFINE Root FOR Autosar»
+«IF ( (Autosar.getProperty("linTrcv")) != null )-»
+ «IF ecu.linTrcv.linTrcvGeneral.exists(e|e.linTrcvHardwareType == "CC_WAU_WRAPPER")»
+   «REM»As LinTrcv are last in List of Trcv, they can be ignored in rba_Trcv is no rba_Trcv relevant LinTrcv is used«ENDREM»
+   «this.setProperty("rba_Trcv_LinTrcvNo",0) -»
+ «ELSE»
+   «this.setProperty("rba_Trcv_LinTrcvNo", linTrcv.size) -»    «REM» not rba_Trcv_Amount_LinRbaTrcv(this) for easy indexing between linTrcv and rba_Trcv «ENDREM»
+ «ENDIF»
+ «("rba_Trcv_cfg_h.xpt: " + linTrcv.size.toString() + " LinTrcvNo configured, relevant for rba_Trcv: " + rba_Trcv_Amount_LinRbaTrcv(this).toString()).info()»
+«ELSE»
+ «"rba_Trcv_cfg_h.xpt: no LinTrcv configured".info()»
+ «this.setProperty("rba_Trcv_LinTrcvNo",0) -»
+«ENDIF -»
+
+«IF ( (Autosar.getProperty("frTrcv")) != null )-»
+ «this.setProperty("rba_Trcv_FrTrcvNo", frTrcv.size) -»    «REM» not rba_Trcv_Amount_FrRbaTrcv(this) for easy indexing between FrTrcv and rba_Trcv«ENDREM»
+ «("rba_Trcv_cfg_h.xpt: " + this.frTrcv.size.toString() + " FrTrcv configured, relevant for rba_Trcv: "+ rba_Trcv_Amount_FrRbaTrcv(this).toString()).info()»
+«ELSE»
+ «"rba_Trcv_cfg_h.xpt: no FrTrcv configured".info()»
+ «this.setProperty("rba_Trcv_FrTrcvNo",0) -»
+«ENDIF -»
+«IF ( (Autosar.getProperty("canTrcv")) != null )-»
+ «this.setProperty("rba_Trcv_CanTrcvNo", canTrcv.size) -»    «REM» not rba_Trcv_Amount_CanRbaTrcv(this) for easy indexing between canTrcv and rba_Trcv «ENDREM»
+ «("rba_Trcv_cfg_h.xpt: " + this.canTrcv.size.toString() + " CanTrcv configured, relevant for rba_Trcv: " + rba_Trcv_Amount_CanRbaTrcv(this).toString()).info()»
+«ELSE»
+ «"rba_Trcv_cfg_h.xpt: no CanTrcv configured".info()»
+ «this.setProperty("rba_Trcv_CanTrcvNo",0) -»
+«ENDIF -»
+
+«IF(rba_Trcv_get_RBA_TRCV_CFG_NUMBER_OF_TRCV(this) > 0)»
+   «"rba_Trcv_cfg.h generate".info()»
+   «EXPAND expandEcu FOR ecu»
+   «"rba_Trcv_cfg.h generation done".info()»
+«ELSE»
+  «"No rba_Trcv relevant Trcv configured".info()»
+  «FILE H_FILE_NAME() -»
+// No rba_Trcv relevant Trcv configured -> empty file
+  «ENDFILE-»
+«ENDIF»
+«ENDDEFINE»
+
+
+«DEFINE expandEcu FOR Ecu»
+ «REM» Generating file with name "rba_Trcv_Cfg.c" «ENDREM»
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_SetProperties::TrcvSetProperties FOR this -»
+
+ «FILE H_FILE_NAME() -»
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_comment::copyrightDefine FOR this-»
+ «EXPAND templates::rba_Trcv::common::rba_Trcv_comment::header("rba_Trcv") -»
+
+#ifndef RBA_TRCV_CFG_H_
+# define RBA_TRCV_CFG_H_
+
+«EXPAND templates::rba_Trcv::common::rba_Trcv_comment::headerProtectedIncludes FOR this-»
+#include "ComStack_Types.h"
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 - »
+#include "Fr_GeneralTypes.h"
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 - »
+#include "Can_GeneralTypes.h"
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 - »
+#include "LinIf.h"
+«ENDIF -»
+«this.setProperty("rba_Trcv_BusTypeCount",0) -»
+«this.setProperty("RBA_TRCV_DIO_USED",false) -»
+«this.setProperty("RBA_TRCV_SPI_USED",false) -»
+«this.setProperty("rba_Trcv_DET_USED",rba_Trcv_Get_DET_USED(this)) - »
+«this.setProperty("rba_Trcv_DEM_USED",rba_Trcv_Get_DEM_USED(this)) -»
+«this.setProperty("rba_TrcvGetVersionInfo",false) -»
+«this.setProperty("RBA_TRCV_CFG_WAKEUP_BY_NODE_USED",false) -»
+«this.setProperty("RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED",false) -»
+«this.setProperty("RBA_TRCV_CFG_ERROR_CHECK_IN_INIT",false) -»
+«IF (this.getProperty("rba_Trcv_FrTrcvNo")>0)  -»
+«FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+ «IF (Trcv.frTrcvChannel.size > 0) -»
+  «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvDioAccess != null -»
+   «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvDioAccess.frTrcvDioChannelAccess.size >0 -»
+    «this.setProperty("RBA_TRCV_DIO_USED",true) -»
+   «ENDIF -»
+  «ENDIF -»
+  «IF Trcv.frTrcvChannel.first().frTrcvAccess.frTrcvSpiSequence != null -»
+   «this.setProperty("RBA_TRCV_SPI_USED",true) -»
+  «ENDIF -»
+ «ENDIF -»
+ «IF Trcv.frTrcvGeneral.frTrcvDevErrorDetect == true -»
+  «this.setProperty("rba_Trcv_DET_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.frTrcvGeneral.frTrcvWakeUpSupport.toString() == "FRTRCV_WAKEUP_BY_POLLING" -»
+  «this.setProperty("RBA_TRCV_CFG_WAKEUP_BY_NODE_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.frTrcvGeneral.frTrcvClearWupReasonInSetWakeupMode == true -»
+  «this.setProperty("RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.frTrcvGeneral.frTrcvErrorCheckInInit == true -»
+  «this.setProperty("RBA_TRCV_CFG_ERROR_CHECK_IN_INIT",true) -»
+ «ENDIF -»
+ «IF Trcv.frTrcvGeneral.frTrcvGetVersionInfo == true -»
+  «this.setProperty("rba_TrcvGetVersionInfo",true) -»
+ «ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF(this.getProperty("rba_Trcv_CanTrcvNo")>0)  -»
+«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+ «IF Trcv.canTrcvChannel.size > 0 -»
+  «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvDioAccess != null-»
+   «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvDioAccess.canTrcvDioChannelAccess.size >0-»
+    «this.setProperty("RBA_TRCV_DIO_USED",true) -»
+   «ENDIF -»
+  «ENDIF -»
+  «IF Trcv.canTrcvChannel.first().canTrcvAccess.canTrcvSpiSequence!= null -»
+   «IF Trcv.canTrcvGeneral.canTrcvHardwareType != "TJA1145" -»
+     «this.setProperty("RBA_TRCV_SPI_USED",true) -»
+   «ENDIF -»
+  «ENDIF -»
+ «ENDIF -»
+ «IF Trcv.canTrcvGeneral.canTrcvDevErrorDetect == true -»
+  «this.setProperty("rba_Trcv_DET_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.canTrcvGeneral.canTrcvWakeUpSupport.toString() == "CANTRCV_WAKEUP_BY_POLLING" -»
+  «this.setProperty("RBA_TRCV_CFG_WAKEUP_BY_NODE_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.canTrcvGeneral.canTrcvClearWupReasonInSetWakeupMode == true -»
+  «this.setProperty("RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.canTrcvGeneral.canTrcvGetVersionInfo == true -»
+  «this.setProperty("rba_TrcvGetVersionInfo",true) -»
+ «ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF (this.getProperty("rba_Trcv_LinTrcvNo")>0)  -»
+«FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+ «IF Trcv.linTrcvChannel.size >0 -»
+  «IF Trcv.linTrcvChannel.first().linTrcvAccess.linTrcvDioAccess.size >0 -»
+   «this.setProperty("RBA_TRCV_DIO_USED",true) -»
+  «ENDIF -»
+  «IF Trcv.linTrcvChannel.first().linTrcvAccess.linTrcvSpiSequence != null -»
+   «this.setProperty("RBA_TRCV_SPI_USED",true) -»
+  «ENDIF -»
+ «ENDIF -»
+ «IF Trcv.linTrcvGeneral.linTrcvDevErrorDetect == true -»
+  «this.setProperty("rba_Trcv_DET_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.linTrcvGeneral.linTrcvWakeUpSupport == true -»
+  «this.setProperty("RBA_TRCV_CFG_WAKEUP_BY_NODE_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.linTrcvGeneral.linTrcvClearWupReasonInSetWakeupMode == true -»
+  «this.setProperty("RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED",true) -»
+ «ENDIF -»
+ «IF Trcv.linTrcvGeneral.linTrcvGetVersionInfo == true -»
+  «this.setProperty("rba_TrcvGetVersionInfo",true) -»
+ «ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("RBA_TRCV_DIO_USED")==true -»
+#include "Dio.h"
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+«FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+ «IF ((Trcv.frTrcvGeneral.frTrcvHardwareType=="TJA1082") || (Trcv.frTrcvGeneral.frTrcvHardwareType=="NCV7383")) -»
+  «this.setProperty("SPI_USED_SUJ1SI_NotUsed",true) -»
+ «ENDIF -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("RBA_TRCV_SPI_USED")==true -»
+#include "Spi.h"
+«ENDIF -»
+
+«EXPAND templates::rba_Trcv::common::rba_Trcv_comment::headerDefines FOR this-»
+
+#define RBA_TRCV_PRV_GEN_MAJOR_VERSION          «GLOBALVAR RBA_TRCV_GEN_MAJOR_VERSION»
+#define RBA_TRCV_PRV_GEN_MINOR_VERSION          «GLOBALVAR RBA_TRCV_GEN_MINOR_VERSION»
+#define RBA_TRCV_PRV_GEN_PATCH_VERSION          «GLOBALVAR RBA_TRCV_GEN_PATCH_VERSION»
+
+#define RBA_TRCV_CFG_CONFIGURED
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+#define RBA_TRCV_FR_USED   STD_ON
+«ELSE -»
+#define RBA_TRCV_FR_USED   STD_OFF
+«ENDIF-»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+#define RBA_TRCV_CAN_USED  STD_ON
+«ELSE -»
+#define RBA_TRCV_CAN_USED  STD_OFF
+«ENDIF-»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+#define RBA_TRCV_LIN_USED  STD_ON
+«ELSE -»
+#define RBA_TRCV_LIN_USED  STD_OFF
+«ENDIF-»
+
+#define RBA_TRCV_VARIANT    «rba_Trcv_Get_Variant_String(ecu)»
+
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+#define RBA_TRCV_BUSTYPE_FR     «this.getProperty("rba_Trcv_BusTypeCount")»
+ «this.setProperty("rba_Trcv_BusTypeCount",this.getProperty("rba_Trcv_BusTypeCount").toString().asInteger() + 1) -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+#define RBA_TRCV_BUSTYPE_CAN    «this.getProperty("rba_Trcv_BusTypeCount")»
+ «this.setProperty("rba_Trcv_BusTypeCount",this.getProperty("rba_Trcv_BusTypeCount").toString().asInteger() + 1) -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+#define RBA_TRCV_BUSTYPE_LIN    «this.getProperty("rba_Trcv_BusTypeCount")»
+ «this.setProperty("rba_Trcv_BusTypeCount",this.getProperty("rba_Trcv_BusTypeCount").toString().asInteger() + 1) -»
+«ENDIF -»
+
+/* suj1si to do: remove next line and add real index */
+#define trcv_idx (0)
+
+ «this.setProperty("TrcvCount",0) -»
+ «this.setProperty("LastLine","") -»
+ «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+  «FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i -»
+#define RBA_TRCV_«Trcv.shortName.toString().toUpperCase()»    «this.getProperty("TrcvCount")»
+    «this.setProperty("TrcvCount",this.getProperty("TrcvCount").toString().asInteger() + 1) -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+  «FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+#define RBA_TRCV_«Trcv.shortName.toUpperCase()»    «this.getProperty("TrcvCount")»
+    «this.setProperty("TrcvCount",this.getProperty("TrcvCount").toString().asInteger() + 1) -»
+  «ENDFOREACH -»
+ «ENDIF -»
+ «IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+  «FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+#define RBA_TRCV_«Trcv.shortName.toUpperCase()»    «this.getProperty("TrcvCount")»
+    «this.setProperty("TrcvCount",this.getProperty("TrcvCount").toString().asInteger() + 1) -»
+  «ENDFOREACH -»
+ «ENDIF -»
+#define RBA_TRCV_IDX_LIST «IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+«FOREACH this.frTrcv.sortBy(e|e.frTrcvChannel.first().frTrcvChannelId) AS Trcv ITERATOR i-»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0-»
+«this.getProperty("LastLine").toString()+", "-»
+«ENDIF-»
+«this.setProperty("LastLine","RBA_TRCV_" + Trcv.shortName.toUpperCase())-»
+«ENDFOREACH-»
+«ENDIF-»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+«FOREACH this.canTrcv.sortBy(e|e.canTrcvChannel.first().canTrcvChannelId) AS Trcv ITERATOR i -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine").toString()+","-»
+«ENDIF-»
+«this.setProperty("LastLine","RBA_TRCV_"+Trcv.shortName.toUpperCase()) -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+«FOREACH this.linTrcv.sortBy(e|e.linTrcvChannel.first().linTrcvChannelId) AS Trcv ITERATOR i -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine").toString()+","-»
+«ENDIF-»
+«this.setProperty("LastLine","RBA_TRCV_"+Trcv.shortName.toUpperCase()) -»
+«ENDFOREACH -»
+«ENDIF -»
+«IF this.getProperty("LastLine").toString().compareTo("")!=0 -»
+«this.getProperty("LastLine") -»
+«ENDIF -»
+
+«REM»Determine RBA_TRCV_MODE_MAX «ENDREM»
+«this.setProperty("MaxMode",2) -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+«LET {{"TJA1080",4},{"TJA1081",4},{"TJA1082",2},{"NCV7383",2},{"AS8221",4},{"AS8222",4},{"NCV7381",4},{"TJA1081_NCV7381",4}} AS TrcvList -»
+«EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::GetFrTrcvMaxMode(TrcvList) FOR this -»
+«ENDLET -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+«LET {{"TJA1040",4},{"TJA1041",4},{"TJA1042",4},{"TJA1043",4},{"TJA1048",4},{"TJA1145",4},{"TLE6250G",4},{"TLE6250GV33",4},{"TLE6251",4},{"TLE8250GVIO",4}} AS TrcvList -»
+«EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::GetCanTrcvMaxMode(TrcvList) FOR this -»
+«ENDLET -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+«LET {{"TJA1021",2}} AS TrcvList -»
+«EXPAND templates::rba_Trcv::common::rba_Trcv_genutils::GetLinTrcvMaxMode(TrcvList) FOR this -»
+«ENDLET -»
+«ENDIF -»
+
+#define RBA_TRCV_CFG_NUMBER_OF_TRCV     «this.getProperty("rba_Trcv_CanTrcvNo").toString().asInteger() + this.getProperty("rba_Trcv_LinTrcvNo").toString().asInteger() + this.getProperty("rba_Trcv_FrTrcvNo").toString().asInteger()»u
+#define RBA_TRCV_CFG_NUMBER_OF_CANTRCV  «this.getProperty("rba_Trcv_CanTrcvNo")»u
+#define RBA_TRCV_CFG_NUMBER_OF_LINTRCV  «this.getProperty("rba_Trcv_LinTrcvNo")»u
+#define RBA_TRCV_CFG_NUMBER_OF_FRTRCV   «this.getProperty("rba_Trcv_FrTrcvNo")»u
+#define RBA_TRCV_CFG_NUMBER_OF_BUSTYPES «this.getProperty("rba_Trcv_BusTypeCount")»u
+#define RBA_TRCV_CFG_MODE_MAX           «this.getProperty("MaxMode")»u
+
+/* Enable/disable DET */
+#define RBA_TRCV_CFG_DET_ENABLE             «SetStdOnOff( (boolean)(this.getProperty("rba_Trcv_DET_USED")))»
+
+/* Enable/disable WAKEUP SUPPORT */
+#define RBA_TRCV_CFG_WAKEUP_BY_NODE_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_CFG_WAKEUP_BY_NODE_USED")))»
+
+/* Enable/disable CLEAR_WUPREASON_API */
+#define RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_CFG_CLEAR_WUPREASON_API_USED")))»
+
+/* Enable/disable DEM */
+#define RBA_TRCV_CFG_DEM_ENABLED            «SetStdOnOff( (boolean)(this.getProperty("rba_Trcv_DEM_USED")))»
+
+/* Enable/disable Check in Init-Function */
+#define RBA_TRCV_CFG_ERROR_CHECK_IN_INIT     «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_CFG_ERROR_CHECK_IN_INIT")))»
+
+/* Enable/disable SPI functionality (internal usage) */
+#define RBA_TRCV_CFG_SPI_USED               «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_SPI_USED")))»
+
+«this.setProperty("tmp",0) -»
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+ «IncPropWithInt(this, "tmp",
+                    this.frTrcv.select(e|((List)this.getProperty("rba_Trcv_SpiSupport")).
+                    contains(e.frTrcvGeneral.frTrcvHardwareType)).
+                    frTrcvChannel.frTrcvAccess.frTrcvSpiSequence.select(e|e!=null).size) -»
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+ «IncPropWithInt(this, "tmp",
+                    this.canTrcv.select(e|((List)this.getProperty("rba_Trcv_SpiSupport")).
+                    contains(e.canTrcvGeneral.canTrcvHardwareType)).
+                    canTrcvChannel.canTrcvAccess.canTrcvSpiSequence.select(e|e!=null).size) -»
+«ENDIF -»
+#define RBA_TRCV_SPI_SEQ_MAX                «this.getProperty("tmp")»
+#define RBA_TRCV_ERRORBITSTRUCT_USED        «SetStdOnOff( (boolean)(this.getProperty("rba_Trcv_ErrorBitStruct_used") )) -»
+
+
+
+/* Enable/disable DIO functionality (internal usage) */
+#define RBA_TRCV_CFG_DIO_USED               «(this.getProperty("RBA_TRCV_DIO_USED").toString().toLowerCase().compareTo("true")==0)?STD_ON():STD_OFF() »
+ «IF this.getProperty("RBA_TRCV_DIO_USED")==true - »
+  «IF Autosar.getProperty("dio") ==null -»
+   «"ERROR IN rbaTrcv cfg: A transceiver with Dio is configured but not DIO available in config".throwError()»
+  «ENDIF -»
+ «ENDIF -»
+
+#define RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_SWITCH_USED «SetStdOnOff( ((boolean)(this.getProperty("RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR0_USED"))) && ((boolean)(this.getProperty("RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR1_USED"))))»
+#define RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR0_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR0_USED")) )»
+#define RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR1_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_SETTRANSCEIVERMODE_FUNCTION_NR1_USED")) )»
+
+#define RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_SWITCH_USED «SetStdOnOff( ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR0_USED"))) && ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR1_USED"))))»
+#define RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR0_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR0_USED") ))»
+#define RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR1_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERMODE_FUNCTION_NR1_USED") ))»
+
+«this.setProperty("RBA_TRCV_GETTRANSCEIVERERROR_USED", ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR0_USED"))) || ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR1_USED")))) -»
+#define RBA_TRCV_GETTRANSCEIVERERROR_USED                 «SetStdOnOff( ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR0_USED"))) || ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR1_USED"))))»
+#define RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_SWITCH_USED «SetStdOnOff( ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR0_USED"))) && ((boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR1_USED"))))»
+#define RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR0_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR0_USED") ))»
+#define RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR1_USED    «SetStdOnOff( (boolean)(this.getProperty("RBA_TRCV_GETTRANSCEIVERERROR_FUNCTION_NR1_USED") ))»
+
+#define RBA_TRCV_CHECKWAKEUPBYTRANSCEIVER_FUNCTION_SWITCH_USED STD_ON
+#define RBA_TRCV_CHECKWAKEUPBYTRANSCEIVER_FUNCTION_NR0_USED  STD_ON
+#define RBA_TRCV_CHECKWAKEUPBYTRANSCEIVER_FUNCTION_NR1_USED  STD_ON
+
+/* IF at one CanTrcv or LinTrcv or FrTrcv GetVersionInfo is used then rba_Trcv is used too.*/
+#define RBA_TRCV_GET_VERSION_INFO «SetStdOnOff( (boolean)(this.getProperty("rba_TrcvGetVersionInfo")))»
+
+#define RBA_TRCV_CHANGE_MODE_FUNCTION1_USED              «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION1_USED")))»
+#define RBA_TRCV_CHANGE_MODE_FUNCTION2_USED              «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION2_USED")))»
+#define RBA_TRCV_CHANGE_MODE_FUNCTION3_USED              «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION3_USED")))»
+#define RBA_TRCV_CHANGE_MODE_FUNCTION4_USED              «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION4_USED")))»
+#define RBA_TRCV_CHANGE_MODE_FUNCTION_ENTERCRITICAL_USED «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION_ENTERCRITICAL_USED")))»
+#define RBA_TRCV_CHANGE_MODE_FUNCTION_LEAVECRITICAL_USED «SetStdOnOff((boolean)(this.getProperty("RBA_TRCV_CHANGE_MODE_FUNCTION_LEAVECRITICAL_USED")))»
+«REM»
+«IF Autosar.getProperty("rba_TrcvTest")== null»
+#define RBA_TRCV_CFG_ADDITIONAL_GENERATE_FOR_TESTS STD_OFF    /* No testmodule rba_TrcvTest implemented*/
+«ELSE -»
+#define RBA_TRCV_CFG_ADDITIONAL_GENERATE_FOR_TESTS «(rba_TrcvTest.rba_TrcvTestGeneral.rba_TrcvTestGenerateTestFiles==true )?STD_ON():STD_OFF() -»
+«ENDIF -»
+«ENDREM»
+/*
+ ***************************************************************************************************
+ * Configurable Function Prototypes
+ ***************************************************************************************************
+ */
+«IF this.getProperty("rba_Trcv_FrTrcvNo") > 0 -»
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Enter_FrTrcv_Resource(void);
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Exit_FrTrcv_Resource(void);
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_CanTrcvNo") > 0 -»
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Enter_CanTrcv_Resource(void);
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Exit_CanTrcv_Resource(void);
+«ENDIF -»
+«IF this.getProperty("rba_Trcv_LinTrcvNo") > 0 -»
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Enter_LinTrcv_Resource(void);
+extern FUNC (void, RBA_TRCV_CODE) rba_Trcv_SchM_Exit_LinTrcv_Resource(void);
+«ENDIF -»
+
+#endif     // RBA_TRCV_CFG_H_
+
+«ENDFILE-»
+«ENDDEFINE»
+«REM»End of File Block«ENDREM»
+
+
+
+

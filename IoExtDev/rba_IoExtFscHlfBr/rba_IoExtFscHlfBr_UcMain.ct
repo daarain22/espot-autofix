@@ -1,0 +1,1121 @@
+* ==================================================================================================================== *
+*                                                                                                                      *
+* rba_IoExtFscHlfBr_main                                                                                               *
+* ==========================                                                                                           *
+*                                                                                                                      *
+*                                                                                                                      *
+* ==================================================================================================================== *
+
+
+* ==================================================================================================================== *
+*    Resource mapping                                                                                                  *
+* ==================================================================================================================== *
+* Register:                                                                                                            *
+*   reg_GPR0 = HLFBR</HLFBR_IDX/>_ERROR_DIAG                                                                           *
+*   reg_GPR1 = HLFBR</HLFBR_IDX/>_DISBL_WINSCL_HS                                                                      *
+*   reg_GPR2 = HLFBR</HLFBR_IDX/>_DISBL_WINSCL_LS                                                                      *
+*   reg_GPR3 = HLFBR</HLFBR_IDX/>_SCX_TST_TIME                                                                         *
+*   reg_GPR4 = HLFBR</HLFBR_IDX/>_SWOFF_TIME_COUNTER                                                                   *
+*   reg_GPR5 = Scratch pad                                                                                             *
+*   reg_GPR6 = HLFBR</HLFBR_IDX/>_DISBL_WIN                                                                            *
+*   reg_GPR7 = Not used                                                                                                *
+*   jr1      = Statically holds jump to idle state in normal mode, in error state it holds misc step addresses         *
+*   jr2      = Not used                                                                                                *
+*                                                                                                                      *
+* Rows:                                                                                                                *
+*   row1 = misc                                                                                                        *
+*   row2 = cc_StartHi                                                                                                  *
+*   row3 = cc_StartLo                                                                                                  *
+*   row4 = current, misc                                                                                               *
+*   row5 = misc                                                                                                        *
+*   row6 = Not used                                                                                                    *
+*                                                                                                                      *
+* Timer:                                                                                                               *
+*   Timer 1 = general                                                                                                  *
+*   Timer 2 = Not used                                                                                                 *
+*   Timer 3 = prescaler 16, idle_diag_wait                                                                             *
+*   Timer 4 = Not used                                                                                                 *
+* -------------------------------------------------------------------------------------------------------------------- *
+
+
+* ==================================================================================================================== *
+*    Initialization state (HlfBr_IDX_Init)                                                                             *
+* ==================================================================================================================== *
+
+                          * Set output shortcuts for control of the FETs
+HlfBr</HLFBR_IDX/>_Init:             dfsct    HLFBR</HLFBR_IDX/>_CONST_OUT_HS  HLFBR</HLFBR_IDX/>_CONST_OUT_LS    undef;
+                          * Select VBatt or VBoost as HD Vds reference (according to configuration), automatic diagnosis
+                          * will be disabled and later on activated
+                          slfbk    HLFBR</HLFBR_IDX/>_CONST_FBK_HS    off;
+
+                          * Set jump register statically to idle state
+                          ldjr1    HlfBr</HLFBR_IDX/>_Idle;
+
+#variant begin HLFBR_CURRLIMIT
+                          * Set opamp gain
+                          stgn     </HLFBR_DACGAIN/>  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_DAC;
+#variant end HLFBR_CURRLIMIT
+
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_DISBL_WINSCL_HS_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_DISBL_WINSCL_HS_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_DISBL_WINSCL_HS;
+
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_DISBL_WINSCL_LS_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_DISBL_WINSCL_LS_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_DISBL_WINSCL_LS;
+
+                          * SCL *
+                          stcrt    RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_COMLINK;
+
+                          * Set rows which are used for switch between pwm states (HS on, LS off and HS off, LS on)
+                          * Rows are kept statically and are sensitive to the start signal
+                          ldjr2    HlfBr</HLFBR_IDX/>_HSOn;
+                          *    jr2 - HlfBr</HLFBR_IDX/>_HSOn
+                          cwef     jr2  cc_StartHi  row2;
+
+                          ldjr2    HlfBr</HLFBR_IDX/>_LSOn;
+                          *    jr2 - HlfBr</HLFBR_IDX/>_LSOn
+                          cwef     jr2  cc_StartLo  row3;
+
+* ==================================================================================================================== *
+*    Idle state (HlfBr_IDX_Idle)                                                                                       *
+* ==================================================================================================================== *
+
+                          * Set free-wheeling mode to manual to allow both FETs to be switched off
+HlfBr</HLFBR_IDX/>_Idle:             stfw     manual;
+                          stos     off             off             keep;
+
+                          * Signalise own state to other sequencers:
+                          * - Signalize Idle state entered
+                          * - Signalize Free-wheeling state left
+                          stf      high            flag_</HLFBR_Idle/>;
+                          stf      low             flag_</HLFBR_Fw/>;
+
+#variant begin HLFBR_PINCTRL_DH
+                          * Check if disable (pin controlled) of half bridge is requested
+HlfBr</HLFBR_IDX/>_IdleChk:          jocr     HlfBr</HLFBR_IDX/>_IdleDiag  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Check if disable (spi controlled) of half bridge is requested
+HlfBr</HLFBR_IDX/>_IdleChk:          jcrr     HlfBr</HLFBR_IDX/>_IdleDiag  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          * Disable of half bridge not requested therefore switch to active mode
+                          * - Signal Idle state left
+                          * - Set the correct vds thresholds for active mode
+                          * - Deactivate the bias sources
+HlfBr</HLFBR_IDX/>_IdleEnd:          stf       low             flag_</HLFBR_Idle/>;
+                          dfsct    HLFBR</HLFBR_IDX/>_CONST_OUT_HS  HLFBR</HLFBR_IDX/>_CONST_OUT_LS    undef;
+#variant begin HLFBR_HSON
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_ADTHVDS_HS;
+                          bias     HLFBR</HLFBR_IDX/>_CONST_BIAS_HS off;
+#variant else HLFBR_HSON
+                          jmpr     1;
+                          bias     HLFBR</HLFBR_IDX/>_CONST_BIAS_LS off;
+#variant end HLFBR_HSON
+                          * Activate auto diagnosis to be sure it is on in active states. Autodiagnosis state in idle
+                          * my be enabled or disabled which is okay due to error table
+                          endiaga  diagon;
+
+                          * Depending on input pin state switch to HS on or LS on state
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          wait     row23;
+
+* ==================================================================================================================== *
+*    Idle diagnosis state (HlfBr_IDX_IdleDiag)                                                                         *
+* ==================================================================================================================== *
+
+                          * Disable of half bridge requested - if all half bridges of this signal are in disable state
+                          * idle diagnosis will be performed
+HlfBr</HLFBR_IDX/>_IdleDiag:         jocr     HlfBr</HLFBR_IDX/>_IdleChk  cc_</HLFBR_Idle/>_neg;
+                          ldjr2    HlfBr</HLFBR_IDX/>_IdleEnd;
+                          * Set sync condition, set synchronisation flag to ready and wait for all to be in sync
+                          * Flag flag_</HLFBR_Fw/> is here used as synchronization flag instead of original function
+HlfBr</HLFBR_IDX/>_IdleSync:         cwer     HlfBr</HLFBR_IDX/>_IdleBDiag  cc_</HLFBR_Fw/>  row4;
+                          cwer     HlfBr</HLFBR_IDX/>_IdleEnChk1  cc_</HLFBR_Sync/>  row5;
+                          stf      high            flag_</HLFBR_Fw/>;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk1:       jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk1:       jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          * Wait (non blocking - check for enable request done) for synchronization of sequencers
+                          *    row4 - cc_</HLFBR_Fw/> - HlfBr</HLFBR_IDX/>_IdleBDiag
+                          *    row5 - cc_</HLFBR_Sync/> - HlfBr</HLFBR_IDX/>_IdleEnChk1
+                          wait     row45;
+
+                          * Activate bias sources for idle diagnosis and change vds thresholds to idle diagnosis level
+#variant begin HLFBR_HSON
+HlfBr</HLFBR_IDX/>_IdleBDiag:        bias    HLFBR</HLFBR_IDX/>_CONST_BIAS_HS on;
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_BDTHVDS_HS;
+#variant else HLFBR_HSON
+HlfBr</HLFBR_IDX/>_IdleBDiag:        bias    HLFBR</HLFBR_IDX/>_CONST_BIAS_LS on;
+                          jmpr     1;
+#variant end HLFBR_HSON
+
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk2:       jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk2:       jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          * Prepare timer value and prepare row for bias diagnosis settle time
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_BD_DIAG_SETTLE_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_BD_DIAG_SETTLE_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_SWOFF_TIME_COUNTER;
+
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_BD_DIAG_SETTLE_CNT_LO  rst;
+                          cwer     HlfBr</HLFBR_IDX/>_IdleBDiagWait  cc_C3overflow  row4;
+
+#variant begin HLFBR_BIASDIAG1
+                          * Bias diagnosis for single half bridge
+                          dfsct    HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC0  undef  undef;
+#variant end HLFBR_BIASDIAG1
+
+#variant begin HLFBR_BIASDIAG2
+                          * Bias diagnosis for combination of two half bridges (H-bridge)
+                          dfsct    HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC0  HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC1  undef;
+#variant end HLFBR_BIASDIAG2
+
+#variant begin HLFBR_BIASDIAG3
+                          * Bias diagnosis for combination of three half bridges (BLDC)
+                          dfsct    HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC0  HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC1   HLFBR</HLFBR_IDX/>_CONST_BDIAG_SC2;
+#variant end HLFBR_BIASDIAG3
+                          cwer     HlfBr</HLFBR_IDX/>_IdleEnChk3  cc_</HLFBR_Sync/>  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk3:       jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleEnChk3:       jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          * Wait time which is necessary to adjust idle diagnosis
+                          *    row4 - cc_C3overflow - HlfBr</HLFBR_IDX/>_IdleBDiagWait
+                          *    row5 - cc_</HLFBR_Sync/> - HlfBr</HLFBR_IDX/>_IdleEnChk3
+                          wait     row45;
+HlfBr</HLFBR_IDX/>_IdleBDiagWait:    subi  reg_GPR5  1  reg_GPR5;
+                          jarr     HlfBr</HLFBR_IDX/>_IdleBDiagTbl  acc_Signflag;
+                          ldca     rst  keep  keep  HLFBR</HLFBR_IDX/>_SWOFF_TIME_COUNTER  c3;
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleEnChk3;
+
+HlfBr</HLFBR_IDX/>_IdleBDiagTbl:     ldjr2    HlfBr</HLFBR_IDX/>_IdleEnd;
+#variant begin HLFBR_BIASDIAG1
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;
+#variant end HLFBR_BIASDIAG1
+
+#variant begin HLFBR_BIASDIAG2
+                          * Beginning of decision table for diagnosis
+                          * Error conditions can be described by state of vds and vsrc feedbacks which can not
+                          * be checked in on step and therefore need a jump table
+                          jocr HlfBr</HLFBR_IDX/>_IdleBDiag_x0x  cc_Sc1SrcFbkLo; * xxx
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_OL  cc_Sc2SrcFbkLo;              * x1x
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_SCB  cc_Sc1VdsFbkLo;             * x11
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;                                  * 111
+HlfBr</HLFBR_IDX/>_IdleBDiag_x0x:    jocr HlfBr</HLFBR_IDX/>_IdleLoop  cc_Sc1VdsFbkLo;      * x0x
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_SCG  cc_Sc2SrcFbkLo;             * 10x
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;                                  * 101
+HlfBr</HLFBR_IDX/>_IdleBDiag_SCB:    stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCBFault;
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;
+HlfBr</HLFBR_IDX/>_IdleBDiag_SCG:    stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCGFault;
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;
+HlfBr</HLFBR_IDX/>_IdleBDiag_OL:     stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgOLFault;
+#variant end HLFBR_BIASDIAG2
+
+#variant begin HLFBR_BIASDIAG3
+                          * Beginning of decision table for diagnosis
+                          * Error conditions can be described by state of vds and vsrc feedbacks which can not
+                          * be checked in on step and therefore need a jump table
+                          jocr HlfBr</HLFBR_IDX/>_IdleBDiag_SCG  cc_Sc1SrcFbkLo; * xx xx xx
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_OL  cc_Sc2SrcFbkLo;              * x1 xx xx
+
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_OL  cc_Sc3SrcFbkLo;              * x1 x1 xx
+                          jocr     HlfBr</HLFBR_IDX/>_IdleBDiag_SCB  cc_Sc1VdsFbkLo;             * x1 x1 x1
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;                                  * 11 x1 x1
+
+HlfBr</HLFBR_IDX/>_IdleBDiag_SCB:    stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCBFault;
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;
+HlfBr</HLFBR_IDX/>_IdleBDiag_SCG:    stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCGFault;
+                          jmpr     HlfBr</HLFBR_IDX/>_IdleLoop;
+HlfBr</HLFBR_IDX/>_IdleBDiag_OL:     stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgOLFault;
+#variant end HLFBR_BIASDIAG3
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleLoop:         jocf     jr2  cc_</HLFBR_DH/>_neg;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for active state request to minimize jitter (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+HlfBr</HLFBR_IDX/>_IdleLoop:         jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high;
+#variant end HLFBR_PINCTRL_DH
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleEnd
+                          jocf     jr2  cc_</HLFBR_Idle/>_neg;
+                          * Leave idle diagnosis and set idle diagnosis tested flag
+                          * If failure was present / identified the corresponding error bit was set before
+                          ldjr2    HlfBr</HLFBR_IDX/>_IdleBDiagTbl;
+                          stsrb    high srb_HLFBR</HLFBR_IDX/>_stStgIdleTst;
+                          *    jr2 - HlfBr</HLFBR_IDX/>_IdleBDiagTbl
+                          jmpf     jr2;
+
+* ==================================================================================================================== *
+*    Active state - High side on, low side off state (HlfBr_IDX_HSOn)                                                  *
+* ==================================================================================================================== *
+
+                          * Switch on high side FET (automatically switches low side FET off)
+HlfBr</HLFBR_IDX/>_HSOn:             ldirh    HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_DISBL_WIN;
+                          ldca     rst  on  keep  HLFBR</HLFBR_IDX/>_DISBL_WIN  c2;
+                          stfw     auto;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnChk1  cc_StartHi  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOnChk1
+                          wait     row35;
+
+#variant begin HLFBR_FWLS
+                          * Indicate free wheeling phase left (free wheeling on low side)
+HlfBr</HLFBR_IDX/>_HSOnChk1:         stf       low             flag_</HLFBR_Fw/>;
+#variant else HLFBR_FWLS
+                          * Indicate free wheeling phase entered (free wheeling on high side)
+HlfBr</HLFBR_IDX/>_HSOnChk1:         stf       high            flag_</HLFBR_Fw/>;
+#variant end HLFBR_FWLS
+
+                          * Signalize actuation state to associated half bridge for SCL tested flag
+                          ldirl    1  rst;
+                          cp       reg_GPR5  reg_ChRxTx;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnChk2  cc_StartHi  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOnChk2
+                          wait     row35;
+
+HlfBr</HLFBR_IDX/>_HSOnChk2:         ldca  rst  keep  keep  HLFBR</HLFBR_IDX/>_DISBL_WIN  c1;
+
+#count begin HLFBR_CNT_HSON_1
+                          * Load row to skip setting of tested flag
+HlfBr</HLFBR_IDX/>_HSOnOLDone:       ldjr2  HlfBr</HLFBR_IDX/>_HSOnOLDone;
+                          cwer     HlfBr</HLFBR_IDX/>_HSTstFDone  cc_StartHi  row5;
+
+                          * Check if disable window time is over - set tested flag
+                          cwer     HlfBr</HLFBR_IDX/>_HSTstFSet  cc_C2overflow  row4;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row4 - cc_C2overflow - HlfBr</HLFBR_IDX/>_HSTstFSet
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSTstFDone
+                          wait     row345;
+
+                          * Set testing flag as disable window time is over
+HlfBr</HLFBR_IDX/>_HSTstFSet:        stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCGTst;
+
+                          * Load row to have an active waiting mechanism inside this state
+HlfBr</HLFBR_IDX/>_HSTstFDone:       cp  reg_ChRxTx  reg_GPR5;
+                          subi     reg_GPR5  1  reg_GPR5;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnChk3  cc_StartHi  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOnChk3
+                          wait     row35;
+
+HlfBr</HLFBR_IDX/>_HSOnChk3:         jarr  HlfBr</HLFBR_IDX/>_HSOnSCLChk  acc_Signflag;
+                          ldca     rst  keep  keep  HLFBR</HLFBR_IDX/>_DISBL_WINSCL_HS  c1;
+
+HlfBr</HLFBR_IDX/>_HSOnSCLChk:       cwer      HlfBr</HLFBR_IDX/>_HSOnSCLTst  cc_C1overflow  row4;
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnSCLEnd  cc_StartHi  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row4 - cc_C1overflow - HlfBr</HLFBR_IDX/>_HSOnSCLTst
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOnSCLEnd
+                          wait     row345;
+
+HlfBr</HLFBR_IDX/>_HSOnSCLTst:       stsrb    high  srb_HLFBR</HLFBR_IDX/>_stStgSCLTst;
+
+HlfBr</HLFBR_IDX/>_HSOnSCLEnd:       cwef      jr2  cc_StartHi  row5;
+#count end HLFBR_CNT_HSON_1
+#variant begin HLFBR_CURRLIMIT
+* ==================================================================================================================== *
+*    Active state current limitation - High side on, low side off state                                                *
+* ==================================================================================================================== *
+                          * Check if free wheeling is active in this case we can't trust the current measurement
+#count begin HLFBR_CNT_HSON_2
+HlfBr</HLFBR_IDX/>_HSOnChk:          jocr      HlfBr</HLFBR_IDX/>_HSOnWait  cc_</HLFBR_Fw/>;
+                          * If feedback is high, current limitation will be done (FbkLo is evaluated)
+                          jocr     HlfBr</HLFBR_IDX/>_HSOnWait  cc_</HLFBR_CURRFBK/>;
+#count end HLFBR_CNT_HSON_2
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_CURRLIMIT_RELAX_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_CURRLIMIT_RELAX_LO  _rst;
+#variant begin HLFBR_CURRLIMIT_DIS
+                          * Current limitation disable configured - all FETs are disabled > fast decay
+                          stfw     manual;
+                          * Start timer for current limitation relax timer
+                          ldca     rst  off  off  reg_GPR5  c4;
+                          * Prepare current limitation exit
+                          ldjr2    HlfBr</HLFBR_IDX/>_HSOn;
+                          cwef     jr2  cc_StartHi  row5;
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnRlx  cc_C4overflow  row4;
+                          *    row4 - cc_C4overflow - HlfBr</HLFBR_IDX/>_HSOnRlx
+                          wait     row4;
+                          * Re-enable automatic free wheeling
+HlfBr</HLFBR_IDX/>_HSOnRlx:          stfw      auto;
+#variant else HLFBR_CURRLIMIT_DIS
+                          * Current limitation free wheeling configured
+#variant begin HLFBR_FWLS
+                          * Activate free wheeling on low side and start current limitation relax timer
+                          ldca     rst  off  keep  reg_GPR5  c4;
+#variant else HLFBR_FWLS
+                          * Activate free wheeling on high side and start current limitation relax timer
+                          ldca     rst  on  keep  reg_GPR5  c4;
+#variant end HLFBR_FWLS
+                          * Prepare current limitation exit
+                          ldjr2    HlfBr</HLFBR_IDX/>_HSOn;
+                          cwef     jr2  cc_StartHi  row5;
+                          cwer     HlfBr</HLFBR_IDX/>_HSOnWait  cc_C4overflow  row4;
+                          *    row4 - cc_C4overflow - HlfBr</HLFBR_IDX/>_HSOnWait
+                          wait     row4;
+#variant end HLFBR_CURRLIMIT_DIS
+#count begin HLFBR_CNT_HSON_3
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_HSOnWait:         jocf      jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_HSOnWait:         jcrf      jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+#count end HLFBR_CNT_HSON_3
+#variant else HLFBR_CURRLIMIT
+#count begin HLFBR_CNT_HSON_3
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_HSOnChk:          jocf      jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_HSOnChk:          jcrf      jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+#count end HLFBR_CNT_HSON_3
+#variant end HLFBR_CURRLIMIT
+#count begin HLFBR_CNT_HSON_4
+                          * Check for error and input conditions
+                          *    row3 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOnOLDone  if current limitation was not triggered
+                          *    row5 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn  if current limitation was triggered
+                          wait     row35;
+#count end HLFBR_CNT_HSON_4
+
+* ==================================================================================================================== *
+*    Active state - Low side on, high side off state (HlfBr_IDX_LSOn)                                                  *
+* ==================================================================================================================== *
+
+                          * Switch off high side FET (automatically switches low side FET on)
+HlfBr</HLFBR_IDX/>_LSOn:             ldirh    HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_DISBL_WIN;
+                          ldca     rst  off  keep  HLFBR</HLFBR_IDX/>_DISBL_WIN  c2;
+                          stfw     auto;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnChk1  cc_StartLo  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOnChk1
+                          wait     row25;
+
+#variant begin HLFBR_FWLS
+                          * Indicate free wheeling phase entered (free wheeling on low side)
+HlfBr</HLFBR_IDX/>_LSOnChk1:         stf       high            flag_</HLFBR_Fw/>;
+#variant else HLFBR_FWLS
+                          * Indicate free wheeling phase left (free wheeling on high side)
+HlfBr</HLFBR_IDX/>_LSOnChk1:         stf       low             flag_</HLFBR_Fw/>;
+#variant end HLFBR_FWLS
+
+                          * Signalize actuation state to associated half bridge for SCL tested flag
+                          ldirl    0  rst;
+                          cp       reg_GPR5  reg_ChRxTx;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnChk2  cc_StartLo  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOnChk2
+                          wait     row25;
+
+HlfBr</HLFBR_IDX/>_LSOnChk2:         ldca  rst  keep  keep  HLFBR</HLFBR_IDX/>_DISBL_WIN  c1;
+
+#count begin HLFBR_CNT_LSON_1
+                         * Load row to skip setting of tested flag
+HlfBr</HLFBR_IDX/>_LSOnOLDone:       ldjr2  HlfBr</HLFBR_IDX/>_LSOnOLDone;
+                          cwer     HlfBr</HLFBR_IDX/>_LSTstFDone  cc_StartLo  row5;
+
+                          * Check if disable window time is over - set tested flag
+                          cwer     HlfBr</HLFBR_IDX/>_LSTstFSet  cc_C2overflow  row4;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row4 - cc_C2overflow - HlfBr</HLFBR_IDX/>_LSTstFSet
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSTstFDone
+                          wait     row245;
+
+                          * Set testing flag as disable window time is over
+HlfBr</HLFBR_IDX/>_LSTstFSet:        stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgSCBTst;
+
+                          * Load row to have an active waiting mechanism inside this state
+HlfBr</HLFBR_IDX/>_LSTstFDone:       cp  reg_ChRxTx  reg_GPR5;
+                          subi     reg_GPR5  1  reg_GPR5;
+
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnChk3  cc_StartLo  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOnChk3
+                          wait     row25;
+
+HlfBr</HLFBR_IDX/>_LSOnChk3:         jarr     HlfBr</HLFBR_IDX/>_LSOnSCLChk  acc_Zeroflag;
+                          ldca     rst  keep  keep  HLFBR</HLFBR_IDX/>_DISBL_WINSCL_LS  c1;
+
+HlfBr</HLFBR_IDX/>_LSOnSCLChk:       cwer      HlfBr</HLFBR_IDX/>_LSOnSCLTst  cc_C1overflow  row4;
+                          * Intermediate check for input signals to minimize jitter
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnSCLEnd  cc_StartLo  row5;
+#variant begin HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jocf     jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Intermediate check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+                          jcrf     jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row4 - cc_C1overflow - HlfBr</HLFBR_IDX/>_LSOnSCLTst
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOnSCLEnd
+                          wait     row245;
+
+HlfBr</HLFBR_IDX/>_LSOnSCLTst:       stsrb    high  srb_HLFBR</HLFBR_IDX/>_stStgSCLTst;
+
+HlfBr</HLFBR_IDX/>_LSOnSCLEnd:       cwef      jr2  cc_StartLo  row5;
+#count end HLFBR_CNT_LSON_1
+#variant begin HLFBR_CURRLIMIT
+* ==================================================================================================================== *
+*    Active state current limitation - Low side on, high side off state                                                *
+* ==================================================================================================================== *
+                          * Check if free wheeling is active in this case we can't trust the current measurement
+#count begin HLFBR_CNT_LSON_2
+HlfBr</HLFBR_IDX/>_LSOnChk:          jocr      HlfBr</HLFBR_IDX/>_LSOnWait  cc_</HLFBR_Fw/>;
+                          * If feedback is high, current limitation is done
+                          jocr     HlfBr</HLFBR_IDX/>_LSOnWait  cc_</HLFBR_CURRFBK/>;
+#count end HLFBR_CNT_LSON_2
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_CURRLIMIT_RELAX_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_CURRLIMIT_RELAX_LO  _rst;
+#variant begin HLFBR_CURRLIMIT_DIS
+                          * Current limitation disable configured - all FETs are disabled > fast decay
+                          stfw     manual;
+                          * Start timer for current limitation relax timer
+                          ldca     rst  off  off  reg_GPR5  c4;
+                          * Prepare current limitation exit
+                          ldjr2    HlfBr</HLFBR_IDX/>_LSOn;
+                          cwef     jr2  cc_StartLo  row5;
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnRlx  cc_C4overflow  row4;
+                          *    row4 - cc_C4overflow - HlfBr</HLFBR_IDX/>_LSOnRlx
+                          wait     row4;
+                          * Re-enable automatic free wheeling
+HlfBr</HLFBR_IDX/>_LSOnRlx:          stfw      auto;
+#variant else HLFBR_CURRLIMIT_DIS
+                          * Current limitation free wheeling configured
+#variant begin HLFBR_FWLS
+                          * Activate free wheeling on low side and start current limitation relax timer
+                          ldca     rst  off  keep  reg_GPR5  c4;
+#variant else HLFBR_FWLS
+                          * Activate free wheeling on high side and start current limitation relax timer
+                          ldca     rst  on  keep  reg_GPR5  c4;
+#variant end HLFBR_FWLS
+                          * Prepare current limitation exit
+                          ldjr2    HlfBr</HLFBR_IDX/>_LSOn;
+                          cwef     jr2  cc_StartLo  row5;
+                          cwer     HlfBr</HLFBR_IDX/>_LSOnWait  cc_C4overflow  row4;
+                          *    row4 - cc_C4overflow - HlfBr</HLFBR_IDX/>_LSOnWait
+                          wait     row4;
+#variant end HLFBR_CURRLIMIT_DIS
+#count begin HLFBR_CNT_LSON_3
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_LSOnWait:         jocf      jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_LSOnWait:         jcrf      jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+#count end HLFBR_CNT_LSON_3
+#variant else HLFBR_CURRLIMIT
+#count begin HLFBR_CNT_LSON_3
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for disable state request (pin controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_LSOnChk:          jocf      jr1  cc_</HLFBR_DH/>;
+#variant else HLFBR_PINCTRL_DH
+                          * Check for disable state request (spi controlled)
+                          *    jr1 - HlfBr</HLFBR_IDX/>_Idle
+HlfBr</HLFBR_IDX/>_LSOnChk:          jcrf      jr1  crb_HLFBR</HLFBR_IDX/>_Disable  low;
+#variant end HLFBR_PINCTRL_DH
+#count end HLFBR_CNT_LSON_3
+#variant end HLFBR_CURRLIMIT
+#count begin HLFBR_CNT_LSON_4
+                          * Check for error and input conditions
+                          *    row2 - cc_StartHi - HlfBr</HLFBR_IDX/>_HSOn
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOnOLDone  if current limitation was not triggered
+                          *    row5 - cc_StartLo - HlfBr</HLFBR_IDX/>_LSOn  if current limitation was triggered
+                          wait     row25;
+#count end HLFBR_CNT_LSON_4
+
+* ==================================================================================================================== *
+*    Error state (HlfBr_IDX_Err)                                                                                       *
+* ==================================================================================================================== *
+                          * Set sync condition, set synchronisation flag to ready and wait for all to be in sync
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+HlfBr</HLFBR_IDX/>_Err:              cwer      HlfBr</HLFBR_IDX/>_ErrEva  cc_</HLFBR_Idle/>  row5;
+                          stf      high            flag_</HLFBR_Idle/>;
+                          *    row5 - cc_</HLFBR_Idle/> - HlfBr</HLFBR_IDX/>_ErrEva
+                          wait     row5;
+
+                          * Pre-load diagnosis end address for faster exit
+HlfBr</HLFBR_IDX/>_ErrEva:           ldjr2    HlfBr</HLFBR_IDX/>_ErrEnd;
+                          * jr2 - HlfBr</HLFBR_IDX/>_ErrEnd
+                          cwef    jr2    cc_</HLFBR_Fw/>_neg  row1;
+
+                          * Pre-load jump register with address for switched off half-bridge. Register gets overwritten
+                          * in case of HS or LS were switched on
+                          ldjr2    HlfBr</HLFBR_IDX/>_ErrSCLDiagDIS;
+
+* ==================================================================================================================== *
+*    Error state HS diagnosis (HlfBr_IDX_HSDiag)                                                                       *
+* ==================================================================================================================== *
+                          * Get content of error register for this sequencer
+                          * Evaluate cmd information of HS
+                          * Load address of sequencer error register where HS cmd information is provided
+                          * And read out this register
+                          ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_CMD_ADDR  rst;
+                          cp       reg_GPR5        reg_SpiAddr;
+                          rdspi;
+
+                          * Reset synchronization flag
+                          stf      low            flag_</HLFBR_Idle/>;
+                          * Load jump register with HS error state end
+                          ldjr1    HlfBr</HLFBR_IDX/>_ErrHSEnd;
+
+                          * Load bit mask to get HS cmd information
+                          ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_CMD_LO_MSK  rst;
+                          ldirh    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_CMD_HI_MSK  _rst;
+                          * Get cmd information from spi register and evaluate if cmd information was set
+                          cp       reg_SpiData     HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          and      HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          * If HS cmd was not active, proceed with LS diagnosis
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrHSEnd
+                          jarf     jr1  all0;
+                          * HS cmd was active, store information in case of SCL test actuation is necessary
+                          ldjr2    HlfBr</HLFBR_IDX/>_ErrSCLDiagHS;
+
+                          * Evaluate vds information of HS
+                          * Load address of sequencer error register where HS vds information is provided
+                          * And read out this register
+                          ldirl     RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_VDS_ADDR  rst;
+                          cp       reg_GPR5        reg_SpiAddr;
+                          rdspi;
+
+                          * Load bit mask to get HS vds information
+                          ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_VDS_LO_MSK  rst;
+                          ldirh    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHHS/>_VDS_HI_MSK  _rst;
+                          * Get vds information from spi register and evaluate if vds information was set
+                          cp       reg_SpiData     HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          and      HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          * If HS vds was not active, proceed with LS diagnosis
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrHSEnd
+                          jarf     jr1  all0;
+
+                          * HS test actuation
+                          * SCG suspicion - load vds thresholds for test actuation of SCG
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCGTHVDS_HS;
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_LS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCGTHVDS_LS;
+                          * Load SCG test actuation time
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_SCG_TST_TIME_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_SCG_TST_TIME_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_SCX_TST_TIME;
+                          * Wait for disable window time before feedback can be evaluated
+                          * Test actuation is directly started
+                          cwer    HlfBr</HLFBR_IDX/>_ErrHSTOut  cc_C1overflow  row5;
+                          cwer    HlfBr</HLFBR_IDX/>_ErrHSDsbl  cc_C2overflow  row4;
+                          ldirh   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_HI  rst;
+                          ldirl   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_LO  _rst;
+                          ldca    rst  on  keep  reg_GPR5  c2;
+                          *    row4  cc_C2overflow                              HlfBr</HLFBR_IDX/>_ErrHSDsbl
+                          wait    row4;
+
+                          * Wait for test actuation to finish and evaluate feedback to detect a failure
+HlfBr</HLFBR_IDX/>_ErrHSDsbl:         cwer    HlfBr</HLFBR_IDX/>_ErrHSFbkHi  cc_Sc1VdsFbkHi  row4;
+                          ldca    rst  keep  keep  HLFBR</HLFBR_IDX/>_SCX_TST_TIME  c1;
+                          *    row4  cc_Sc2VdsFbkHi                             HlfBr</HLFBR_IDX/>_ErrHSFbkHi
+                          *    row5  cc_C1overflow                              HlfBr</HLFBR_IDX/>_ErrHSTOut
+                          wait    row45;
+
+                          * Failure detected, set according error bit
+HlfBr</HLFBR_IDX/>_ErrHSFbkHi:        stsrb   high  srb_HLFBR</HLFBR_IDX/>_stStgSCGFault;
+                          stf     low            flag_</HLFBR_Fw/>;
+                          * Test actuation finished switch off the FETs
+HlfBr</HLFBR_IDX/>_ErrHSTOut:         stos    off  keep  keep;
+
+                          * Set synchronisation condition to start next diagnosis phase
+HlfBr</HLFBR_IDX/>_ErrHSEnd:          cwer    HlfBr</HLFBR_IDX/>_ErrLSDiag  cc_</HLFBR_Idle/>  row5;
+                          stf     high           flag_</HLFBR_Idle/>;
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+                          *    row1  cc_</HLFBR_Fw/>_neg                        HlfBr</HLFBR_IDX/>_ErrEnd
+                          *    row5  cc_</HLFBR_Idle/>                          HlfBr</HLFBR_IDX/>_ErrLSDiag
+                          wait    row15;
+                          
+* ==================================================================================================================== *
+*    Error state LS diagnosis (HlfBr_IDX_LSDiag)                                                                       *
+* ==================================================================================================================== *
+                          * Get content of error register for this sequencer
+                          * Evaluate cmd information of LS
+HlfBr</HLFBR_IDX/>_ErrLSDiag:        ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_CMD_ADDR  rst;
+                          cp       reg_GPR5        reg_SpiAddr;
+                          rdspi;
+
+                          * Reset synchronization flag
+                          stf      low            flag_</HLFBR_Idle/>;
+                          * Load jump register with HS error state end
+                          ldjr1    HlfBr</HLFBR_IDX/>_ErrLSEnd;
+
+                          * Load bit mask to get LS cmd information
+                          ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_CMD_LO_MSK  rst;
+                          ldirh    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_CMD_HI_MSK  _rst;
+                          * Get cmd information from spi register and evaluate if cmd information was set
+                          cp       reg_SpiData     HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          and      HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          * If LS cmd was not active, proceed with SCL diagnosis
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrLSEnd
+                          jarf     jr1  all0;
+                          * LS cmd was active, store information in case of SCL test actuation is necessary
+                          ldjr2    HlfBr</HLFBR_IDX/>_ErrSCLDiagLS;
+
+                          * Evaluate vds information of LS
+                          * Load address of sequencer error register where LS vds information is provided
+                          * And read out this register
+                          ldirl     RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_VDS_ADDR  rst;
+                          cp       reg_GPR5        reg_SpiAddr;
+                          rdspi;
+
+                          * Load bit mask to get LS vds information
+                          ldirl    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_VDS_LO_MSK  rst;
+                          ldirh    RBA_IOEXTFSCSRV_ERR_</HLFBR_SEQCHLS/>_VDS_HI_MSK  _rst;
+                          * Get vds information from spi register and evaluate if vds information was set
+                          cp       reg_SpiData     HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          and      HLFBR</HLFBR_IDX/>_ERROR_DIAG;
+                          * If LS vds was not active, proceed with SCL diagnosis
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrLSEnd
+                          jarf     jr1  all0;
+                          * LS test actuation
+                          * SCB suspicion - load vds thresholds for test actuation of SCB
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCBTHVDS_HS;
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_LS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCBTHVDS_LS;
+                          * Load SCB test actuation time
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_SCB_TST_TIME_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_SCB_TST_TIME_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_SCX_TST_TIME;
+                          * Wait for disable window time before feedback can be evaluated
+                          * Test actuation is directly started
+                          cwer    HlfBr</HLFBR_IDX/>_ErrLSTOut  cc_C1overflow  row5;
+                          cwer    HlfBr</HLFBR_IDX/>_ErrLSDsbl  cc_C2overflow  row4;
+                          ldirh   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_HI  rst;
+                          ldirl   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_LO  _rst;
+                          ldca    rst  keep  on  reg_GPR5  c2;
+                          *    row4  cc_C2overflow                              HlfBr</HLFBR_IDX/>_ErrLSDsbl
+                          wait    row4;
+
+                          * Wait for test actuation to finish and evaluate feedback to detect a failure
+HlfBr</HLFBR_IDX/>_ErrLSDsbl:         cwer    HlfBr</HLFBR_IDX/>_ErrLSFbkHi  cc_Sc2VdsFbkHi  row4;
+                          ldca    rst  keep  keep  HLFBR</HLFBR_IDX/>_SCX_TST_TIME  c1;
+                          *    row4  cc_Sc2VdsFbkHi                             HlfBr</HLFBR_IDX/>_ErrLSFbkHi
+                          *    row5  cc_C1overflow                              HlfBr</HLFBR_IDX/>_ErrLSTOut
+                          wait    row45;
+
+                          * Failure detected, set according error bit
+HlfBr</HLFBR_IDX/>_ErrLSFbkHi:        stsrb   high  srb_HLFBR</HLFBR_IDX/>_stStgSCBFault;
+                          stf     low            flag_</HLFBR_Fw/>;
+                          * Test actuation finished switch off the FETs
+HlfBr</HLFBR_IDX/>_ErrLSTOut:         stos    keep  off  keep;
+
+                          * Set synchronisation condition to start next diagnosis phase
+HlfBr</HLFBR_IDX/>_ErrLSEnd:          cwer    HlfBr</HLFBR_IDX/>_ErrSCLDiag  cc_</HLFBR_Idle/>  row5;
+                          stf     high           flag_</HLFBR_Idle/>;
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+                          *    row1  cc_</HLFBR_Fw/>_neg                        HlfBr</HLFBR_IDX/>_ErrEnd
+                          *    row5  cc_</HLFBR_Idle/>                          HlfBr</HLFBR_IDX/>_ErrSCLDiag
+                          wait    row15;
+
+* ==================================================================================================================== *
+*    Error state SCL diagnosis (HlfBr_IDX_SCLDiag)                                                                     *
+* ==================================================================================================================== *
+                          * Load jump register with ErrEnd address
+HlfBr</HLFBR_IDX/>_ErrSCLDiag:        ldjr1    HlfBr</HLFBR_IDX/>_ErrEnd;
+                          * Reset synchronization flag
+                          stf      low            flag_</HLFBR_Idle/>;
+
+                          * SCL suspicion - load vds thresholds for test actuation of SCL
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCLTHVDS_HS;
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_LS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_SCLTHVDS_LS;
+                          * Load SCL test actuation time
+                          ldirh    HLFBR</HLFBR_IDX/>_CONST_SCL_TST_TIME_HI  rst;
+                          ldirl    HLFBR</HLFBR_IDX/>_CONST_SCL_TST_TIME_LO  _rst;
+                          cp       reg_GPR5  HLFBR</HLFBR_IDX/>_SCX_TST_TIME;
+
+                          * Jump register 2 was previously pre-loaded with value for SCL actuation, thus jump to target
+                          * jr2 - HlfBr</HLFBR_IDX/>_ErrSCLDiagDIS
+                          * jr2 - HlfBr</HLFBR_IDX/>_ErrSCLDiagHS
+                          * jr2 - HlfBr</HLFBR_IDX/>_ErrSCLDiagLS
+                          jmpf    jr2;
+
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrEnd
+HlfBr</HLFBR_IDX/>_ErrSCLDiagDIS:     cwef    jr1  cc_</HLFBR_Idle/>  row5;
+                          stf     high           flag_</HLFBR_Idle/>;
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+                          *    row1  cc_</HLFBR_Fw/>_neg                        HlfBr</HLFBR_IDX/>_ErrEnd
+                          *    row5  cc_</HLFBR_Idle/>                          HlfBr</HLFBR_IDX/>_ErrEnd
+                          wait    row15;
+
+                          * Wait for disable window time before feedback can be evaluated
+                          * Test actuation is directly started
+HlfBr</HLFBR_IDX/>_ErrSCLDiagHS:      cwer    HlfBr</HLFBR_IDX/>_ErrSCLHSTOut  cc_C1overflow  row5;
+                          cwer    HlfBr</HLFBR_IDX/>_ErrSCLHSDsbl  cc_C2overflow  row4;
+                          ldirh   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_HI  rst;
+                          ldirl   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_HS_LO  _rst;
+                          ldca    rst  on  keep  reg_GPR5  c2;
+                          *    row4  cc_C2overflow                              HlfBr</HLFBR_IDX/>_ErrSCLHSDsbl
+                          wait    row4;
+
+                          * Wait for test actuation to finish and evaluate feedback to detect a failure
+HlfBr</HLFBR_IDX/>_ErrSCLHSDsbl:      cwer    HlfBr</HLFBR_IDX/>_ErrSCLHSFbkHi  cc_Sc1VdsFbkHi  row4;
+                          ldca    rst  keep  keep  HLFBR</HLFBR_IDX/>_SCX_TST_TIME  c1;
+                          *    row4  cc_Sc1VdsFbkHi                             HlfBr</HLFBR_IDX/>_ErrSCLHFbkHi
+                          *    row5  cc_C1overflow                              HlfBr</HLFBR_IDX/>_ErrSCLHSTOut
+                          wait    row45;
+
+                          * Failure detected, set according error bit
+HlfBr</HLFBR_IDX/>_ErrSCLHSFbkHi:     stsrb   high  srb_HLFBR</HLFBR_IDX/>_stStgSCLFault;
+                          stf     low            flag_</HLFBR_Fw/>;
+                          * Test actuation finished switch off the FETs
+HlfBr</HLFBR_IDX/>_ErrSCLHSTOut:      stos    off  keep  keep;
+
+                          * Set synchronisation condition to end diagnosis phase
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrEnd
+HlfBr</HLFBR_IDX/>_ErrSCLHSEnd:       cwef    jr1  cc_</HLFBR_Idle/>  row5;
+                          stf     high           flag_</HLFBR_Idle/>;
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+                          *    row1  cc_</HLFBR_Fw/>_neg                        HlfBr</HLFBR_IDX/>_ErrEnd
+                          *    row5  cc_</HLFBR_Idle/>                          HlfBr</HLFBR_IDX/>_ErrEnd
+                          wait    row15;
+
+                          * Wait for disable window time before feedback can be evaluated
+                          * Test actuation is directly started
+HlfBr</HLFBR_IDX/>_ErrSCLDiagLS:      cwer    HlfBr</HLFBR_IDX/>_ErrSCLLSTOut  cc_C1overflow  row5;
+                          cwer    HlfBr</HLFBR_IDX/>_ErrSCLLSDsbl  cc_C2overflow  row4;
+                          ldirh   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_HI  rst;
+                          ldirl   HLFBR</HLFBR_IDX/>_CONST_DISBL_WIN_LS_LO  _rst;
+                          ldca    rst  keep  on  reg_GPR5  c2;
+                          *    row4  cc_C2overflow                              HlfBr</HLFBR_IDX/>_ErrSCLLSDsbl
+                          wait    row4;
+
+                          * Wait for test actuation to finish and evaluate feedback to detect a failure
+HlfBr</HLFBR_IDX/>_ErrSCLLSDsbl:      cwer    HlfBr</HLFBR_IDX/>_ErrSCLLSFbkHi  cc_Sc2VdsFbkHi  row4;
+                          ldca    rst  keep  keep  HLFBR</HLFBR_IDX/>_SCX_TST_TIME  c1;
+                          *    row4  cc_Sc2VdsFbkHi                             HlfBr</HLFBR_IDX/>_ErrSCLLSFbkHi
+                          *    row5  cc_C1overflow                              HlfBr</HLFBR_IDX/>_ErrSCLLSTOut
+                          wait    row45;
+
+                          * Failure detected, set according error bit
+HlfBr</HLFBR_IDX/>_ErrSCLLSFbkHi:     stsrb   high  srb_HLFBR</HLFBR_IDX/>_stStgSCLFault;
+                          stf     low            flag_</HLFBR_Fw/>;
+                          * Test actuation finished switch off the FETs
+HlfBr</HLFBR_IDX/>_ErrSCLLSTOut:      stos    keep  off  keep;
+
+                          * Set synchronisation condition to end diagnosis phase
+                          * jr1 - HlfBr</HLFBR_IDX/>_ErrEnd
+HlfBr</HLFBR_IDX/>_ErrSCLLSEnd:       cwef    jr1  cc_</HLFBR_Idle/>  row5;
+                          stf     high           flag_</HLFBR_Idle/>;
+                          * Flag flag_</HLFBR_Idle/> is here used as synchronization flag instead of original function
+                          *    row1  cc_</HLFBR_Fw/>_neg                        HlfBr</HLFBR_IDX/>_ErrEnd
+                          *    row5  cc_</HLFBR_Idle/>                          HlfBr</HLFBR_IDX/>_ErrEnd
+                          wait    row15;
+
+                          * Test actuation was done set tested information bit
+HlfBr</HLFBR_IDX/>_ErrEnd:           stsrb     high srb_HLFBR</HLFBR_IDX/>_stStgAdTst;
+                          stf      low           flag_</HLFBR_Idle/>;
+                          * Switch back thresholds
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_HS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_ADTHVDS_HS;
+                          chth     HLFBR</HLFBR_IDX/>_CONST_THVDS_LS  RBA_IOEXTFSCSRV_HLFBR</HLFBR_IDX/>_ADTHVDS_LS;
+                          cwer     HlfBr</HLFBR_IDX/>_ErrEndSync  cc_</HLFBR_Idle/>  row5;
+
+                          * Reset error information of sequencer to allow new diagnosis, all information was evaluated before
+                          rstreg   diag_halt;
+
+                          * Restore jump register for normal mode to HlfBr</HLFBR_IDX/>_Idle;
+                          ldjr1    HlfBr</HLFBR_IDX/>_Idle;
+
+                          stf      high           flag_</HLFBR_Idle/>;
+
+                          *    row5 - cc_</HLFBR_Idle/> - HlfBr</HLFBR_IDX/>_ErrEndSync
+                          wait     row5;
+HlfBr</HLFBR_IDX/>_ErrEndSync:       stf     low            flag_</HLFBR_Idle/>;
+
+* ==================================================================================================================== *
+*    Error state resume to normal operation check                                                                      *
+* ==================================================================================================================== *
+
+                          * Note: Only either HLFBR_RESUME_ERRORINFO or HLFBR_RESUME_STATE can be active  
+#variant begin HLFBR_RESUME_ERRORINFO
+                          * Use sync flag for synchronisation of exit
+                          stf      low              flag_</HLFBR_Sync/>;
+                          * Wait until diagnosis information was read via SPI
+HlfBr</HLFBR_IDX/>_ErrReadSync:      jsrr  HlfBr</HLFBR_IDX/>_ErrReadSync  srb_HLFBR</HLFBR_IDX/>_stStgAdTst  high;
+                          * Wait for all half bridges to be in synchronisation
+                          stf      high             flag_</HLFBR_Sync/>;
+                          cwer     HlfBr</HLFBR_IDX/>_ErrEndResume  cc_</HLFBR_Sync/>  row5;
+                          *    row5 - cc_</HLFBR_Sync/> - HlfBr</HLFBR_IDX/>_ErrEndResume
+                          wait     row5;
+#variant end HLFBR_RESUME_ERRORINFO
+
+                          * Note: Only either HLFBR_RESUME_ERRORINFO or HLFBR_RESUME_STATE can be active
+#variant begin HLFBR_RESUME_STATE
+                          * Set state of internal flag which will be used to indicate an input pin change condition to
+                          * all half bridges of a signal
+                          stf      high            flag_</HLFBR_Fw/>;
+                          * Prepare exit command
+                          ldjr2    HlfBr</HLFBR_IDX/>_ErrEndPrepResume;
+
+                          * Following section checks input signals and waits for a change of these
+                          * Following short forms are used: DXSY stands for Disable X, Start Y
+
+#variant begin HLFBR_PINCTRL_DH
+                          * Save state of disable line (pin controlled)
+                          jocr     HlfBr</HLFBR_IDX/>_ErrEndD1Sx  cc_</HLFBR_DH/>;  * Disable x Start x
+#variant else HLFBR_PINCTRL_DH
+                          * Save state of disable line (spi controlled)
+                          jcrr     HlfBr</HLFBR_IDX/>_ErrEndD1Sx  crb_HLFBR</HLFBR_IDX/>_Disable  low;  * Disable x Start x
+#variant end HLFBR_PINCTRL_DH
+                          * Save state of input line
+                          jocr     HlfBr</HLFBR_IDX/>_ErrEndD0S0  cc_StartLo;       * Disable 0 Start x
+
+                          * Check for state change on other half bridge
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+HlfBr</HLFBR_IDX/>_ErrEndD0S1:       jocf  jr2  cc_</HLFBR_Fw/>_neg; * Input pin change on other sequencer
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_</HLFBR_DH/>; * Disable 0 > 1
+#variant else HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  low; * Disable 0 > 1
+#variant end HLFBR_PINCTRL_DH
+                          * Check for state change of input line
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_StartLo;      * Start 0 > 1
+                          jmpr     HlfBr</HLFBR_IDX/>_ErrEndD0S1;
+
+                          * Check for state change on other half bridge
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+HlfBr</HLFBR_IDX/>_ErrEndD0S0:       jocf  jr2  cc_</HLFBR_Fw/>_neg; * Input pin change on other sequencer
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_</HLFBR_DH/>; * Disable 0 > 1
+#variant else HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  low; * Disable 0 > 1
+#variant end HLFBR_PINCTRL_DH
+                          * Check for state change of input line
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_StartHi;      * Start 1 > 0
+                          jmpr     HlfBr</HLFBR_IDX/>_ErrEndD0S0;
+
+                          * Save state of input line
+HlfBr</HLFBR_IDX/>_ErrEndD1Sx:       jocr  HlfBr</HLFBR_IDX/>_ErrEndD1S1  cc_StartLo;       * Disable 1 Start x
+
+                          * Check for state change on other half bridge
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+HlfBr</HLFBR_IDX/>_ErrEndD1S0:       jocf  jr2  cc_</HLFBR_Fw/>_neg; * Input pin change on other sequencer
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_</HLFBR_DH/>_neg; * Disable 1 > 0
+#variant else HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high; * Disable 1 > 0
+#variant end HLFBR_PINCTRL_DH
+                          * Check for state change of input line
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_StartLo;      * Start 0 > 1
+                          jmpr     HlfBr</HLFBR_IDX/>_ErrEndD1S0;
+
+                          * Check for state change on other half bridge
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+HlfBr</HLFBR_IDX/>_ErrEndD1S1:       jocf  jr2  cc_</HLFBR_Fw/>_neg; * Input pin change on other sequencer
+#variant begin HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (pin controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_</HLFBR_DH/>_neg; * Disable 1 > 0
+#variant else HLFBR_PINCTRL_DH
+                          * Check for state change of disable line (spi controlled)
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jcrf     jr2  crb_HLFBR</HLFBR_IDX/>_Disable  high; * Disable 1 > 0
+#variant end HLFBR_PINCTRL_DH
+                          * Check for state change of input line
+                          *    jr2 - HlfBr</HLFBR_IDX/>_ErrEndPrepResume
+                          jocf     jr2  cc_StartHi;      * Start 1 > 0
+                          jmpr     HlfBr</HLFBR_IDX/>_ErrEndD1S1;
+
+                          * Reset internal flag
+HlfBr</HLFBR_IDX/>_ErrEndPrepResume: stf  low  flag_</HLFBR_Fw/>;
+#variant end HLFBR_RESUME_STATE
+                          * Actual exit of error state - begin in idle state where all signals are evaluated
+HlfBr</HLFBR_IDX/>_ErrEndResume:     ldjr2  HlfBr</HLFBR_IDX/>_Idle;
+                          *    jr2 - HlfBr</HLFBR_IDX/>_Idle
+                          jmpf     jr2;

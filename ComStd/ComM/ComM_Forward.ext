@@ -1,0 +1,250 @@
+/* FC_FileVariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\ComM$
+* $Class_____:EXT$
+* $Name______:ComM_Forward$
+* $Variant___:AR40.17.2.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::ComMModule;
+import bsw::ComModule;
+import bsw::EcuCModule;
+import emf;
+import bsw::rba_ArxmlGenModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::ComM::common::ComM_GenUtils;
+extension templates::ComM::common::ComM_GenerateCodeFile_Constants;
+
+/*
+ * Root function to forward Bswmd information from ComM to Rba_ArxmlGen
+ */
+Autosar BswmdForward(Autosar this):
+    (ComM_moduleConfigured("comM") && ComM_moduleConfigured("rba_ArxmlGen"))
+      ? (
+        info("Starting forwarding of Main functions and their periods for  ComM channels:") ->
+        rba_ArxmlGen.rba_ArxmlGen_Comp.selectFirst(e|e.shortName.matches("ComM")).forwardBswmd()->
+        info("Forwarding of main functions and periods finished.")
+        )
+    : info(">>> WARNING <<<: Forwarding of main functions and periods is not executed because 'ComM'configuration is not available. Is this intended ? ") ->
+    this
+;
+
+
+List[rba_ArxmlGen_ExecEntity] forwardBswmd(rba_ArxmlGen_Comp this):
+    let ExecEntityList = {}:
+    let comM = ((Autosar)this.eRootContainer).ecu.comM:
+    comM.comMChannel.forAll(e|ExecEntityList.add(ComM_BSWMDExecEntity(e))->true)->
+    this.rba_ArxmlGen_ExecEntity.fwdAll(ExecEntityList)
+;
+
+
+/* The executable entity container is filled with the individual parameters */
+create rba_ArxmlGen_ExecEntity this ComM_BSWMDExecEntity(ComMChannel chnl ):
+	this.fwdRba_ArxmlGen_ExecEntity__KEY("BSWSE_MainFunction_"+ chnl.comMChannelId)->
+	this.fwdRba_ArxmlGen_ExecEntityCategory("Schedulable")->
+	this.fwdRba_ArxmlGen_ExecEntityPeriod(chnl.comMMainFunctionPeriod)->
+	this.fwdRba_ArxmlGen_ExecEntityImplEntryRef("/AUTOSAR_ComM/BswModuleEntrys/ComM_MainFunction_"+chnl.comMChannelId)
+;
+
+/*
+ * Root function to forward Bswmd information from ComM to Rba_ArxmlGen
+ */
+Autosar ComM_BswmdForward(Autosar this):
+      ( ComM_moduleConfigured("comM") && ComM_moduleConfigured("rba_ArxmlGen") &&
+      this.rba_ArxmlGen.rba_ArxmlGen_Comp.exists(e|e.shortName.matches("ComM")) )?
+        (
+          info("Starting forwarding of Number of ComM channels information into Measurement variables for ComM") ->
+          this.rba_ArxmlGen.ComM_FowardChnlSizeInfo()
+        )
+          :info(">>> WARNING <<<: ComM forwarding action to fill Measurement variables was not executed because"+
+          "'ComM' or 'Rba_arxmlgen' configuration is not available or Rba_arxmlgen doesnot have component ComM configured. Is this intended?") ->
+    this
+
+;
+ComM ComM_getComMFromAnyLevel(EObject this) :
+    ((Autosar)this.eRootContainer).ecu.comM
+;
+
+
+String ComM_Measuremnt_UserStruct()      :
+
+        "ComM_UserStruct"
+        ;
+
+String ComM_Msmnt_ChannelStruct()   :
+
+        "ComM_ChannelStruct"
+        ;
+/* Forwarding number of ComM channel Info to measurement variables */
+
+private rba_ArxmlGen ComM_FowardChnlSizeInfo (rba_ArxmlGen this):
+let comMFrmRbaXmlGen  = this.rba_ArxmlGen_Comp.selectFirst(e|e.shortName == "ComM"):
+let ComMchnlSize = this.ComM_getComMFromAnyLevel().comMChannel.size:
+let ComMRbaxmlGemReqstUsrMode = comMFrmRbaXmlGen.rba_ArxmlGen_Measurement.selectFirst(e|e.shortName == ComM_Measuremnt_UserStruct()):
+let ComMRbaxmlGenChannelStruct = comMFrmRbaXmlGen.rba_ArxmlGen_Measurement.selectFirst(e|e.shortName == ComM_Msmnt_ChannelStruct()):
+let ComMUsersize = this.ComM_getComMFromAnyLevel().comMUser.size:
+
+(
+(ComMRbaxmlGemReqstUsrMode != null) ?
+(
+info("forwarding of Number of user mode information into Measurement variables ComM_UserStruct")->
+(ComMRbaxmlGemReqstUsrMode.rba_ArxmlGen_MeasApplDataTypeOwnRef != null) ?
+(
+info("Forwarding User size Information into application data type of variable ComM_UserStruct") ->
+ComMRbaxmlGemReqstUsrMode.rba_ArxmlGen_MeasApplDataTypeOwnRef.fwdRba_ArxmlGen_ApplDataTypeNumElements(ComMUsersize)->
+
+if(comMFrmRbaXmlGen.rba_ArxmlGen_ApplDataType.rba_ArxmlGen_ApplDataTypeImplOwnRef != null)then
+info("Forwarding User size Information into implementation data type of variable ComM_UserStruct")->
+ComMRbaxmlGemReqstUsrMode.rba_ArxmlGen_MeasApplDataTypeOwnRef.rba_ArxmlGen_ApplDataTypeImplOwnRef.fwdRba_ArxmlGen_ImplDataTypeNumElements(ComMUsersize)
+
+):info("forwarding info of Application data type into Application Data Types container failed")
+
+): info("forwarding info into Measurement variable ComM_UserStruct failed, Ensure Measurement variable ComM_UserStruct is present in Measurement variable container")
+) ->
+
+(
+(ComMRbaxmlGenChannelStruct != null) ?
+
+(
+info("forwarding Number of channels information to Measurement variable ComM_ChannelStruct")->
+(ComMRbaxmlGenChannelStruct.rba_ArxmlGen_MeasApplDataTypeOwnRef != null) ?
+(
+info("Forwarding channel size to application data type of variable ComM_ChannelStruct")->
+ComMRbaxmlGenChannelStruct.rba_ArxmlGen_MeasApplDataTypeOwnRef.fwdRba_ArxmlGen_ApplDataTypeNumElements(ComMchnlSize)->
+
+if(comMFrmRbaXmlGen.rba_ArxmlGen_ApplDataType.rba_ArxmlGen_ApplDataTypeImplOwnRef != null)then
+info("Forwarding channel size to implementation data type of variable ComM_ChannelStruct")->
+ComMRbaxmlGenChannelStruct.rba_ArxmlGen_MeasApplDataTypeOwnRef.rba_ArxmlGen_ApplDataTypeImplOwnRef.fwdRba_ArxmlGen_ImplDataTypeNumElements(ComMchnlSize)
+
+): info("forwarding info of Application data type into Application Data Types container failed")
+
+): info("forwarding info into Measurement variable ComM_ChannelStruct failed, Ensure Measurement variable ComM_ChannelStruct is present in Measurement variable container")
+)
+
+;
+
+Autosar ComM_ComForward(Autosar this):
+    (ComM_moduleConfigured("comM")  && ComM_moduleConfigured("com")) ? comM.ComM_ComForward() : null ->
+    this
+;
+
+private Void ComM_ComForward(ComM this):
+    info("Forwarding callback information to Com")->
+    if comMGeneral.comMPncGatewayEnabled then
+    (this.ComM_getAllChannels().ComM_ForwardERACallBack())->
+    if ComM_getPncSupport()  then
+    (this.ComM_getPncBusTypes().forAll(e|ComM_ForwardEIRACallBack(this,e) -> true)) ->
+    null
+;
+
+private Void ComM_ForwardERACallBack(ComMChannel this):
+    let pncSignal = this.ComM_getERASignals().first() :
+    info("Forwarding ERA Callback for channel " + this.shortName)->
+    pncSignal != null ?
+    (
+    let comSignal = pncSignal.comMPncComSignalRef:
+    info("ERA Signal for the channel is " + comSignal.shortName) ->
+    // Throw error if ComSignal has already configured Notification function
+    comSignal.comNotification != null ? throwError(pncSignal.ComM_getErrorMessage()) :
+        comSignal.fwdComNotification("ComM_ERACallBack_" + this.shortName)
+    ) :
+    info("ERA signal doesnt exist for this channel") ->
+    null
+;
+
+private Void ComM_ForwardEIRACallBack(ComM this, String busType):
+    let pncSignal = this.ComM_getEIRASignals(busType).first():
+    info("Forwarding EIRA Callback for Bus Type " + busType)->
+    pncSignal != null ?
+    (
+    let comSignal = pncSignal.comMPncComSignalRef:
+    info("EIRA Signal for the Bus Type is " + comSignal.shortName) ->
+    // Throw error if ComSignal has already configured Notification function
+    comSignal.comNotification != null ? throwError(pncSignal.ComM_getErrorMessage()) :
+        comSignal.fwdComNotification("ComM_EIRACallBack_" + busType)
+    ) :
+    info("ERA signal doesnt exist for this Bus Type") ->
+    null
+;
+
+private String ComM_getErrorMessage(ComMPncComSignal this):
+     // ERROR : update information in ComM for later use
+     parent.parent.setProperty(ComM_updateModelProperty(), true)->
+    "COMM001 : " + shortName + " - ComSignal referred by ComMPncComSignal " + comMPncComSignalRef.shortName +
+                " should not configure ComNotification function." + ComM_updateMessage()
+
+;
+
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.17.2.0; 1     16.06.2015 BSH4KOR
+*   CSCRM00783223	[ComM 40] All RTE related features are to be implemented
+*   CSCRM00878615	[ComStd][ComM]Provide Common development ComStack Modules 
+*   Catering for COMASSO & CUBAS for bosch Internal Product Lines
+*   CSCRM00874884	[ComStd]BSW_CodingGuideline_V1-8.pdf for:Rule OAW_MWE_001: 
+*   Project global settings
+*   CSCRM00880573	[ComStd AR40]Introduce most current Cucel & Srv Libs in 
+*   development project
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00783223;CSCRM00878615;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.17.0.0; 0     08.04.2015 BSH4KOR
+*   CSCRM00824220;CSCRM00788949;CSCRM00835835;CSCRM00797954;CSCRM00823949;CSCRM0
+*   0774569;CSCRM00797886;CSCRM00813329;CSCRM00793370
+* 
+* AR40.16.2.0; 0     13.03.2015 BSH4KOR
+*   CSCRM00707991	[ComM 4.0] Pnc issue
+*   CSCRM00754309	[ComM 4.0] PN Statemachine redesign
+*   CSCRM00788987	[ComStd] [ComM] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+*   CSCRM00782942	[COM - COMM 40] serialization after preperae action
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00758948	[ComStd]: Data output declaration in BAMF
+*   CSCRM00755048	[ComStd]AEEE-Pro 2014.2.0 tool compatibility changes required 
+*   in ComStd modules
+*   CSCRM00759294	[CUBAS_ComM]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00754101	[ComM 4.0] Update OAW scripts to generate correct 
+*   configuration within BSWMD file for calibration and measurement data in A2L
+*   CSCRM00765395	[ComStd][ComSrv] Update doors specifications for Aspice 
+*   compliant - Part1
+*   CSCRM00765626	[ComM 40] : ComM redesign review points
+* 
+* AR40.15.2.0; 0     02.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/
+/* FC_FileVariationPoint_END */

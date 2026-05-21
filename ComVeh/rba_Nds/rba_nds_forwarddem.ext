@@ -1,0 +1,170 @@
+import bsw;
+import bsw::DemModule;
+import bsw::rba_Nds_CcModule;
+
+extension rba_Nds_CcUtil;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* Forward dynamic DemEventParameters */
+Autosar rba_Nds_ForwardDem(Autosar model):
+    // if no rba_Nds_Cc - Do not forward
+    if(!rba_Nds_ExistsRbaNdsCc(model)) then (
+        info("") ->
+        info(">>> rba_Nds_Cc is not configured. Nothing to forward. <<<") ->
+        info("") ->
+        model
+    // if no Dem - Do not forward
+    ) else if(!model.isDemAvailable()) then (
+        info("") ->
+        info(">>> Dem model not available. Forwarding not executed. <<<") ->
+        info("") ->
+        model
+    ) else (
+        let rbaNdsCcPduReceiveProtections = model.rba_Nds_Cc.rba_Nds_Cc_PduProtections.rba_Nds_Cc_ReceivePduProtection:
+        let demConfigSet = model.dem.getDemConfigSet():
+        info("rba_Nds: Forward to Dem" ) ->
+        // create DemEventParamters and forward to dem
+        demConfigSet.demEventParameter.fwdAll(rbaNdsCcPduReceiveProtections.createDemEventParameters(model.dem)) ->
+        // set the DemEventParameter references in the rba_Nds_Cc_DemEvent
+        rbaNdsCcPduReceiveProtections.setDemReferences(demConfigSet) ->
+        model
+    )
+;
+
+private Boolean isDemAvailable(Autosar model):
+    if(Autosar.getProperty("dem") != null) then(
+        model.dem != null
+    )
+    else (
+        false
+    )
+;
+
+private DemConfigSet getDemConfigSet(Dem dem):
+    if(dem.demConfigSet == null) then (
+        dem.fwdDemConfigSet(dem.createDemConfigSet()) ->
+        dem.demConfigSet
+    ) ->
+    dem.demConfigSet
+;
+
+private create DemConfigSet createDemConfigSet(Dem dem):
+    this.fwdShortName("DemConfigSet")
+;
+
+/* Create the DemEventParameters of the rba_Nds_Cc_ReceivePduProtection */
+private List[DemEventParameter] createDemEventParameters(rba_Nds_Cc_ReceivePduProtection rxPduProtection, Dem dem):
+    let demEventParameters = {}:
+    info("----------------------------------------------------------------") ->
+    info("Create DemEventParameters for " + rxPduProtection.shortName + ":") ->
+    // create DemEventParameter for Checksum, if not null
+    if(rxPduProtection.rba_Nds_Cc_Checksum != null && !rxPduProtection.rba_Nds_Cc_Checksum.rba_Nds_Cc_DemEvent.rba_Nds_Cc_DemEventName.existsDemEventParameter(dem.demConfigSet)) then (
+        let demEventName = rxPduProtection.rba_Nds_Cc_Checksum.rba_Nds_Cc_DemEvent.rba_Nds_Cc_DemEventName:
+        // Only create the DemEventParameter, if not exists
+        if(!demEventName.existsDemEventParameter(dem.demConfigSet)) then (
+            demEventParameters.add(demEventName.createDemEventParameter(dem))
+        )
+    ) ->
+    // create DemEventParameter for (Alive-)Counter, if not null
+    if(rxPduProtection.rba_Nds_Cc_Counter != null) then (
+        let demEventName = rxPduProtection.rba_Nds_Cc_Counter.rba_Nds_Cc_DemEvent.rba_Nds_Cc_DemEventName:
+        // Only create the DemEventParameter, if not exists
+        if(!demEventName.existsDemEventParameter(dem.demConfigSet)) then (
+            demEventParameters.add(demEventName.createDemEventParameter(dem))
+        )
+    ) ->
+    // create DemEventParameter for DataLenghCode, if not null
+    if(rxPduProtection.rba_Nds_Cc_DataLengthCode!= null) then (
+        let demEventName = rxPduProtection.rba_Nds_Cc_DataLengthCode.rba_Nds_Cc_DemEvent.rba_Nds_Cc_DemEventName:
+        // Only create the DemEventParameter, if not exists
+        if(!demEventName.existsDemEventParameter(dem.demConfigSet)) then (
+            demEventParameters.add(demEventName.createDemEventParameter(dem))
+        )
+    ) ->
+    // create DemEventParameter for Timeout, if not null
+    if(rxPduProtection.rba_Nds_Cc_Timeout != null) then (
+        let demEventName = rxPduProtection.rba_Nds_Cc_Timeout.rba_Nds_Cc_DemEvent.rba_Nds_Cc_DemEventName:
+        // Only create the DemEventParameter, if not exists
+        if(!demEventName.existsDemEventParameter(dem.demConfigSet)) then (
+            demEventParameters.add(demEventName.createDemEventParameter(dem))
+        )
+    ) ->
+    demEventParameters
+;
+
+/* Create the DemEventParameter with the demName */
+private create DemEventParameter createDemEventParameter(String demName, Dem dem):
+    this.fwdShortName(demName) ->
+    info("  - " + shortName) ->
+    fwdDemEventDescription("Example description")->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    this.fwdDemEventClass(createDemEventClass(demName, dem)) ->
+    this.fwdDemEventClassRB(createDemEventClassRB(demName))
+;
+
+/* Create the DemEventClass (demName is passed because newly created Objects are cached) */
+private create DemEventClass this createDemEventClass(String demName, Dem dem):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass(demName)) ->
+    // Create default values, which are needed for compiling
+    fwdDemAgingCycleRef(dem.demGeneral.demOperationCycle.first()) ->
+    fwdDemEventFailureCycleRef(dem.demGeneral.demOperationCycle.first()) ->
+    fwdDemOperationCycleRef(dem.demGeneral.demOperationCycle.first())
+;
+
+/* Create the DemDebounceAlgorithmClass (demName is passed because newly created Objects are cached) */
+private create DemDebounceAlgorithmClass createDemDebounceAlgorithmClass(String demName):
+    this.fwdShortName("DemDebounceAlgorithmClass") ->
+    this.fwdDemDebounceTimeBase(createDemDemDebounceTimeBase(demName))
+;
+
+/* Create the DemDebounceTimeBase without default values (demName is passed because newly created Objects are cached) */
+private create DemDebounceTimeBase createDemDemDebounceTimeBase(String demName):
+    this.fwdShortName("DemDebounceTimeBase") ->
+    // TODO Default Values will not be forwarded?
+    this.fwdDemDebounceTimeFailedThreshold(0.1) ->
+    this.fwdDemDebounceTimePassedThreshold(0.1)
+;
+
+/* Create the DemEventClassRB (demName is passed because newly created Objects are cached) */
+private create DemEventClassRB createDemEventClassRB(String demName):
+    this.fwdShortName("DemEventClassRB")->
+    this.fwdDemShiftView("rba_ComScl") ->
+    // Create default value which is needed for compiling
+    this.fwdDemEventBufferTime(0)
+;
+
+/* Set the DemEventParameter references in the rba_Nds_Cc_ReceivePduProtection */
+private Void setDemReferences(rba_Nds_Cc_ReceivePduProtection rxPduProtection, DemConfigSet demConfigSet):
+    // Set the DemEventParameter reference for Checksum, if not null
+    if(rxPduProtection.rba_Nds_Cc_Checksum != null) then (
+        let rbaNdsDemEvent = rxPduProtection.rba_Nds_Cc_Checksum.rba_Nds_Cc_DemEvent:
+        rbaNdsDemEvent.fwdRba_Nds_Cc_DemEventRef(rbaNdsDemEvent.rba_Nds_Cc_DemEventName.getDemEvent(demConfigSet))
+    ) ->
+    // Set the DemEventParameter reference for (Alive-)Counter, if not null
+    if(rxPduProtection.rba_Nds_Cc_Counter != null) then (
+        let rbaNdsDemEvent = rxPduProtection.rba_Nds_Cc_Counter.rba_Nds_Cc_DemEvent:
+        rbaNdsDemEvent.fwdRba_Nds_Cc_DemEventRef(rbaNdsDemEvent.rba_Nds_Cc_DemEventName.getDemEvent(demConfigSet))
+    ) ->
+    // Set the DemEventParameter reference for DataLengthCode, if not null
+    if(rxPduProtection.rba_Nds_Cc_DataLengthCode != null) then (
+        let rbaNdsDemEvent = rxPduProtection.rba_Nds_Cc_DataLengthCode.rba_Nds_Cc_DemEvent:
+        rbaNdsDemEvent.fwdRba_Nds_Cc_DemEventRef(rbaNdsDemEvent.rba_Nds_Cc_DemEventName.getDemEvent(demConfigSet))
+    ) ->
+    // Set the DemEventParameter reference for Timeout, if not null
+    if(rxPduProtection.rba_Nds_Cc_Timeout != null) then (
+        let rbaNdsDemEvent = rxPduProtection.rba_Nds_Cc_Timeout.rba_Nds_Cc_DemEvent:
+        rbaNdsDemEvent.fwdRba_Nds_Cc_DemEventRef(rbaNdsDemEvent.rba_Nds_Cc_DemEventName.getDemEvent(demConfigSet))
+    )
+;
+
+private Boolean existsDemEventParameter(String demName, DemConfigSet demConfigSet):
+    demConfigSet.demEventParameter.exists(e|e.shortName == demName)
+;
+
+/* Get the DemEventParameter by demName */
+private DemEventParameter getDemEvent(String demName, DemConfigSet demConfigSet):
+   demConfigSet.demEventParameter.selectFirst(e|e.shortName == demName)
+;

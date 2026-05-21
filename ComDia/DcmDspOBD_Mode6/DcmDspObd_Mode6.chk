@@ -1,0 +1,118 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspObd_Mode6$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+import bsw;
+import bsw::DcmModule;
+import bsw::DemModule;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode6::DcmDspObd_Mode6_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_ValGen_Utils;
+extension scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_Model_Constants;
+extension scripts::utilities::dcmdspobd::dcmdspobd_mode6::DcmDspObd_Mode6_Genutils;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+
+/* OBD mode6 validation */
+/* DcmDspOBD_Val_28*/
+context DcmDsp if ((this.dcmDspTestResultByObdmid!=null) &&
+(!this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.isEmpty) &&
+(!this.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.dcmDspTestResultObdmidTids.isEmpty) &&
+(!(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_OBD_ON")).isEmpty)))
+WARNING TxBufferForMode06(): isTxBufferOkForMode06(this)
+;
+
+/* DcmDspOBD_Val_29*/
+context DcmDspTestResultObdmidTids	if(this.dcmDspTestResultObdmidTidRef !=null) ERROR	TidIsAlreadyReffered(this): IsTidAlreadyReffered(this)
+;
+/* DcmDspOBD_Val_30
+context DcmDsdServiceTable	if(this.dcmDsdService.select(e|e.dcmDsdSidTabServiceId == 6).size>0)
+	 WARNING DefineFunctionInAppl(): if(((Dcm)this.eContainer.eContainer).dcmGeneral.dcmRTEsupport == false) then false else true
+;*/
+/* DcmDspOBD_Val_31*/
+context DcmDsdServiceTable	if(this.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 6)&&(GetServiceHandler(e).contains("Dcm_DcmObdMode06")==0)).size>0) ERROR
+		ConfigureAtLeastOneOBDMID(): if(((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspTestResultByObdmid == null) then false else true
+	;
+/* DcmDspOBD_Val_32*/
+context DcmDsdServiceTable
+if(this.dcmDsdService.select(e|(e.dcmDsdSidTabServiceId == 6)&&
+(GetServiceHandler(e).contains("Dcm_DcmObdMode06")==0)).size>0)
+ERROR ConfigureAtLeastOneOBDMID():
+if(
+   (((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspTestResultByObdmid == null) ||
+   (
+    (((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspTestResultByObdmid != null) &&
+    (!((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.isEmpty)&&
+    (((DcmConfigSet)this.parent.parent).dcmDsp.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.dcmDspTestResultObdmidTids.size ==0)
+   )
+  )then false else true;
+
+ /* DcmDspOBD_Val_33*/
+context DcmDspTestResultObdmidTid ERROR SpecialOBDMID(): if(this.dcmDspTestResultObdmid == 0 ||
+										this.dcmDspTestResultObdmid == 32 ||
+										this.dcmDspTestResultObdmid == 64 ||
+										this.dcmDspTestResultObdmid == 96 ||
+										this.dcmDspTestResultObdmid == 128 ||
+										this.dcmDspTestResultObdmid == 160 ||
+										this.dcmDspTestResultObdmid == 192 ||
+										this.dcmDspTestResultObdmid == 224 ) then false else true
+;
+/* DcmDspOBD_Val_34*/
+context DcmDspTestResultObdmidTid ERROR OBDMIDIsAlreadyConfigured(this): IsMIDAlreadyConfigured(this)
+;
+/* DcmDspOBD_Val_35*/
+context DcmDspTestResultObdmidTid ERROR ConfigureAtleastOneTid(this): IsTidRefferedToOBDMID(this)
+;
+/* DcmDspOBD_Val_36*/
+context DcmDspTestResultTid ERROR DuplicateTID(this): isTidAlreadyConfigured(this)
+;
+
+/* Error if DcmDspTestResultUsePort is false and DcmDspTestResultGetDTRValueFnc is empty */
+context DcmDspTestResultObdmidTids if(this.dcmDspTestResultObdmidUsePort == false ) ERROR "Please configure valid callback function in DcmDspTestResultGetDTRValueFnc.":
+																isEmpty(this.dcmDspTestResultObdmidGetDTRValueFnc) ? false : true
+;
+
+/* Error if DcmDspTestResultGetDTRValueFnc is configured with NULL, null or NULL_PTR */
+context DcmDspTestResultObdmidTids if(this.dcmDspTestResultObdmidUsePort == false ) ERROR "Please configure valid callback function in DcmDspTestResultGetDTRValueFnc.":
+															   	if(this.dcmDspTestResultObdmidGetDTRValueFnc == "NULL_PTR" ||
+																this.dcmDspTestResultObdmidGetDTRValueFnc == "NULL" ||
+																this.dcmDspTestResultObdmidGetDTRValueFnc == "null" ) then false else true
+;
+
+/* Error if DcmDspTestResultObdmidTidRef is Empty */
+context DcmDspTestResultObdmidTids if(this.dcmDspTestResultObdmidTidRef == null ) ERROR "Please configure DcmDspTestResultObdmidTidRef.":
+															   	false;
+
+
+/* Warning if DcmDspTestResultUsePort is configured true and DcmDspTestResultGetDTRValueFnc is not empty */
+context DcmDspTestResultObdmidTids if(this.dcmDspTestResultObdmidUsePort == true  )
+																WARNING "Since DcmDspTestResultUsePort is TRUE so callback function "+this.dcmDspTestResultObdmidGetDTRValueFnc+" configured in DcmDspTestResultGetDTRValueFnc will be ignored.":
+																isEmpty(this.dcmDspTestResultObdmidGetDTRValueFnc.toString()) ? true : false
+;
+/* Validationto check if valid reference to Tid is entered */
+context DcmDspTestResultObdmidTids ERROR "Please enter a valid reference in DcmDspTestResultObdmidTidRef of DcmDspTestResultObdmidTids "+this.shortName+" of DcmDspTestResultObdmidTid"+((DcmDspTestResultObdmidTid)this.parent).shortName: this.dcmDspTestResultObdmidTidRef==null?false:true;
+
+/* DtrServices R port Shortname Size Limit if AR40 RTE interface is chosen */
+context DcmDspTestResultObdmidTids if ((((DcmConfigSet)((DcmDsp)((DcmDspTestResultByObdmid)((DcmDspTestResultObdmidTid)this.parent).parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")!=0 ) &&this.dcmDspTestResultObdmidUsePort)  WARNING "The R port name configured for DtrServices should be less than 128 characters. The shortname for the container DcmDspTestResultObdmidTid and DcmDspTestResultTid should be within"+CheckAllowedLength("Rte_Call_DTRServices_"+this.parent.shortName+"_"+this.dcmDspTestResultObdmidTidRef.shortName+"_GetDTRValue",this.shortName)+" characters.  " : ("Rte_Call_DTRServices_"+this.parent.shortName+"_"+this.dcmDspTestResultObdmidTidRef.shortName+"_GetDTRValue").toString().length.toInteger()<=128 ? true : false;
+
+/* DtrServices R port Shortname Size Limit if AR32 RTE interface is chosen */
+context DcmDspTestResultObdmidTids if ((((DcmConfigSet)((DcmDsp)((DcmDspTestResultByObdmid)((DcmDspTestResultObdmidTid)this.parent).parent).parent).parent).dcmGeneral.dcmRTEInterface.compareTo("RTE_AR_3_2_1")==0 ) &&this.dcmDspTestResultObdmidUsePort)   WARNING "The R port name configured for DtrServices should be less than 31 characters. The shortname for the referred container DcmDspTestResultTid and DcmDspTestResultObdmidTids together should be within 18 characters  " : (this.dcmDspTestResultObdmidTidRef.shortName.length +this.shortName.length) < 18 ? true : false;
+
+/* OBD mode6 validation ends */
+

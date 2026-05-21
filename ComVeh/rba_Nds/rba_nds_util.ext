@@ -1,0 +1,210 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Nds$
+* $Class_____:EXT$
+* $Name______:rba_Nds_Util$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+extension rba_Nds_Util_Priv;
+
+extension rba_Nds_EcuUtil;
+extension rba_Nds_FrameCommUtil;
+extension rba_Nds_DgsUtil;
+extension rba_ComScl_DgsUtil;
+
+/** Version of the Generator
+*/
+cached String rba_Nds_getGeneratorVersion():
+    "rba_ComScl / AR40.16.0.0 " // to be defined how to generate it automatically (CM System GenericUtils)
+;
+
+/** Version of the Model
+*/
+cached String rba_Nds_getModelVersion():
+    "1.0.0.0" // to be defined how to generate it automatically (Paramdef)
+;
+
+/** Version of the Editor
+*/
+cached String rba_Nds_getEditorVersion():
+    "Editor version can not be generated!"//"AWB 2014.1.2.c" // to be defined how to generate it automatically (BCT)
+;
+
+/** Checks if the rba_Nds Model exists and if it is available
+*/
+cached Boolean rba_Nds_ExistsRbaNds(EObject this):
+    Autosar.getProperty("rba_Nds") != null &&
+    this.rba_Nds_getNdsRoot() != null
+;
+
+/** Access to Autosar (eRootContainer)
+*/
+cached Autosar rba_Nds_getModelRoot(EObject this):
+    this != null ? (
+        ((Autosar)this.eRootContainer)
+    ): (
+        null
+    )
+;
+
+/** Access to rba_Nds
+*/
+cached rba_Nds rba_Nds_getNdsRoot(EObject this):
+    if(this == null) then (
+        null
+    ) else if (Autosar.isInstance(this)) then (
+        ((Autosar)this).rba_Nds
+    ) else (
+        ((Autosar)this.eRootContainer).rba_Nds
+    )
+;
+
+/** Return the configuration on how shall the file generation be for received Pdus (NODE_BASED / PDU_BASED)
+*/
+String rba_Nds_getRxSrcGenType():
+    GLOBALVAR RXPDUSRCGEN
+;
+
+/** Return true if one file per node shall be generated for receive source files
+*/
+cached Boolean rba_Nds_isRxSrcGenTypeNodeBased():
+    rba_Nds_getRxSrcGenType() == "NODE_BASED"
+;
+
+/** Return true if the transmit source files shall contain the Pdus with the same CYCLE_TIME
+*/
+cached Boolean rba_Nds_isTxSrcGenTypeCycleTimeBased():
+    rba_Nds_getTxSrcGenType() == "CYCLE_TIME_BASED"
+;
+
+/** Return true if one file per node shall be generated for transmit source files
+*/
+cached Boolean rba_Nds_isTxSrcGenTypeNodeBased():
+    rba_Nds_getTxSrcGenType() == "NODE_BASED"
+;
+
+/** Return the configuration on how shall the file generation be for transmitted Pdus (PDU_BASED / CYCLE_TIME_BASED)
+*/
+String rba_Nds_getTxSrcGenType():
+    GLOBALVAR TXPDUSRCGEN
+;
+
+/** Return the global variable configuration VARCOMMON
+*/
+String rba_Nds_getVarCommon():
+    GLOBALVAR VARCOMMON
+;
+
+/** Return the global variable configuration DOMAIN (Dgs / Ccas)
+*/
+String rba_Nds_getDomain(rba_Nds rbaNds):
+    rbaNds.rba_Nds_ExistsRbaNdsDgs() ? "DGS" : "CC"
+;
+
+/** Return the global variable configuration DSM: property to control the Fault handling API generation
+/*  LEGACY_CC: DSW FUN_DIA_SetDl calls will be generated
+/*  AUTOSAR: DEM API generation will be done
+*/
+String rba_Nds_getDEM():
+    GLOBALVAR DEM
+;
+
+/** Return the Simulation Enviroment (DNCSIM / BSWSIM)
+*/
+String rba_Nds_getSimulationEnvironment():
+    GLOBALVAR SIM_COMP
+;
+
+/** Returns the default configured Receive Process
+*/
+String rba_Nds_getDefaultReceiveProcessName():
+    GLOBALVAR DEFAULT_RECEIVE_PROCESS
+;
+
+/** Returns the defaul configured Transmit Process
+*/
+String rba_Nds_getDefaultTransmitProcessName():
+    GLOBALVAR DEFAULT_TRANSMIT_PROCESS
+;
+
+/** Return the Functional Component prefix (ComScl_Appl)
+*/
+String rba_Nds_getFCPrefix():
+    GLOBALVAR FC_NAME_PREFIX
+;
+
+/** Return all the transmitters excluding the self ECU
+*/
+cached List[String] rba_Nds_getTransmitters(rba_Nds_Ecu this):
+    let canConList = this.parent.rba_Nds_getCanConnectors().rba_Nds_getCanFrameTriggeringsRx().rba_Nds_Transmitter:
+    let frConListA = this.parent.rba_Nds_getFlexRayConnectors().rba_Nds_getFlexRayFrameTriggeringsChARx().rba_Nds_Transmitter:
+    let frConListB = this.parent.rba_Nds_getFlexRayConnectors().rba_Nds_getFlexRayFrameTriggeringsChBRx().rba_Nds_Transmitter:
+    let linConList = this.parent.rba_Nds_getLinConnectors().rba_Nds_getLinFrameTriggeringsRx().rba_Nds_Transmitter:
+    let transmitterList = {}.addAll(canConList).addAll(frConListA).addAll(frConListB).addAll(linConList).toSet():
+    transmitterList.select(e|e!=null && e!="" && e!="tbd").size > 0 ? transmitterList : this.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().toSet()
+;
+
+/** Return all the transmitters
+*/
+cached List[String] rba_Nds_getTransmitters(rba_Nds this):
+    let canConList = this.rba_Nds_getCanConnectors().rba_Nds_getCanFrameTriggerings().rba_Nds_Transmitter:
+    let frConListA = this.rba_Nds_getFlexRayConnectors().rba_Nds_getFlexRayFrameTriggeringsChA().rba_Nds_Transmitter:
+    let frConListB = this.rba_Nds_getFlexRayConnectors().rba_Nds_getFlexRayFrameTriggeringsChB().rba_Nds_Transmitter:
+    let linConList = this.rba_Nds_getLinConnectors().rba_Nds_getLinFrameTriggerings().rba_Nds_Transmitter:
+    let transmitterList = {}.addAll(canConList).addAll(frConListA).addAll(frConListB).addAll(linConList).toSet():
+    transmitterList.select(e|e!=null && e!="" && e!="tbd").size > 0 ? transmitterList : this.origins.getFunctionalComponentName().getNodeFromFunctionalComponentName().toSet()
+;
+
+/** Returns the default receive process, if found. Else null.
+*/
+cached rba_Nds_EcuReceiveProcess rba_Nds_getDefaultEcuReceiveProcess(rba_Nds rbaNds):
+    rbaNds.rba_Nds_Ecu.rba_Nds_EcuProcesses.rba_Nds_EcuReceiveProcess.
+                                            selectFirst(e|e.rba_Nds_Name == rba_Nds_getDefaultReceiveProcessName())
+;
+
+/** Returns the default transmit process, if found. Else null.
+*/
+cached rba_Nds_EcuTransmitProcess rba_Nds_getDefaultEcuTransmitProcess(rba_Nds rbaNds):
+    rbaNds.rba_Nds_Ecu.rba_Nds_EcuProcesses.rba_Nds_EcuTransmitProcess.
+                                            selectFirst(e|e.rba_Nds_Name == rba_Nds_getDefaultTransmitProcessName())
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

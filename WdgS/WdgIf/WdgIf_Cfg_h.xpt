@@ -1,0 +1,209 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\Wdglf$
+ * $Class_____:XPT$
+ * $Name______:WdgIf_Cfg_h$
+ * $Variant___:AR40.6.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::WdgIfModule»
+«EXTENSION templates::mathlib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+
+«DEFINE Root FOR Autosar»
+«FILE "WdgIf_Cfg.h"-»
+«Copyright_getComment()»
+
+#ifndef WDGIF_CFG_H
+#define WDGIF_CFG_H
+
+
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+
+«FOREACH this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).sortBy(e|e.wdgIfDeviceIndex) AS WdgIfObj»
+
+#include "«WdgIfObj.wdgIfDriverRef.parent.shortName.toString()».h"
+#if (!defined(«WdgIfObj.wdgIfDriverRef.parent.shortName.toString().toUpperCase()»_AR_RELEASE_MAJOR_VERSION) || («WdgIfObj.wdgIfDriverRef.parent.shortName.toString().toUpperCase()»_AR_RELEASE_MAJOR_VERSION != 4))
+#error “AUTOSAR major version undefined or mismatched“
+#endif
+#if (!defined(«WdgIfObj.wdgIfDriverRef.parent.shortName.toString().toUpperCase()»_AR_RELEASE_MINOR_VERSION) || («WdgIfObj.wdgIfDriverRef.parent.shortName.toString().toUpperCase()»_AR_RELEASE_MINOR_VERSION != 0))
+#error “AUTOSAR minor version undefined or mismatched“
+#endif
+«ENDFOREACH»
+
+#include "WdgIf_Types.h"
+
+/*
+ ***************************************************************************************************
+ * Defines
+ ***************************************************************************************************
+ */
+
+#define «appendSpace("WDGIF_DEV_ERROR_DETECT", "60")» («IF this.wdgIf.wdgIfGeneral.wdgIfDevErrorDetect»STD_ON«ELSE»STD_OFF«ENDIF»)
+#define «appendSpace("WDGIF_VERSION_INFO_API", "60")» («IF this.wdgIf.wdgIfGeneral.wdgIfVersionInfoApi»STD_ON«ELSE»STD_OFF«ENDIF»)
+#define «appendSpace("WDGIF_NUMBER_OF_DEVICES", "60")» («this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).size»)
+
+/* Symbolic names for Watchdog instances */
+«FOREACH this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).sortBy(e|e.shortName) AS obj-»
+#define «appendSpace("WdgIfConf_WdgIfDevice_" + obj.shortName.toString(), "60")» ((uint8) («obj.wdgIfDeviceIndex.toString()»))
+«ENDFOREACH-»
+
+/*
+ ***************************************************************************************************
+ * Type definitions
+ ***************************************************************************************************
+ */
+
+«IF this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).size > 1»
+/* WdgIf_ModeType WdgMode is recommended but to avoid MISRA warning (Mismatch in AUTOSAR spec of WdgIf & Wdg) */
+typedef P2FUNC(Std_ReturnType, WDGIF_APPL_CODE, WdgIf_SetModefptr)(WdgIf_ModeType Mode);
+/* uint16 Timeout  is recommended but to avoid MISRA warning (Mismatch in AUTOSAR spec of WdgIf & Wdg) */
+typedef P2FUNC(void, WDGIF_APPL_CODE, WdgIf_Triggerfptr)(uint16 timeout);
+
+typedef struct
+{
+	VAR(WdgIf_SetModefptr,AUTOMATIC) SetMode;
+	VAR(WdgIf_Triggerfptr,AUTOMATIC) SetTriggerCondition;
+}WdgIf_DeviceType;
+
+#define WDGIF_START_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "WdgIf_MemMap.h"
+
+extern CONST(WdgIf_DeviceType, WDGIF_CONST_FAST_UNSPECIFIED) WdgIf_Device[WDGIF_NUMBER_OF_DEVICES];
+
+#define WDGIF_STOP_SEC_CONFIG_DATA_FAST_UNSPECIFIED
+#include "WdgIf_MemMap.h"
+«ENDIF»«
+IF this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).size == 1»
+
+/* 	According to WDGIF020 it is a case of single watchdog driver, to have
+	efficient mechanisms to map the API calls to the appropriate watchdog
+	driver without additional overhead, DeviceIndex is ignored */
+
+#define WdgIf_SetMode(DeviceIndex, WdgMode)  «this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).first().wdgIfDriverRef.parent.shortName.toString()»_SetMode(WdgMode)
+#define WdgIf_SetTriggerCondition(DeviceIndex, WdgTimeout)  «this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).first().wdgIfDriverRef.parent.shortName.toString()»_SetTriggerCondition(WdgTimeout)
+«ENDIF»
+
+/*
+***************************************************************************************************
+* External declaration
+***************************************************************************************************
+*/
+
+«IF this.wdgIf.wdgIfGeneral.wdgIfRbExtWdgModuleName.toString() != "null" && this.wdgIf.wdgIfGeneral.wdgIfRbExtWdgModuleName.toString() != ""»
+#define WDGIF_START_SEC_CODE
+#include "WdgIf_MemMap.h"
+
+/* Legacy Functions: */
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_RequestQuery(void);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetResponseTime(VAR(uint32,AUTOMATIC) tiResponseTime_u32);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetRequest(P2VAR(WdgIf_RequestType_t,AUTOMATIC,WDGIF_APPL_DATA)xRequest_pst);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetReq(P2VAR(WdgIf_Rb_RequestType_tst,AUTOMATIC,WDGIF_APPL_DATA)xRequest_pst);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetResponse (VAR(uint32,AUTOMATIC) xResponseValue_u32);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_Transmit(void);
+extern FUNC(void, WDGIF_CODE) WdgIf_Rb_WatchDogHandle(void);
+extern FUNC(uint32, WDGIF_CODE) WdgIf_Rb_WatchDogAnswer(VAR(uint8,AUTOMATIC) xQuery_u8);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetRegCanTdi(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetRegInitWdr(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetRegWda(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetWda(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetRegCanTdi(VAR(boolean,AUTOMATIC) isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetRegInitWdr(VAR(boolean,AUTOMATIC) isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetReg_Tst0(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetReg_Tst0(VAR(boolean,AUTOMATIC) isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_GetReg_Tst1(P2VAR(boolean,AUTOMATIC,WDGIF_APPL_DATA)isActive_b);
+extern FUNC(Std_ReturnType, WDGIF_CODE) WdgIf_Rb_SetReg_Tst1(VAR(boolean,AUTOMATIC) isActive_b);
+
+#define WDGIF_STOP_SEC_CODE
+#include "WdgIf_MemMap.h"
+«ENDIF»
+
+«IF this.wdgIf.wdgIfDevice.reject(e|(e.wdgIfDriverRef == null)).size > 1
+»/* WdgIf Autosar Api's */
+#define WDGIF_START_SEC_CODE_FAST
+#include "WdgIf_MemMap.h"
+
+extern FUNC(Std_ReturnType, WDGIF_CODE_FAST) WdgIf_SetMode(VAR(uint8,AUTOMATIC) DeviceIndex, VAR(WdgIf_ModeType,AUTOMATIC) WdgMode);
+extern FUNC(void, WDGIF_CODE_FAST) WdgIf_SetTriggerCondition(VAR(uint8,AUTOMATIC) DeviceIndex,VAR(uint16,AUTOMATIC) Timeout);
+
+#define WDGIF_STOP_SEC_CODE_FAST
+#include "WdgIf_MemMap.h"
+«ENDIF»
+
+«IF this.wdgIf.wdgIfGeneral.wdgIfVersionInfoApi == true
+»/* WdgIf Autosar Version info Api */
+#define WDGIF_START_SEC_CODE_SLOW
+#include "WdgIf_MemMap.h"
+
+extern FUNC(void, WDGIF_CODE_SLOW) WdgIf_GetVersionInfo(P2VAR(Std_VersionInfoType, AUTOMATIC, WDGIF_APPL_DATA) VersionInfoPtr);
+
+#define WDGIF_STOP_SEC_CODE_SLOW
+#include "WdgIf_MemMap.h"
+«ENDIF»
+
+
+#endif /*WDGIF_CFG_H*/
+
+«ENDFILE-»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.6.0.0; 0     16.01.2015 JGU4KOR
+ *   CSCRM00725008: Modified for E01/2015 release
+ * 
+ * AR40.4.0.0; 8     20.01.2014 RKS2COB
+ *   CSCRM00613030 : Change in the Return type of  WdgIf_Rb_WatchdogAnswer()
+ * 
+ * AR40.4.0.0; 7     18.12.2013 MAL6KOR
+ *   CSCRM00609824 : Removal of shutdown apis
+ * 
+ * AR40.4.0.0; 6     03.12.2013 JGU4KOR
+ *     CSCRM00572711: Review changes for Compiler Abstraction
+ * 
+ * AR40.4.0.0; 5     31.10.2013 JGU4KOR
+ *   CSCRM00572711: Correction of Compiler Abstraction used in reference to BSW 
+ *   coding guidelines
+ * 
+ * AR40.4.0.0; 4     22.10.2013 SKH8KOR
+ *   Docu Updated
+ * 
+ * AR40.4.0.0; 3     11.10.2013 JGU4KOR
+ *   To fix review comments
+ * 
+ * AR40.4.0.0; 2     10.10.2013 JGU4KOR
+ *   To declare a new API WdgIf_Rb_GetReq for the new structure 
+ *   WdgIf_Rb_RequestType_tst
+ * 
+ * AR40.4.0.0; 1     08.10.2013 MAL6KOR
+ *   MemMap Review Changes done
+ * 
+ * AR40.4.0.0; 0     01.10.2013 MAL6KOR
+ *   CSCRM00523731 : Provide MemMap header for each COMP
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

@@ -1,0 +1,100 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2011 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\Ifx$
+ * $Class_____:C$
+ * $Name______:Ifx_IntIpoMap_u8s8_s8$
+ * $Variant___:AR40.9.1.0$
+ * $Revision__:1$
+ **********************************************************************************************************************
+ </BASDKey>*/
+
+
+/*
+ **********************************************************************************************************************
+ * Includes
+ **********************************************************************************************************************
+ */
+
+#define __SRVLIBS__
+
+#include "Ifx.h"
+
+
+/*
+ **********************************************************************************************************************
+ * Implementation
+ **********************************************************************************************************************
+ */
+
+/*** IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION ***/
+#if (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION != IFX_CFG_LOCATION_INLINE)
+    #if (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+        #define IFX_START_SEC_CODE
+    #elif (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_SLOW)
+        #define IFX_START_SEC_CODE_SLOW
+    #elif (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_FAST)
+        #define IFX_START_SEC_CODE_FAST
+    #else
+        #define IFX_START_SEC_CODE
+    #endif
+    #include "Ifx_MemMap.h"
+
+sint8 Ifx_IntIpoMap_u8s8_s8(uint8 Xin, sint8 Yin, uint8 Nx, uint8 Ny, const uint8* X_array,
+                            const sint8* Y_array, const sint8* Val_array)
+    {
+        /*** IFX_CFG_OPTIMIZATION ***/
+        #if ((IFX_CFG_OPTIMIZATION == IFX_CFG_MPCCOMMON) || (IFX_CFG_OPTIMIZATION == IFX_CFG_MPCCUT2))
+        return (rba_IfxMPCCommon_Prv_IntIpoMap_u8s8_s8_Inl(Xin, Yin, Nx, Ny, X_array, Y_array, Val_array));
+        #else
+        return (Ifx_Prv_IntIpoMap_u8s8_s8_Inl(Xin, Yin, Nx, Ny, X_array, Y_array, Val_array));
+        /*** IFX_CFG_OPTIMIZATION ***/
+        #endif
+    }
+
+    #if (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_NORMAL)
+        #define IFX_STOP_SEC_CODE
+    #elif (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_SLOW)
+        #define IFX_STOP_SEC_CODE_SLOW
+    #elif (IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION == IFX_CFG_LOCATION_FAST)
+        #define IFX_STOP_SEC_CODE_FAST
+    #else
+        #define IFX_STOP_SEC_CODE
+    #endif
+    #include "Ifx_MemMap.h"
+/*** IFX_CFG_INTIPOMAP_U8S8_S8_LOCATION ***/
+#endif
+
+/*********************************************************************************************************************/
+
+/*<BASDKey>
+ **********************************************************************************************************************
+ * $History___:
+ * 
+ * AR40.9.1.0; 1     29.04.2015 NDI1COB
+ *   Updated for JDP asm standalone implementations
+ * 
+ * AR40.9.1.0; 0     02.04.2015 MRE1COB
+ *   Patch for CChecker run
+ * 
+ * AR40.6.0.0; 0     16.07.2013 MRE1COB
+ *   checkin
+ * 
+ * AR40.4.0.0; 0     29.06.2012 AFL8FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * AR40.1.0.0; 0     29.07.2011 VKA2FE
+ *   Fixed Point In-terpolation Routines Library
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>*/
+

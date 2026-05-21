@@ -1,0 +1,67 @@
+import bsw;
+import bsw::rba_NdsModule;
+import bsw::rba_Nds_CcModule;
+
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension rba_Nds_CcUtil;
+extension rba_ComScl_Cc_Util;
+extension rba_Nds_SignalCommUtil;
+
+/** Checks if the DemEvent of a ReceivePdu Protection is configured correctly
+ *  The Dem Events are correct, if:
+ *      1. All three Dem Events have a differen name
+ *      2. All three Dem Events have the same name
+ *      3. Two dem Events can have the same or a different name, if the third is null
+ */
+Boolean rba_ComScl_Cc_isDemEventConfigured(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    if(rba_Nds_ExistsRbaNdsCc(rbaNdsRxPdu)) then (
+        // Get the names of the different dem events
+        let chkSumDemEventName = rbaNdsRxPdu.rba_ComScl_Cc_getDemEventName("CHECKSUM"):
+        let counterDemEventName = rbaNdsRxPdu.rba_ComScl_Cc_getDemEventName("ALIVECOUNTER"):
+        let dlcDemEventName = rbaNdsRxPdu.rba_ComScl_Cc_getDemEventName("DLC"):
+        // create a list of all dem events
+        let list = {chkSumDemEventName, counterDemEventName, dlcDemEventName}:
+        rbaNdsRxPdu.setProperty("RbaNdsCcPduProtection", rbaNdsRxPdu.rba_Nds_Cc_getReceivePduProtection() == null ?
+                                                                null
+                                                                :
+                                                                rbaNdsRxPdu.rba_Nds_Cc_getReceivePduProtection().shortName) ->
+        // if one event is null, return true
+        if(list.select(e|e != null).size == 2) then (
+            true
+        ) else (
+            // else all events have to have the same or a different name
+            list.select(e|e != null).toSet().size != 2
+        )
+    ) else (
+        true
+    )
+;
+
+/* If a AliveCounter is configuread at the pdu protection, at least one signal has to be configured */
+Boolean rba_ComScl_Cc_isAliveCounterConfigured(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    if(rba_Nds_ExistsRbaNdsCc(rbaNdsRxPdu)) then (
+        let pduProt = rbaNdsRxPdu.rba_Nds_Cc_getReceivePduProtection():
+        if(pduProt == null || pduProt.rba_Nds_Cc_Counter == null) then (
+            true
+        ) else (
+            rbaNdsRxPdu.rba_Nds_getSignalInstancesAc().size > 0
+        )
+    ) else (
+        true
+    )
+;
+
+/* If a Checksum is configuread at the pdu protection, at least one signal has to be configured */
+Boolean rba_ComScl_Cc_isChecksumConfigured(rba_Nds_ReceivePdu rbaNdsRxPdu):
+    if(rba_Nds_ExistsRbaNdsCc(rbaNdsRxPdu)) then (
+        let pduProt = rbaNdsRxPdu.rba_Nds_Cc_getReceivePduProtection():
+        if(pduProt == null || pduProt.rba_Nds_Cc_Checksum == null) then (
+            true
+        ) else (
+            rbaNdsRxPdu.rba_Nds_getSignalInstancesChk().size > 0
+        )
+    ) else (
+        true
+    )
+;

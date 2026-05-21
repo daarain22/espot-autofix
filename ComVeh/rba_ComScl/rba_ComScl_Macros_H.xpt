@@ -1,0 +1,307 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_Macros_H$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_ComScl_PduUtil»
+«EXTENSION rba_Nds_DgsUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_FrameEcuUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»DEFINE BLOCK START«ENDREM»
+
+
+«REM»
+    FUNCTION     : PrintMacros
+    DESCRIPTION  : Based on RXPDUSRCGEN generates rba_ComScl_Macros.h
+«ENDREM»
+«DEFINE PrintMacros FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased() || rba_Nds_isTxSrcGenTypeNodeBased()»
+        «REM» if RXPDUSRCGEN = NODE_BASED  «ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «REM»get all the Nodename s frm CanFrameTriggering -> Trasmitter and generate source files
+            for each Nodename s
+            «ENDREM-»
+            «IF transmitter != null»
+                «EXPAND PrintMacrosFile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM» if RXPDUSRCGEN != NODE_BASED   «ENDREM-»
+        «EXPAND PrintMacrosFile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintMacrosFile
+    DESCRIPTION  : prints the define macros in file0 rba_ComScl_Macros.h
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintMacrosFile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    «REM»Print the #ifndef FILENAME_H
+                   #define FILENAME_H
+
+    «ENDREM»
+    «rba_ComScl_getHdrIncludeProt(transmitter, "Macros")»
+
+    /* PRIVATE_INTERFACES:      */
+    /* PRIVATE_INTERFACES_END:  */
+
+    /* PUBLIC_INTERFACES:       */
+    /* PUBLIC_INTERFACES_END:   */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+    /* PRIVATE_ELEMENTS:       */
+    /* Test, Set and Reset Bit Macros */
+    #define ComScl_TestBit(Variable,SetMask)   ((boolean)(((Variable) & (SetMask)) == (SetMask)))
+    #define ComScl_SetBit(Variable,SetMask)    {(Variable) |= (SetMask);}
+    #define ComScl_ResBit(Variable,SetMask)    {(Variable) &= (~(SetMask));}
+
+    /* Timeout Flag (COM does NOT receive the Pdu) */
+    #define C_ComSclFlag_TO               ((«"uint8"-»)0x01) /* Bit 0 */
+    /* DLC Flag (only for CAN/LIN?) COM does NOT receive the Pdu and CanIf calls the User_DlcErrorNotification) */
+    #define C_ComSclFlag_DLC              ((«"uint8"-»)0x02) /* Bit 1 */
+    /* Checksum Error Flag for Pdu or SignalGroup */
+    #define C_ComSclFlag_CHK              ((«"uint8"-»)0x04) /* Bit 2 */
+    /* AliveCounter Error Flag for Pdu or SignalGroup */
+    #define C_ComSclFlag_AC               ((«"uint8"-»)0x08) /* Bit 3 */
+    #define C_ComSclFlag_RxOnceUnEval     ((«"uint8"-»)0x10) /* Bit 4 */
+    #define C_ComSclFlag_RxOnceEval       ((«"uint8"-»)0x20) /* Bit 5 */
+    /* Indication that a Pdu or SignalGroup has been received */
+    #define C_ComSclFlag_Indication       ((«"uint8"-»)0x40) /* Bit 6 */
+    /* Flag to detect a timeout error that happens after a DLC error for Pdu or SignalGroup */
+    #define C_ComSclFlag_DLCErrNoTO       ((«"uint8"-»)0x80) /* Bit 7 */
+
+    /*******************************************/
+    /* Transfer data byte layout               */
+    /*******************************************/
+    /*|Bit    | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |*/
+    /*+-------+---------------+---+---+---+---+*/
+    /*|       |    Counter    |AC |CHK|   |   |*/
+    /*******************************************/
+    /* Transfer data flags */
+    #define C_ComSclMask_TransferFlags             ((«"uint8"-»)0x0F) /* Bit 0-3 */
+    #define C_ComSclFlag_TransferCHK               C_ComSclFlag_CHK
+    #define C_ComSclFlag_TransferAC                C_ComSclFlag_AC
+    #define C_ComSclFlag_TransferDLC               C_ComSclFlag_DLC
+    /* Transfer data counter */
+    #define C_ComSclVal_TransferCounterInc    0x10
+
+    /* PRIVATE_ELEMENTS_END:   */
+
+    /* PUBLIC_ELEMENTS:        */
+
+    /*************************/
+    /* Number of ReceivePdus */
+    /*************************/
+    «REM» If the configuration is nodeBased ==> _<transmitter» otherwise is an empty String «ENDREM-»
+    «LET (transmitter == null) ? ( "" ) :( "_" + transmitter ) AS nodeBased»
+
+    «LET rba_ComScl_getReceivePdusAppTransmitter(transmitter) AS rxPduList»
+    #define C_NumRxPDUs«nodeBased»   	((«"uint8"-»)«rxPduList.size-»)
+    /******************/
+    /* RxPduFlags IDs */
+    /******************/
+    «FOREACH rxPduList AS pdu ITERATOR i»
+        «REM» if the IPDU name matches with the current frame name then start printing the signal «ENDREM»
+        #define RxPduFlagsId_«pdu.rba_Nds_PduRef.rba_Nds_Name-»                       ((uint8)«i.counter0»)
+    «ENDFOREACH»
+    «FOREACH rxPduList AS rxPdu-»
+        «LET rxPdu.rba_Nds_PduRef.rba_Nds_Name AS pduName»
+        /* RxPduFlags: «pduName» */
+        #define ComScl_IsRxPduInitialized_«pduName»          ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_RxOnceUnEval)
+        #define ComScl_IsRxPduTimeoutError_«pduName»         ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+        #define ComScl_SetRxPduTimeoutError_«pduName»        ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+        #define ComScl_ResRxPduTimeoutError_«pduName»        ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+        «IF rba_Nds_getEcuReceivePdusCan(this).contains(rxPdu)-»
+            #define ComScl_IsRxPduDlcError_«pduName»             ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_DLC)
+            #define ComScl_SetRxPduDlcError_«pduName»            ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_DLC)
+            #define ComScl_ResRxPduDlcError_«pduName»            ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_DLC)
+            #define ComScl_IsRxPduDlcErrorNoTimeOut_«pduName»    ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName»], C_ComSclFlag_DLCErrNoTO)
+            #define ComScl_SetRxPduDlcErrorNoTimeout_«pduName»   ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName»], C_ComSclFlag_DLCErrNoTO)
+            #define ComScl_ResRxPduDlcErrorNoTimeout_«pduName»   ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName»], C_ComSclFlag_DLCErrNoTO)
+        «ENDIF-»
+        #define ComScl_IsRxPduChecksumError_«pduName»        ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_CHK)
+        #define ComScl_SetRxPduChecksumError_«pduName»       ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_CHK)
+        #define ComScl_ResRxPduChecksumError_«pduName»       ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_CHK)
+        #define ComScl_IsRxPduAliveCounterError_«pduName»    ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_AC)
+        #define ComScl_SetRxPduAliveCounterError_«pduName»   ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_AC)
+        #define ComScl_ResRxPduAliveCounterError_«pduName»   ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_AC)
+        #define ComScl_IsRxPduDataCorruptError_«pduName»     ((g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»] & (C_ComSclFlag_DLC|C_ComSclFlag_CHK|C_ComSclFlag_AC)) != 0)
+        #define ComScl_IsRxPduIndication_«pduName»           ComScl_TestBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_Indication)
+        #define ComScl_SetRxPduIndication_«pduName»          ComScl_SetBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_Indication)
+        #define ComScl_ResRxPduIndication_«pduName»          ComScl_ResBit(g_ComScl_RxPduFlags«nodeBased»[RxPduFlagsId_«pduName-»], C_ComSclFlag_Indication)
+        #define ComScl_EvaluateRxPdu_«pduName»               ((ComScl_IsRxPduIndication_«pduName-») || (((g_ComScl_RxPduFlags[RxPduFlagsId_«pduName»]) & (C_ComSclFlag_RxOnceEval|C_ComSclFlag_TO|C_ComSclFlag_DLC|C_ComSclFlag_CHK|C_ComSclFlag_AC)) == C_ComSclFlag_RxOnceEval))
+        «ENDLET»
+    «ENDFOREACH-»
+
+
+    /**********************************/
+    /* Number of Receive SignalGroups */
+    /**********************************/
+    #define C_NumRxSigGrps«nodeBased»      ((«"uint8"-»)«rxPduList.rba_Nds_getSignalGroups().size»)
+    /**************************/
+    /* RxSignalGroupFlags IDs */
+    /**************************/
+    «REM» SignalGroups: RxSigGrpFlagsId_«SignalGroup_Name» «ENDREM»
+    «FOREACH rxPduList.rba_Nds_getSignalGroups() AS sigGrp ITERATOR i»
+        #define RxSigGrpFlagsId_«sigGrp.rba_Nds_Name»                       ((uint8)«i.counter0»)
+    «ENDFOREACH»
+
+    «FOREACH rxPduList AS rxPdu»
+        «LET rxPdu.rba_Nds_getSignalGroups() AS sigGrpList»
+        «IF sigGrpList.exists(e|e!=null)»
+            «FOREACH sigGrpList AS sigGrp»
+                «LET sigGrp.rba_Nds_Name AS sigGrpName»
+            /* RxSigGrpFlags: «sigGrpName» */
+            #define ComScl_IsRxSigGrpInitialized_«sigGrpName»          ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_RxOnceUnEval)
+            #define ComScl_IsRxSigGrpTimeoutError_«sigGrpName»         ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_TO)
+            #define ComScl_SetRxSigGrpTimeoutError_«sigGrpName»        ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_TO)
+            #define ComScl_ResRxSigGrpTimeoutError_«sigGrpName»        ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_TO)
+                «IF this.rba_ComScl_isReceivePduOnCan(rxPdu)»
+            #define ComScl_IsRxSigGrpDlcError_«sigGrpName»             ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_DLC)
+            #define ComScl_SetRxSigGrpDlcError_«sigGrpName»            ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_DLC)
+            #define ComScl_ResRxSigGrpDlcError_«sigGrpName»            ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_DLC)
+            #define ComScl_IsRxSigGrpDlcErrorNoTimeOut_«sigGrpName»    ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName»], C_ComSclFlag_DLCErrNoTO)
+            #define ComScl_SetRxSigGrpDlcErrorNoTimeout_«sigGrpName»   ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName»], C_ComSclFlag_DLCErrNoTO)
+            #define ComScl_ResRxSigGrpDlcErrorNoTimeout_«sigGrpName»   ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName»], C_ComSclFlag_DLCErrNoTO)
+                «ENDIF-»
+            #define ComScl_IsRxSigGrpChecksumError_«sigGrpName»        ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_CHK)
+            #define ComScl_SetRxSigGrpChecksumError_«sigGrpName»       ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_CHK)
+            #define ComScl_ResRxSigGrpChecksumError_«sigGrpName»       ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_CHK)
+            #define ComScl_IsRxSigGrpAliveCounterError_«sigGrpName»    ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_AC)
+            #define ComScl_SetRxSigGrpAliveCounterError_«sigGrpName»   ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_AC)
+            #define ComScl_ResRxSigGrpAliveCounterError_«sigGrpName»   ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_AC)
+            #define ComScl_IsRxSigGrpDataCorruptError_«sigGrpName»     ((g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»] & (C_ComSclFlag_DLC|C_ComSclFlag_CHK|C_ComSclFlag_AC)) != 0)
+            #define ComScl_IsRxSigGrpIndication_«sigGrpName»           ComScl_TestBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_Indication)
+            #define ComScl_SetRxSigGrpIndication_«sigGrpName»          ComScl_SetBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_Indication)
+            #define ComScl_ResRxSigGrpIndication_«sigGrpName»          ComScl_ResBit(g_ComScl_RxSigGrpFlags«nodeBased»[RxSigGrpFlagsId_«sigGrpName-»], C_ComSclFlag_Indication)
+            #define ComScl_EvaluateRxSigGrp_«sigGrpName»               ((ComScl_IsRxSigGrpIndication_«sigGrpName-») || (((g_ComScl_RxSigGrpFlags[RxSigGrpFlagsId_«sigGrpName»]) & (C_ComSclFlag_RxOnceEval|C_ComSclFlag_TO|C_ComSclFlag_DLC|C_ComSclFlag_CHK|C_ComSclFlag_AC)) == C_ComSclFlag_RxOnceEval))
+                «ENDLET»
+            «ENDFOREACH»
+        «ENDIF»
+        «ENDLET»
+    «ENDFOREACH»
+    «ENDLET»
+
+
+    «REM» TransmitPdu Macros «ENDREM»
+    «REM» HOW SHALL IT BE HANDLE FOR A TXPDUSRCGEN != PDU_BASED!!!!«ENDREM»
+    «LET rba_ComScl_getTransmitPdusAppTransmitter(transmitter) AS txPduList»
+    /**************************/
+    /* Number of TransmitPdus */
+    /**************************/
+    #define C_NumTxPDUs«nodeBased»   	((«"uint8"-»)«txPduList.size»)
+    /******************/
+    /* TxPduFlags IDs */
+    /******************/
+    «REM» SHALL THIS ID BE GENERATED FOR THE PDUs WITU PDUType != APPLICATION? «ENDREM»
+    «FOREACH txPduList AS txPdu ITERATOR i-»
+        «REM» if the IPDU name matches with the current frame name then start printing the signal «ENDREM»
+        #define TxPduFlagsId_«txPdu.rba_Nds_PduRef.rba_Nds_Name-»                       ((«"uint8"-»)«i.counter0-»)
+    «ENDFOREACH»
+
+     /* Tx Pdu Flags for TxTimeoutCbk */
+    «FOREACH txPduList AS txPdu-»
+        «LET txPdu.rba_Nds_PduRef.rba_Nds_Name AS pduName»
+            /* TxPduFlags: «txPdu.rba_Nds_PduRef.rba_Nds_Name-» */
+            #define ComScl_SetTxPduTimeoutError_«pduName-»        ComScl_SetBit(g_ComScl_TxPduFlags«nodeBased»[TxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+            #define ComScl_ResTxPduTimeoutError_«pduName-»        ComScl_ResBit(g_ComScl_TxPduFlags«nodeBased»[TxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+            #define ComScl_IsTxPduTimeoutError_«pduName-»        ComScl_TestBit(g_ComScl_TxPduFlags«nodeBased»[TxPduFlagsId_«pduName-»], C_ComSclFlag_TO)
+        «ENDLET»
+    «ENDFOREACH-»
+
+    /* Accessing TX alive counter signals */
+    «FOREACH txPduList AS txPdu-»
+        «FOREACH rba_Nds_getSignalsAc(txPdu) AS signal-»
+            «IF (rba_Nds_getChecksums(txPdu).rba_Nds_Dgs_Name == "E2E_P02Protect") ||
+                (rba_Nds_getAliveCounters(txPdu).rba_Nds_Dgs_Name == "E2E_P02Protect")-»
+                extern «rba_Nds_getType(signal)» g_ComScl_BufferedTxAliveCounter«nodeBased»_«txPdu.rba_Nds_PduRef.rba_Nds_Name»;
+            «ENDIF-»
+        «ENDFOREACH-»
+    «ENDFOREACH»
+    «FOREACH txPduList AS txPdu-»
+        «FOREACH rba_Nds_getSignalsAc(txPdu) AS Signal-»
+            «LET txPdu.rba_Nds_PduRef.rba_Nds_Name AS pduName»
+            «IF (rba_Nds_getChecksums(txPdu).rba_Nds_Dgs_Name == "E2E_P02Protect") ||
+                (rba_Nds_getAliveCounters(txPdu).rba_Nds_Dgs_Name == "E2E_P02Protect")-»
+                static inline «rba_Nds_getType(Signal)»
+                ComScl_GetTxAliveCounter«nodeBased»_«pduName»()
+                { return g_ComScl_BufferedTxAliveCounter_«pduName»; }
+                static inline void ComScl_SetTxAliveCounter«nodeBased»_«pduName»
+                («rba_Nds_getType(Signal)» value)
+                { g_ComScl_BufferedTxAliveCounter«nodeBased»_«pduName» = value; }
+            «ENDIF-»
+            «ENDLET»
+        «ENDFOREACH-»
+     «ENDFOREACH»
+    void ComScl_SetTxAliveCounters(uint32 value); /* Prototype to set all TX alive counters to a specific value */
+
+
+    «LET txPduList.rba_Nds_getSignalGroups() AS sigGrpList»
+    «IF sigGrpList.exists(e|e!=null)»
+        /***********************************/
+        /* Number of Transmit SignalGroups */
+        /***********************************/
+        #define C_NumTxSigGrps«nodeBased»      ((«"uint8"-»)«sigGrpList.size-»)
+        /******************/
+        /* TxSigGrpFlags IDs */
+        /******************/
+        «FOREACH sigGrpList AS sigGrp ITERATOR i-»
+            #define TxSigGrpFlagsId_«sigGrp.rba_Nds_Name-»                       ((«"uint8"-»)«i.counter0-»)
+        «ENDFOREACH»
+    «ENDIF»
+
+
+    /* PUBLIC_ELEMENTS_END:    */
+
+    /* FORWARDED_ELEMENTS:     */
+    /* FORWARDED_ELEMENTS_END: */
+
+    #endif /* End of multiple include protection */
+
+    «ENDLET»«ENDLET»
+
+    «REM» Print file footer «ENDREM-»
+    «ENDLET»
+«ENDDEFINE»
+
+«REM»DEFINE BLOCK END«ENDREM»
+«REM»
+/*<BASDKey>
+*
+* </BASDKey>*/
+«ENDREM»
+

@@ -1,0 +1,267 @@
+/**
+ Importing of AUTOSAR System Packages name spaces
+**/
+
+import system::fibexcore::corecommunication;
+import system::fibexcore::coretopology;
+/**
+ Importing of AUTOSAR BSW Packages namespace based on
+ Parameter definition files defined in project.
+**/
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Frame;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu;
+
+import RB::RBA::rba_Nds_Dgs::EcucModuleDefs;
+import RB::RBA::rba_Nds_Dgs::EcucModuleDefs::rba_Nds_Dgs;
+
+import RB::RBA::rba_Nds_Cc::EcucModuleDefs;
+import RB::RBA::rba_Nds_Cc::EcucModuleDefs::rba_Nds_Cc;
+
+extension transformation::NDSUtils::NDSHelpers;
+extension transformation::Frames::CreateFrame;
+extension transformation::Networks::CreateNetwork;
+extension transformation::Network::CreatePdu;
+extension transformation::Signals::CreateSignal;
+extension transformation::Signals::CreateSignalGroup;
+extension transformation::Connectors::CreateConnector;
+extension transformation::Controllers::CreateController;
+extension transformation::EcuPdu::CreateEcuPdu;
+extension transformation::xTension::comscl_appl_performpostprocessing;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::crossref;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+
+Void init(EcuInstance ecu):
+	null
+;
+
+List generateNDS(EcuInstance ecu):
+
+    let moduleLists = {}:
+    let rbaNds = (rba_Nds)createNDSModule():
+    let rbaNdsDgs = {}:
+    let rbaNdsCc = {}:
+
+    clearGlobalList()->
+    storeGlobalVar("GlobalRbaNdsRoot", rbaNds) ->
+	/* Hint: storeGlobalVar/getGlobalVar does no longer work in BCT versions > 1.6.0                      */
+	/* telecon 2013-04-29 Karthik: Use of setMap/getMap instead of storeGlobalVar as this is Bosch method */
+	setMap(rba_Nds, "MapRbaNdsRoot", rbaNds)->
+
+    if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Dgs") then
+    (
+      /* create respective DGS module content */
+      rbaNdsDgs.add(createNdsDgsModule())
+    )->
+
+    if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Cc") then
+    (
+      /* create respective Cc module content */
+      rbaNdsCc.add(createNdsCcModule())
+    )->
+
+    rbaNds.setRba_Nds_Communication(createNdsCommunication())->
+    rbaNds.PopulateNdsCommunication(ecu)->
+    rbaNds.setRba_Nds_Ecu(createNDSEcu())->
+    rbaNds.PopulateNdsEcu(ecu)->
+    rbaNds.setRba_Nds_Project(createNDSProject())->
+/*
+    if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Dgs") then
+    (
+      /* initiate Dgs specific postprocessing
+      rbaNds.PerformPostProcessing((rba_Nds_Dgs)rbaNdsDgs.first())
+    )->
+
+    if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Cc") then
+    (
+      /* initiate CC specific postprocessing
+      rbaNds.PerformPostProcessing((rba_Nds_Cc)rbaNdsCc.first())
+    )->
+*/
+	moduleLists.add(rbaNds)->
+
+	if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Dgs") then
+    (
+      /* add Dgs element to module list */
+      moduleLists.add(rbaNdsDgs.first())
+	)->
+/* add CC element to module list */
+	if (ecu.getProperty("rbaNdsDomain") == "rba_Nds_Cc") then
+	(
+
+	  moduleLists.add(rbaNdsCc.first())
+	)->
+	moduleLists
+;
+
+/* NDS Top Level */
+private create rba_Nds createNDSModule():
+    /* prepare rba_Nds to have it ready for doing references */
+    /* just create NDS Top level structure                   */
+    info("NDS initial model preparation")->
+    this.setShortName("rba_Nds")
+;
+
+/* NDS_Dgs Top Level */
+private create rba_Nds_Dgs createNdsDgsModule():
+    /* prepare rba_Nds to have it ready for doing references */
+    /* just create NDS Top level structure                   */
+    info("****************************************************")->
+    info("This is the DGS specific import of the rba_Nds model")->
+    info("            -> rba_Nds_Dgs initial model preparation")->
+    info("****************************************************")->
+    this.setShortName("rba_Nds_Dgs")
+;
+
+/* NDS_Cc Top Level */
+private create rba_Nds_Cc createNdsCcModule():
+    /* prepare rba_Nds to have it ready for doing references */
+    /* just create NDS Top level structure                   */
+    info("****************************************************")->
+    info("This is the Cc specific import of the rba_Nds model")->
+    info("            -> rba_Nds_Cc initial model preparation")->
+    info("****************************************************")->
+    this.setShortName("rba_Nds_Cc")
+;
+
+/***************************************************************************************************/
+/*                                     NDSCommunication                                            */
+/***************************************************************************************************/
+
+private create rba_Nds_Communication createNdsCommunication():
+    /* frame counter initialization */
+    setProperty("GlobalFramePduCounter", "GlobalFramePduCounterCurrent", 0)->
+    setProperty("GlobalSignalReferenceCounter", "GlobalSignalReferenceCounterCurrent", 1)->
+    /* NDS model preparation */
+    this.setShortName("rba_Nds_Communication")
+;
+
+
+private PopulateNdsCommunication(rba_Nds rbaNds, EcuInstance MyEcu_AR):
+
+    /* get physical channel */
+    let PhysicalChannel_AR = getPhysicalChannel_Ecu(MyEcu_AR):
+    /* get frame triggering list from ARTOP model */
+	let FrameTriggerings_AR = PhysicalChannel_AR.frameTriggerings:
+	/* prepare frames */
+    let Frames_AR = FrameTriggerings_AR.frame.toList():
+	/* prepare Pdu types */
+    let Ipdus_AR = Frames_AR.getISignalIPduList_Frame():
+
+    let MultiplexedIPdu_AR = Frames_AR.getMultiplexedIPdu_Frame():
+    let MultiplexedIPduStaticPart_AR = MultiplexedIPdu_AR.getISignalIPdu_MultiplexedIPduList():
+    let NmPdus_AR = Frames_AR.getNmPduList_Frame():
+    let DcmIPdu_AR = Frames_AR.getDcmIPduList_Frame().reject(e|e==null):
+    let NPdu_AR = Frames_AR.getNPduList_Frame().reject(e|e==null):
+    let XcpPdu_AR = Frames_AR.getXcpPduList_Frame().reject(e|e==null):
+
+	/* prepare ISignals */
+    let ISignals_AR = Frames_AR.getAllSignalList_Frame().toList():
+    let ISignalGroups_AR = Frames_AR.getAllSignalGroupList_Frame().toList():
+    /* get PDU triggering list from ARTOP model */
+    let PduTriggering_AR = PhysicalChannel_AR.pduTriggerings.toList():
+    /* get ISignal triggering list from ARTOP model */
+    let ISignalTriggering_AR = PhysicalChannel_AR.iSignalTriggerings.toList():
+    /* get the Communication Controllers list from ARTOP model */
+    let EcuNetworks = MyEcu_AR.commControllers.toList():
+
+    info("# FrameTriggerings_AR = " + FrameTriggerings_AR.size)->
+    info("# Frames_AR = " + Frames_AR.size)->
+    info("# Ipdus_AR = " + Ipdus_AR.size)->
+    info("# ISignals_AR = " + ISignals_AR.size)->
+    info("...done")->
+
+    /* add all the handled signals to existing signal list canSignals */
+    info("create NDS signals")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Signals.addAll(ISignals_AR.createRba_Nds_Signal())->
+    rbaNds.rba_Nds_Communication.rba_Nds_SignalGroups.addAll(ISignalGroups_AR.createRba_Nds_SignalGroup())->
+    info("...done")->
+
+    /* add all the IPdus to existing IPdu list canIPdus with the assumption that */
+    /* every single CAN frame is exactly one PDU                                 */
+    info("create NDS Pdu´s")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(Ipdus_AR.createrba_Nds_IPdu())->
+    info("...IPdu´s dispatched")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(MultiplexedIPduStaticPart_AR.createrba_Nds_IPdu())->
+    info("...MultiplexedPdu´s dispatched")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(MultiplexedIPdu_AR.createrba_NdsStaticIpdu())->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(MultiplexedIPdu_AR.createrba_Nds_IPdu())->
+    info("...NmPdu´s dispatched")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(NmPdus_AR.createrba_Nds_NmPdu())->
+    info("...DcmIPdu´s dispatched")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(NPdu_AR.createrba_Nds_TpPdu())->
+    info("...XcpPdu´s dispatched")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Pdus.addAll(XcpPdu_AR.createrba_Nds_XcpPdu())->
+	info("...done")->
+
+    /* add all the frames to existing frame list */
+	info("create NDS frames")->
+    rbaNds.rba_Nds_Communication.rba_Nds_Frames.addAll(Frames_AR.createrba_NDS_Frame())->
+	info("...done")->
+
+    /* create all the networks */
+//    this.rba_Nds_Networks.addAll(PhysicalChannel_AR.createrbaNetwork4Schedule(ecu))->
+	info("create NDS networks")->
+    rbaNds.rba_Nds_Communication.setRba_Nds_Networks(createrbaNdsNetworks(PhysicalChannel_AR, MyEcu_AR))->
+	info("...done")->
+    null
+;
+
+/***************************************************************************************************/
+/*                                     NDSEcu                                                      */
+/***************************************************************************************************/
+
+private create rba_Nds_Ecu createNDSEcu():
+
+    /* NDS ECU Level */
+    this.setShortName("rba_Nds_Ecu")
+;
+
+private PopulateNdsEcu(rba_Nds rbaNds, EcuInstance ecu):
+
+    /* get physical channel */
+    let PhysicalChannel_AR = getPhysicalChannel_Ecu(ecu):
+
+    /*  set name of ECU */
+    rbaNds.rba_Nds_Ecu.setAttributeReference("rba_Nds_Name", ecu.shortName) ->
+
+    info("create NDS Controllers")->
+    rbaNds.rba_Nds_Ecu.setRba_Nds_Controllers(createcontrollers(ecu))->
+    info("...done")->
+    info("create NDS EcuPdus")->
+    rbaNds.rba_Nds_Ecu.setRba_Nds_EcuPdus(CreateRbaNdsEcuPdu(PhysicalChannel_AR, ecu))->
+    info("...done")->
+    info("create NDS Connectors")->
+    rbaNds.rba_Nds_Ecu.setRba_Nds_Connectors(CreateConnectors(PhysicalChannel_AR, ecu))->
+    info("...done")
+;
+
+/***************************************************************************************************/
+/*                                     NDSProject                                                  */
+/***************************************************************************************************/
+
+private create rba_Nds_Project createNDSProject():
+     /* fixed ShortName definition */
+	this.setShortName("rba_Nds_Project")->
+	this.setAttributeReference("rba_Nds_ProjectName", "pilot project")->
+	this.setAttributeReference("rba_Nds_Editor", "rba_Nds")->
+	this.setAttributeReference("rba_Nds_Department", "CDG-SMT/ESE2")->
+	this.setAttributeReference("rba_Nds_Baseline", "01.2015")->
+	null
+;
+
+private create RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Ecu::rba_Nds_Name createEcuName(String name):
+	this.setShortName(name) ->
+	this.setValue(name)
+;
+
+/***************************************************************************************************/
+/*                                     temporärer Kruscht                                          */
+/***************************************************************************************************/
+

@@ -1,0 +1,427 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:CHK$
+* $Name______:Com_Validate_ComIpdu_Var1$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+ /**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartool.bsw.validator.com_r30
+ *    Package/Class Name                    :    templates/com/validator/com_comipdu_var1.chk
+ *    Current Version                    :    1.0
+ *    Author(s)                           :    Jagadeesh Panchakshari (RBIN/EMT2)
+ *    Date Created                    :    15 March 2008
+ *    Modifications                   :
+ *
+ *
+ *
+ */
+import bsw;
+import bsw::ComModule;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* Include the following files */
+extension templates::Com::common::Com_Validate_ValMsgs;
+extension templates::Com::common::Com_Validate_Constraints;
+extension templates::Com::common::Com_Validate_Guards;
+extension templates::Com::common::Com_ModelUtils;
+extension templates::Com::common::Com_GenUtils;
+extension templates::Com::common::Com_Validate_ValUtils;
+extension templates::Com::common::Com_ModelConstants;
+extension templates::Com::common::Com_GenerateCodeFileConstants;
+
+// PTT482_VAL_94
+ /* Validations checks related to ComIPdu are done here */
+context ComIPdu
+    ERROR Com_valMessagesComIPduShortNameCheck():
+        Com_IPduShortNameCheck()
+        ;
+
+/* Uniqueness of IPdu Shortname */
+context ComIPdu
+    if Com_IPduShortNameCheck()
+        WARNING " ComIPdu["+shortName+"]: It is Illegal to configure ShortName of a ComIPdu with a value , which is " +
+         "duplicated in one of the following (ComSignalGroup, ComIPduGroup,ComIPdu or ComSignal) containers as shortname":
+            Com_checkWhetherIPduShortnameIsUnique()
+            ;
+
+/* Uniqueness of Notifications */
+context ComIPdu
+    if Com_checkForNullOrEmpty(comIPduErrorNotification)
+        ERROR " ComIPdu["+shortName+"]: It is Illegal to configure comIPduErrorNotification of a ComIPdu with a value, which is " +
+         "duplicated in one of the following (ComSignalGroup, ComIPduGroup,ComIPdu or ComSignal) containers as shortname":
+            Com_checkWhetherIPduNotifIsUnique(comIPduErrorNotification.trim())
+            ;
+
+//IPdu callout related
+context ComIPdu
+    if Com_checkForNullOrEmpty(comIPduCallout)
+        ERROR " ComIPdu["+shortName+"]: It is Illegal to configure comIPduCallout of a ComIPdu with a value,which is " +
+         "duplicated in one of the following (ComSignalGroup, ComIPduGroup,ComIPdu or ComSignal) containers as shortname":
+            Com_checkWhetherIPduNotifIsUnique(comIPduCallout.trim())
+            ;
+// AR40.Rev3:COM346: The callout function name must be configured either by ComIPduCallout (COM387_Conf) or by ComIPduTriggerTransmitCallout (COM765_Conf)
+context ComIPdu
+ERROR " ComIPdu["+shortName+"]: Not allowed to configure Callout function @ both comIPduCallout & ComIPduTriggerTransmitCallout. " +
+         "If Callout is needed before ComIPdu send, Configure parameter comIPduCallout or If callout is needed in TriggerTransmit interface, "+
+         "Configure parameter ComIPduTriggerTransmitCallout":
+         !(Com_checkForNullOrEmpty(comIPduCallout) && Com_checkForNullOrEmpty(comIPduTriggerTransmitCallout))
+         ;
+
+context ComIPdu
+    if Com_checkForNullOrEmpty(comIpduNotificationCallback)
+        ERROR " ComIPdu["+shortName+"]: It is Illegal to configure comIpduNotificationCallback of a ComIPdu with a value, which is " +
+         "duplicated in one of the following (ComSignalGroup, ComIPduGroup,ComIPdu or ComSignal) containers as shortname":
+            Com_checkWhetherIPduNotifIsUnique(comIpduNotificationCallback.trim())
+            ;
+
+// PTT482_VAL_96
+context ComIPdu
+    ERROR Com_valMessagesComIPduDirectionCheck():
+        Com_IPduDirectionCheck()
+        ;
+
+// PTT482_VAL_97
+context ComIPdu
+    WARNING Com_valMessagesComIPduSizeCheck():
+        Com_IPduSizeCheck()
+        ;
+
+// PTT482_VAL_98
+context ComIPdu
+    ERROR Com_valMessagesPduIdRefCheck():
+        Com_pduIdRefCheck()
+        ;
+
+//     PTT482_VAL_99
+context ComIPdu
+    ERROR Com_valMessagesComIPduGroupRefCheck():
+        Com_IPduGroupRefCheck()
+        ;
+/* To validate if valid comIPduSignalRef is configured per ComIPdu  */
+context ComIPdu
+    if  comIPduSignalRef.size >0
+    ERROR Com_valMessagesComIPduSignalRefCheck():
+        Com_ComIPduSignalRefCheck()
+        ;
+
+/* To validate if valid ComIPduSignalGroupRef is configured per ComIPdu  */
+context ComIPdu
+if  comIPduSignalGroupRef.size >0
+    ERROR Com_valMessagesComIPduSignalGroupRefCheck():
+        Com_ComIPduSignalGroupRefCheck()
+        ;
+
+
+
+// PTT482_VAL_100
+context ComIPdu
+    ERROR Com_valMessagesComIPduProcessingCheck():
+        Com_IPduProcessingCheck()
+        ;
+
+/* FC_VariationPoint_START */
+// PTT482_VAL_94
+// removed for 160 release
+/*
+context ComIPdu
+    if Com_IPduShortNameCheck()
+    ERROR Com_valMessagesComIPduShortNameValid():
+        comIPduShortNameValid();
+*/
+/* FC_VariationPoint_END */
+context ComIPdu
+    if Com_isSent()
+    ERROR "ComIPdu [ "+shortName+" ] : ComIPdu configured as send must have the ComTxIPdu Configured":
+        comTxIPdu != null
+        ;
+
+// PTT482_VAL_95
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null
+        ERROR Com_valMessagesCheckRangeForUnusedAreas():
+            Com_checkRangeForUnusedAreas()
+            ;
+
+
+// PTT482_VAL_139 , merged validation of PTT482_VAL_35 and PTT482_VAL_64
+context ComIPdu
+    if Com_areAllSignalsConfWithBitPos()
+        WARNING Com_valMessagesUniquenessBitPos():
+        Com_checkUniquenessOfBitPositionSignalsWithGroupSignals()
+        ;
+
+// PTT482_VAL_140 , merged validation of PTT482_VAL_36 and PTT482_VAL_65
+context ComIPdu
+    WARNING Com_valMessagesUniquenessUpdateBitPos():
+        Com_checkUniquenessOfUpdateBit()
+        ;
+
+/* FC_VariationPoint_START */
+
+
+// validations added for 200 release
+// PTT666_VAL_4
+/* FC_VariationPoint_END */
+
+/* FC_VariationPoint_START */
+// PTT482_VAL_106 merged with PTT482_VAL_132
+// changed for 160 release
+/*
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null && comTxIPdu.comTxModeTrue != null
+        ERROR Com_valMessagesIPduPeriodFactorGreaterToDelayFactor("ComTransmissionTrue"):
+            ipduPeriodFactorGreaterToDelayFactorTrue();
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null && comTxIPdu.comTxModeFalse != null
+        ERROR Com_valMessagesIPduPeriodFactorGreaterToDelayFactor("ComTransmissionFalse"):
+            ipduPeriodFactorGreaterToDelayFactorFalse();
+*/
+
+/* Test the below functionalitites*/
+
+
+// PTT482_VAL_134 merged with 104 and 105
+/* FC_VariationPoint_END */
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && comTxIPdu.comTxModeTrue != null &&
+        (comTxIPdu.comTxModeTrue.comTxMode != null)
+            ERROR Com_valMessagesCheckAttBasedOnTxModeModeTrue():
+                Com_checkTrueModeAttBasedOnTxModeMode(comTxIPdu.comTxModeTrue.comTxMode)
+;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && comTxIPdu.comTxModeFalse != null &&
+        (comTxIPdu.comTxModeFalse.comTxMode != null)
+            ERROR Com_valMessagesCheckAttBasedOnTxModeModeFalse():
+                Com_checkFalseModeAttBasedOnTxModeMode(comTxIPdu.comTxModeFalse.comTxMode)
+;
+
+/* Configured values of comFirstTimeOut  and comTimeOut should be less than 0xFFFF */
+context ComIPdu
+    if Com_CheckNonZeroReal(comFirstTimeout)
+    ERROR Com_valMessageFirstTimeOut():
+    Com_checkForValidTimeoutTicks(comFirstTimeout)
+    ;
+
+context ComIPdu
+if Com_CheckNonZeroReal(comTimeout)
+    ERROR Com_valMessageTimeOut():
+Com_checkForValidTimeoutTicks(comTimeout)
+;
+
+/* MDT related validations */
+
+context ComIPdu
+    if Com_isSent() && Com_getMinimumDelayFactor() != 0
+        ERROR Com_checkMDTMaxValue():
+            Com_getMinimumDelayFactor() < 65535
+            ;
+
+context ComIPdu
+    if (Com_isSent() && (Com_getMinimumDelayFactor() != 0) && (Com_getTxMinTimeOutFactor() >0))
+        ERROR Com_checkMDTwithTxTimeout():
+            Com_getTxMinTimeOutFactor() > Com_getMinimumDelayFactor()
+            ;
+
+
+// PTT482_VAL_132 && PTT482_VAL_106
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeTrue != null)
+        && ((Com_getNONEModeStatus() == Com_CODEFILE_MODE_VALID()) || (Com_getNONEModeStatus()== Com_CODEFILE_TRUEMODE_VALID()))
+            ERROR Com_valMessagesDelayTimeLessPeriodFactorTrue():
+                Com_TrueModeminDelayLessCorrAttribute(comTxIPdu.comTxModeTrue.comTxMode,
+                    Com_getMinimumDelayFactor());
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeFalse != null)
+    && ((Com_getNONEModeStatus() == Com_CODEFILE_MODE_VALID()) || (Com_getNONEModeStatus()== Com_CODEFILE_FALSEMODE_VALID()))
+            ERROR Com_valMessagesDelayTimeLessPeriodFactorFalse():
+                Com_FalseModeminDelayLessCorrAttribute(comTxIPdu.comTxModeFalse.comTxMode,
+                    Com_getMinimumDelayFactor());
+
+
+context ComIPdu
+    if Com_isReceived()
+        ERROR Com_valMessageOrphanIPdu():
+            Com_checkIfOrphanRxPdu()
+            ;
+
+context ComIPdu
+    if Com_isSent()
+        ERROR Com_valMessageOrphanIPdu():
+            Com_checkIfOrphanTxPdu()
+            ;
+
+context ComIPdu
+    if ((Com_isSent())&&(Com_getTxMinTimeOutFactor()>0)&&Com_ChkIfEventTxMode())
+    WARNING Com_valMessagesTimeoutFacLessThanSumRepitionFactor():
+        Com_checkifRepetitionFacLessThanTimeoutFac()
+        ;
+
+context ComIPdu
+    if comTxIPdu != null && Com_getMinimumDelayFactor()>0
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the comMinimumDelayTime should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comMinimumDelayTime)
+    ;
+
+context ComIPdu
+    if Com_CheckNonZeroReal(comTimeout)
+    ERROR     "ComIPdu ["+shortName+"]: The value of corresponding parameter in ComTimeBase (ComRxTimeBase/ComTxTimeBase) should be configured so that the division with the comTimeout should return a zero remainder":
+    Com_CheckIfTimeoutValueIsDivisible(comTimeout)
+    ;
+
+context ComIPdu
+    if Com_CheckNonZeroReal(comFirstTimeout)
+    ERROR     "ComIPdu ["+shortName+"]: The value of corresponding parameter in ComTimeBase (ComRxTimeBase/ComTxTimeBase) should be configured so that the division with the comFirstTimeout should return a zero remainder":
+    Com_CheckIfTimeoutValueIsDivisible(comFirstTimeout)
+    ;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeTrue != null) && Com_CheckIfTMSisTrue() && comTxIPdu.comTxModeTrue.comTxMode.Com_CheckTrueIPduModeForEventTxPart()&&
+    comTxIPdu.comTxModeTrue.comTxMode.Com_checkTrueModeRepitionPeriod()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the comTxModeRepititionPeriod"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeTrue.comTxMode.comTxModeRepetitionPeriod)
+    ;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeTrue != null) && Com_CheckIfTMSisTrue() &&
+    comTxIPdu.comTxModeTrue.comTxMode.Com_checkTrueModeTimeOffset()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the comTxModeTimeOffset"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeTrue.comTxMode.comTxModeTimeOffset)
+    ;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeTrue != null) && Com_CheckIfTMSisTrue() && (!comTxIPdu.comTxModeTrue.comTxMode.Com_CheckTrueIPduModeForEventTxPart())&&
+    comTxIPdu.comTxModeTrue.comTxMode.Com_checkTrueModeTimePeriodFactor()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the comTxModeTimePeriod"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeTrue.comTxMode.comTxModeTimePeriod)
+    ;
+
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeFalse != null) && Com_CheckIfTMSisFalse() && (comTxIPdu.comTxModeFalse.comTxMode.Com_CheckFalseIPduModeForEventTxPart())&&
+    comTxIPdu.comTxModeFalse.comTxMode.Com_checkFalseModeRepitionPeriod()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the comTxModeRepititionPeriod"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeFalse.comTxMode.comTxModeRepetitionPeriod)
+    ;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeFalse != null) && Com_CheckIfTMSisFalse() &&
+    comTxIPdu.comTxModeFalse.comTxMode.Com_checkFalseModeTimeOffset()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the Time offset factor"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeFalse.comTxMode.comTxModeTimeOffset)
+    ;
+
+context ComIPdu
+    if Com_isSent() && comTxIPdu != null  && (comTxIPdu.comTxModeFalse != null) && Com_CheckIfTMSisFalse() && (!comTxIPdu.comTxModeFalse.comTxMode.Com_CheckFalseIPduModeForEventTxPart())&&
+    comTxIPdu.comTxModeFalse.comTxMode.Com_checkFalseModeTimePeriodFactor()
+    ERROR     "ComIPdu ["+shortName+"]: The value of ComTxTimeBase should be configured so that the division with the Time period factor"+
+    " should return a zero remainder":
+    Com_CheckIfFloatValueIsDivisible(comTxIPdu.comTxModeFalse.comTxMode.comTxModeTimePeriod)
+    ;
+
+context ComIPdu
+ ERROR "ComIPdu["+shortName+"]: Is part of more than 255 IPdu Groups.Please change this as it is not supported.":
+ Com_CheckComIPduGroupRefConf() && comIPduGroupRef.size < 255;
+
+context ComIPdu
+    if ((Com_isSent())&&(Com_CheckNonZeroReal(comTimeout)) && Com_ChkIfEventTxMode() && Com_checkComIPduSignalGroupRef())
+    WARNING "ComIPdu["+shortName+"]: Timeout factor is not configured for any signal/ signal groups under the IPdu,According to AR," +
+    "Unless a signal or signal group(in the IPdu) configures ComTimeout the deadline monitoring is not performed for event transmissions":
+     (Com_getMinTimeOutOfSignals() >0) || (Com_getMinTimeOutOfSignalGroups()>0)
+     ;
+
+context ComIPdu
+ ERROR "ComIPdu["+shortName+"]: Only one dynamic signal can be configured in an IPdu.please change the configuration ":
+ Com_getDynamicSignalinIpdu().size < 2
+ ;
+
+
+context ComIPdu
+ if Com_getDynamicSignalinIpdu().size >0
+ ERROR "ComIPdu["+shortName+"]: Please configure bit position of the signal "+Com_getDynamicSignalinIpdu().first().shortName+" "+
+      " to value greater than maximum bit position of all signals/signal groups in the IPdu, Its placement should be after all "+
+      "the other signals/signal groups/update bits in the Ipdu" :
+ Com_checkIfDynamicSignalIsPlacedLast()
+ ;
+
+context ComIPdu
+if Com_getDynamicSignalinIpdu().size >0
+WARNING "INFO: ComIPdu["+shortName+"]: has dynamic signal configured, the Ipdu size of "+Com_getIPduSize()+"
+will be taken as the maximum value of the Ipdu ":
+Com_getDynamicSignalinIpdu().size >0
+ ;
+
+ context ComIPdu
+if  ((Autosar)this.eRootContainer).ecu.com.comGeneral.comTxDoubleBuffer == true
+WARNING "INFO: ComGeneral->ComTxDoubleBuffer feature is true; however ComIPdu["+shortName+"]:"+
+"will not support this feature, as this is dynamic IPdu":
+!Com_isDynamicIpdu()
+ ;
+
+context ComIPdu
+if ((this.Com_checkTPIpduType()) && (this.comTxIPdu != null) && (this.comTxIPdu.comTxIPduClearUpdateBit != null && this.comTxIPdu.comTxIPduClearUpdateBit != ""))
+ERROR "For ["+shortName+"] TX large Data Pdu's, clear update bit cannot be transmit or trigger transmit":
+!((this.comTxIPdu.comTxIPduClearUpdateBit.toUpperCase() == Com_MODEL_TRANSMIT()) || (this.comTxIPdu.comTxIPduClearUpdateBit.toUpperCase() == Com_MODEL_TRIGGERTRANSMIT()))
+;
+
+context ComIPdu
+if (Com_checkTPIpduType() && ((parent.Com_cachedRxGwIPdus().size > 0) || (parent.Com_getComGwDestinationIPduList().size > 0)))
+ERROR "["+shortName+"] is TP large Data Pdu, Hence any signal/signalgroup of this ComIPdu cannot be part of GWMappings":
+!((parent.Com_cachedRxGwIPdus().contains(this)) || (parent.Com_getComGwDestinationIPduList().contains(this)))
+;
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00514070;CSCRM00892826;CSCRM00882158;CSCRM00878614;CSCRM00874884;CSCRM0
+*   0880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

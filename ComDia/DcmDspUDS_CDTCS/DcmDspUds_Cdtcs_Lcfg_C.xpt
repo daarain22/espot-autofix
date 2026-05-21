@@ -1,0 +1,93 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspUds_Cdtcs_Lcfg_C$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+
+
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+
+
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«DEFINE expandEcu FOR Ecu»
+«IF this.dcm != null-»
+	«EXPAND CdtcMode FOR dcm»
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE CdtcMode FOR Dcm-»
+«IF this.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting")).size > 0-»
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+boolean Dcm_ControlDtcSettingModecheck_b(
+/* MR12 RULE 8.13 VIOLATION:The object addressed by the pointer parameter 'NegRespCode_u8' is not modified and so the pointer could be of type 'pointer to const' - Prototype is suggested by Autosar */
+P2VAR(Dcm_NegativeResponseCodeType,AUTOMATIC,DCM_INTERN_DATA) NegRespCode_u8)
+{
+	VAR(Std_ReturnType,AUTOMATIC) retVal_u8;
+	VAR(boolean,AUTOMATIC) retVal_b;
+«IF (dcmConfigSet.dcmDsp.dcmDspControlDTCSetting!= null) && dcmConfigSet.dcmDsp.dcmDspControlDTCSetting.dcmDspControlDTCSettingReEnableUserModeRuleFnc!=null && dcmConfigSet.dcmDsp.dcmDspControlDTCSetting.dcmDspControlDTCSettingReEnableUserModeRuleFnc.compareTo("NULL_PTR")!=0»
+	/* Call the user configured API to check if the DTC Setting needs to be re-enabled */
+	retVal_u8 =«dcmConfigSet.dcmDsp.dcmDspControlDTCSetting.dcmDspControlDTCSettingReEnableUserModeRuleFnc»();
+«ELSE»
+	/* Call the DcmAppl API to check if the DTC Setting needs to be re-enabled */
+	retVal_u8 =DcmAppl_UserDTCSettingEnableModeRuleService();
+«ENDIF»
+	if(retVal_u8!=E_OK)
+	{
+		(void)NegRespCode_u8;
+		retVal_b = FALSE;
+	}
+	else
+	«IF  ( (dcmConfigSet.dcmDsp.dcmDspControlDTCSetting!= null) && (dcmConfigSet.dcmDsp.dcmDspControlDTCSetting.dcmDspControlDTCSettingReEnableModeRuleRef != null))-»
+	{
+		if(Dcm_«dcmConfigSet.dcmDsp.dcmDspControlDTCSetting.dcmDspControlDTCSettingReEnableModeRuleRef.shortName»(NegRespCode_u8)!=FALSE)
+		{
+		/*MR12 RULE VIOLATION: The is required for implementation*/
+			retVal_b = TRUE;
+		}
+		else
+		{
+		/*MR12 RULE VIOLATION: The is required for implementation*/
+			retVal_b = FALSE;
+		}
+	}
+	«ELSE-»
+	{
+		(void)NegRespCode_u8;
+		/*MR12 RULE VIOLATION: The is required for implementation*/
+		retVal_b = TRUE;
+	}
+	«ENDIF-»
+	return (retVal_b);
+
+}
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»

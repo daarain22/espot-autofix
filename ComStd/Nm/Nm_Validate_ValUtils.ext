@@ -1,0 +1,261 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Nm$
+* $Class_____:EXT$
+* $Name______:Nm_Validate_ValUtils$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/**
+ * <copyright>
+ *
+ * Copyright (c) 2009, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *    Plugin Name                        :    com.bosch.autosartool.bsw.codegen.nm
+ *    Package/Class Name                 :    templates/common/nm_Validate_valutils.ext
+ *    Current Version                    :    1.0
+ *    Author(s)                          :    Vishwanatha M S (RBEI/EAR1)
+ *    Date Created                       :    16-Feb-2009
+ *
+ *    Description: This Template contains extensions which returns boolean which will be used in chk file
+ */
+import emf;
+import bsw;
+import bsw::NmModule;
+import bsw::ComMModule;
+
+extension templates::Nm::common::Nm_ValGen_Utils;
+extension templates::Nm::common::Nm_GenerateCodeFile_Constants;
+extension templates::Nm::common::aspects::Nm_AspectStubs;
+extension org::eclipse::xtend::util::stdlib::io; //to print debug info
+
+/*Utilities for Validation*/
+
+
+Boolean Nm_isNumChannelsCorrect(Nm this):
+        (nmGlobalConfig.nmGlobalConstants.nmNumberOfChannels == CanNm_Aspect_getCanNmChannels()+
+        FrNm_Aspect_getFrNmChannels() + UdpNm_Aspect_getUdpNmChannels())
+;
+
+
+ComM Nm_getcomM(EObject obj) :
+    ((Autosar)obj.eRootContainer).ecu.comM
+;
+
+/* checks if reference to ComM is unique or not */
+Boolean  Nm_isUniqueComMRef(NmChannelConfig this):
+    (!(parent.Nm_getNmChannels().exists(e| (e != this) &&
+     (nmComMChannelRef == e.nmComMChannelRef))))
+;
+
+
+Boolean Nm_isMainFunctionCycleSet(NmGlobalConfig this):
+    (Nm_getMainFunctionCycleTime() > 0)
+;
+
+Real Nm_getMainFunctionCycleTime(NmGlobalConfig this):
+    nmGlobalProperties.nmCycletimeMainFunction
+;
+
+
+
+
+Boolean Nm_isRxCallbackConfigured(NmGlobalConfig this) :
+    let rxIndicationCallback = nmGlobalConstants.nmRxIndicationCallback:
+    rxIndicationCallback != null && rxIndicationCallback.trim().length != 0
+;
+
+
+
+
+
+Boolean Nm_isHeaderCallbackConfigured(NmGlobalConfig this) :
+    let headerCallback = nmGlobalConstants.nmRxCallbackHeader:
+    headerCallback != null && headerCallback.trim().length != 0
+;
+
+
+
+Boolean  Nm_isRSCallbackConfigured(NmGlobalConfig this) :
+    let remoteSleepIndCbk = nmGlobalConstants.nmRemoteSleepIndCallback :
+    let remoteSleepCnclCbk = nmGlobalConstants.nmRemoteSleepCancelCallback :
+    remoteSleepIndCbk != null && ((remoteSleepIndCbk.trim().length) != 0) && remoteSleepCnclCbk != null &&
+     ((remoteSleepCnclCbk.trim().length) != 0)
+;
+
+
+
+Boolean Nm_isRemoteSleepIndCallbackConfigured(NmGlobalConfig this):
+    let remoteSleepIndCbk = nmGlobalConstants.nmRemoteSleepIndCallback:
+    remoteSleepIndCbk != null && remoteSleepIndCbk.trim().length != 0
+;
+
+
+Boolean Nm_isStateChangeIndCallbackConfigured(NmGlobalConfig this):
+    let stateChangeIndicationCbk = nmGlobalConstants.nmStateChangeIndCallback:
+    stateChangeIndicationCbk != null && stateChangeIndicationCbk.trim().length != 0
+;
+
+
+
+Boolean Nm_IsRemoteSleepCancelCallbackConfigured(NmGlobalConfig this):
+    let remoteSleepCnclCbk = nmGlobalConstants.nmRemoteSleepCancelCallback:
+    remoteSleepCnclCbk != null && remoteSleepCnclCbk.trim().length != 0
+;
+
+
+Boolean Nm_isChannelIdUnique(NmChannelConfig this) :
+    !(parent.Nm_getNmChannels().exists(e| (e != this) &&
+                      (nmChannelId == e.nmChannelId)))
+;
+
+Boolean Nm_isComMBusNMRefConsistent(NmChannelConfig this) :
+    switch(Nm_getNmBusType())
+    {
+        case Nm_getNmBusTypeCAN(): CanNm_Aspect_checkCanChannelConsistency()
+        case Nm_getNmBusTypeFR(): FrNm_Aspect_checkFrChannelConsistency()
+
+
+        case  Nm_getNmBusTypeUDP(): UdpNm_Aspect_checkUdpChannelConsistency()
+
+
+        default: true
+    }
+;
+
+
+Boolean Nm_isComMBusTypeConsistent(NmChannelConfig this):
+    (Nm_getcomM().comMChannel.selectFirst(e|e == nmComMChannelRef).
+              comMBusType.Nm_getMatchingNmBusType() == Nm_getNmBusType())
+;
+
+private String Nm_getMatchingNmBusType(ComMBusType this):
+    switch(this.toString())
+    {
+        case Nm_getComMBusTypeCAN(): Nm_getNmBusTypeCAN()
+        case Nm_getComMBusTypeFR()    : Nm_getNmBusTypeFR()
+        case Nm_getComMBusTypeLIN(): Nm_getNmBusTypeLIN()
+
+
+        case Nm_getComMBusTypeUDP():  Nm_getNmBusTypeUDP()
+
+
+        default: Nm_getNmBusTypeInvalid()
+    }
+;
+
+
+
+Boolean Nm_getBusNmUserData(Nm this):
+(CanNm_Aspect_isCanNmComUserData() && FrNm_Aspect_isFrNmComUserData() && UdpNm_Aspect_isUdpNmComUserData())
+;
+
+
+Boolean Nm_isComMSupported(EObject this):
+ComM_Aspect_isComMChannelsPresent(this)
+;
+
+/*The maximum value of nmCoordClusterIndex is 255 and it is considered as an invalid value*/
+Integer Nm_getCoordClusterIndex(NmChannelConfig this):
+nmCoordClusterIndex != null  ? nmCoordClusterIndex : 255
+;
+
+
+Boolean Nm_isNmStateReportEnabled(NmChannelConfig this):
+nmStateReportEnabled != null ? nmStateReportEnabled : false
+;
+
+Boolean Nm_isNmStateReportSigRef(NmChannelConfig this):
+let nmStateRepoSigRef = nmStateReportSignalRef :
+(nmStateRepoSigRef != null)
+;
+
+Boolean Nm_isNmSynchNetworkEnabled(NmChannelConfig this):
+nmSynchronizingNetwork != null ? nmSynchronizingNetwork : false
+;
+
+Boolean Nm_isNmChannelSleepMasterEnabled(NmChannelConfig this):
+nmChannelSleepMaster != null ? nmChannelSleepMaster : false
+;
+
+Integer Nm_getMaxNmChannelId(Nm this):
+nmChannelConfig.nmChannelId.sortBy(e|e).last()
+;
+
+List[ComMChannel] Nm_getComMChannels(Nm this):
+    let ComM = ((Autosar)this.eRootContainer).ecu.comM:
+    (ComM != null)? ComM.comMChannel.reject(e|e == null):null
+;
+
+Boolean Nm_isNmComMLinear(Nm this):
+    Nm_getNmChannels().size == (Nm_getMaxNmChannelId()+1)
+;
+
+Integer Nm_getNmHandleId(Nm this, Integer ComMChanId) :
+    let MatchingNmChannel = Nm_getNmChannels().selectFirst(e| e.nmChannelId == ComMChanId) :
+    ( MatchingNmChannel != null ) ? Nm_getNmChannels().indexOf(MatchingNmChannel) : 255
+;
+
+Boolean ComM_Aspect_ComMPresent(Nm this):
+        Nm_getComM() != null
+;
+
+Integer ComM_Aspect_GetChannelId(NmChannelConfig this):
+    nmComMChannelRef != null ? nmComMChannelRef.comMChannelId : -1
+;
+
+Boolean ComM_Aspect_isComMChannelsPresent(EObject this):
+    let retVal = Nm_getComM():
+    (retVal != null) ? isComMChannelsPresent(retVal) : false
+;
+
+Boolean isComMChannelsPresent(ComM this):
+    (comMChannel != null && comMChannel.exists(e|e != null))
+;
+
+
+/*
+Boolean Nm_isNmComMLinear(Nm this):
+this.nmChannelConfig.nmChannelId.sortBy(e|e.nmChannelId).reverse().get(0) ? nmChannelSleepMaster : true
+;
+*/
+
+/*
+Boolean Nm_isNmComMLinear(Nm this):
+this.nmChannelConfig.nmChannelId.sortBy(e|e.nmChannelId).reverse().get(0) ? nmChannelSleepMaster : true
+;
+*/
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782245;CSCRM00881943;CSCRM00882000;CSCRM00882018;CSCRM00893792;CSCRM0
+*   0893937;CSCRM00902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00878620
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

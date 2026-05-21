@@ -1,0 +1,1668 @@
+# list with one list element per generated file
+# Variable names can be used and will be evaluated
+@FilesToGen = (
+
+
+
+   #############################################################################################
+   # DSMRDY_AUTO_CONF.C ==> Definition of DSMRDY configuration information
+   {
+    FILE => $source_out . "dsmrdy_auto_conf.c",
+    FIX  => "/* Definition of DSMRDY configuration  */\n"
+    .       "#include \"common.h\"\n"
+    .       "#include \"dsmrdy_inf.h\"\n\n"
+    .       "\n\n",
+    LOOPS =>
+    [
+     { # first loop: two constant per Ready/PID41 group
+      LOOP_ID =>   "* 300 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  "/* offset for each group within the list of lists */\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n"
+                  ." const uint16 DSMRdy_ctGrpOffs[] =\n  {0",
+
+#remove PID41 exclusive DFCs     LOOPBODY =>  ',:: $DSMRdy{$LOOP}->{SUMM} ::,:: $DSMRdy{$LOOP}->{SUMM_PID41} ::',
+      LOOPBODY =>  ',:: $DSMRdy{$LOOP}->{SUMM} ::',
+
+      LOOPFOOTER => " };\n"
+                   ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n"
+                   ."\n\n",
+     },
+
+
+
+     { #  loop: generate data base for providing information (FId -> DFC mapping) 1. FId-List
+      LOOP_ID =>   "* 301 *",
+      LOOPCONTROL =>  '(@CalcFID_Calc_DFCs)',
+
+      LOOPHEAD =>"#if (DSMRDY_INHP41_SY > 0)" . "\n" .
+             "/* (sorted) list of FIDs, which compute DFC results (providing relation) */\n".
+             "__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n".
+             " const uint16 DSM_CalcByFID[] = \n {",
+      LOOPBODY =>  "\n  " . '::{$$LOOP[1]}::'
+             . ', /* _::$$LOOP[0]::_  -> ::$$LOOP[2]:: */ ',
+      LOOPFOOTER =>" \n  9000 /* closing entry */};\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n"."\n",
+
+      },
+
+     { #  loop: generate data base for providing information (FId -> DFC mapping) 2. DFC-List
+      LOOP_ID =>   "* 302 *",
+      LOOPCONTROL =>  '(@CalcFID_Calc_DFCs)',
+
+      LOOPHEAD =>"/* (sorted) list of calculated DFCs (providing relation) */\n".
+             "__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n".
+             " const uint16 DSM_CalcedDFC[] = \n {",
+      LOOPBODY =>  "\n  " . '::$$LOOP[3]::'
+             . ', /* ::$$LOOP[0]::  -> _::$$LOOP[2]::_  */ ',
+      LOOPFOOTER =>"\n  9000 /* closing entry */};\n" .
+                   "__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n"."\n" .
+                   '__PRAGMA_USE__dsm__1_5ms__constant__x16__START'."\n" .
+                   'const uint16 DSM_ctRelFIDCalcDFC = ::$CalcRels::' . ";\n" .
+                   "__PRAGMA_USE__dsm__1_5ms__constant__x16__END\n" .
+                   "#endif\n\n",
+
+      },
+
+
+     { #  loop: Size limits for FId permission for PID41 enable status
+      LOOP_ID =>   "* 303 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>'::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP} > 0)
+      {
+      my $param = "/* FId inhibit offset for each group within the list of lists */\n"
+                  ."#if (DSMRDY_SUPPID41_SY > 0) && (DSMRDY_FIDINH_SUP > 0)\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n"
+                  ."const uint16 DSMRdy_FIdInhOffs[] =\n  {0";
+          return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      LOOPBODY =>  '::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP} > 0)
+      {
+          my $param = ",".$DSMRdy{$LOOP}->{FID_INH_SUMM};
+          return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      LOOPFOOTER =>'::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP} > 0)
+      {
+         my $param = " };\n"
+                    ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n"
+                    ."#endif\n";
+         return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      },
+
+
+
+
+     { #  loop: Size limits for Environment condition for PID41 enable status
+      LOOP_ID =>   "* 304 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>'::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP} > 0)
+      {
+      my $param = "/* Env condition offset for each group within the list of lists */\n"
+                  ."#if (DSMRDY_SUPPID41_SY > 0) && (DSMRDY_ENVCOND_SUP)\n"
+                  ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__START\n"
+                  ."const uint16 DSMRdy_EnvCondOffs[] =\n  {0";
+          return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      LOOPBODY =>  '::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP} > 0)
+      {
+          my $param = ",".$DSMRdy{$LOOP}->{ENV_COND_SUMM};
+          return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      LOOPFOOTER =>'::if($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP} > 0)
+      {
+         my $param = " }\;\n"
+                    ."__PRAGMA_USE__dsm__1_5ms__constant__arr16__END\n"
+                    ."#endif\n";
+         return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      },
+
+
+     { #  loop: Variables for FId & Environment condition for PID41 enable status
+      LOOP_ID =>   "* 305 *",
+      LOOPCONTROL =>  '',
+
+      LOOPHEAD =>'::if(($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP} > 0)
+                    || ($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP} > 0))
+      {
+          my $param = "/* Variables for FId & Environment condition for PID41 enable status */\n"
+          ."#if (DSMRDY_SUPPID41_SY > 0) && ((DSMRDY_ENVCOND_SUP > 0 ) || (DSMRDY_FIDINH_SUP > 0))\n"
+          ."__PRAGMA_USE__dsm__1_5ms__RAM__x16__START\n"
+          ."uint16 DSMRdy_stFIdDisbl;    /* FId inhibit status for disabling group of PID41  */\n"
+          ."uint16 DSMRdy_stEnvDisbl;    /* Env condition status for disabling group of PID41 */\n"
+          ."__PRAGMA_USE__dsm__1_5ms__RAM__x16__END\n"
+          ."#endif\n";
+          return ("$param");
+      }
+      else
+      {
+          return "";
+      }::',
+
+      LOOPBODY =>  '',
+
+      LOOPFOOTER =>'',
+
+      }
+    ]
+   }, # End DSMRDY_AUTO_CONF.C
+
+   #############################################################################################
+   # DSMRDY_AUTO_PAVAST.XML ==> Definition of DSMRDY configuration information for DAMOS
+   # (definition of the calibration values is still in the fixed pavast file, it would be
+   # possible to do all here. But this makes only sense if the groups are suspect to change)
+
+   {
+    FILE => $pavast_out . "dsmrdy_auto_pavast.xml",
+    FIX  =>
+'<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE MSRSW PUBLIC "-//MSR//DTD MSR SOFTWARE DTD:V2.2.2:RB17:LAI:IAI:XML:MSRSW.DTD//EN" "msrsw_v222_rb17.xml.dtd">
+<MSRSW>
+  <SHORT-NAME>dsmrdy_auto</SHORT-NAME><CATEGORY>PaVaSt</CATEGORY>
+  <ADMIN-DATA>
+     <LANGUAGE>en</LANGUAGE>
+  </ADMIN-DATA>
+  <SW-SYSTEMS>
+     <SW-SYSTEM><LONG-NAME>EDC/ME(D)17</LONG-NAME>
+     <SHORT-NAME>MEDC17</SHORT-NAME>
+        <SW-DATA-DICTIONARY-SPEC>
+          <DESC>configuration dependent part of readiness data specification</DESC>
+',
+    LOOPS =>
+    [
+     { # loop: open of variable part, first structure variable DSMRdy_Ct
+      LOOP_ID =>   "* 306 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '        <SW-VARIABLES>
+          <SW-VARIABLE>
+            <SHORT-NAME>DSMRdy_Ct</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-VARIABLES>
+',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Rdy::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '',
+     },
+
+     { # loop: 2nd structure element of DSMRdy_Ct
+      LOOP_ID =>   "* 307 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>CyclCmpl::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '',
+     },
+
+     { # loop: 3rd structure element of DSMRdy_Ct 
+      LOOP_ID =>   "* 308 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Lock::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '',
+     },
+     
+     { # loop: 4th structure element of DSMRdy_Ct
+      LOOP_ID =>   "* 309 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Sup::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '            </SW-VARIABLES>
+          </SW-VARIABLE>
+',
+     },     
+
+     { # loop: 2nd structure variable, DSMRdy_Why
+      LOOP_ID =>   "* 310 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '          <SW-VARIABLE>
+            <SHORT-NAME>DSMRdy_Why</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-VARIABLES>
+',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Rdy::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DFCDSQ_Verb</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '',
+     },
+
+     { # loop: 2nd structure element of DSMRdy_Why
+      LOOP_ID =>   "* 311 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>CyclCmpl::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DFCDSQ_Verb</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '',
+     },   
+
+     { # loop: 3rd structure element of DSMRdy_Why 
+      LOOP_ID =>   "* 312 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Lock::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DFCDSQ_Verb</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '            </SW-VARIABLES>
+          </SW-VARIABLE>
+',
+     },
+
+     { # loop: 3rd structure variable DSMRdy_WhyFidInh
+      LOOP_ID =>   "* 313 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '          <SW-VARIABLE>
+            <SHORT-NAME>DSMRdy_WhyFIdInh</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-VARIABLES>
+',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Rdy::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DINH_FIdVerb</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '
+            </SW-VARIABLES>
+          </SW-VARIABLE>
+',
+     },
+     
+     { # loop: 4th structure variable, DSMRdy_WhyEnvCond
+      LOOP_ID =>   "* 314 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '          <SW-VARIABLE>
+            <SHORT-NAME>DSMRdy_WhyEnvCond</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>intRam</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-VARIABLES>
+',
+      LOOPBODY =>  '              <SW-VARIABLE>
+                <SHORT-NAME>Rdy::$LOOP::_mp</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+                  <SW-CODE-SYNTAX-REF>NoAlloc</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>Signals_IntSigNumVerb</SW-COMPU-METHOD-REF>
+                  <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+                </SW-DATA-DEF-PROPS>
+              </SW-VARIABLE>
+',
+      LOOPFOOTER => '            </SW-VARIABLES>
+          </SW-VARIABLE>
+        </SW-VARIABLES>          
+',
+     },
+
+# calibration parameters
+
+     { # loop: one structure for readiness group along with array elements
+      LOOP_ID =>   "* 315 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '
+        <SW-CALPRMS>
+          <SW-CALPRM>
+            <SHORT-NAME>DSMRdy_Grp</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_02</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+',
+      LOOPBODY =>  '
+              <SW-CALPRM>
+                <SHORT-NAME>::$LOOP::_CA</SHORT-NAME><DESC>Calibration array for component group ::$LOOP::</DESC>
+                <CATEGORY>VALUE_BLOCK</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                  <SW-CALIBRATION-ACCESS>::
+                      my $ref = $$PtHash{DSM}->{DSM_CONF}->{OPTIONS};
+                      my $SWCalAccess = "READ-WRITE";
+                      if ($$ref{DSM_CONF_READONLY_LABELS}{DSMRDYGRP})
+                      {
+                         $SWCalAccess = "READ-ONLY";
+                      }
+                      if ($$PtHash{Out}->{RDY_LST}->{$LOOP}->{UNUSED} > 0)
+                      {
+                        $SWCalAccess = "NOT-ACCESSIBLE";
+                      }                      
+                      return $SWCalAccess;
+                  ::</SW-CALIBRATION-ACCESS>
+                  <SW-CALPRM-AXIS-SET>
+                    <SW-CALPRM-AXIS>
+                      <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                      <SW-AXIS-INDIVIDUAL>
+                        <SW-AXIS-GENERIC>
+                          <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                          <SW-NUMBER-OF-AXIS-POINTS>
+                            <SW-SYSTEMCONST-PHYS-REF>DSMRDY_SIZE_LST_::$LOOP::</SW-SYSTEMCONST-PHYS-REF>
+                          </SW-NUMBER-OF-AXIS-POINTS>
+                        </SW-AXIS-GENERIC>
+                      </SW-AXIS-INDIVIDUAL>
+                    </SW-CALPRM-AXIS>
+                  </SW-CALPRM-AXIS-SET>
+                  <SW-CODE-SYNTAX-REF>StValA_Wu16</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DFC_Verb</SW-COMPU-METHOD-REF>
+                  <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+                </SW-DATA-DEF-PROPS>
+              </SW-CALPRM>::if ($DSMRdy{$LOOP}->{SIZE_PID41} > 0)
+              {
+                  my $CalibPrm = "<SW-CALPRM>
+                    <SHORT-NAME>".$LOOP."_PID41_CA</SHORT-NAME><DESC>Calibration array for component group ".$LOOP." only for PID41</DESC>
+                    <CATEGORY>VALUE_BLOCK</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                      <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                      <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                     <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                      <SW-CALPRM-AXIS-SET>
+                        <SW-CALPRM-AXIS>
+                          <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                          <SW-AXIS-INDIVIDUAL>
+                            <SW-AXIS-GENERIC>
+                              <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                              <SW-NUMBER-OF-AXIS-POINTS>
+                                <SW-SYSTEMCONST-PHYS-REF>DSMRDY_SIZE_LST_".$LOOP."_PID41</SW-SYSTEMCONST-PHYS-REF>
+                              </SW-NUMBER-OF-AXIS-POINTS>
+                            </SW-AXIS-GENERIC>
+                          </SW-AXIS-INDIVIDUAL>
+                        </SW-CALPRM-AXIS>
+                      </SW-CALPRM-AXIS-SET>
+                      <SW-CODE-SYNTAX-REF>StValA_Wu16</SW-CODE-SYNTAX-REF>
+                      <SW-COMPU-METHOD-REF>DFC_Verb</SW-COMPU-METHOD-REF>
+                      <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+                    </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>";
+                  return ("$CalibPrm");
+              }
+              else
+              {
+                return "";
+              }::
+',
+      LOOPFOOTER => '
+            </SW-CALPRMS>
+          </SW-CALPRM>
+',
+     },
+
+
+###### This is the point below for correction #######
+
+
+     { # loop: FId inhibit array and Global environment array for each group
+      LOOP_ID =>   "* 316 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+
+      LOOPHEAD =>  '<SW-CALPRM>
+            <SHORT-NAME>DSMRdy_FIdInh</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_03</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+
+',
+      LOOPBODY =>  '
+              ::if ($DSMRdy{$LOOP}->{FID_INH_SIZE} > 0)
+              {
+                  my $CalibPrm = "<SW-CALPRM>
+                    <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME><DESC>FId inhibit array for group ".$LOOP." of PID41</DESC>
+                    <CATEGORY>VALUE_BLOCK</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                      <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                      <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                     <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                      <SW-CALPRM-AXIS-SET>
+                        <SW-CALPRM-AXIS>
+                          <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                          <SW-AXIS-INDIVIDUAL>
+                            <SW-AXIS-GENERIC>
+                              <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                              <SW-NUMBER-OF-AXIS-POINTS>".$DSMRdy{$LOOP}->{FID_INH_SIZE}."</SW-NUMBER-OF-AXIS-POINTS>
+                            </SW-AXIS-GENERIC>
+                          </SW-AXIS-INDIVIDUAL>
+                        </SW-CALPRM-AXIS>
+                      </SW-CALPRM-AXIS-SET>
+                      <SW-CODE-SYNTAX-REF>StValA_Wu16</SW-CODE-SYNTAX-REF>
+                      <SW-COMPU-METHOD-REF>DINH_FIdVerb</SW-COMPU-METHOD-REF>
+                      <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+                    </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>";
+                  return ("$CalibPrm");
+              }
+              else
+              {
+                return "";
+              }::
+',
+      LOOPFOOTER => '
+        </SW-CALPRMS>
+        </SW-CALPRM>
+',
+     },
+
+
+
+##### Change here
+
+     { # loop: FId inhibit array and Global environment array for each group
+      LOOP_ID =>   "* 317 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+
+      LOOPHEAD =>  '<SW-CALPRM>
+            <SHORT-NAME>DSMRdy_EnvCondSig</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_03</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+',
+      LOOPBODY =>  '
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                  my $CalibPrm = "<SW-CALPRM>
+                    <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME><DESC>Global Environment signal array for group ".$LOOP." of PID41</DESC>
+                    <CATEGORY>VALUE_BLOCK</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                      <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                      <SW-BASE-TYPE-REF>uint16</SW-BASE-TYPE-REF>
+                     <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                      <SW-CALPRM-AXIS-SET>
+                        <SW-CALPRM-AXIS>
+                          <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                          <SW-AXIS-INDIVIDUAL>
+                            <SW-AXIS-GENERIC>
+                              <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                              <SW-NUMBER-OF-AXIS-POINTS>".$DSMRdy{$LOOP}->{ENV_COND_SIZE}."</SW-NUMBER-OF-AXIS-POINTS>
+                            </SW-AXIS-GENERIC>
+                          </SW-AXIS-INDIVIDUAL>
+                        </SW-CALPRM-AXIS>
+                      </SW-CALPRM-AXIS-SET>
+                      <SW-CODE-SYNTAX-REF>StValA_Wu16</SW-CODE-SYNTAX-REF>
+                      <SW-COMPU-METHOD-REF>Signals_IntSigNumVerb</SW-COMPU-METHOD-REF>
+                      <SW-RECORD-LAYOUT-REF>ValA_Wu16</SW-RECORD-LAYOUT-REF>
+                    </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>";
+                  return ("$CalibPrm");
+              }
+              else
+              {
+                return "";
+              }::
+',
+      LOOPFOOTER => '
+        </SW-CALPRMS>
+        </SW-CALPRM>
+',
+     },
+
+
+
+     { # loop: FId inhibit array and Global environment array for each group
+      LOOP_ID =>   "* 318 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+
+      LOOPHEAD =>  '<SW-CALPRM>
+            <SHORT-NAME>DSMRdy_EnvCondVal</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_03</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+  ',
+      LOOPBODY =>  '
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                  my $CalibPrm = "<SW-CALPRM>
+                    <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME><DESC>Global Environment value array for group ".$LOOP." of PID41</DESC>
+                    <CATEGORY>VALUE_BLOCK</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                      <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                      <SW-BASE-TYPE-REF>sint32</SW-BASE-TYPE-REF>
+                     <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                      <SW-CALPRM-AXIS-SET>
+                        <SW-CALPRM-AXIS>
+                          <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                          <SW-AXIS-INDIVIDUAL>
+                            <SW-AXIS-GENERIC>
+                              <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                              <SW-NUMBER-OF-AXIS-POINTS>".$DSMRdy{$LOOP}->{ENV_COND_SIZE}."
+                              </SW-NUMBER-OF-AXIS-POINTS>
+                            </SW-AXIS-GENERIC>
+                          </SW-AXIS-INDIVIDUAL>
+                        </SW-CALPRM-AXIS>
+                      </SW-CALPRM-AXIS-SET>
+                      <SW-CODE-SYNTAX-REF>StValA_Ws32</SW-CODE-SYNTAX-REF>
+                      <SW-COMPU-METHOD-REF>OneToOne</SW-COMPU-METHOD-REF>
+                      <SW-RECORD-LAYOUT-REF>ValA_Ws32</SW-RECORD-LAYOUT-REF>
+                    </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>";
+                  return ("$CalibPrm");
+              }
+              else
+              {
+                return "";
+              }::
+',
+      LOOPFOOTER => '
+        </SW-CALPRMS>
+        </SW-CALPRM>
+',
+     },
+
+
+     { # loop: FId inhibit array and Global environment array for each group
+      LOOP_ID =>   "* 319 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+
+      LOOPHEAD =>  '<SW-CALPRM>
+            <SHORT-NAME>DSMRdy_EnvCondOpr</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_03</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+  ',
+      LOOPBODY =>  '
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                  my $CalibPrm = "<SW-CALPRM>
+                    <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME><DESC>Global Environment operator array for group ".$LOOP." of PID41</DESC>
+                    <CATEGORY>VALUE_BLOCK</CATEGORY>
+                     <SW-DATA-DEF-PROPS>
+                      <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                      <SW-BASE-TYPE-REF>uint8</SW-BASE-TYPE-REF>
+                     <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+                      <SW-CALPRM-AXIS-SET>
+                        <SW-CALPRM-AXIS>
+                          <SW-AXIS-INDEX>1</SW-AXIS-INDEX>
+                          <SW-AXIS-INDIVIDUAL>
+                            <SW-AXIS-GENERIC>
+                              <SW-AXIS-TYPE-REF>KWB</SW-AXIS-TYPE-REF>
+                              <SW-NUMBER-OF-AXIS-POINTS>".$DSMRdy{$LOOP}->{ENV_COND_SIZE}."</SW-NUMBER-OF-AXIS-POINTS>
+                            </SW-AXIS-GENERIC>
+                          </SW-AXIS-INDIVIDUAL>
+                        </SW-CALPRM-AXIS>
+                      </SW-CALPRM-AXIS-SET>
+                      <SW-CODE-SYNTAX-REF>StValA_Wu8</SW-CODE-SYNTAX-REF>
+                      <SW-COMPU-METHOD-REF>DSMRdy_EnvOprVerb</SW-COMPU-METHOD-REF>
+                      <SW-RECORD-LAYOUT-REF>ValA_Wu8</SW-RECORD-LAYOUT-REF>
+                    </SW-DATA-DEF-PROPS>
+                  </SW-CALPRM>";
+                  return ("$CalibPrm");
+              }
+              else
+              {
+                return "";
+              }::
+',
+      LOOPFOOTER => '
+         </SW-CALPRMS>
+        </SW-CALPRM>
+
+          <SW-CALPRM>
+            <SHORT-NAME>DSMRdy_X</SHORT-NAME>
+            <CATEGORY>STRUCTURE</CATEGORY>
+            <SW-DATA-DEF-PROPS>
+              <SW-ADDR-METHOD-REF>ADS_PTA_01</SW-ADDR-METHOD-REF>
+              <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+              <SW-CODE-SYNTAX-REF>St</SW-CODE-SYNTAX-REF>
+            </SW-DATA-DEF-PROPS>
+            <SW-CALPRMS>
+              <SW-CALPRM>
+                <SHORT-NAME>PID1ForceLowMsk_C</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint32</SW-BASE-TYPE-REF>                  
+                  <SW-CODE-SYNTAX-REF>StVal_Wu32</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-RECORD-LAYOUT-REF>Val_Wu32</SW-RECORD-LAYOUT-REF>
+                </SW-DATA-DEF-PROPS>
+              <SW-DATA-DEF-PROPS-SYSCONDS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>!=1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>==1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS></SW-DATA-DEF-PROPS-SYSCONDS></SW-CALPRM>
+              <SW-CALPRM>
+                <SHORT-NAME>PID1ForceHighMsk_C</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint32</SW-BASE-TYPE-REF>                  
+                  <SW-CODE-SYNTAX-REF>StVal_Wu32</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-RECORD-LAYOUT-REF>Val_Wu32</SW-RECORD-LAYOUT-REF>
+                </SW-DATA-DEF-PROPS>
+              <SW-DATA-DEF-PROPS-SYSCONDS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>!=1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>==1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS></SW-DATA-DEF-PROPS-SYSCONDS></SW-CALPRM>
+:: 
+#if ( $$PtHash{Out}->{SYSCONST}->{DSMRDY_SUPPID41_SY} > 0) requires to make dsmrdy_prot.h - typedef DSMRdy_CalParAccess and pacoin configuration dependent
+if (1)
+{
+    my $pid41ForceMask ="              <SW-CALPRM>
+                <SHORT-NAME>PID41ForceLowMsk_C</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint32</SW-BASE-TYPE-REF>                  
+                  <SW-CODE-SYNTAX-REF>StVal_Wu32</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-RECORD-LAYOUT-REF>Val_Wu32</SW-RECORD-LAYOUT-REF>
+                </SW-DATA-DEF-PROPS>
+              <SW-DATA-DEF-PROPS-SYSCONDS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>!=1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>==1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS></SW-DATA-DEF-PROPS-SYSCONDS></SW-CALPRM>
+              <SW-CALPRM>
+                <SHORT-NAME>PID41ForceHighMsk_C</SHORT-NAME>
+                <CATEGORY>VALUE</CATEGORY>
+                <SW-DATA-DEF-PROPS>
+                  <SW-ADDR-METHOD-REF>offset</SW-ADDR-METHOD-REF>
+                  <SW-BASE-TYPE-REF>uint32</SW-BASE-TYPE-REF>                  
+                  <SW-CODE-SYNTAX-REF>StVal_Wu32</SW-CODE-SYNTAX-REF>
+                  <SW-COMPU-METHOD-REF>DSMRdy_OneToOne</SW-COMPU-METHOD-REF>
+                  <SW-RECORD-LAYOUT-REF>Val_Wu32</SW-RECORD-LAYOUT-REF>
+                </SW-DATA-DEF-PROPS>
+              <SW-DATA-DEF-PROPS-SYSCONDS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>!=1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS><SW-DATA-DEF-PROPS><SW-SYSCOND><SW-SYSTEMCONST-CODED-REF>DSMRDY_READONLY</SW-SYSTEMCONST-CODED-REF>==1</SW-SYSCOND><SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS></SW-DATA-DEF-PROPS></SW-DATA-DEF-PROPS-SYSCONDS></SW-CALPRM>";
+    return("$pid41ForceMask");
+}
+else
+{
+    return("");
+}
+
+::        
+            </SW-CALPRMS>
+          </SW-CALPRM>
+       </SW-CALPRMS>          
+',
+},
+
+
+###### This point above for  correction #######
+
+
+     { # loop: one systemconstant per readiness group
+      LOOP_ID =>   "* 320 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '
+          <SW-SYSTEMCONSTS>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSM_CONF_SUP_DSMRDY_CT</SHORT-NAME>
+               <DESC>Enable support for measurement point DSMRdy_ct</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                  <VF>::$$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_CT}::</VF>
+               </SW-VALUES-PHYS>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSM_CONF_SUP_DSMRDY_XWHY</SHORT-NAME>
+               <DESC>Enable support for measurement point DSMRdy_Why</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                  <VF>::$$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_XWHY}::</VF>
+               </SW-VALUES-PHYS>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_FIDINH_SUP</SHORT-NAME>
+               <DESC>Enable support for FId inhibit array support</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                  <VF>::$$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP}::</VF>
+               </SW-VALUES-PHYS>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_ENVCOND_SUP</SHORT-NAME>
+               <DESC>Enable support for global inhibit array for PID41</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                  <VF>::$$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP}::</VF>
+               </SW-VALUES-PHYS>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_READONLY</SHORT-NAME>
+               <DESC>READ_ONLY option for DSMRDY labels</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-CODED>
+                 <VF>::$$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_READONLY_LABELS}->{DSMRDY}::</VF>
+               </SW-VALUES-CODED>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_READONLYGRP</SHORT-NAME>
+               <DESC>READ_ONLY option for DSMRDY-Grp labels</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-CODED>
+                 <VF>::$$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_READONLY_LABELS}->{DSMRDYGRP}::</VF>
+               </SW-VALUES-CODED>
+            </SW-SYSTEMCONST>            
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_STDCONFIG</SHORT-NAME>
+               <DESC>Standard Configuration for DSMRDY enabled</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-CODED>
+                 <VF>::$$PtHash{Out}->{StandardConfig}->{DSM_STANDARD_CONFIG_DSMRDY}::</VF>
+               </SW-VALUES-CODED>
+            </SW-SYSTEMCONST>
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_FLSYSNONCONT</SHORT-NAME>
+               <DESC>Non Continuous Fuel System diagnoses were found / not found</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-CODED>
+                 <VF>::$FlSysNonContGrpsFound::</VF>
+               </SW-VALUES-CODED>
+            </SW-SYSTEMCONST>
+',
+      LOOPBODY =>  '
+            <SW-SYSTEMCONST>
+               <SHORT-NAME>DSMRDY_SIZE_LST_::$LOOP::</SHORT-NAME>
+               <DESC>Size of calibration list for readiness group ::$LOOP::</DESC>
+               <CATEGORY>STABLE</CATEGORY>
+               <SW-VALUES-PHYS>
+                  <VF>::$DSMRdy{$LOOP}->{SIZE}::</VF>
+               </SW-VALUES-PHYS>
+            </SW-SYSTEMCONST>::if ($DSMRdy{$LOOP}->{SIZE_PID41} > 0)
+              {
+                  my $sysCons = "<SW-SYSTEMCONST>
+                     <SHORT-NAME>DSMRDY_SIZE_LST_".$LOOP."_PID41</SHORT-NAME>
+                     <DESC>Size of calibration list for readiness group ".$LOOP."</DESC>
+                     <CATEGORY>FIXED</CATEGORY>
+                     <SW-VALUES-PHYS>
+                        <VF>".$DSMRdy{$LOOP}->{SIZE_PID41}."</VF>
+                     </SW-VALUES-PHYS>
+                  </SW-SYSTEMCONST>";
+                  return ("$sysCons");
+               }
+               else
+               {
+                  return "";
+               }::
+',
+
+      LOOPFOOTER => '
+          </SW-SYSTEMCONSTS>
+        </SW-DATA-DICTIONARY-SPEC>
+        <SW-COMPONENT-SPEC>
+          <SW-COMPONENTS>
+             <SW-FEATURE>
+                <SHORT-NAME>DSMRdy</SHORT-NAME><DESC>diagnostic readiness</DESC>
+                <CATEGORY>FCT</CATEGORY>
+                <SW-FEATURE-VARIANT>
+                <SHORT-NAME>DSMRdy</SHORT-NAME>
+                </SW-FEATURE-VARIANT>
+                   <SW-FEATURE-OWNED-ELEMENTS>
+                      <SW-FEATURE-ELEMENTS>
+                         <SW-CALPRM-REFS>
+                                <SW-CALPRM-REF>DSMRdy_X</SW-CALPRM-REF>                         
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_FIdInh</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondSig</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondOpr</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondVal</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+',
+     },
+
+     { # loop: add system constants to feature list elements
+      LOOP_ID =>   "* 321 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '
+                         <SW-CALPRM-REF>DSMRdy_Grp</SW-CALPRM-REF>
+                         </SW-CALPRM-REFS>                        
+                         <SW-SYSTEMCONST-REFS>
+                            <SW-SYSTEMCONST-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSM_CONF_SUP_DSMRDY_CT</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSMRDY_READONLY</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSMRDY_READONLYGRP</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF>DSMRDY_STDCONFIG</SW-SYSTEMCONST-REF>
+                            <SW-SYSTEMCONST-REF-SYSCOND>
+						       <SW-SYSTEMCONST-REF>DSMRDY_FLSYSNONCONT</SW-SYSTEMCONST-REF>
+						       <SW-SYSCOND>
+                                  <SW-SYSTEMCONST-CODED-REF>DSMRDY_VERS_SC</SW-SYSTEMCONST-CODED-REF>
+                                  &gt; 0
+                               </SW-SYSCOND>
+                            </SW-SYSTEMCONST-REF-SYSCOND>
+',
+
+
+      LOOPBODY =>  '
+                            <SW-SYSTEMCONST-REF>DSMRDY_SIZE_LST_::$LOOP::</SW-SYSTEMCONST-REF>
+                            ::if ($DSMRdy{$LOOP}->{SIZE_PID41} > 0)
+                            {
+                                return "<SW-SYSTEMCONST-REF>DSMRDY_SIZE_LST_".$LOOP."_PID41</SW-SYSTEMCONST-REF>";
+                            }
+                            else
+                            {
+                              return "";
+                            }::
+',
+
+      LOOPFOOTER => '
+                         </SW-SYSTEMCONST-REFS>
+                         <SW-VARIABLE-REFS>
+                                <SW-VARIABLE-REF-SYSCOND>
+                                  <SW-VARIABLE-REF>DSMRdy_Ct</SW-VARIABLE-REF>
+                                  <SW-SYSCOND>
+                                  <SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_CT</SW-SYSTEMCONST-PHYS-REF>&gt; 0
+                                  </SW-SYSCOND>
+                                </SW-VARIABLE-REF-SYSCOND>
+                                <SW-VARIABLE-REF-SYSCOND>
+                                  <SW-VARIABLE-REF>DSMRdy_Why</SW-VARIABLE-REF>
+                                  <SW-SYSCOND>
+                                  <SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt; 0
+                                  </SW-SYSCOND>
+                                </SW-VARIABLE-REF-SYSCOND>
+                                <SW-VARIABLE-REF-SYSCOND>
+                                  <SW-VARIABLE-REF>DSMRdy_WhyFIdInh</SW-VARIABLE-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-VARIABLE-REF-SYSCOND>
+                                <SW-VARIABLE-REF-SYSCOND>
+                                  <SW-VARIABLE-REF>DSMRdy_WhyEnvCond</SW-VARIABLE-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-VARIABLE-REF-SYSCOND>
+                         </SW-VARIABLE-REFS>                                
+                      </SW-FEATURE-ELEMENTS>
+                   </SW-FEATURE-OWNED-ELEMENTS>
+                   <SW-FEATURE-INTERFACES>
+                     <SW-FEATURE-INTERFACE>
+                       <SHORT-NAME>DSMRdy_Ex</SHORT-NAME>
+                       <CATEGORY>EXPORT</CATEGORY>
+                       <SW-INTERFACE-EXPORTS>
+                          <SW-INTERFACE-EXPORT>
+                             <SW-FEATURE-ELEMENTS>
+                                <SW-CALPRM-REFS>
+                                <SW-CALPRM-REF>DSMRdy_X</SW-CALPRM-REF>                                
+                                <SW-CALPRM-REF>DSMRdy_Grp</SW-CALPRM-REF>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_FIdInh</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondSig</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondOpr</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                <SW-CALPRM-REF-SYSCOND>
+                                  <SW-CALPRM-REF>DSMRdy_EnvCondVal</SW-CALPRM-REF>
+                                  <SW-SYSCOND>
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp;                                   
+                                  (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                  </SW-SYSCOND>
+                                </SW-CALPRM-REF-SYSCOND>
+                                </SW-CALPRM-REFS>                                
+                                <SW-SYSTEMCONST-REFS>
+',
+     },
+
+     { # loop: add system constants to exported elements
+      LOOP_ID =>   "* 322 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+
+      LOOPHEAD =>  '
+                                   <SW-SYSTEMCONST-REF>DSM_CONF_SUP_DSMRDY_CT</SW-SYSTEMCONST-REF>
+                                   <SW-SYSTEMCONST-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-REF>
+                                   <SW-SYSTEMCONST-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-REF>
+                                   <SW-SYSTEMCONST-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-REF>
+',
+
+      LOOPBODY =>  '
+                                   <SW-SYSTEMCONST-REF>DSMRDY_SIZE_LST_::$LOOP::</SW-SYSTEMCONST-REF>
+                                   ::if ($DSMRdy{$LOOP}->{SIZE_PID41} > 0)
+                                   {
+                                       return "<SW-SYSTEMCONST-REF>DSMRDY_SIZE_LST_".$LOOP."_PID41</SW-SYSTEMCONST-REF>";
+                                   }
+                                   else
+                                   {
+                                     return "";
+                                   }::
+',
+
+      LOOPFOOTER => '
+                                </SW-SYSTEMCONST-REFS>
+                                <SW-VARIABLE-REFS>
+                                        <SW-VARIABLE-REF-SYSCOND>
+                                          <SW-VARIABLE-REF>DSMRdy_Ct</SW-VARIABLE-REF>
+                                          <SW-SYSCOND>
+                                          <SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_CT</SW-SYSTEMCONST-PHYS-REF>&gt; 0
+                                          </SW-SYSCOND>
+                                        </SW-VARIABLE-REF-SYSCOND>
+                                        <SW-VARIABLE-REF-SYSCOND>
+                                          <SW-VARIABLE-REF>DSMRdy_Why</SW-VARIABLE-REF>
+                                          <SW-SYSCOND>
+                                          <SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt; 0
+                                          </SW-SYSCOND>
+                                        </SW-VARIABLE-REF-SYSCOND>
+                                        <SW-VARIABLE-REF-SYSCOND>
+                                          <SW-VARIABLE-REF>DSMRdy_WhyFIdInh</SW-VARIABLE-REF>
+                                          <SW-SYSCOND>
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_FIDINH_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                          </SW-SYSCOND>
+                                        </SW-VARIABLE-REF-SYSCOND>
+                                        <SW-VARIABLE-REF-SYSCOND>
+                                          <SW-VARIABLE-REF>DSMRdy_WhyEnvCond</SW-VARIABLE-REF>
+                                          <SW-SYSCOND>
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_SUPPID41_SY</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSMRDY_ENVCOND_SUP</SW-SYSTEMCONST-PHYS-REF>&gt;0) &amp;&amp; 
+                                          (<SW-SYSTEMCONST-PHYS-REF>DSM_CONF_SUP_DSMRDY_XWHY</SW-SYSTEMCONST-PHYS-REF>&gt;0)
+                                          </SW-SYSCOND>
+                                        </SW-VARIABLE-REF-SYSCOND>
+                                </SW-VARIABLE-REFS>                                
+                             </SW-FEATURE-ELEMENTS>
+                          </SW-INTERFACE-EXPORT>
+                       </SW-INTERFACE-EXPORTS>
+                     </SW-FEATURE-INTERFACE>
+                     <SW-FEATURE-INTERFACE>
+                       <SHORT-NAME>DSMRdy_Im</SHORT-NAME>
+                       <CATEGORY>IMPORT</CATEGORY>
+                   </SW-FEATURE-INTERFACE>
+                  </SW-FEATURE-INTERFACES>
+             </SW-FEATURE>
+          </SW-COMPONENTS>
+        </SW-COMPONENT-SPEC>
+',
+     },  
+
+###################################### BEGIN OF PACOIN SECTION #####################################
+{ # loop: add system constants to exported elements
+      LOOP_ID =>   "* 323 *",
+      LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )
+',
+
+      LOOPHEAD =>  '
+         <SW-INSTANCE-SPEC>
+             <SW-INSTANCE-TREE>
+                 <SHORT-NAME>MEDC17</SHORT-NAME>
+                 <CATEGORY>TEST_INIT_VALUES</CATEGORY>
+                 <SW-INSTANCE>
+                    <SHORT-NAME>DSMRdy_Grp</SHORT-NAME>
+                    <DESC>Calibration parameters for readiness</DESC>
+                    <CATEGORY>STRUCTURE</CATEGORY>
+',
+
+      LOOPBODY =>
+####################### loop2 body ################
+'
+                <SW-INSTANCE>
+                  <SHORT-NAME>::$LOOP::_CA</SHORT-NAME>
+                  <DESC>Calibration parameters for readiness -&gt; List of Checks assigned to ::$LOOP::</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>::
+                                my $ret = "\n";
+                                if ($$PtHash{Out}->{StandardConfig}->{DSM_STANDARD_CONFIG_DSMRDY} == 1)
+                                {
+                                    foreach my $dfc (@{$$PtHash{Out}->{RDY_LST}->{$LOOP}->{DFCs}})
+                                    {
+                                        $ret .= "                                <VT>$dfc</VT>\n";
+                                    }
+                                }
+                                else
+                                {
+                                    $ret .= "                                <VT>DFC_Unused</VT>\n";
+                                }
+                                return $ret;
+::                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>::if ($DSMRdy{$LOOP}->{SIZE_PID41} > 0)
+              {
+                my $paco = "<SW-INSTANCE>
+                  <SHORT-NAME>".$LOOP."_PID41_CA</SHORT-NAME>
+                  <DESC>Calibration parameters for readiness -&gt; List of Checks assigned to ".$LOOP." only for PID41</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>
+                                <VT>DFC_Unused</VT>
+                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>";
+                return "$paco";
+                }
+                else
+                {
+                  return "";
+                }::
+',
+
+      LOOPFOOTER =>
+################### loop3 footer (including closing of file) ##########################
+'
+                 </SW-INSTANCE>
+',
+     },
+
+     { # second loop: the calibration values for the predebouncings
+       LOOP_ID =>   "* 324 *",
+       LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )
+',
+       LOOPHEAD =>'
+                    <SW-INSTANCE>
+                    <SHORT-NAME>DSMRdy_FIdInh</SHORT-NAME>
+                    <DESC>Calibration parameters for readiness</DESC>
+                    <CATEGORY>STRUCTURE</CATEGORY>
+',
+####################### end loop 2 head ##################
+
+      LOOPBODY =>
+####################### loop2 body ################
+'
+              ::if ($DSMRdy{$LOOP}->{FID_INH_SIZE} > 0)
+              {
+                my $paco = "<SW-INSTANCE>
+                  <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME>
+                  <DESC>FId inhibit array for group ".$LOOP." of PID41</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>
+                                <VT>FId_Unused</VT>
+                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>";
+                return "$paco";
+                }
+                else
+                {
+                  return "";
+                }::
+',
+######################## end loop2 body #######################
+
+######################## end loop3 body #######################
+
+      LOOPFOOTER =>
+################### loop3 footer (including closing of file) ##########################
+'
+                 </SW-INSTANCE>
+'
+#################### end loop3 footer #####################
+     },
+
+
+
+     { # second loop: the calibration values for the predebouncings
+       LOOP_ID =>   "* 325 *",
+       LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )
+',
+       LOOPHEAD =>'
+                    <SW-INSTANCE>
+                    <SHORT-NAME>DSMRdy_EnvCondSig</SHORT-NAME>
+                    <DESC>Calibration parameters for readiness</DESC>
+                    <CATEGORY>STRUCTURE</CATEGORY>
+       ',
+####################### end loop 2 head ##################
+
+      LOOPBODY =>
+####################### loop2 body ################
+'
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                my $paco = "<SW-INSTANCE>
+                  <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME>
+                  <DESC>Global Environment value array for group ".$LOOP." of PID41</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>
+                                <VT>SIGNALS_Signals_Default</VT>
+                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>";
+                return "$paco";
+                }
+                else
+                {
+                  return "";
+                }::
+',
+######################## end loop2 body #######################
+
+######################## end loop3 body #######################
+
+      LOOPFOOTER =>
+################### loop3 footer (including closing of file) ##########################
+'
+                 </SW-INSTANCE>
+'
+#################### end loop3 footer #####################
+     },
+
+
+
+     { # second loop: the calibration values for the predebouncings
+       LOOP_ID =>   "* 326 *",
+       LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )
+',
+       LOOPHEAD =>'
+                    <SW-INSTANCE>
+                    <SHORT-NAME>DSMRdy_EnvCondOpr</SHORT-NAME>
+                    <DESC>Calibration parameters for readiness</DESC>
+                    <CATEGORY>STRUCTURE</CATEGORY>
+       ',
+####################### end loop 2 head ##################
+
+      LOOPBODY =>
+####################### loop2 body ################
+'
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                my $paco = "<SW-INSTANCE>
+                  <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME>
+                  <DESC>Global Environment value array for group ".$LOOP." of PID41</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>
+                                <VT>Greater_Than</VT>
+                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>";
+                return "$paco";
+                }
+                else
+                {
+                  return "";
+                }::
+',
+######################## end loop2 body #######################
+
+######################## end loop3 body #######################
+
+      LOOPFOOTER =>
+################### loop3 footer (including closing of file) ##########################
+'
+                 </SW-INSTANCE>
+'
+#################### end loop3 footer #####################
+     },
+
+
+
+     { # second loop: the calibration values for the predebouncings
+       LOOP_ID =>   "* 327 *",
+       LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )
+',
+       LOOPHEAD =>'
+                    <SW-INSTANCE>
+                    <SHORT-NAME>DSMRdy_EnvCondVal</SHORT-NAME>
+                    <DESC>Calibration parameters for readiness</DESC>
+                    <CATEGORY>STRUCTURE</CATEGORY>
+',
+####################### end loop 2 head ##################
+
+      LOOPBODY =>
+####################### loop2 body ################
+'
+              ::if ($DSMRdy{$LOOP}->{ENV_COND_SIZE} > 0)
+              {
+                my $paco = "<SW-INSTANCE>
+                  <SHORT-NAME>".$LOOP."PID41Disbl_CA</SHORT-NAME>
+                  <DESC>Global Environment value array for group ".$LOOP." of PID41</DESC>
+                  <CATEGORY>VALUE_BLOCK</CATEGORY>
+                  <SW-INSTANCE-PROPS-VARIANTS>
+                     <SW-INSTANCE-PROPS-VARIANT>
+                        <SW-AXIS-CONTS>
+                          <SW-AXIS-CONT>
+                             <SW-AXIS-INDEX>0</SW-AXIS-INDEX>
+                             <SW-VALUES-PHYS>
+                                <V>0</V>
+                             </SW-VALUES-PHYS>
+                          </SW-AXIS-CONT>
+                        </SW-AXIS-CONTS>
+                     </SW-INSTANCE-PROPS-VARIANT>
+                  </SW-INSTANCE-PROPS-VARIANTS>
+                </SW-INSTANCE>";
+                return "$paco";
+                }
+                else
+                {
+                  return "";
+                }::
+',
+######################## end loop2 body #######################
+
+######################## end loop3 body #######################
+
+      LOOPFOOTER =>
+################### loop3 footer (including closing of file) ##########################
+'
+                 </SW-INSTANCE>
+              </SW-INSTANCE-TREE>
+           </SW-INSTANCE-SPEC>
+        </SW-SYSTEM>
+     </SW-SYSTEMS>
+  <MATCHING-DCIS>
+  <MATCHING-DCI>
+   <SHORT-LABEL>PaVaSt</SHORT-LABEL>
+  </MATCHING-DCI>
+   <MATCHING-DCI>
+    <SHORT-LABEL>PaCo</SHORT-LABEL>
+   </MATCHING-DCI>
+  </MATCHING-DCIS>
+</MSRSW>'
+     }, 
+    ]
+ }, # End DSMRDY_AUTO_PAVAST.XML
+
+
+############################# ADX part of dsmrdy_auto_pavast.xml
+   {
+    FILE => $adx_out . "dsmrdy_auto.adx",
+    FIX  => 
+'<?xml version=\'1.0\'?>
+<ADDRESS-CALCULATOR version=\'1.0\'>
+',   
+    LOOPS =>
+    [
+     {
+       LOOP_ID =>   "DSMRDY-ADX-RDY_Groups",
+       LOOPCONTROL =>  '( sort {$DSMRdy{ ${a}}->{SEQU}
+                    <=>
+                    $DSMRdy{ ${b}}->{SEQU} }
+                      (keys %DSMRdy) )',
+       LOOPHEAD =>
+#####################loop head ############################
+'           ::my $buf="";                   
+            $adxLoopIdx = 0;            
+            return $buf;::',
+####################### end loop head #####################
+      LOOPBODY =>
+####################### loop body #########################
+'            ::my $buf="";
+             my $adxDSMRDY_NUM_ALL_GRP = 11; # number of readiness groups for adx file
+             my $loopMp ="$LOOP"."_mp";
+             my $cyclCmplIdx   = $adxLoopIdx + 1* $adxDSMRDY_NUM_ALL_GRP;
+             my $lockIdx       = $adxLoopIdx + 2* $adxDSMRDY_NUM_ALL_GRP;
+             my $supIdx        = $adxLoopIdx + 3* $adxDSMRDY_NUM_ALL_GRP;
+if ($$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_CT} != 0)
+{
+
+             $buf = "
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Ct[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Ct.Rdy$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Ct[$cyclCmplIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Ct.CyclCmpl$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Ct[$lockIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Ct.Lock$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Ct[$supIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Ct.Sup$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+    
+"; 
+
+}
+if($$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_XWHY} != 0)
+{
+             $buf = $buf."
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Why[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Why.Rdy$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Why[$cyclCmplIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Why.CyclCmpl$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_Why[$lockIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_Why.Lock$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+    
+";
+}
+if(  ($$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_XWHY}!= 0)
+   &&($$PtHash{Out}->{SYSCONST}->{DSMRDY_SUPPID41_SY} != 0)
+   &&($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_FIDINH_SUP} != 0))
+{
+             $buf = $buf."
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_WhyFIdInh[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_WhyFIdInh.Rdy$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+";
+}
+if(  ($$PtHash{DSM}->{DSM_CONF}->{OPTIONS}->{DSM_CONF_SUP_MP}->{DSMRDY_XWHY}!= 0)
+   &&($$PtHash{Out}->{SYSCONST}->{DSMRDY_SUPPID41_SY} != 0)
+   &&($$PtHash{Out}->{RDY_FINAL}->{DSM_RDY_ENVCOND_SUP} != 0))
+{
+             $buf = $buf."
+    <MEMORY-ELEMENT>
+        <LABEL-NAME>DSMRdy_WhyEnvCond[$adxLoopIdx]</LABEL-NAME>
+        <MAP-LABEL-NAME>DSMRdy_WhyEnvCond.Rdy$loopMp</MAP-LABEL-NAME>
+    </MEMORY-ELEMENT>
+
+";
+}
+             $adxLoopIdx++;
+             return $buf;::',
+######################## end loop body ####################
+      LOOPFOOTER =>
+'
+</ADDRESS-CALCULATOR>',
+     },     
+    ]
+   }, # dsmrdy_auto.adx
+
+
+);

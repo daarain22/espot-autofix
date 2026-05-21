@@ -1,0 +1,304 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_Scl_MappingSignals_Rx_H$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_SignalGroupConvCalcUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalGroupConvUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_ReferencedUtil»
+«EXTENSION rba_Nds_MathUtil»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_ComScl_PduUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»DEFINE BLOCK START«ENDREM»
+
+«DEFINE PrintSclMappingSignalsRxfile FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased()»
+        «REM» if node based, print a file for each transmitter«ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuReceivePdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintSclMappingSignalsRx(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM»Else print only one RxCbk source file.«ENDREM»
+        «EXPAND PrintSclMappingSignalsRx(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintSclMappingSignalsRxfile
+    DESCRIPTION  :
+«ENDREM»
+«DEFINE PrintSclMappingSignalsRx(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    «REM»Print
+         #ifndef FILENAME_H
+         #define FILENAME_H
+         to prevent multiple includes
+    «ENDREM-»
+    «rba_ComScl_getHdrIncludeProt(transmitter,"MappingSignals_Rx")»
+    /* MANDATORY_INTERFACES:      */
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+    «FOREACH this.rba_ComScl_getReceivePdusAppTransmitter(transmitter) AS receivePdu-»
+        /***************************************************************************/
+        /* PduName  : «receivePdu.shortName» */
+        /***************************************************************************/
+        «REM» for each ReceiveSignalNetworkPort --> ReceiveSignalNetworkPort «ENDREM»
+        «FOREACH receivePdu.rba_Nds_ReceiveSignalNetworkPort AS rxSignalNetworkPort»
+            «FOREACH rxSignalNetworkPort.rba_Nds_getReceiveSignalProcessings() AS rxSignalProcessing  ITERATOR rxSigProcIt-»
+                «EXPAND printMacrosForReceiveSignalProcessing(rxSigProcIt.counter0) FOR rxSignalProcessing-»
+            «ENDFOREACH-»
+        «ENDFOREACH-»
+    «ENDFOREACH-»
+    /* FUNCTION_DEFINITIONS_END:                                                 */
+    /****************************************************************************/
+    #endif
+«ENDDEFINE»
+
+«DEFINE printMacrosForReceiveSignalProcessing(Integer rxSigProcCount) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET this AS rxSignalProcessing»
+    «REM»«FOREACH receivePdu.rba_Nds_getReceiveSignalProcessings() AS rxSignalProcessing  ITERATOR rxSigProcCount-»«ENDREM»
+    /* ReceiveSignalProcessing: «rxSignalProcessing.shortName» */
+    /* SignalName: «rxSignalProcessing.rba_Nds_getSignal().shortName» */
+    «LET rxSignalProcessing.rba_Nds_getSignalMappingName() + "_Rx" AS sigMappingKey»
+        #define S_Minimum_NET_SP«rxSigProcCount»_«sigMappingKey» («rxSignalProcessing.rba_Nds_ReceiveNetworkPortRef.rba_Nds_getMinimumValue()»)
+        #define S_Maximum_NET_SP«rxSigProcCount»_«sigMappingKey» («rxSignalProcessing.rba_Nds_ReceiveNetworkPortRef.rba_Nds_getMaximumValue()»)
+        #define S_Minimum_APP_SP«rxSigProcCount»_«sigMappingKey» («rxSignalProcessing.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_ApplicationRepresentation.rba_Nds_getMinimumValue()»)
+        #define S_Maximum_APP_SP«rxSigProcCount»_«sigMappingKey» («rxSignalProcessing.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_ApplicationRepresentation.rba_Nds_getMaximumValue()»)
+    «ENDLET»
+    «IF rxSignalProcessing.rba_Nds_ReceiveSignalConversion != null &&
+        rxSignalProcessing.rba_Nds_ReceiveSignalConversion.exists(e|e!=null)»
+        «FOREACH rxSignalProcessing.rba_Nds_ReceiveSignalConversion AS rxSignalConv ITERATOR rxSigConvIt»
+            «LET rxSignalProcessing.rba_Nds_getSignalMappingName(rxSigConvIt.counter0, rxSigProcCount) + "_Rx" AS sigMappingKey»
+            /*  ReceiveSignalConversion «rxSignalConv.shortName»; SigMappingKey «sigMappingKey»*/
+            «IF (rxSignalConv.rba_Nds_InputType!= null) && (rxSignalConv.rba_Nds_OutputType != null)»
+                «LET (rxSignalConv.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput != null) ? (
+                    rxSignalConv.rba_Nds_InputType.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef
+                ): (
+                    null
+                ) AS netRepr»
+                #define S_Minimum_NET_«sigMappingKey» («rxSignalConv.rba_Nds_InputType.rba_Nds_getMinimumValue()»)
+                #define S_Maximum_NET_«sigMappingKey» («rxSignalConv.rba_Nds_InputType.rba_Nds_getMaximumValue()»)
+                «IF rxSignalConv.rba_Nds_InputType.rba_Nds_ValueInput != null »
+                   «REM» Generate the macros for the input boundaries «ENDREM»
+                   «EXPAND printMappingFactorsValueInputRx(sigMappingKey, rxSignalConv.rba_Nds_InputType.rba_Nds_ValueInput) FOR rxSignalProcessing»
+                «ENDIF»
+                «LET (rxSignalConv.rba_Nds_OutputType.rba_Nds_ApplicationRepresentationOutput != null) ? (
+                    rxSignalConv.rba_Nds_OutputType.rba_Nds_ApplicationRepresentationOutput.rba_Nds_ApplicationRepresentationRef
+                ): (
+                    null
+                ) AS appRepr»
+                «IF (appRepr != null) || (netRepr != null) »
+                    «EXPAND printMappingFactorsRx(sigMappingKey, netRepr, appRepr, rxSignalConv) FOR rxSignalProcessing»
+                «ELSE»
+                    // Direct or Textual Representations, no need of calculated macros. Network/ApplicationRepresentation are not assigned.
+                «ENDIF»
+                «IF (rxSignalConv.rba_Nds_OutputType.rba_Nds_ValueOutput != null)»
+                   «REM» Generate the macros for the output boundaries «ENDREM»
+                   «EXPAND printMappingFactorsValueOutputRx(sigMappingKey, rxSignalConv.rba_Nds_OutputType.rba_Nds_ValueOutput) FOR rxSignalProcessing»
+                «ENDIF»
+                «ENDLET» «ENDLET»
+            «ELSE»
+                // ERROR: InputType and OutputType are not defined
+            «ENDIF»
+            «ENDLET»
+        «ENDFOREACH»
+    «ELSE»  «REM» SignalConversion is empty, use ReceiveApplicationPortRef and ReceiveNetworkPortRef «ENDREM»
+        «IF (rxSignalProcessing.rba_Nds_ReceiveApplicationPortRef != null) &&
+            (rxSignalProcessing.rba_Nds_ReceiveNetworkPortRef != null)»
+            «FOREACH rxSignalProcessing.rba_Nds_ReceiveNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.
+                rba_Nds_NetworkRepresentation AS netRepr ITERATOR net_i»
+                «IF net_i.counter0 > 0»
+                    // WARNING: No SignalConversion is defined, but there are more than one NetworkRepresentations assigned to the ReceiveNetworkPort
+                    //          If the minimum/maximum network values are not correctly configured this can lead to unexpected behaviours
+                «ENDIF»
+                «FOREACH rxSignalProcessing.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_ApplicationRepresentation AS appRepr ITERATOR app_i»
+                    «IF app_i.counter0 > 0»
+                        // WARNING: No SignalConversion is defined, but there are more than one ApplicationRepresentations assigned to the ReceiveApplicationPort
+                        //          If the minimum/maximum input values are not correctly configured this can lead to unexpected behaviours
+                    «ENDIF»
+                    «LET rxSignalProcessing.rba_Nds_getSignalMappingName(net_i.counter0*app_i.elements + app_i.counter0, rxSigProcCount) + "_Rx" AS sigMappingKey»
+                    «IF netRepr != null»
+                        #define S_Minimum_NET_«sigMappingKey» («netRepr.rba_Nds_getMinNetValue()»)
+                        #define S_Maximum_NET_«sigMappingKey» («netRepr.rba_Nds_getMaxNetValue()»)
+                    «ENDIF»
+                    «EXPAND printMappingFactorsRx(sigMappingKey, netRepr, appRepr, null) FOR rxSignalProcessing»
+                    «ENDLET»
+                «ENDFOREACH»
+            «ENDFOREACH»
+        «ELSE»
+            // ERROR: In a SignalProcessing without SignalConversions rba_Nds_ReceiveNetworkPortRef or rba_Nds_ReceiveApplicationPortRef were not defined
+        «ENDIF»
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE printMappingFactorsRx(String sigMappingKey, rba_Nds_NetworkRepresentation netRepr,
+                                bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalApplicationPort::
+                                    rba_Nds_ApplicationRepresentation appRepr, rba_Nds_ReceiveSignalConversion rxSigConv) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET rba_Nds_getSignalClass(netRepr, appRepr, rxSigConv) AS signalClass»
+    // «signalClass»
+    «IF signalClass == "IN_TEXTUAL_OUT_CALCULATED" ||
+        signalClass == "IN_CALCULATED_OUT_TEXTUAL" ||
+        signalClass == "CALCULATED"»
+        #define S_ShiftFactor_«sigMappingKey» («rba_Nds_getShiftFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_AFactor_«sigMappingKey» («rba_Nds_getAFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_BFactor_«sigMappingKey» («rba_Nds_getBFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_CFactor_«sigMappingKey» («rba_Nds_getCFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_DFactor_«sigMappingKey» («rba_Nds_getDFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_NET_Type_«sigMappingKey» «rba_Nds_getNetType(netRepr, appRepr, rxSigConv)»
+        #define S_APP_Type_«sigMappingKey» «rba_Nds_getAppType(netRepr, appRepr, rxSigConv)»
+    «ENDIF»
+
+    «IF signalClass == "IN_DIRECT_OUT_TEXTUAL" ||
+        signalClass == "IN_CALCULATED_OUT_TEXTUAL" ||
+        signalClass == "IN_TEXTUAL_OUT_TEXTUAL"»
+         #define S_Textual_APP_«rba_Nds_getTextualApp(netRepr, appRepr, rxSigConv)»_«sigMappingKey» («rba_Nds_getTextualApp(netRepr, appRepr, rxSigConv)»)
+    «ENDIF»
+    «IF appRepr != null»
+        #define S_Minimum_APP_«sigMappingKey» («appRepr.rba_Nds_getMinAppValue()»)
+        #define S_Maximum_APP_«sigMappingKey» («appRepr.rba_Nds_getMaxAppValue()»)
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE printMappingFactorsRx(String sigMappingKey, rba_Nds_NetworkRepresentation netRepr,
+    bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::
+    rba_Nds_ReceiveGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr,
+    rba_Nds_ReceiveSignalConversion rxSigConv) FOR rba_Nds_ReceiveSignalProcessing»
+    «LET rba_Nds_getSignalGroupClass(netRepr, appRepr, rxSigConv) AS signalClass»
+    // «signalClass»
+    «IF signalClass == "IN_TEXTUAL_OUT_CALCULATED" ||
+        signalClass == "IN_CALCULATED_OUT_TEXTUAL" ||
+        signalClass == "CALCULATED"»
+        #define S_ShiftFactor_«sigMappingKey» («rba_Nds_getGroupShiftFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_AFactor_«sigMappingKey» («rba_Nds_getGroupAFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_BFactor_«sigMappingKey» («rba_Nds_getGroupBFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_CFactor_«sigMappingKey» («rba_Nds_getGroupCFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_DFactor_«sigMappingKey» («rba_Nds_getGroupDFactor(netRepr, appRepr, rxSigConv)-»)
+        #define S_NET_Type_«sigMappingKey» «rba_Nds_getGroupNetType(netRepr, appRepr, rxSigConv)»
+        #define S_APP_Type_«sigMappingKey» «rba_Nds_getGroupAppType(netRepr, appRepr, rxSigConv)»
+    «ENDIF»
+
+    «IF signalClass == "IN_DIRECT_OUT_TEXTUAL" ||
+        signalClass == "IN_CALCULATED_OUT_TEXTUAL" ||
+        signalClass == "IN_TEXTUAL_OUT_TEXTUAL"»
+         #define S_Textual_APP_«rba_Nds_getGroupTextualApp(netRepr, appRepr, rxSigConv)»_«sigMappingKey» («rba_Nds_getGroupTextualApp(netRepr, appRepr, rxSigConv)»)
+    «ENDIF»
+    «IF appRepr != null»
+        #define S_Minimum_APP_«sigMappingKey» («appRepr.rba_Nds_getMinAppValue()»)
+        #define S_Maximum_APP_«sigMappingKey» («appRepr.rba_Nds_getMaxAppValue()»)
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE printMappingFactorsValueInputRx(String sigMappingKey, bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput valueInput)
+    FOR rba_Nds_ReceiveSignalProcessing»
+    «IF valueInput.rba_Nds_InputValueType != null»
+        /*  «valueInput.rba_Nds_InputValueType» */
+    «ENDIF»
+    «FOREACH valueInput.rba_Nds_InputValue AS inputValue ITERATOR i»
+        #define S_In_«i.counter0»_NET_«sigMappingKey» («inputValue.rba_Nds_getRealOrIntegerForCode()»)
+    «ENDFOREACH»
+    «FOREACH valueInput.rba_Nds_InputValueRange AS inputValueRange ITERATOR i»
+        #define S_MinRange_«i.counter0»_NET_«sigMappingKey» («inputValueRange.rba_Nds_MinimumInputValue.rba_Nds_getRealOrIntegerForCode()»)
+        #define S_MaxRange_«i.counter0»_NET_«sigMappingKey» («inputValueRange.rba_Nds_MaximumInputValue.rba_Nds_getRealOrIntegerForCode()»)
+    «ENDFOREACH»
+«ENDDEFINE»
+
+
+«DEFINE printMappingFactorsValueOutputRx(String sigMappingKey, bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_OutputType::rba_Nds_ValueOutput valueOutput)
+    FOR rba_Nds_ReceiveSignalProcessing»
+    «LET this.rba_Nds_ReceiveApplicationPortRef != null ? (
+        this.rba_Nds_getReferencedReceiveApplicationPort().rba_Nds_ApplicationRepresentation
+    ): (
+        {}
+    ) AS appReprList»
+    «LET valueOutput.rba_Nds_OutputValueStrategy AS outputStrategy»
+    «IF outputStrategy == "SET_TO_VALUE"»
+        «IF valueOutput.rba_Nds_OutputValue != null»
+            #define S_OutputValue_APP_«sigMappingKey» («valueOutput.rba_Nds_OutputValue»)
+        «ELSE»
+            /* Error: OutputStrategy set to SET_TO_VALUE and OutputValue is not defined */
+        «ENDIF»
+    «ELSEIF outputStrategy == "SET_TO_MINIMUM_VALUE"»
+    «ELSEIF outputStrategy == "SET_TO_MAXIMUM_VALUE"»
+    «ELSEIF outputStrategy == "FREEZE_VALUE"»
+    «ELSE»
+    /* Error: OutputStrategy is set to an unexpected value */
+    «ENDIF»
+    «ENDLET»
+    #define S_Minimum_APP_«sigMappingKey» («appReprList.rba_Nds_getMinimumValue()»)
+    #define S_Maximum_APP_«sigMappingKey» («appReprList.rba_Nds_getMaximumValue()»)
+    «ENDLET»
+«ENDDEFINE»
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

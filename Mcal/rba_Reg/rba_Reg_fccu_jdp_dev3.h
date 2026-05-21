@@ -1,0 +1,1283 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+#ifndef RBA_FCCU_JDP_DEV3_H
+#define RBA_FCCU_JDP_DEV3_H
+
+#include "rba_Reg_attrb.h"
+
+/* add ul suffix if file is used in C context */
+
+#define RBA_REG_FCCU_UL(x) x##UL
+/**
+ ***************************************************************************************************
+ * \moduledescription
+ *              Register definitions for peripheral module FCCU on
+ *
+ * \scope           [API]
+ ***************************************************************************************************
+*/
+/* C-structure definition for hardware module */
+
+typedef struct
+{
+    volatile uint32 CTRL;                                            //[0xFBF58000] : FCCU Control Register                                --> FCCU Control Register (FCCU_CTRL)                               manuel page: 3631
+    volatile uint32 CTRLK;                                           //[0xFBF58004] : FCCU CTRL Key Register                               --> FCCU CTRL Key Register (FCCU_CTRLK)                             manuel page: 3631
+    volatile uint32 CFG;                                             //[0xFBF58008] : FCCU Configuration Register                          --> FCCU Configuration Register (FCCU_CFG)                          manuel page: 3631
+    volatile uint32 RESERVED0[4];                                    //[0xFBF5800C...0xFBF5801B] : reserved space
+    volatile uint32 NCF_CFG[4];                                      //[0xFBF5801C...0xFBF58028] : FCCU NCF Configuration Register n       --> FCCU RF Configuration Register 0..3 (FCCU_RF_CFG0..3);          manuel page: 3631
+    volatile uint32 RESERVED1[8];                                    //[0xFBF5802C...0xFBF5804B] : reserved space
+    volatile uint32 NCFS_CFG[8];                                     //[0xFBF5804C...0xFBF58068] : FCCU NCFS Configuration Register n      --> FCCU RFS Configuration Register 0..7 (FCCU_RFS_CFG0..7);        manuel page: 3631
+    volatile uint32 RESERVED2[5];                                    //[0xFBF5806C...0xFBF5807F] : reserved space
+    volatile uint32 NCFS[4];                                         //[0xFBF58080...0xFBF5808C] : FCCU NCF Status Register n              --> FCCU RF Status Register 0 (FCCU_RF_S0..3);                      manuel page: 3632
+    volatile uint32 NCFK;                                            //[0xFBF58090] : FCCU NCF Key Register                                --> FCCU RF Key Register (FCCU_RFK);                                manuel page: 3632
+    volatile uint32 NCFE[4];                                         //[0xFBF58094...0xFBF580A0] : FCCU NCF Enable Register n              --> FCCU RF Enable Register 0 (FCCU_RF_E0..3)                       manuel page: 3632
+    volatile uint32 NCF_TOE[4];                                      //[0xFBF580A4...0xFBF580B0] : FCCU NCF Time-out Enable Register n     --> FCCU RF Time-out Enable Register 0 (FCCU_RF_TOE0..3)            manuel page: 3632
+    volatile uint32 NCF_TO;                                          //[0xFBF580B4] : FCCU NCF Time-out Register                           --> FCCU RF Time-out Register (FCCU_RF_TO)                          manuel page: 3632
+    volatile uint32 CFG_TO;                                          //[0xFBF580B8] : FCCU CFG Timeout Register                            --> FCCU CFG Timeout Register (FCCU_CFG_TO)                         manuel page: 3632
+    volatile uint32 EINOUT;                                          //[0xFBF580BC] : FCCU IO Control Register                             --> FCCU IO Control Register (FCCU_EINOUT)                          manuel page: 3632
+    volatile uint32 STAT;                                            //[0xFBF580C0] : FCCU Status Register                                 --> FCCU Status Register (FCCU_STAT)                                manuel page: 3632
+    volatile uint32 NAFS;                                            //[0xFBF580C4] : FCCU NA Freeze Status Register                       --> FCCU NA Freeze Status Register (N2AF_STATUS)                    manuel page: 3632
+    volatile uint32 AFFS;                                            //[0xFBF580C8] : FCCU AF Freeze Status Register                       --> FCCU AF Freeze Status Register (A2FF_STATUS)                    manuel page: 3632
+    volatile uint32 NFFS;                                            //[0xFBF580CC] : FCCU NF Freeze Status Register                       --> FCCU NF Freeze Status Register (N2FF_STATUS)                    manuel page: 3632
+    volatile uint32 FAFS;                                            //[0xFBF580D0] : FCCU FA Freeze Status Register                       --> FCCU FA Freeze Status Register (F2A_STATUS)                     manuel page: 3632
+    volatile uint32 RESERVED3[2];                                    //[0xFBF580D4...0xFBF580DB] : reserved space
+    volatile uint32 NCFF;                                            //[0xFBF580DC] : FCCU NCF Fake Register                               --> FCCU RF Fake Register (FCCU_RFF)                                manuel page: 3632
+    volatile uint32 IRQ_STAT;                                        //[0xFBF580E0] : FCCU IRQ Status Register                             --> FCCU IRQ Status Register (FCCU_IRQ_STAT)                        manuel page: 3632
+    volatile uint32 IRQ_EN;                                          //[0xFBF580E4] : FCCU IRQ Enable Register                             --> FCCU IRQ Enable Register (FCCU_IRQ_EN)                          manuel page: 3633
+    volatile uint32 XTMR;                                            //[0xFBF580E8] : FCCU XTMR Register                                   --> FCCU XTMR Register (FCCU_XTMR)                                  manuel page: 3633
+    volatile uint32 MCS;                                             //[0xFBF580EC] : FCCU MCS Register                                    --> FCCU MCS Register (FCCU_MCS)                                    manuel page: 3633
+    volatile uint32 TRANS_LOCK;                                      //[0xFBF580F0] : FCCU Transient Lock Register                         --> FCCU Transient Lock Register (FCCU_TRANS_LOCK)                  manuel page: 3633
+    volatile uint32 PERMNT_LOCK;                                     //[0xFBF580F4] : FCCU Permanent Lock Register                         --> FCCU Permanent Lock Register (FCCU_PERMNT_LOCK)                 manuel page: 3633
+    volatile uint32 DELTA_T;                                         //[0xFBF580F8] : FCCU Delta T Register                                --> FCCU Delta T Register(FCCU_DELTA_T)                             manuel page: 3633
+    volatile uint32 IRQ_ALARM_EN[4];                                 //[0xFBF580FC...0xFBF58108] : FCCU IRQ Alarm Enable Register n        --> FCCU IRQ Alarm Enable Register 0..3 (FCCU_IRQ_ALARM_EN0..3)     manuel page: 3633
+    volatile uint32 NMI_EN[4];                                       //[0xFBF5810C...0xFBF58118] : FCCU NMI Enable Register n              --> FCCU NMI Enable Register 0..3 (FCCU_NMI_EN0..3)                 manuel page: 3633
+    volatile uint32 EOUT_SIG_EN[4];                                  //[0xFBF5811C...0xFBF58128] : FCCU EOUT Signaling Enable Register n   --> FCCU EOUT Signaling Enable Register 0..3 (FCCU_EOUT_SIG_EN0..3) manuel page: 3633
+} rba_Reg_FCCU_tst;
+
+/* 'extern' declaration for the module struct. */
+/* The module's base address will be assigned by the linker/locator. */
+extern rba_Reg_FCCU_tst FCCU            RBA_REG_ATTR_MEM_BSS_SECTION;
+
+/*
+ ***************************************************************************************************
+ * Definitions of bits and bitfields.
+ * Each bit(field) is defined by its position and length.
+ *
+ * Example:
+ *                       /- length -\
+ *           0000 0000 00xx xxxx xxxx 0000 0000 0000
+ *           |                      ^              |
+ *      Bit 0                      |              Bit 31
+ *                                  +-- position
+ *
+ * Access mode flags:  r  - bit(field) can only be read
+ *                     w  - bit(field) can only be written
+ *                     rw - bit(field) can be read and written
+ *                     h  - bit(field) can also be modified by hardware
+ *                          (such as a status bit).
+ *                          This symbol can be combined with rw or r
+ *
+ ***************************************************************************************************
+ */
+
+/* RBA_REG_FCCU_CTRL_OPR (RW) */
+#define RBA_REG_FCCU_CTRL_OPR_POS                                          RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_CTRL_OPR_LEN                                          RBA_REG_FCCU_UL(5)
+
+/* RBA_REG_FCCU_CTRL_OPS (RW) */
+#define RBA_REG_FCCU_CTRL_OPS_POS                                          RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_CTRL_OPS_LEN                                          RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_CTRL_DEBUG (RW) */
+#define RBA_REG_FCCU_CTRL_DEBUG_POS                                        RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_CTRL_DEBUG_LEN                                        RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_CTRLK_CTRLK (RW) */
+#define RBA_REG_FCCU_CTRLK_CTRLK_POS                                       RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_CTRLK_CTRLK_LEN                                       RBA_REG_FCCU_UL(32)
+
+/* RBA_REG_FCCU_CFG_FOM (RW) */
+#define RBA_REG_FCCU_CFG_FOM_POS                                           RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_CFG_FOM_LEN                                           RBA_REG_FCCU_UL(3)
+
+/* RBA_REG_FCCU_CFG_PS (RW) */
+#define RBA_REG_FCCU_CFG_PS_POS                                            RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_CFG_PS_LEN                                            RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_CFG_SM (RW) */
+#define RBA_REG_FCCU_CFG_SM_POS                                            RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_CFG_SM_LEN                                            RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_CFG_CM (RW) */
+#define RBA_REG_FCCU_CFG_CM_POS                                            RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_CFG_CM_LEN                                            RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_CFG_FCCU_SET_CLEAR (RW) */
+#define RBA_REG_FCCU_CFG_FCCU_SET_CLEAR_POS                                RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_CFG_FCCU_SET_CLEAR_LEN                                RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_CFG_FCCU_SET_AFTER_RESET (RW) */
+#define RBA_REG_FCCU_CFG_FCCU_SET_AFTER_RESET_POS                          RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_CFG_FCCU_SET_AFTER_RESET_LEN                          RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC0 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC0_POS                                    RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC0_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC1 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC1_POS                                    RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC1_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC2 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC2_POS                                    RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC2_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC3 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC3_POS                                    RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC3_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC4 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC4_POS                                    RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC4_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC5 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC5_POS                                    RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC5_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC6 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC6_POS                                    RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC6_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC7 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC7_POS                                    RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC7_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC8 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC8_POS                                    RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC8_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC9 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC9_POS                                    RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC9_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC10 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC10_POS                                   RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC10_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC11 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC11_POS                                   RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC11_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC12 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC12_POS                                   RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC12_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC13 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC13_POS                                   RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC13_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC14 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC14_POS                                   RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC14_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC15 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC15_POS                                   RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC15_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC16 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC16_POS                                   RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC16_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC17 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC17_POS                                   RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC17_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC18 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC18_POS                                   RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC18_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC19 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC19_POS                                   RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC19_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC20 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC20_POS                                   RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC20_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC21 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC21_POS                                   RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC21_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC22 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC22_POS                                   RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC22_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC23 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC23_POS                                   RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC23_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC24 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC24_POS                                   RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC24_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC25 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC25_POS                                   RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC25_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC26 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC26_POS                                   RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC26_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC27 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC27_POS                                   RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC27_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC28 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC28_POS                                   RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC28_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC29 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC29_POS                                   RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC29_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC30 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC30_POS                                   RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC30_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_CFGx_NCFC31 (RW) */
+#define RBA_REG_FCCU_NCF_CFGx_NCFC31_POS                                   RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_NCF_CFGx_NCFC31_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC0 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC0_POS                                  RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC0_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC1 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC1_POS                                  RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC1_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC2 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC2_POS                                  RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC2_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC3 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC3_POS                                  RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC3_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC4 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC4_POS                                  RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC4_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC5 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC5_POS                                  RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC5_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC6 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC6_POS                                  RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC6_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC7 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC7_POS                                  RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC7_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC8 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC8_POS                                  RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC8_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC9 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC9_POS                                  RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC9_LEN                                  RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC10 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC10_POS                                 RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC10_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC11 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC11_POS                                 RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC11_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC12 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC12_POS                                 RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC12_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC13 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC13_POS                                 RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC13_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC14 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC14_POS                                 RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC14_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFS_CFGx_NCFSC15 (RW) */
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC15_POS                                 RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NCFS_CFGx_NCFSC15_LEN                                 RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NCFSx_NCFS0 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS0_POS                                       RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCFSx_NCFS0_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS1 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS1_POS                                       RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_NCFSx_NCFS1_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS2 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS2_POS                                       RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NCFSx_NCFS2_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS3 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS3_POS                                       RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_NCFSx_NCFS3_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS4 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS4_POS                                       RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NCFSx_NCFS4_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS5 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS5_POS                                       RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_NCFSx_NCFS5_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS6 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS6_POS                                       RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NCFSx_NCFS6_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS7 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS7_POS                                       RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_NCFSx_NCFS7_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS8 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS8_POS                                       RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NCFSx_NCFS8_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS9 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS9_POS                                       RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_NCFSx_NCFS9_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS10 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS10_POS                                      RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NCFSx_NCFS10_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS11 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS11_POS                                      RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_NCFSx_NCFS11_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS12 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS12_POS                                      RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NCFSx_NCFS12_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS13 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS13_POS                                      RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_NCFSx_NCFS13_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS14 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS14_POS                                      RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NCFSx_NCFS14_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS15 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS15_POS                                      RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_NCFSx_NCFS15_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS16 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS16_POS                                      RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NCFSx_NCFS16_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS17 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS17_POS                                      RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_NCFSx_NCFS17_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS18 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS18_POS                                      RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NCFSx_NCFS18_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS19 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS19_POS                                      RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_NCFSx_NCFS19_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS20 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS20_POS                                      RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NCFSx_NCFS20_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS21 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS21_POS                                      RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_NCFSx_NCFS21_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS22 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS22_POS                                      RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NCFSx_NCFS22_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS23 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS23_POS                                      RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_NCFSx_NCFS23_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS24 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS24_POS                                      RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NCFSx_NCFS24_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS25 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS25_POS                                      RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_NCFSx_NCFS25_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS26 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS26_POS                                      RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NCFSx_NCFS26_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS27 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS27_POS                                      RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_NCFSx_NCFS27_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS28 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS28_POS                                      RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NCFSx_NCFS28_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS29 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS29_POS                                      RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_NCFSx_NCFS29_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS30 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS30_POS                                      RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NCFSx_NCFS30_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFSx_NCFS31 (RW) */
+#define RBA_REG_FCCU_NCFSx_NCFS31_POS                                      RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_NCFSx_NCFS31_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFK_NCFK (RW) */
+#define RBA_REG_FCCU_NCFK_NCFK_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCFK_NCFK_LEN                                         RBA_REG_FCCU_UL(32)
+
+/* RBA_REG_FCCU_NCFEx_NCFE0 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE0_POS                                       RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCFEx_NCFE0_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE1 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE1_POS                                       RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_NCFEx_NCFE1_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE2 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE2_POS                                       RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NCFEx_NCFE2_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE3 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE3_POS                                       RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_NCFEx_NCFE3_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE4 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE4_POS                                       RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NCFEx_NCFE4_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE5 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE5_POS                                       RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_NCFEx_NCFE5_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE6 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE6_POS                                       RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NCFEx_NCFE6_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE7 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE7_POS                                       RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_NCFEx_NCFE7_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE8 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE8_POS                                       RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NCFEx_NCFE8_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE9 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE9_POS                                       RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_NCFEx_NCFE9_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE10 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE10_POS                                      RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NCFEx_NCFE10_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE11 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE11_POS                                      RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_NCFEx_NCFE11_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE12 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE12_POS                                      RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NCFEx_NCFE12_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE13 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE13_POS                                      RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_NCFEx_NCFE13_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE14 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE14_POS                                      RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NCFEx_NCFE14_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE15 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE15_POS                                      RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_NCFEx_NCFE15_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE16 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE16_POS                                      RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NCFEx_NCFE16_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE17 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE17_POS                                      RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_NCFEx_NCFE17_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE18 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE18_POS                                      RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NCFEx_NCFE18_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE19 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE19_POS                                      RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_NCFEx_NCFE19_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE20 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE20_POS                                      RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NCFEx_NCFE20_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE21 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE21_POS                                      RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_NCFEx_NCFE21_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE22 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE22_POS                                      RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NCFEx_NCFE22_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE23 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE23_POS                                      RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_NCFEx_NCFE23_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE24 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE24_POS                                      RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NCFEx_NCFE24_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE25 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE25_POS                                      RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_NCFEx_NCFE25_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE26 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE26_POS                                      RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NCFEx_NCFE26_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE27 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE27_POS                                      RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_NCFEx_NCFE27_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE28 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE28_POS                                      RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NCFEx_NCFE28_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE29 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE29_POS                                      RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_NCFEx_NCFE29_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE30 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE30_POS                                      RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NCFEx_NCFE30_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCFEx_NCFE31 (RW) */
+#define RBA_REG_FCCU_NCFEx_NCFE31_POS                                      RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_NCFEx_NCFE31_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE0 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE0_POS                                  RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE0_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE1 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE1_POS                                  RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE1_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE2 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE2_POS                                  RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE2_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE3 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE3_POS                                  RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE3_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE4 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE4_POS                                  RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE4_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE5 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE5_POS                                  RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE5_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE6 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE6_POS                                  RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE6_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE7 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE7_POS                                  RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE7_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE8 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE8_POS                                  RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE8_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE9 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE9_POS                                  RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE9_LEN                                  RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE10 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE10_POS                                 RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE10_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE11 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE11_POS                                 RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE11_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE12 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE12_POS                                 RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE12_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE13 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE13_POS                                 RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE13_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE14 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE14_POS                                 RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE14_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE15 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE15_POS                                 RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE15_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE16 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE16_POS                                 RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE16_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE17 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE17_POS                                 RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE17_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE18 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE18_POS                                 RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE18_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE19 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE19_POS                                 RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE19_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE20 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE20_POS                                 RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE20_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE21 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE21_POS                                 RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE21_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE22 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE22_POS                                 RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE22_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE23 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE23_POS                                 RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE23_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE24 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE24_POS                                 RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE24_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE25 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE25_POS                                 RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE25_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE26 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE26_POS                                 RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE26_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE27 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE27_POS                                 RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE27_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE28 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE28_POS                                 RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE28_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE29 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE29_POS                                 RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE29_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE30 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE30_POS                                 RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE30_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TOEx_NCFTOE31 (RW) */
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE31_POS                                 RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_NCF_TOEx_NCFTOE31_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NCF_TO_TO (RW) */
+#define RBA_REG_FCCU_NCF_TO_TO_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCF_TO_TO_LEN                                         RBA_REG_FCCU_UL(32)
+
+/* RBA_REG_FCCU_CFG_TO_TO (RW) */
+#define RBA_REG_FCCU_CFG_TO_TO_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_CFG_TO_TO_LEN                                         RBA_REG_FCCU_UL(3)
+
+/* RBA_REG_FCCU_EINOUT_EOUT0 (RW) */
+#define RBA_REG_FCCU_EINOUT_EOUT0_POS                                      RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_EINOUT_EOUT0_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EINOUT_EOUT1 (RW) */
+#define RBA_REG_FCCU_EINOUT_EOUT1_POS                                      RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_EINOUT_EOUT1_LEN                                      RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EINOUT_EIN0 (RW) */
+#define RBA_REG_FCCU_EINOUT_EIN0_POS                                       RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_EINOUT_EIN0_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EINOUT_EIN1 (RW) */
+#define RBA_REG_FCCU_EINOUT_EIN1_POS                                       RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_EINOUT_EIN1_LEN                                       RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_STAT_STATUS (RW) */
+#define RBA_REG_FCCU_STAT_STATUS_POS                                       RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_STAT_STATUS_LEN                                       RBA_REG_FCCU_UL(3)
+
+/* RBA_REG_FCCU_STAT_ESTAT (RW) */
+#define RBA_REG_FCCU_STAT_ESTAT_POS                                        RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_STAT_ESTAT_LEN                                        RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_STAT_PSTAT (RW) */
+#define RBA_REG_FCCU_STAT_PSTAT_POS                                        RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_STAT_PSTAT_LEN                                        RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NAFS_NAFS (RW) */
+#define RBA_REG_FCCU_NAFS_NAFS_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NAFS_NAFS_LEN                                         RBA_REG_FCCU_UL(9)
+
+/* RBA_REG_FCCU_AFFS_AFFS (RW) */
+#define RBA_REG_FCCU_AFFS_AFFS_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_AFFS_AFFS_LEN                                         RBA_REG_FCCU_UL(8)
+
+/* RBA_REG_FCCU_AFFS_SRC (RW) */
+#define RBA_REG_FCCU_AFFS_SRC_POS                                          RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_AFFS_SRC_LEN                                          RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_NFFS_NFFS (RW) */
+#define RBA_REG_FCCU_NFFS_NFFS_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NFFS_NFFS_LEN                                         RBA_REG_FCCU_UL(8)
+
+/* RBA_REG_FCCU_NFFS_SRC (RW) */
+#define RBA_REG_FCCU_NFFS_SRC_POS                                          RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NFFS_SRC_LEN                                          RBA_REG_FCCU_UL(2)
+
+/* RBA_REG_FCCU_FAFS_FAFS (RW) */
+#define RBA_REG_FCCU_FAFS_FAFS_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_FAFS_FAFS_LEN                                         RBA_REG_FCCU_UL(9)
+
+/* RBA_REG_FCCU_NCFF_FNCFC (RW) */
+#define RBA_REG_FCCU_NCFF_FNCFC_POS                                        RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NCFF_FNCFC_LEN                                        RBA_REG_FCCU_UL(7)
+
+/* RBA_REG_FCCU_IRQ_STAT_CFG_TO_STAT (RW) */
+#define RBA_REG_FCCU_IRQ_STAT_CFG_TO_STAT_POS                              RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_IRQ_STAT_CFG_TO_STAT_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_STAT_ALRM_STAT (RW) */
+#define RBA_REG_FCCU_IRQ_STAT_ALRM_STAT_POS                                RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_IRQ_STAT_ALRM_STAT_LEN                                RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_STAT_NMI_STAT (RW) */
+#define RBA_REG_FCCU_IRQ_STAT_NMI_STAT_POS                                 RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_IRQ_STAT_NMI_STAT_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_EN_CFG_TO_IEN (RW) */
+#define RBA_REG_FCCU_IRQ_EN_CFG_TO_IEN_POS                                 RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_IRQ_EN_CFG_TO_IEN_LEN                                 RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_XTMR_XTMR (RW) */
+#define RBA_REG_FCCU_XTMR_XTMR_POS                                         RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_XTMR_XTMR_LEN                                         RBA_REG_FCCU_UL(32)
+
+/* RBA_REG_FCCU_MCS_MCS0 (RW) */
+#define RBA_REG_FCCU_MCS_MCS0_POS                                          RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_MCS_MCS0_LEN                                          RBA_REG_FCCU_UL(4)
+
+/* RBA_REG_FCCU_MCS_FS0 (RW) */
+#define RBA_REG_FCCU_MCS_FS0_POS                                           RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_MCS_FS0_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_VL0 (RW) */
+#define RBA_REG_FCCU_MCS_VL0_POS                                           RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_MCS_VL0_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_MCS1 (RW) */
+#define RBA_REG_FCCU_MCS_MCS1_POS                                          RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_MCS_MCS1_LEN                                          RBA_REG_FCCU_UL(4)
+
+/* RBA_REG_FCCU_MCS_FS1 (RW) */
+#define RBA_REG_FCCU_MCS_FS1_POS                                           RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_MCS_FS1_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_VL1 (RW) */
+#define RBA_REG_FCCU_MCS_VL1_POS                                           RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_MCS_VL1_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_MCS2 (RW) */
+#define RBA_REG_FCCU_MCS_MCS2_POS                                          RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_MCS_MCS2_LEN                                          RBA_REG_FCCU_UL(4)
+
+/* RBA_REG_FCCU_MCS_FS2 (RW) */
+#define RBA_REG_FCCU_MCS_FS2_POS                                           RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_MCS_FS2_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_VL2 (RW) */
+#define RBA_REG_FCCU_MCS_VL2_POS                                           RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_MCS_VL2_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_MCS3 (RW) */
+#define RBA_REG_FCCU_MCS_MCS3_POS                                          RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_MCS_MCS3_LEN                                          RBA_REG_FCCU_UL(4)
+
+/* RBA_REG_FCCU_MCS_FS3 (RW) */
+#define RBA_REG_FCCU_MCS_FS3_POS                                           RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_MCS_FS3_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_MCS_VL3 (RW) */
+#define RBA_REG_FCCU_MCS_VL3_POS                                           RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_MCS_VL3_LEN                                           RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_TRANS_LOCK_TRANSKEY (RW) */
+#define RBA_REG_FCCU_TRANS_LOCK_TRANSKEY_POS                               RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_TRANS_LOCK_TRANSKEY_LEN                               RBA_REG_FCCU_UL(7)
+
+/* RBA_REG_FCCU_PERMNT_LOCK_PERMNTKEY (RW) */
+#define RBA_REG_FCCU_PERMNT_LOCK_PERMNTKEY_POS                             RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_PERMNT_LOCK_PERMNTKEY_LEN                             RBA_REG_FCCU_UL(7)
+
+/* RBA_REG_FCCU_DELTA_T_DELTA_T (RW) */
+#define RBA_REG_FCCU_DELTA_T_DELTA_T_POS                                   RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_DELTA_T_DELTA_T_LEN                                   RBA_REG_FCCU_UL(14)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN0 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN0_POS                              RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN0_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN1 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN1_POS                              RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN1_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN2 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN2_POS                              RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN2_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN3 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN3_POS                              RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN3_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN4 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN4_POS                              RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN4_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN5 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN5_POS                              RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN5_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN6 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN6_POS                              RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN6_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN7 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN7_POS                              RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN7_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN8 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN8_POS                              RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN8_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN9 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN9_POS                              RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN9_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN10 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN10_POS                             RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN10_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN11 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN11_POS                             RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN11_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN12 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN12_POS                             RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN12_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN13 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN13_POS                             RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN13_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN14 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN14_POS                             RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN14_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN15 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN15_POS                             RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN15_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN16 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN16_POS                             RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN16_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN17 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN17_POS                             RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN17_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN18 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN18_POS                             RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN18_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN19 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN19_POS                             RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN19_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN20 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN20_POS                             RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN20_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN21 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN21_POS                             RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN21_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN22 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN22_POS                             RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN22_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN23 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN23_POS                             RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN23_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN24 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN24_POS                             RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN24_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN25 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN25_POS                             RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN25_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN26 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN26_POS                             RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN26_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN27 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN27_POS                             RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN27_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN28 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN28_POS                             RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN28_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN29 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN29_POS                             RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN29_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN30 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN30_POS                             RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN30_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN31 (RW) */
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN31_POS                             RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_IRQ_ALARM_ENx_IRQEN31_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN0 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN0_POS                                    RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN0_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN1 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN1_POS                                    RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN1_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN2 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN2_POS                                    RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN2_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN3 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN3_POS                                    RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN3_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN4 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN4_POS                                    RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN4_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN5 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN5_POS                                    RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN5_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN6 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN6_POS                                    RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN6_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN7 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN7_POS                                    RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN7_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN8 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN8_POS                                    RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN8_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN9 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN9_POS                                    RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN9_LEN                                    RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN10 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN10_POS                                   RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN10_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN11 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN11_POS                                   RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN11_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN12 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN12_POS                                   RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN12_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN13 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN13_POS                                   RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN13_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN14 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN14_POS                                   RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN14_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN15 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN15_POS                                   RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN15_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN16 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN16_POS                                   RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN16_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN17 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN17_POS                                   RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN17_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN18 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN18_POS                                   RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN18_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN19 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN19_POS                                   RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN19_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN20 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN20_POS                                   RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN20_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN21 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN21_POS                                   RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN21_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN22 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN22_POS                                   RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN22_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN23 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN23_POS                                   RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN23_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN24 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN24_POS                                   RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN24_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN25 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN25_POS                                   RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN25_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN26 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN26_POS                                   RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN26_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN27 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN27_POS                                   RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN27_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN28 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN28_POS                                   RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN28_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN29 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN29_POS                                   RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN29_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN30 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN30_POS                                   RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN30_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_NMI_ENx_NMIEN31 (RW) */
+#define RBA_REG_FCCU_NMI_ENx_NMIEN31_POS                                   RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_NMI_ENx_NMIEN31_LEN                                   RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN0 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN0_POS                              RBA_REG_FCCU_UL(0)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN0_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN1 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN1_POS                              RBA_REG_FCCU_UL(1)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN1_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN2 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN2_POS                              RBA_REG_FCCU_UL(2)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN2_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN3 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN3_POS                              RBA_REG_FCCU_UL(3)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN3_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN4 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN4_POS                              RBA_REG_FCCU_UL(4)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN4_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN5 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN5_POS                              RBA_REG_FCCU_UL(5)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN5_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN6 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN6_POS                              RBA_REG_FCCU_UL(6)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN6_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN7 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN7_POS                              RBA_REG_FCCU_UL(7)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN7_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN8 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN8_POS                              RBA_REG_FCCU_UL(8)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN8_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN9 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN9_POS                              RBA_REG_FCCU_UL(9)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN9_LEN                              RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN10 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN10_POS                             RBA_REG_FCCU_UL(10)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN10_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN11 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN11_POS                             RBA_REG_FCCU_UL(11)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN11_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN12 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN12_POS                             RBA_REG_FCCU_UL(12)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN12_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN13 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN13_POS                             RBA_REG_FCCU_UL(13)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN13_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN14 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN14_POS                             RBA_REG_FCCU_UL(14)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN14_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN15 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN15_POS                             RBA_REG_FCCU_UL(15)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN15_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN16 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN16_POS                             RBA_REG_FCCU_UL(16)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN16_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN17 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN17_POS                             RBA_REG_FCCU_UL(17)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN17_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN18 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN18_POS                             RBA_REG_FCCU_UL(18)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN18_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN19 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN19_POS                             RBA_REG_FCCU_UL(19)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN19_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN20 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN20_POS                             RBA_REG_FCCU_UL(20)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN20_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN21 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN21_POS                             RBA_REG_FCCU_UL(21)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN21_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN22 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN22_POS                             RBA_REG_FCCU_UL(22)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN22_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN23 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN23_POS                             RBA_REG_FCCU_UL(23)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN23_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN24 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN24_POS                             RBA_REG_FCCU_UL(24)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN24_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN25 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN25_POS                             RBA_REG_FCCU_UL(25)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN25_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN26 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN26_POS                             RBA_REG_FCCU_UL(26)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN26_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN27 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN27_POS                             RBA_REG_FCCU_UL(27)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN27_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN28 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN28_POS                             RBA_REG_FCCU_UL(28)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN28_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN29 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN29_POS                             RBA_REG_FCCU_UL(29)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN29_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN30 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN30_POS                             RBA_REG_FCCU_UL(30)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN30_LEN                             RBA_REG_FCCU_UL(1)
+
+/* RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN31 (RW) */
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN31_POS                             RBA_REG_FCCU_UL(31)
+#define RBA_REG_FCCU_EOUT_SIG_ENx_EOUTEN31_LEN                             RBA_REG_FCCU_UL(1)
+
+#endif
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * List of changes
+ *
+ * $History$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * End of header file: $Name______:$
+ ***********************************************************************************************************************
+</RBHead>*/

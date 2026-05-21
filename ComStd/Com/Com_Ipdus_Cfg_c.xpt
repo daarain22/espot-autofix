@@ -1,0 +1,572 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Com$
+* $Class_____:XPT$
+* $Name______:Com_Ipdus_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw::ComModule»
+
+«EXTENSION templates::Com::common::Com_GenUtils»
+«EXTENSION templates::Com::common::Com_ModelUtils»
+«EXTENSION templates::Com::common::Com_GenerateCodeFileConstants»
+«EXTENSION templates::Com::common::Com_ModelConstants»
+«EXTENSION templates::mathlib»
+«REM» FC_VariationPoint_START «ENDREM»
+«REM»
+The below part of code is commented, since in Com_TxIpdu[] &
+Com_RxIpdu[] signal reference will not be given only the Signal Index
+will be provided.
+«ENDREM»
+
+«REM»
+«DEFINE sigRefInIPdu FOR ComIPdu-»
+«IF Com_GetComIPduSignalRef().size > 0-»
+/* Signal references within IPdu : «shortName» */
+static CONST(ComInt_SignalIdType ,COM_CONST) «shortName»_SignalRef[] = {
+«FOREACH Com_GetComIPduSignalRef() AS signal SEPARATOR Com_CODEFILE_COMMA()»
+    (ComInt_SignalIdType)ComSignal_«signal.shortName-»
+«ENDFOREACH»
+};
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE sigGrpRefInIPdu FOR ComIPdu»
+«IF comIPduSignalGroupRef.size > 0-»
+/* Signal Group references within IPdu : «shortName» */
+static CONST(ComInt_SignalGroupIdType ,COM_CONST) «shortName»_SignalGrpRef[] = {
+«FOREACH comIPduSignalGroupRef AS signalgroup SEPARATOR Com_CODEFILE_COMMA()»
+    (ComInt_SignalGroupIdType)ComSignalGroup_«signalgroup.shortName-»
+«ENDFOREACH»
+};
+«ENDIF-»
+«ENDDEFINE»
+«ENDREM»
+«REM» FC_VariationPoint_END «ENDREM»
+«DEFINE detailsTx FOR ComIPdu»
+    {   /*Ipdu: «shortName»*/
+«REM»pointer to the buffer where ipdu data are stored«ENDREM»
+        Com_IpduBuf_«shortName»,              /*Pointer to the Ipdu Buffer*/
+
+        «IF (Com_getNONEModeStatus() != Com_CODEFILE_MODE_INVALID())»«
+         IF (Com_getNONEModeStatus() == Com_CODEFILE_MODE_VALID())»
+        Com_«shortName»_TransModeInfo,
+        «ELSE»
+        &Com_«shortName»_TransModeInfo,
+        «ENDIF»«ELSE»&Com_NONE_TransModeInfo,«ENDIF»
+        #ifdef COM_TxIPduCallOuts
+        /* Ipdu Callout Function*/
+        «IF this.Com_getCallout_forTxPdu()!=Com_CODEFILE_NULLPTR()»
+        &«Com_getCallout_forTxPdu()»,
+        «ELSE -»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF»
+        #endif
+        #ifdef COM_TxIPduNotification
+        /* Ipdu Notification Function*/
+«REM»pointer to the notification callback function«ENDREM»
+        «IF Com_getTxIPduNotifications().size != 0-»
+        &Com_TxNotify_«shortName-»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF-»
+        #endif
+
+        #ifdef COM_ERRORNOTIFICATION
+        /* Error Notification part */
+«REM»pointer to the error notification callback function«ENDREM»
+        «IF Com_getTxIPduErrorNotifications().size != 0-»
+        &Com_TxErrNotify_«shortName-»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF-»
+        #endif
+
+        #ifdef COM_TxIPduTimeOutNotify
+        /* Timeout Notification part*/
+«REM»pointer to the timeout notification callback function«ENDREM»
+        «IF Com_getTxIPduTimeoutNotifications().size != 0-»
+        &Com_TxTONotify_«shortName-»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF-»
+        #endif
+
+        #ifdef COM_TXDOUBLEBUFFER
+«REM»pointer to the local ipdu buffer where the data are stored«ENDREM»
+        «IF Com_getIPduSize() != 0 && Com_cachedTxIPdusWithOutNoneMode(Com_getComConfigFromAnyLevel()).contains(this)
+        && (!Com_isDynamicIpdu())»
+        Com_LocalBuf_«shortName»,      /*Pointer to the Local Ipdu Buffer*/
+        «ELSE»
+        «Com_CODEFILE_NULLPTR()»,                /*Pointer to the Local Ipdu Buffer*/
+        «ENDIF»
+        #endif
+«REM»Size of the ipdu in bytes«ENDREM»
+        «IF Com_isDynamicIpdu()»«Com_getDynamicPduSize()»,/* Static Size in Bytes: Sum of size of static signals */«
+        ELSE»«Com_getIPduSize()»,/*Size in Bytes*/«ENDIF»
+        #ifdef COM_TxIPduTimeOut
+        «Com_getTxMinTimeOutFactor()»,               /*Timeout Fact*/
+        #endif /* #ifdef COM_TxIPduTimeOut */
+        «Com_getMinimumDelayFactor()», /*MinDelay Time factor*/
+«REM»No.of signals refered to this particular ipdu«ENDREM»
+        «Com_GetComIPduSignalRef().size»,                    /*No Of Signals present in the IPDU*/
+        #ifdef COM_TX_SIGNALGROUP
+«REM»No.of Signal Groups present in the ipdu«ENDREM»
+        «Com_GetComIPduSignalGroupRef().size»,               /*No of Signal Groups present in the IPDU*/
+        #endif
+«REM»refered pdur id«ENDREM»
+        (PduIdType)«Com_returnHandleId()»,              /* PduR Id */
+«REM»Index of the first signal present in the ipdu«ENDREM»
+        «IF Com_GetComIPduSignalRef().size > 0-»
+        (Com_TxIntSignalIdType)ComSignal_«Com_GetComIPduSignalRef().shortName.get(0)»,     /*Index to First Signal within this Ipdu*/
+        «ELSE-»
+        0,                            /*This IPDU does not contain any Signals*/
+«REM»
+        «Com_CODEFILE_NULLPTR()»,                             /*This IPDU does not contain any Signals*/
+«ENDREM»
+        «ENDIF-»
+        #ifdef COM_TX_SIGNALGROUP
+«REM»Index of the first signal group present in the ipdu«ENDREM»
+        «IF Com_GetComIPduSignalGroupRef().size > 0-»
+        (Com_TxIntSignalGroupIdType)ComSignalGroup_«Com_GetComIPduSignalGroupRef().shortName.get(0)»,     /*Index to First Signal Group within this Ipdu*/
+        «ELSE-»
+        0,                            /*This IPDU does not contain any Signal Groups*/
+        «ENDIF-»
+        #endif
+«REM»transmission type of the ipdu«ENDREM»
+«LET Com_customizeSignalProcessing(comIPduSignalProcessing) AS SigProc-»
+«LET Com_getNONEModeStatus() AS NoneModeStatus-»
+«LET Com_checkDMForNONEMode(this) AS DMConf-»
+«LET Com_filterEvaluationReq() AS FilterEvalReq-»
+«LET Com_isDynamicIpdu() AS IsDYNPdu-»
+«LET parent.Com_getComGwDestinationIPduList().contains(this) AS IsGwPdu-»
+«LET Com_IsComCalloutFrmTrigTrans() AS isTrigTransCallout-»
+«LET Com_checkTPIpduType() AS isLargeDataPdu»
+«LET Com_checkCancelTransmitSupport() AS isCancelTransmitSupported»
+/*
+{
+    Signal_Processing:1;       = «SigProc»
+    TMSCalclation:2;           = «NoneModeStatus»
+    NoneModeTimeOut:1;         = «IF DMConf != Com_CODEFILE_FALSE()»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    ClearUpdBit:2              = «Com_getComTxIPduClearUpdateBit(comTxIPdu)»
+    FilterEvalReq:1            = «IF FilterEvalReq»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    IsDynPdu:1;                = «IsDYNPdu»
+    IsGwDestPdu:1;             = «IF IsGwPdu»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    IsCalloutFrmTrigTrans      = «IF isTrigTransCallout»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    isLargeDataPdu             = «IF isLargeDataPdu»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    isCancelTransmitSupported  = «IF isCancelTransmitSupported»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    Not_Used:5;
+}Com_TxIpduFlagType;
+*/
+        «Com_PackTxIPduPropValue(SigProc,NoneModeStatus,DMConf,FilterEvalReq,IsDYNPdu,IsGwPdu,isTrigTransCallout,isLargeDataPdu,isCancelTransmitSupported)»,  /*Transmission Type*/
+«REM»unused area value, this configured value will be fill in the ipdu where the signals are not configured«ENDREM»
+«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET-»«ENDLET-»«ENDLET-»«ENDLET-»«ENDLET-»
+        0x«IF comTxIPdu != null
+        »«hexString(comTxIPdu.comTxIPduUnusedAreasDefault.toString())
+        »«ELSE»00«ENDIF»              /*Padding Byte*/
+
+    }«
+ENDDEFINE»
+
+«REM»The below function generates timeout information for signals with update-bits«ENDREM»
+«DEFINE sigTimeoutWithUpdatebit FOR ComIPdu»
+«IF Com_cachedSignalsWithUpdatebitAndTimeout().size > 0-»
+/* Timeout information structure for signals with update-bits for RX IPdu : «shortName» */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+static CONST(Com_SignalTimeoutInfo ,COM_CONST) Com_«shortName»_SigTOutRef[] = {
+«FOREACH Com_cachedSignalsWithUpdatebitAndTimeout() AS signal SEPARATOR Com_CODEFILE_COMMA()»
+    {
+        #ifdef COM_RxUpdateTimeoutNotify
+        /* Timeout Notification part*/
+«REM»pointer to timeout function«ENDREM»
+        «IF Com_checkStringNullOrEmptyString(signal.comTimeoutNotification)-»
+        &«signal.comTimeoutNotification.trim()»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()»,
+        «ENDIF-»
+        #endif /* #ifdef COM_RxUpdateTimeoutNotify */
+«REM»Configured first timeout«ENDREM»
+        «Com_getRxTimeoutNormalised(Com_getComConfigFromAnyLevel(signal),signal.comFirstTimeout)»,         /* First timeout factor */
+«REM»configured timeout«ENDREM»
+        «Com_getRxTimeoutNormalised(Com_getComConfigFromAnyLevel(signal),signal.comTimeout)»,              /* Timeout factor */
+«REM»id of the signal«ENDREM»
+        (uint16)ComSignal_«signal.shortName»    /* Signal ID */
+    }
+«ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+
+/* Timer array for signals with update-bits for RX IPdu «shortName» */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+static VAR(uint16,COM_VAR) Com_«shortName»_SigTimerRef[«Com_cachedSignalsWithUpdatebitAndTimeout().size»];
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+/* Timeout information structure for RX IPdu «shortName» */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+static CONST(Com_UpdatebitTimeoutInfo,COM_CONST) Com_«shortName»_UBSigTOInfo = {
+«REM»pointer to the timeout information structure«ENDREM»
+    Com_«shortName»_SigTOutRef,
+«REM»pointer to timer array«ENDREM»
+    Com_«shortName»_SigTimerRef,
+«REM»No.of signals with update bit«ENDREM»
+    «Com_cachedSignalsWithUpdatebitAndTimeout().size»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»The below function generates timeout information for signal groups with update-bits«ENDREM»
+«DEFINE sigGrpTimeoutWithUpdatebit FOR ComIPdu»
+«IF Com_cachedSignalGroupsWithUpdatebitAndTimeout().size > 0-»
+/* Timeout information structure for signal groups with update-bits for RX IPdu : «shortName» */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+static CONST(Com_SignalTimeoutInfo ,COM_CONST) Com_«shortName»_SigGrpTOutRef[] = {
+«FOREACH Com_cachedSignalGroupsWithUpdatebitAndTimeout() AS signal SEPARATOR Com_CODEFILE_COMMA()»
+    {
+        #ifdef COM_RxUpdateTimeoutNotify
+        /* Timeout Notification part*/
+«REM»pointer to timeout notification function«ENDREM»
+        «IF Com_checkStringNullOrEmptyString(signal.comTimeoutNotification)-»
+        &«signal.comTimeoutNotification.trim()»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()»,
+        «ENDIF-»
+        #endif /* #ifdef COM_RxUpdateTimeoutNotify */
+«REM»Configured first timeout value«ENDREM»
+        «Com_getRxTimeoutNormalised(Com_getComConfigFromAnyLevel(signal),signal.comFirstTimeout)»,         /* First timeout factor */
+«REM»Configured timeout value«ENDREM»
+        «Com_getRxTimeoutNormalised(Com_getComConfigFromAnyLevel(signal),signal.comTimeout)»,              /* Timeout factor */
+«REM»Id of the signal«ENDREM»
+        (uint16)ComSignalGroup_«signal.shortName»   /* Signal ID */
+    }
+«ENDFOREACH»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+
+/* Timer array for signal groups with update-bits for RX IPdu «shortName» */
+#define COM_START_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+static VAR(uint16,COM_VAR) Com_«shortName»_SigGrpTimerRef[«Com_cachedSignalGroupsWithUpdatebitAndTimeout().size»];
+#define COM_STOP_SEC_VAR_CLEARED_16
+#include "Com_MemMap.h"
+
+/* Timeout information structure for RX IPdu «shortName» */
+#define COM_START_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+static CONST(Com_UpdatebitTimeoutInfo,COM_CONST) Com_«shortName»_UBSigGrpTOInfo = {
+«REM»pointer to the timeout information structure«ENDREM»
+    Com_«shortName»_SigGrpTOutRef,
+«REM»pointer to timer array«ENDREM»
+    Com_«shortName»_SigGrpTimerRef,
+«REM»No.of signal group with update bit«ENDREM»
+    «Com_cachedSignalGroupsWithUpdatebitAndTimeout().size»
+};
+#define COM_STOP_SEC_CONST_UNSPECIFIED
+#include "Com_MemMap.h"
+«ENDIF-»
+«ENDDEFINE»
+
+«DEFINE detailsRx FOR ComIPdu»
+    {   /*Ipdu: «shortName»*/
+        «IF Com_getIPduSize() != 0»
+«REM»pointer to the local ipdu buffer«ENDREM»
+        Com_LocalBuf_«shortName»,              /*Pointer to the Local Ipdu Buffer*/
+        «ELSE»
+        «Com_CODEFILE_NULLPTR()»,                  /*Pointer to the Local Ipdu Buffer*/
+        «ENDIF»
+        #ifdef COM_RxSigUpdateTimeout
+«REM»Pointer to timeout information structure for signals with update-bits, within the IPdu«ENDREM»
+        «IF Com_cachedSignalsWithUpdatebitAndTimeout().size > 0-»
+        &Com_«shortName»_UBSigTOInfo,   /* Pointer to timeout information structure for signals with update-bits, within the IPdu */
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()»,                       /* Pointer to timeout information structure for signals with update-bits, within the IPdu */
+        «ENDIF-»
+        #endif /* #ifdef COM_RxSigUpdateTimeout */
+        #ifdef COM_RxSigGrpUpdateTimeout
+«REM»Pointer to timeout information structure for signal groups with update-bits, within the IPdu «ENDREM»
+        «IF Com_cachedSignalGroupsWithUpdatebitAndTimeout().size > 0-»
+        &Com_«shortName»_UBSigGrpTOInfo,                /* Pointer to timeout information structure for signal groups with update-bits, within the IPdu */
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()»,                       /* Pointer to timeout information structure for signal groups with update-bits, within the IPdu */
+        «ENDIF-»
+        #endif /* #ifdef COM_RxSigGrpUpdateTimeout */
+
+        #ifdef COM_RxIPduCallOuts
+        /* Ipdu Callout */
+«REM»pointer to the ipdu callout function«ENDREM»
+        «IF Com_defaultCallBack()!=Com_CODEFILE_NULLPTR()»
+        &«Com_defaultCallBack()»,
+        «ELSE -»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF»
+        #endif
+
+        #ifdef COM_RxIPduTimeoutNotify
+        /* Timeout Notification part*/
+«REM»pointer to the timeout notification function«ENDREM»
+        «IF Com_getRxIPduTimeoutNotifications().size != 0-»
+        &Com_RxTONotify_«shortName-»,
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()-»,
+        «ENDIF-»
+        #endif /* COM_RxIPduTimeoutNotify */
+
+        #ifdef COM_RxIPduNotification
+        /* Ipdu Notification Function*/
+«REM»pointer to the ipdu notification function«ENDREM»
+        «IF Com_defaultRxIpduNotification() != Com_CODEFILE_NULLPTR()-»
+        &«Com_defaultRxIpduNotification()-»,  /* Rx IPdu notification callback */
+        «ELSE-»
+        «Com_CODEFILE_NULLPTR()-»,              /* Rx IPdu notification callback */
+        «ENDIF-»
+        #endif
+«REM»size of the ipdu in bytes«ENDREM»
+        «IF Com_isDynamicIpdu()»«Com_getDynamicPduSize()», /* Static Size in Bytes: Sum of size of static signals */«
+        ELSE»«Com_getIPduSize()», /*Size in Bytes*/«ENDIF»
+        #ifdef COM_RxIPduTimeout
+«REM»configured first timeout value«ENDREM»
+        «Com_getRxIPduFirstTimeOutfactor()»,        /* First time out value after IPDU group start */
+«REM»configured timeout value«ENDREM»
+        «Com_getRxIPduTimeOutfactor()»,              /*CC requriment: Support Rx IPDU Timeout*/
+        #endif /* #ifdef COM_RxIPduTimeout */
+«REM»No.of signals present in a particular ipdu«ENDREM»
+        «Com_GetComIPduSignalRef().size»,                /*No Of Signals present in the IPDU*/
+        #ifdef COM_RX_SIGNALGROUP
+«REM»No.of signal groups present in a particular ipdu«ENDREM»
+        «Com_GetComIPduSignalGroupRef().size»,           /*No of Signal Groups present in the IPDU*/
+        #endif
+«REM»index of the first signal present in the ipdu «ENDREM»
+        «IF Com_GetComIPduSignalRef().size > 0-»
+        (Com_RxIntSignalIdType)ComSignal_«Com_GetComIPduSignalRef().sortBy(e|e.comHandleId).shortName.get(0)»,   /*Index to First Signal within this Ipdu*/
+        «ELSE-»
+        0,                            /*This IPDU does not contain any Signals*/
+«REM»
+        «Com_CODEFILE_NULLPTR()»,                             /*This IPDU does not contain any Signals*/
+«ENDREM»
+        «ENDIF-»
+         #ifdef COM_RX_SIGNALGROUP
+«REM»index of the first signal group present in the ipdu «ENDREM»
+        «IF Com_GetComIPduSignalGroupRef().size > 0-»
+        (Com_RxIntSignalGroupIdType)ComSignalGroup_«Com_GetComIPduSignalGroupRef().sortBy(e|e.comHandleId).shortName.get(0)»,     /*Index to First Signal Group within this Ipdu*/
+        «ELSE-»
+        0,                            /*This IPDU does not contain any Signal Groups*/
+        «ENDIF-»
+        #endif
+#ifdef COM_SIGNALGATEWAY
+        «Com_getlistOfGwSignalPerPdu().size»,       /* Number of signals with gateway */
+#endif /* #ifdef COM_SIGNALGATEWAY */
+#ifdef COM_SIGNALGROUPGATEWAY
+        «Com_getlistOfGwSignalGrpsPerPdu().size»,   /* Number of signal groups with gateway */
+#endif /* #ifdef COM_SIGNALGROUPGATEWAY */
+
+«REM»ipdu processing type«ENDREM-»
+«LET Com_customizeSignalProcessing(comIPduSignalProcessing) AS SigProc-»
+«LET Com_RxSignalNotification() AS IsNotifConf-»
+«LET comIPduSignalProcessing.toString()==(Com_MODEL_DEFERRED()) AS IsDfrrdProc-»
+«LET Com_isDynamicIpdu() AS IsDynIpdu-»
+/*
+{
+    Signal_Processing:1;              = «SigProc»
+    Notify_Cbk:1;                     = «IsNotifConf»
+    copyForDeferredProcessing:1;    = «IF IsDfrrdProc»COM_TRUE«ELSE»COM_FALSE«ENDIF»
+    IsDynPdu:1                      = «IsDynIpdu»
+    Not_Used:4;
+}Com_RxIpduFlagType;
+*/
+        «Com_PackRxIPduPropValue(SigProc,IsNotifConf,IsDfrrdProc,IsDynIpdu)»                /*Transmission Type*/
+«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+    }«
+ENDDEFINE»
+
+«DEFINE transmissiontrue FOR ComIPdu-»
+    {
+«IF (Com_comTxModeTrueConf())-»
+«LET comTxIPdu.comTxModeTrue.comTxMode.comTxModeMode.toString() AS modeValue-»
+«IF (modeValue != Com_MODEL_NONE())»
+    «REM»default value to be included«ENDREM»
+    «REM»configured periodic value«ENDREM»
+     «IF (modeValue != "DIRECT")-»
+    «comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeTimePeriod()», /* TimePeriodFact */
+    «ELSE-»
+    0, /* TimePeriodFact */
+    «ENDIF-»
+    «REM»configured offset value«ENDREM»
+    «comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeTimeOffset()+1», /* TimeOffsetFact */
+    «REM»default value to be included«ENDREM»
+    «REM»configured repetition period«ENDREM»
+    «IF (modeValue != "PERIODIC")-»
+    «comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeRepetitionFactor()», /* RepetitionPeriodFact */
+    «ELSE-»
+    0, /* RepetitionPeriodFact */
+    «ENDIF-»
+    «REM»No.of repetitions«ENDREM»
+    «IF ( modeValue != "PERIODIC") -»
+    «comTxIPdu.comTxModeTrue.comTxMode.Com_getTrueModeNoOfRepetitons()»,  /* NumRepetitions */
+    «ELSE-»
+    0,  /* NumRepetitions */
+    «ENDIF-»
+«REM» FC_VariationPoint_START «ENDREM»
+#ifdef COM_MIXEDPHASESHIFT
+    «REM»Mixed Mode with Phase Shift enabled «ENDREM»
+    COM_TXMODE_«Com_defaultValueForMode(modeValue)», /* Mode */
+    «IF modeValue == "MIXED_PHASE_SHIFT"-»
+    COM_TRUE    /* MixedPhaseShift status */
+    «ELSE-»
+    COM_FALSE    /* MixedPhaseShift status */
+    «ENDIF-»
+#else
+«REM» FC_VariationPoint_END «ENDREM»
+    «REM»Mixed Mode with Phase Shift disabled «ENDREM»
+    «REM»mode of the ipdu«ENDREM»
+    COM_TXMODE_«Com_defaultValueForMode(modeValue)» /* Mode */
+«REM» FC_VariationPoint_START «ENDREM»
+#endif /* #ifdef COM_MIXEDPHASESHIFT */
+«REM» FC_VariationPoint_END «ENDREM»
+«ELSE-»
+    «EXPAND defaultValuesForTransmission-»
+«ENDIF-»
+«ENDLET-»
+«ELSE -»
+    «EXPAND defaultValuesForTransmission-»
+«ENDIF-»
+    }
+
+«ENDDEFINE»
+
+«DEFINE transmissionfalse FOR ComIPdu-»
+    {
+«IF (Com_comTxModeFalseConf())-»
+«LET comTxIPdu.comTxModeFalse.comTxMode.comTxModeMode.toString() AS modeValue-»
+«IF (modeValue != Com_MODEL_NONE())»
+    «REM»default value to be included«ENDREM»
+    «REM»configured periodic value«ENDREM»
+    «IF (modeValue != "DIRECT")-»
+    «comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeTimePeriod()», /* TimePeriodFact */
+    «ELSE-»
+    0, /* TimePeriodFact */
+    «ENDIF-»
+    «REM»configured offset value«ENDREM»
+    «comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeTimeOffset()+1», /* TimeOffsetFact */
+    «REM»default value to be included«ENDREM»
+    «REM»configured repetition period factor«ENDREM»
+    «IF(modeValue != "PERIODIC")-»
+    «comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeRepetitionFactor()», /* RepetitionPeriodFact */
+    «ELSE-»
+    0, /* RepetitionPeriodFact */
+    «ENDIF-»
+    «REM»No.of repetitions«ENDREM»
+    «IF ( modeValue != "PERIODIC")-»
+    «comTxIPdu.comTxModeFalse.comTxMode.Com_getFalseModeNoOfRepetitons()»,  /* NumRepetitions */
+    «ELSE-»
+    0,  /* NumRepetitions */
+    «ENDIF-»
+«REM» FC_VariationPoint_START «ENDREM»
+#ifdef COM_MIXEDPHASESHIFT
+    COM_TXMODE_«Com_defaultValueForMode(modeValue)», /* Mode */
+    «IF modeValue == "MIXED_PHASE_SHIFT"-» /* MixedPhaseShift status */
+    COM_TRUE    /* MixedPhaseShift status */
+    «ELSE-»
+    COM_FALSE    /* MixedPhaseShift status */
+    «ENDIF-»
+#else
+«REM» FC_VariationPoint_END «ENDREM»
+«REM» default mode of the ipdu«ENDREM»
+    COM_TXMODE_«Com_defaultValueForMode(modeValue)» /* Mode */
+«REM» FC_VariationPoint_START «ENDREM»
+#endif /* #ifdef COM_MIXEDPHASESHIFT */
+«REM» FC_VariationPoint_END «ENDREM»
+«ELSE-»
+    «EXPAND defaultValuesForTransmission-»
+«ENDIF-»
+«ENDLET-»
+«ELSE-»
+    «EXPAND defaultValuesForTransmission-»
+«ENDIF-»
+    }«
+ENDDEFINE»
+
+«DEFINE defaultValuesForTransmission FOR ComIPdu-»
+ «REM»configured periodic value«ENDREM»
+        0, /* TimePeriodFact */
+«REM»configured offset value«ENDREM»
+        0, /* TimeOffsetFact */
+«REM»configured repetition period factor«ENDREM»
+        0, /* RepetitionPeriodFact(seconds) */
+«REM»No.of repetitions«ENDREM»
+        0,  /* NumRepetitions */
+«REM» FC_VariationPoint_START «ENDREM»
+#ifdef COM_MIXEDPHASESHIFT
+        COM_TXMODE_NONE, /* Mode */
+        COM_FALSE    /* MixedPhaseShift status */
+#else
+«REM» FC_VariationPoint_END «ENDREM»
+        COM_TXMODE_NONE /* Mode */
+«REM» FC_VariationPoint_START «ENDREM»
+#endif /* #ifdef COM_MIXEDPHASESHIFT */
+«REM» FC_VariationPoint_END «ENDREM»
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 1     10.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00881937;CSCRM00893937;CSCRM00782247;CSCRM00881967;CSCRM00881994;CSCRM0
+*   0882012;CSCRM00882024;CSCRM00895818;CSCRM00896438;CSCRM00902183;CSCRM0091021
+*   9;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00514070;CSCRM00892826;CSCRM00882158;CSCRM00878614;CSCRM00874884;CSCRM0
+*   0880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00848828;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     10.03.2015 BSH4KOR
+*   CSCRM00782409	[ComStd][COM] Support Callout out of an I-PDU callout, 
+*   AR.4.0.3 [COM381], [COM346],...
+*   CSCRM00792708	Com4.0: Porting AR4016.2.0 tasks into CI repo
+*   CSCRM00781519	[Com 4.0] Provide missing features needed for GM-IOT
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00676737	[ComM] Support NmVariant=PASSIVE
+*   CSCRM00719790	[ComStd Ar40] xxxSm shall not call ComM_BusSM_ModeIndication 
+*   during init.
+*   CSCRM00708619	[ComM 40] : Redesign of channel state machine
+*   CSCRM00733715	[ComM 40] : Redesign of channel state machine
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

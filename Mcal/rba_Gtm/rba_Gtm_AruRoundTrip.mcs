@@ -1,0 +1,71 @@
+;============================================================================
+;
+;             Copyright © Robert Bosch GmbH, 2013
+; Robert Bosch GmbH hereby grants to licensee the non-exclusive
+; and non-transferable right to use the software and accompanying
+; documentation for the sole purpose of testing designs delivered
+; by Robert Bosch GmbH to licensee.
+;
+; THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY WARRANTY,
+; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+; OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+; NON-INFRINGEMENT. IN NO EVENT SHALL ROBERT BOSCH GMBH BE LIABLE
+; FOR ANY DIRECT OR INDIRECT DAMAGES, INJURY OR OTHER LIABILITY,
+; ARISING OUT OR IN CONNECTION WITH THE SOFTWARE.
+; ROBERT BOSCH GMBH SHALL NOT BE LIABLE FOR THE ACCURACY OF THE
+; DESIGNS TESTED WITH THE AID OF THE SOFTWARE.
+;
+;============================================================================
+;----------------------------------------------------------------------------
+; File           : rba_Gtm_AruRoundTripTime.mcs
+;------------------------------------------------------------------------------
+; Author         : Andreas Geﬂ, CDG-SMT/ESA1
+; Created        : 07.2013
+;------------------------------------------------------------------------------
+; Description    : MCS channel programm to measure the ARU round trip cycle
+;                  r0 scratch:  holds the new round trip time
+;                  r1 scratch:  is used to store new TBU_TS0 timestamp
+;                  r2 contains old TBU_TS0 timestamp
+;                  r3 constant: contains the round trip time limit, do not modify!
+;                  r4 constant: contains tiArttTicks RAM address, do not modify!
+;                  r5 constant: contains the channel data offset, do not modify!
+;                  r6 constant: contains cntrLimitVltn RAM address, do not modify!
+;                  r7 currently unused
+;------------------------------------------------------------------------------
+
+;*****************************************
+; function AruRoundTripTime
+;*****************************************
+AruRoundTripTime_Func:
+    ;  load maximum expected round trip time to r3
+;    movl   r6   tiArttLimitTicks_OFFS    ; tiArttLimitTicks channel-internal offset
+;    add    r6   r5                       ; add pre-loaded channel offset to tiArttLimitTicks offset
+;    mrdi   r3   (r6)                     ; load value to r3
+    mrd    r3 tiArttLimitTicks
+    ; load address of tiArttTicks to r4 for fast write access
+    movl   r4   tiArttTicks_OFFS         ; tiArttTicks channel-internal offset
+    add    r4   r5                       ; add pre-loaded channel offset to tiArttTicks offset
+    ; load address of cntrLimitVltn to r6 for fast write access
+    movl   r6   cntrLimitVltn_OFFS       ; cntrLimitVltn channel-internal offset
+    add    r6   r5                       ; add pre-loaded channel offset to cntrLimitVltn offset
+    ; get initial TBU_TS0timestamp
+    mov    R2   TBU_TS0                  ; initialize old timestamp to suppress init-error
+;    add    R2   R3                       ; just add max value
+AruRoundTripTime_1:
+    ard    ZERO ZERO $1FF                ; read access for measuring round trip time (RTT)
+;    orl    STA  MCA_MSK                  ; generate MCS heartbeat signal
+    mov    R1   TBU_TS0                  ; store new stamp
+    mov    R0   R1                       ; load accu with new TS
+    sub    R0   R2                       ; calculate RTT
+    mov    R2   R1                       ; update old TS
+    ; write new round trip time to RAM, address is pre-loaded to r4
+    mwri   r0   (r4)                     ; store tiArttTicks value to RAM
+    ; check against round trip time limit
+    ats    R0   R3                       ; compare actual RTT with max. round trip time
+    jbs    STA  CY AruRoundTripTime_1    ; if RTT < max RTT -> next iteration
+    ; limit violation
+    mrdi   r1   (r6)                     ; load value to r1
+    addl   r1   1                        ; cntrLimitVltn++
+    mwri   r1   (r6)                     ; store cntrLimitVltn back to RAM
+;    orl    STA  (ERR_H_MSK+IRQ_H_MSK)    ; if  RTT >= max RTT -> generate ERR and IRQ
+    jmp    AruRoundTripTime_1            ; then go to next iteration

@@ -1,0 +1,109 @@
+*******************************************************************************************************
+*                                                                                                     *
+* FscInjS_ISR_SoftW                                                                                   *
+* =================                                                                                   *
+*                                                                                                     *
+*******************************************************************************************************
+
+
+* *************************************************************************************************** *
+*                                                                                                     *
+* IMPORTANT:                                                                                          *
+* ==========                                                                                          *
+*                                                                                                     *
+* It is not possible to save/restore the ALU condition code register!                                 *
+* Therefore it is very difficult to create an Interrupt Service Routine which allows to use           *
+* "iret continue"!                                                                                    *
+*                                                                                                     *
+* Possible solutions are:                                                                             *
+* 1. The Interrupt Service Routine must jump to a fixed address (by modifying the return address)     *
+* 2. The Interrupt Service Rotuine must not contain any instruction which modifies the ALU conditions *
+*                                                                                                     *
+* Of course you must also take care to restore any other hardware ressource (registers etc.)          *
+*                                                                                                     *
+* *************************************************************************************************** *
+
+* *************************************************************************************************** *
+*                                                                                                     *
+* Number of clock cycles from edge of start signal to HS off: 3 + x                                   *
+* HS-LS delay:                                                5 + y                                   *
+* Number of clock cycles from edge of start signal to LS off: 8 + x + y                               *
+*   Interrupt latency:                                        x = 3 + max. 1 clock cycle jitter       *
+*                                                                 + approx. 50ns delay                *
+*   Time of waiting for HS-LS delay:                          y = FSCINJS_CONST_DACTDLYHSLS_EOC - 1   *
+* Number of clock cycles since LS off until return from interrupt: 13                                 *
+*                                                                                                     *
+* *************************************************************************************************** *
+
+* --------------------------------------------------------------------------------------------------- *
+*                                                                                                     *
+* InterruptServiceRoutine Software                                                                    *
+*                                                                                                     *
+* Called if                                                                                           *
+* 1. Start signal gets inactive                                                                       *
+* 2. Test actuation is requested by "reqi 3"                                                          *
+*                                                                                                     *
+* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!                                                               *
+* !!! DON'T CHANGE GPR1, GPR6, GPR7 !!!                                                               *
+* !!! GPR1: Currently active signal !!!                                                               *
+* !!! GPR6: Diagnostic information  !!!                                                               *
+* !!! GPR7: Pending signals         !!!                                                               *
+* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!                                                               *
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *
+                        * from Start deactive to switch off low side is constant FD2LSOFF             *
+FscInjS_ISR_SoftW:      stf     low                 flag_AsyncModeEna;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Signal that the Boostering is over (reset DcDc fault current threshold)     *
+                        stf     low                 flag_MulBoostActv;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * 1. Switch off Batt-Highside (and keep Lowside on, if on...)                 *
+                        stos    off                 off             keep;
+
+                        * Wait the "PS to PS" delay                                                   *
+                        cwer    FscInjS_ISR_SoftW_LS                cc_C1overflow   row1;
+                        ldirl   FSCINJS_CONST_DACTDLYHSLS_EOC       rst;
+                        ldca    rst     keep        keep            reg_GPR5        c1;
+                        wait    row1;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+FscInjS_ISR_SoftW_LS:   stos    off                 off             off;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        endiags off  off            off             off;
+
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Set DRAM read mode to 16-bit
+FscInjS_ISR_SoftW_Skip: stdrm   word;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * Check if this is the SW-requested interrupt ID 03
+                        * if(irq_status & 0x1C00 == 0x1C00)
+                        cp      reg_IrqStatus reg_GPR0;
+                        ldirh   1Ch rst;
+                        and     reg_GPR0;
+                        sub     reg_GPR0 reg_GPR5 reg_GPR0;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * then call FscInjS_DiagStart(Test-ID, SigNum)
+                        *   GPR6: Test-ID
+                        *   GPR1: SigNum
+                        jarr    FscInjS_ISR_SoftW_Test acc_Zeroflag;
+* --------------------------------------------------------------------------------------------------- *
+                        * Start Timer4 as the "PreDiag min time since last injection"                 *
+FscInjS_ISR_SoftW_FD2:  ldirh   FSCINJS_CONST_DIAG_PDPSTM_HI             rst;
+                        ldirl   FSCINJS_CONST_DIAG_PDPSTM_LO             _rst;
+                        ldca    rst     keep        keep            reg_GPR5        c4;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * patch the IRQ return address (6 MSBs are write protected)                   *
+                        ldjr1   FscInjS_FDWait;
+                        cp      jr1             reg_IrqStatus;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * goto  FscInjS_FDWait                                                        *
+                        iret    continue        rst;
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+* --------------------------------------------------------------------------------------------------- *
+                        * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
+                        * TiCounter: Stop and reset the injection duration counter
+FscInjS_ISR_SoftW_Test: sub     reg_GPR5    reg_GPR5    reg_GPR5;
+                        ldca    rst         keep        keep        reg_GPR5    c3;
+                        ldjr1   FscInjS_DiagStart;
+                        jmpf    jr1;            * Returns to FscInjS_ISR_ADiag_Exit
+*                                                                                                     *
+* --------------------------------------------------------------------------------------------------- *

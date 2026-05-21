@@ -1,0 +1,118 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2015. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Mfx$
+* $Class_____:EXT$
+* $Name______:Mfx_Prepare$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::MfxModule;
+
+/* Below inclusion 'io' is for debugging. Uncomment, If needed for debugging. */
+//extension org::eclipse::xtend::util::stdlib::io;
+
+
+/**********************************************************************************************************************
+Function Name   : Mfx_Prepare
+Parameter       : Autosar -> Autosar model
+Return Value    : Nil
+Description     : This method performs the necessary pre-condition checks, then processes the forwarded
+                  CPU information (mcuRbCpuType) from the MCU module and configures the controller optimized
+                  implementation parameter(MfxRbOptimization) of Mfx module
+**********************************************************************************************************************/
+Mfx_Prepare(Autosar this):
+
+/* Check whether the parameter, "MfxRbOptimizationMcuExtract" is configured as true or false.
+If configured as true, then the configuration of controller optimized implementation selection, "MfxRbOptimization"
+must not be made by the user. Based on the CPU information forwarded from the MCU module, the selection of controller
+optimized implementation will be done.
+Therefore if "MfxRbOptimizationMcuExtract" is configured to true and "MfxRbOptimization" is also configured, then
+throw the error message stating this violation and asking to remove the configuration of mfxRbOptimization */
+if (this.mfx.mfxGeneral.mfxRbOptimizationMcuExtract == true && this.mfx.mfxGeneral.mfxRbOptimization != null ) then
+(
+    throwError("Mfx : The parameter, MfxRbOptimizationMcuExtract, which conveys whether to fetch machine type from
+                MCU or not is configured as true. Therefore the parameter, MfxRbOptimization, that selects the
+                controller optimized implementation will be configured by the forwarder script only.
+                Instead MfxRbOptimization is found to be configured explicitly. Please remove the same.")
+)
+else
+(
+    /* Check for the following before processing the forwarded CPU information from MCU
+    1. Whether the option to fetch machine type from MCU is enabled or not
+    2. Whether the module, MCU exists or not
+    3. If MCU exists, then check if it is configured or not
+    4. Check whether the item to be forwarded from MCU, "McuRbCpuConfiguration" is configured or not
+    Only if the above constraints are met, perform the processing of forwarded CPU information from MCU and configure
+    the controller optimized implementation selection parameter, "MfxRbOptimization"
+    */
+    if ( (this.mfx.mfxGeneral.mfxRbOptimizationMcuExtract == true) && (this.isModuleExistent("Mcu")) &&
+         (this.mcu != null) && (this.mcu.getChildByName("McuRbCpuConfiguration") != null) ) then
+    (
+        /* activating assembler implementations for IFX controllers
+         For IFX controllers, there are two versions of assembly optimized implementations available.
+         If MfxRbOptimization is configured as
+         1. TC27xx - The assembler implementations that will be included correspond to instruction set supported by
+         TC1.6P and TC1.6E cores.
+         2. TC17xx - The assembler implementations that will be included correspond to instruction set supported by
+         V1.3 core.
+         It is not possible to configure MfxRbOptimization with TC17xx since currently only TC27xx in MCU configuration
+         is supported */
+        if(this.mcu.mcuRbCpuConfiguration.mcuRbCpuType.startsWith("MCU_RB_IFX")) then
+        (
+            this.mfx.mfxGeneral.fwdMfxRbOptimization("TC27xx")
+        )
+        /*
+         For JDP controllers, there are two versions of assembly optimized implementations available.
+         If MfxRbOptimization is configured as
+         1. MPC57xx - The assembler implementations that will be included correspond to instruction set supported by
+         CUT1 devices of JDP
+         2. MPCCut2 - The assembler implementations that will be included correspond to instruction set supported by
+         CUT2 devices of JDP */
+
+        /* activating assembler implementation for JDP CUT1 (not CUT2) */
+        else if (this.mcu.mcuRbCpuConfiguration.mcuRbCpuType.startsWith("MCU_RB_JDP") && (!(mcu.mcuRbCpuConfiguration.
+        mcuRbCpuType.contains("_C2_"))) ) then
+        (
+             this.mfx.mfxGeneral.fwdMfxRbOptimization("MPC57xx")
+        )
+
+        /* activating assembler implementation for JDP CUT2 (not CUT1) */
+        else if((this.mcu.mcuRbCpuConfiguration.mcuRbCpuType.startsWith("MCU_RB_JDP")) && (mcu.mcuRbCpuConfiguration.
+        mcuRbCpuType.contains("_C2_"))) then
+        (
+            this.mfx.mfxGeneral.fwdMfxRbOptimization("MPCCut2")
+        )
+        else
+        (
+            this.mfx.mfxGeneral.fwdMfxRbOptimization("NO_OPTIMIZATION")
+        )
+    )
+)
+;
+
+
+/*
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.10.0.0; 0     19.07.2015 NDI1COB
+ *   
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+*/

@@ -1,0 +1,324 @@
+«IMPORT lvm»
+«EXTENSION codegeneration»
+
+
+«REM»-----------ICE_PureClImp is the CSy of PureClass ClassInstance --------------«ENDREM»
+«DEFINE ICE_PureClImp$C_CalPrmAlloc(String type) FOR PureModelClassInstance-»
+    «IF type=="DefDcl"-»
+    «IF isRoot() && !isPTAElement()-»«
+        ""-»«getARCType()-»«
+        ELSE-»«""-»«this.getCType()»«
+     ENDIF-»
+     «IF this.isRoot() && this.isPTAElement()-»_«ENDIF»«this.getShortName()»«this.getCArrayWithVarCod()-»
+        «ELSEIF type=="Typedef"-»
+            «REM» The typedef is always generated through ClassAttrImpl «ENDREM»
+        «ELSEIF type=="Ini"-»
+        «""-»{
+                «storeLoopCountForVarCod(this,1)»
+                «storeLoopCountForArraySize(this,1)-» 
+                «IF (isVarCoded(this) && isVariantIndexToBeGenerated())-»
+                    «storeLoopCountForVarCod(this,getVarCodArraySize())»
+                «ENDIF-»
+                «IF this.array-»
+                «storeLoopCountForArraySize(this, getClsInstArraySize())-»
+                «ENDIF-»
+                «FOREACH 1.upTo(getLoopCountForVarCod(this)) AS e-»
+                    «IF (isVarCoded(this) && isVariantIndexToBeGenerated())-»
+            «""-»{
+                        «""-»/* ----- Initialization of Variant «this.getShortName()»[«e-1»] ----- */
+                    «ENDIF-»
+                    «FOREACH 1.upTo(getLoopCountForArraySize(this)) AS e1 -»
+                     «IF this.array-»
+                 «""-»{
+                     «ENDIF-»
+                    «FOREACH getSubStructsForWrapper() AS subsStruct-»
+                        «""-»/* Pointer to Substructs */
+                        «storeCurrentLoopCountForSubstruct(e1)» 
+                        «invokeDefinition(subsStruct.getCodeSyntaxName()+"Ref$C_CalPrmAlloc", subsStruct,{"Ini"})-»
+                    «ENDFOREACH-»
+                    «FOREACH getSubCalprmsInsideClassInstance(this) AS calprm-»
+                        «""-»/* Initialization of Parameter «calprm.getShortName()» «calprm.getCodeSyntaxName()»*/
+                        «invokeDefinition("ICE_CalprmIni", calprm)-»
+                    «ENDFOREACH-»
+                
+                    «FOREACH getPureModelClassInstancesForWrapper() AS clsi-»
+                        «""-»/* Initialization of Embedded Instances also located in «this.addressMethodRef» */
+                        «invokeDefinition("ICE_CalprmIni", clsi)-»
+                    «ENDFOREACH-»
+                     «IF this.array-»
+                 «""-»},
+                     «ENDIF-»
+                     «ENDFOREACH-»
+                    «IF (isVarCoded(this) && isVariantIndexToBeGenerated())-»
+            «""-»},
+                    «ENDIF-»
+                «ENDFOREACH-»
+                «removeLoopCountForArraySize(this)-»
+                «removeLoopCountForVarCod(this)» 
+        «""-»}«IF !isRoot() || isPTAElement()»,«ENDIF»
+        «ELSEIF type=="Map"-»
+            «storeLoopCountForVarCod(this,1)-»
+            «storeLoopCountForArraySize(this,1)-»                            
+            «IF isVarCoded(this)-»
+                «resetGlobalVarCodeIndex()-»
+                «storeLoopCountForVarCod(this,getVarCodArraySize())-»
+            «ENDIF-» 
+             «IF this.array-»
+                «resetGlobalClsInstArraySizeIndex()-»
+                «storeLoopCountForArraySize(this, getClsInstArraySize())-»
+             «ENDIF-» 
+             «FOREACH 1.upTo(getLoopCountForVarCod(this)) AS index -»
+            «FOREACH 1.upTo(getLoopCountForArraySize(this)) AS index -»
+                    «REM» Check current class instance for variables «ENDREM»
+                    «IF isPureClsInstAccessible(this)»
+                        «FOREACH getSubVariablesInsideClassInstance(this) AS variable-»
+                            «invokeDefinition(variable.getCodeSyntaxName()+"$C_VarAlloc", variable,{"Map"})-»           
+                        «ENDFOREACH-»   
+                        «REM» Check current class instance for calprms «ENDREM»
+                        «FOREACH getSubCalprmsInsideClassInstance(this) AS calprm-»
+                            «invokeDefinition(calprm.getCodeSyntaxName()+"$C_CalPrmAlloc", calprm,{"Map"})-»    
+                        «ENDFOREACH-»
+                    «ENDIF-»
+                    «REM» If this is the outer instance then process outer level substructs. «ENDREM»
+                    «REM» Further nesting of instances inside substructs is done in ICE_PureCl_ClsiSubstruct «ENDREM»
+                    «IF !isClassInstanceEmbedded(this)»
+                        «FOREACH getSubStructs() AS subStruct-»
+                            «FOREACH subStruct.getVariables() AS variable-»
+                                «invokeDefinition(variable.getCodeSyntaxName()+"$C_VarAlloc", variable,{"Map"})-»
+                            «ENDFOREACH-»
+                            «FOREACH subStruct.getClsiSubstructs() AS subClsInst-»
+                                 «invokeDefinition(subClsInst.getCodeSyntaxName()+"$C_CalPrmAlloc", subClsInst,{"Map"})-»       
+                            «ENDFOREACH-»
+                        «ENDFOREACH-»
+                    «ENDIF»
+                    «REM» Check for nested class instances located in current class wrapper «ENDREM»
+                    «FOREACH getPureModelClassInstancesForWrapper(this) AS clsi-»
+                        «invokeDefinition("ICE_PureClImp$C_CalPrmAlloc", clsi, {"Map"})-»
+                    «ENDFOREACH-»
+                    «REM» Check for nested class instances located in current substruct wrapper «ENDREM»
+                    «FOREACH getPureModelClassInstancesForSubstructWrapper(this) AS clsi-»
+                        «invokeDefinition("ICE_PureClImp$C_CalPrmAlloc", clsi, {"Map"})-»
+                    «ENDFOREACH-»                  
+                    «IF this.array-»
+                        «incrementGlobalClsInstArraySizeIndex()-»
+                    «ENDIF-»
+            «ENDFOREACH-»
+            «resetGlobalClsInstArraySizeIndex()-»
+                   «IF isVarCoded(this)-»
+                        «incrementGlobalVarCodeIndex()-»
+                    «ENDIF-»
+             «ENDFOREACH-»
+             «removeLoopCountForArraySize(this)-»
+            «removeLoopCountForVarCod(this)-»
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»-----------ICE_PureClImp is the CSy of PureModel ClassInstance --------------«ENDREM»
+«DEFINE ICE_PureClImp$C_CalPrmAlloc(String type) FOR ClassAttrImpl-»
+    «IF type=="DefDcl"-»
+    «ELSEIF type=="Typedef"-»
+        «""-»#ifndef _«this.getTypeDefName().toUpperCase()»_
+        «""-»#define _«this.getTypeDefName().toUpperCase()»_
+        «FOREACH this.getSubStructs() AS typeDef-»
+           «invokeDefinition(typeDef.getCodeSyntaxName()+"$C_CalPrmAlloc", typeDef,{"Typedef"})-»
+        «ENDFOREACH-»
+    «IF this.isTypeDefToBeGenerated()-»
+«""-»typedef «IF isMMLClass() || containsCalprms()»const «ENDIF» struct
+«""-»{
+        «REM» In case of OML classes, Variables will be part of ClassAttrImpl as for OML no Substructs are created.
+        In case of MML Classes Variables will be part of Substructs«ENDREM»
+        «FOREACH this.getVariables() AS subDataElement-»
+        «IF !isEmptyCodeSyntax(subDataElement)-»
+           «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_VarAlloc", subDataElement,{"Def"})-»
+           «ENDIF-»
+        «ENDFOREACH-»
+    
+        «FOREACH getSubStructsForWrapper() AS substruct-»
+           «""-»/* Pointer to Substruct in Addressschema «substruct.addressMethodRef» */
+           «IF !isEmptyCodeSyntax(substruct)-»
+           «invokeDefinition(substruct.getCodeSyntaxName()+"Ref$C_CalPrmAlloc", substruct,{"DefDcl"})-»;
+          «ENDIF-»
+        «ENDFOREACH-»
+        
+        «FOREACH getCalprms() AS calprm-»
+         /* Parameter «calprm.getShortName()» */
+        «IF !isEmptyCodeSyntax(calprm)-»
+        «invokeDefinition(calprm.getCodeSyntaxName()+"$C_CalPrmAlloc", calprm,{"DefDcl"})-»;
+        «ENDIF-»
+        «ENDFOREACH-»
+    
+        «FOREACH getPureModelClassInstancesForWrapper() AS clsi-»
+         /* Instance of Embedded Class «clsi.getCType()» */
+        «IF !isEmptyCodeSyntax(clsi)-»
+        «invokeDefinition(clsi.getCodeSyntaxName()+"$C_CalPrmAlloc", clsi,{"DefDcl"})-»;
+        «ENDIF-»
+        «ENDFOREACH-»
+«""-»} «this.getTypeDefName()»;
+    «ENDIF-»
+«REM»Access macros for calprms «ENDREM»
+«FOREACH getCalprms() AS calpar-»
+    «IF !isEmptyCodeSyntax(calpar)-»
+    «invokeDefinition(calpar.getCodeSyntaxName()+"$C_CalPrmAccess", calpar,{"self"})-»  
+    «ENDIF-»
+«ENDFOREACH-»
+«REM»Access macros for variables in OML Classes«ENDREM»
+«FOREACH getVariables() AS variable-»
+  «IF variable.isCategoryBit()»
+    «IF !isEmptyCodeSyntax(variable)-»
+    «invokeDefinition(variable.getCodeSyntaxName()+"$C_VarAccess", variable,{"self"})-»
+    «ENDIF-»
+  «ENDIF-»
+«ENDFOREACH-»
+#endif
+«ELSEIF type=="Ini"-»
+«ENDIF-»
+«ENDDEFINE»
+
+«REM»-----------ICE_PureClSubstruct is the CSy of SubStruct --------------«ENDREM»
+«DEFINE ICE_PureClSubstruct$C_CalPrmAlloc(String type) FOR SubStruct-»
+    «IF type=="DefDcl"-»
+    «REM» declaration and definition of substruct implememnted outside this codesyntax «ENDREM»
+    «ELSEIF type=="Typedef"-»
+    «""-»typedef struct
+    «""-»{
+            «FOREACH this.getVariables() AS subDataElement-»
+            «IF !isEmptyCodeSyntax(subDataElement)-»
+                «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_VarAlloc", subDataElement,{"Def"})-»
+            «ENDIF-»
+            «ENDFOREACH-»
+            
+            «FOREACH this.getClsiSubstructs() AS subDataElement-»
+            «IF !isEmptyCodeSyntax(subDataElement)-»
+                «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_CalPrmAlloc", subDataElement,{"DefDcl"})-»;
+            «ENDIF-»
+            «ENDFOREACH-»
+    «""-»} «this.getTypeDefName()»;
+    «REM» In DGS access macros are generated only for Category BIT variable as GET_*.
+    For GS-TC access macro for MMLN variable is generated as ACCESS_* and for category BIT variables it is same as DGS macros(GET_*) «ENDREM»
+    «FOREACH this.getVariables() AS variable-»
+    «IF this.isForMMLNClass() || variable.isCategoryBit()»
+    «IF !isEmptyCodeSyntax(variable)-»
+       «invokeDefinition(variable.getCodeSyntaxName()+"$C_VarAccess", variable,{"self"})-»
+     «ENDIF-»   
+     «ENDIF-»
+    «ENDFOREACH-»
+    «ELSEIF type=="Ini"-»
+    «REM» Initialization is implememted in ICE_PureClSubstructRef «ENDREM»
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»-----------ICE_PureClSubstructRef is the CSy of SubStruct Reference --------------«ENDREM»
+«DEFINE ICE_PureClSubstructRef$C_CalPrmAlloc(String type) FOR SubStruct-»
+    «IF type=="DefDcl"-»
+      «""-»«this.getPtrCType()» «this.getShortName()»
+    «ELSEIF type=="Typedef"-»
+    «REM» Typedef is implememted in ICE_PureClSubstruct «ENDREM»
+    «ELSEIF type=="Ini"-»
+       «IF isClsInstAnArrayForSubstruct(this)-»
+            &«getPointerName()»[«getCurrentLoopCountForSubstruct()-1»]«IF !isRoot() || isPTAElement()»,«ENDIF-» 
+      «ELSE»
+    &«getPointerName()»«IF !isRoot() || isPTAElement()»,«ENDIF-»
+      «ENDIF-»
+     «ENDIF-»«
+ ENDDEFINE»
+
+
+«REM»-----------ICE_PureCl_ClsiSubstruct is the CSy of ClsiSubStruct --------------«ENDREM»
+«DEFINE ICE_PureCl_ClsiSubstruct$C_CalPrmAlloc(String type) FOR ClsiSubStruct-»
+    «IF type=="DefDcl"-»
+        «IF this.isForMMLClass()-»«REM»In case of MML class Substruct of innerclass is fetched«ENDREM»
+            «IF this.isRoot()-»«getSubStruct().getARCType()-»
+            «ELSE»«getSubStruct().getCType()» «ENDIF»«this.classInstanceName-»
+        «ELSEIF !this.isForMMLClass()-»«REM»In case of OML class inner class ClassAttrImpl is fetched«ENDREM»«
+        getClassAttrImpl().getCType()» «this.classInstanceName-»
+    «ENDIF-»
+    «ELSEIF type=="Typedef"-»
+    «ELSEIF type=="Ini"-»
+    «ELSEIF type=="Map"-»
+        «FOREACH this.getSubVariablesInsideSubStructInstance() AS variable-»
+          «invokeDefinition(variable.getCodeSyntaxName()+"$C_VarAlloc", variable,{"Map"})-»
+        «ENDFOREACH-»
+        «IF this.isForMMLClass()-»
+            «FOREACH this.getSubstructInstancesFromSubStructInstance() AS subClsInst-»
+              «invokeDefinition(subClsInst.getCodeSyntaxName()+"$C_CalPrmAlloc", subClsInst,{"Map"})-»
+            «ENDFOREACH-»
+            «REM»if this clsisubstruct is OML class then try to fetch the inner instances from the clsiSubstruct and
+            generate the variables inside the inner classInstances. 
+            «ENDREM»
+        «ELSE»
+        «FOREACH getInnerPureModelClassInstancesFromClsiSubstruct(this) AS innerInstances»
+              «invokeDefinition(innerInstances.getCodeSyntaxName()+"$C_CalPrmAlloc", innerInstances,{"Map"})-»
+        «ENDFOREACH»
+        «ENDIF-»
+        
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM» ***************************************************************************
+***                    Initialization of Subelements                          ***
+***************************************************************************«ENDREM»
+«DEFINE ICE_CalprmIni FOR DataElement-»
+    «invokeDefinition(getCodeSyntaxName()+"$C_CalPrmAlloc", this,{"Ini"})»
+«ENDDEFINE»
+
+«REM» ***************************************************************************
+***                    Definition for PTA Structure                           ***
+***************************************************************************«ENDREM»
+«DEFINE ICE_PTAStructure$C_CalPrmAlloc(String type) FOR DataElement-»	
+    «IF type=="DefDcl"-»
+    «""-»«this.getARPTAStructConstCType()» «this.getStructName()-»
+    «ELSEIF type=="Typedef"-»«REM»TypeDef implementation«ENDREM»
+    «""-»#ifndef «this.getTypeDefName().toUpperCase()»_DEF
+    «""-»#define «this.getTypeDefName().toUpperCase()»_DEF
+    «""-»typedef struct
+    «""-»{
+            «IF isOwnedByDGSComponent()-»
+                «LET sortForResourceOptimum(this.getSubDataElements()) AS subDataElements-»
+                «FOREACH subDataElements AS subDataElement-»
+                «""-»/* ----- PTA Element «subDataElement.getShortName()» ----- */
+                «IF !isEmptyCodeSyntax(subDataElement)-»                
+                «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_CalPrmAlloc", subDataElement,{"DefDcl"})-»;
+                «ENDIF-»
+                «ENDFOREACH-»
+                «ENDLET-»
+            «ELSE-»     
+                «FOREACH this.getSubDataElements() AS subDataElement-»
+                «""-»/* ----- PTA Element «subDataElement.getShortName()» ----- */
+                «IF !isEmptyCodeSyntax(subDataElement)-»
+                «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_CalPrmAlloc", subDataElement,{"DefDcl"})-»;
+                «ENDIF-»
+                «ENDFOREACH-»
+            «ENDIF-»
+    «""-»} «this.getTypeDefName()»;
+    «""-»#endif
+    «ELSEIF type=="Ini"-»
+    «""-»{
+            «FOREACH this.getSubDataElements() AS subDataElement-»
+             «""-»/* ----- PTA Element «subDataElement.getShortName()» ----- */
+              «invokeDefinition("ICE_CalprmIni", subDataElement)-»
+            «ENDFOREACH-»
+    «""-»}
+    «ELSEIF type=="Map"-»
+        «FOREACH this.getSubDataElements() AS subDataElement-»
+          «invokeDefinition(subDataElement.getCodeSyntaxName()+"$C_CalPrmAlloc", subDataElement,{"Map"})-»
+        «ENDFOREACH-»
+    «ENDIF-»
+«ENDDEFINE» 
+
+«REM» **********************************************************************************
+******************* Default Codesyntax definitions for System Constants ****************
+**********************************************************************************«ENDREM»
+
+«DEFINE ICE_SysConst$C_SysDef(String str) FOR SystemConst-»
+   «LET this.getShortName() AS shortName-»
+        «""-»/* «shortName» Typ=«this.getBaseTypeName()» */
+        «""-»#ifndef «shortName»
+        «""-»#define «shortName» («getDamosSysConstValue(this, false, "ulsuf")»)
+        «""-»#elif («shortName» != («getDamosSysConstValue(this, false, "ulsuf")»))
+        «""-»#error >>>> '«shortName»' multiple defined
+        «""-»#endif
+    «ENDLET-»   
+«ENDDEFINE»
+
+«DEFINE Sys_Case$C_SysDef(String str) FOR SystemConst-»«EXPAND ICE_SysConst$C_SysDef(str) FOR this-»«ENDDEFINE»

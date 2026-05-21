@@ -1,0 +1,527 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+/*
+ ***********************************************************************************************************************
+ * Includes
+ ***********************************************************************************************************************
+ */
+#include "rba_IoExtFscSps_Prv.h"
+
+/*
+ ***********************************************************************************************************************
+ * Global variables
+ ***********************************************************************************************************************
+ */
+
+[%
+if (0 < $self_ph->getIsActive)
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* post build index                                                          */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+    foreach my $cfg_obj ($self_ph->getCfgs)
+    {
+        $self_ph->code("const rba_IoExtFscSps_ConfigType ".$cfg_obj->getName." = RBA_IOEXTFSCSPS_CFGID_".$cfg_obj->getName.";");
+    }
+    $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED                             ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+    
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* post build const                                                          */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+    $self_ph->code("const rba_IoExtFscSps_PbFix_tst rba_IoExtFscSps_Pb_cast[RBA_IOEXTFSCSPS_NUMIDX_PB] =");
+    $self_ph->code("{");
+    foreach my $cfg_obj ($self_ph->getCfgs)
+    {
+        $self_ph->code("    { /* [P".$cfg_obj->getIdx."] ".$cfg_obj->getName." */");
+
+        if (0 < $cfg_obj->getNumDios)    {$self_ph->code("        &rba_IoExtFscSps_P".$cfg_obj->getIdx."_Dio_cast[0],"    , "Dio signals"  );}
+        else                             {$self_ph->code("         NULL_PTR,"                                             , "no Dio"       );}
+        if (0 < $cfg_obj->getNumPwms)    {$self_ph->code("        &rba_IoExtFscSps_P".$cfg_obj->getIdx."_Pwm_cast[0],"    , "Pwm signals"  );}
+        else                             {$self_ph->code("         NULL_PTR,"                                             , "no Pwm"       );}
+        if (0 < $cfg_obj->getNumDevices) {$self_ph->code("        &rba_IoExtFscSps_P".$cfg_obj->getIdx."_Dev_cast[0],"    , "Devices"      );}
+        else                             {$self_ph->code("         NULL_PTR,"                                             , "no Devices"   );}
+        if (0 < $cfg_obj->getNumGetVars) {$self_ph->code("        &rba_IoExtFscSps_P".$cfg_obj->getIdx."_GetVar_cast[0]," , "GetVar"       );}
+        else                             {$self_ph->code("         NULL_PTR,"                                             , "no GetVar"    );}
+        $self_ph->code("         RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_DIO,",        $cfg_obj->getNumDios." Dio signals");
+        $self_ph->code("         RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_PWM,",        $cfg_obj->getNumPwms." Pwm signals");
+        $self_ph->code("         RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_DEV,",        $cfg_obj->getNumDevices." Devices" );
+        $self_ph->code("         RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_GETVAR,",     $cfg_obj->getNumGetVars." GetVar"  );
+        $self_ph->code("    },");
+    }
+    $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+    $self_ph->code("};");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED                             ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+}
+else
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* NO postbuild variant                                                      */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+}
+%]
+[%
+# loop over the config sets
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    # check if minimum one DIO is active
+    if ( 0 < $cfg_obj->getNumDios)
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* DIO const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName."                   */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+        $self_ph->code("const rba_IoExtFscSps_DioFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_Dio_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_DIO+1u] =  ");
+        $self_ph->code("{");
+
+        # loop to max index of the dios in this config set
+        foreach my $i ( 0..$cfg_obj->getMaxDioIdx)
+        {
+            #check if the current index represent a active DIO signal of this config set
+            my $dio_obj = getObj ( [$cfg_obj->getDios] , "Idx" , $i , "rba_IoExtFscSpS_PBcfg::DIO_const get DIO Object" );
+
+            if( defined $dio_obj)
+            {
+                my $stg_obj = getObj ( [$cfg_obj->getStages] , "SpsName" , $dio_obj->getSpsName , "rba_IoExtFscSpS_PBcfg::DIO_const get Stage Object" );
+
+                $self_ph->code("    { /* [".$i."] DIO : ".$stg_obj->getSigName." -> ".$stg_obj->getSpsName." -> ".$stg_obj->getDevChSeq." -> ". $stg_obj->getStage." */" );
+                $self_ph->code("       &rba_IoExtFscSps_DioSet_Via".$stg_obj->getCtrlType."," , "signal set Function pointer" );
+
+                if( "BIT" eq $stg_obj->getCtrlType )
+                { # bit controlled signal
+                    $self_ph->code("        0," , "no mcuDio id -> bit controlled"  );
+                    $self_ph->code("        ".sprintf ("0x%04X" , 1<< $stg_obj->getIdxRel) ."," , "bit mask on the used device"  );
+                }
+                else
+                { # pin controlled signal
+                    $self_ph->code("        rba_IoMcuDioConf_rba_IoMcuDio_SignalDio_".$stg_obj->getSigName."," , "mcuDio Id"  );
+                    $self_ph->code("        0," , "no bit pos -> pin controlled"  );
+                }
+
+                $self_ph->code("        rba_IoSigDio_st".$stg_obj->getInitState."_e,"                                                                                      , "signal ini value" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_IDX,"                                                                     , "Device index of involved device" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_".$stg_obj->getSpsName."_IDX,"                                            , "Stage index of involved stage" );
+                $self_ph->code("        RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_".$stg_obj->getSpsName()."_TSTPLSREQ_DEV".$stg_obj->getDev."CH".$stg_obj->getCh.$cfg_obj->getExt."," , "DRAM addr to test pulse request bit" );
+                $self_ph->code("        RBA_IOEXTFSCSRV_METHODID_FscSps_WrTstReq_".(lc $stg_obj->getDevChSeq )."_".(lc $stg_obj->getStage)                                        , "Method id to write test pulse request" );
+                $self_ph->code("    },");
+            }
+            else
+            {
+                $self_ph->code("    { /* [".$i."] DIO index not used in this config set */");
+                $self_ph->code("        RBA_IOEXTFSCSPS_DIO_CONST_NULL"                    );
+                $self_ph->code("    },"                                                    );
+            }
+        }
+        $self_ph->{CODE} =~ s~,\n$~\n~; # Remove comma at the end
+
+        $self_ph->code("};");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+    }
+    else
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* DIO const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName." <- NO DIO         */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+    }
+}
+%]
+[%
+if ( defined $self_ph->getDb->getMaxDioIdx )
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* DIO var ( used for all config sets )                                      */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_VAR_INIT_UNSPECIFIED                         ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+    $self_ph->code("rba_IoExtFscSps_DioVar_tst rba_IoExtFscSps_Dio_ast[RBA_IOEXTFSCSPS_NUMIDX_DIO] =");
+    $self_ph->code("{");
+    foreach my $idx (0..$self_ph->getDb->getMaxDioIdx )
+    {
+        $self_ph->code("    { /* [".$idx."] */ "                                            );
+        $self_ph->code("        RBA_IOEXTFSCSPS_DIO_VAR_NULL"                               );
+        $self_ph->code("    },"                                                             );
+    }
+    $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+    $self_ph->code("};");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_VAR_INIT_UNSPECIFIED ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                 ");
+}
+else
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* NO DIO signal                                                             */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+}
+%]
+[%
+# loop over the config sets
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    # check if minimum one PWM is active
+    if ( 0 < $cfg_obj->getNumPwms)
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* PWM const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName."                   */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+        $self_ph->code("const rba_IoExtFscSps_PwmFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_Pwm_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_PWM+1u] =  ");
+        $self_ph->code("{");
+
+        # loop to max index of the pwms in this config set
+        foreach my $i ( 0..$cfg_obj->getMaxPwmIdx)
+        {
+            #check if the current index represent a active PWM signal of this config set
+            my $pwm_obj = getObj ( [$cfg_obj->getPwms] , "Idx" , $i , "rba_IoExtFscSpS_PBcfg::PWM_const get PWM Object" );
+
+            if( defined $pwm_obj)
+            {
+                my $stg_obj = getObj ( [$cfg_obj->getStages] , "SpsName" , $pwm_obj->getSpsName , "rba_IoExtFscSps_PBcfg::PWM_const get Stage Object" );
+
+                $self_ph->code("    { /* [".$i."] PWM : ".$stg_obj->getSigName." -> ".$stg_obj->getSpsName." -> ".$stg_obj->getDevChSeq." -> ". $stg_obj->getStage." */" );
+
+                # pin controlled signal - only PWM possible therefore no check is done here (like the DIO)
+                $self_ph->code("       &rba_IoExtFscSps_PwmSetPeriodAndDuty_ViaPWM,"          , "Function pointer" );
+                $self_ph->code("       &rba_IoExtFscSps_PwmSetPeriodAndDutyImmediate_ViaPWM," , "Function pointer" );
+                $self_ph->code("       &rba_IoExtFscSps_PwmSetDuty_ViaPWM,"                   , "Function pointer" );
+                $self_ph->code("       &rba_IoExtFscSps_PwmSetDutyImmediate_ViaPWM,"          , "Function pointer" );
+                $self_ph->code("       &rba_IoExtFscSps_PwmEnableNotification_ViaPWM,"        , "Function pointer" );
+                $self_ph->code("       &rba_IoExtFscSps_PwmDisableNotification_ViaPWM,"       , "Function pointer" );
+
+
+                $self_ph->code("        rba_IoMcuPwmConf_rba_IoMcuPwm_SignalPwm_".$stg_obj->getSigName."," , "mcuPWM Id"  );
+                $self_ph->code("        ".$stg_obj->getInitDutyCycle.","                                                                                                          , "signal ini duty value" );
+                $self_ph->code("        ".$stg_obj->getInitPeriod.","                                                                                                             , "signal ini period value" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_IDX,"                                                                     , "Device index of involved device" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_".$stg_obj->getSpsName."_IDX,"                                            , "Stage index of involved stage" );
+                $self_ph->code("        RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_".$stg_obj->getSpsName()."_TSTPLSREQ_DEV".$stg_obj->getDev."CH".$stg_obj->getCh.$cfg_obj->getExt."," , "DRAM addr to test pulse request bit" );
+                $self_ph->code("        RBA_IOEXTFSCSRV_METHODID_FscSps_WrTstReq_".(lc $stg_obj->getDevChSeq )."_".(lc $stg_obj->getStage)                                        , "Method id to write test pulse request" );
+                $self_ph->code("    },");
+            }
+            else
+            {
+                $self_ph->code("    { /* [".$i."] PWM index not used in this config set */");
+                $self_ph->code("        RBA_IOEXTFSCSPS_PWM_CONST_NULL"                    );
+                $self_ph->code("    },"                                                    );
+            }
+        }
+        $self_ph->{CODE} =~ s~,\n$~\n~; # Remove comma at the end
+
+        $self_ph->code("};");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+    }
+    else
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* PWM const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName." <- NO PWM         */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+    }
+}
+%]
+[%
+if ( defined $self_ph->getDb->getMaxPwmIdx )
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* PWM var  ( used for all config sets )                                     */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_VAR_INIT_UNSPECIFIED                         ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+    $self_ph->code("rba_IoExtFscSps_PwmVar_tst rba_IoExtFscSps_Pwm_ast[RBA_IOEXTFSCSPS_NUMIDX_PWM] =");
+    $self_ph->code("{");
+    foreach my $idx (0..$self_ph->getDb->getMaxPwmIdx )
+    {
+        $self_ph->code("    { /* [".$idx."] */ "                                            );
+        $self_ph->code("        RBA_IOEXTFSCSPS_PWM_VAR_NULL"                               );
+        $self_ph->code("    },"                                                             );
+    }
+    $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+    $self_ph->code("};");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_VAR_INIT_UNSPECIFIED ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                 ");
+}
+else
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* NO PWM signal                                                             */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+}
+%]
+[%
+# loop over the config sets
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    # check if minimum one GETVAR is active
+    if ( 0 < $cfg_obj->getNumGetVars)
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* GETVAR const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName."                */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+        $self_ph->code("const rba_IoExtFscSps_GetVarFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_GetVar_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_NUMIDX_GETVAR] =  ");
+        $self_ph->code("{");
+
+        # loop to max index of the pwms in this config set
+        foreach my $i ( 0..$cfg_obj->getMaxGetVarIdx)
+        {
+            #check if the current index represent a active GETVAR signal of this config set
+            my $stg_obj = getObj ( [$cfg_obj->getStages] , "GetVarIdx" , $i , "rba_IoExtFscSpS_PBcfg::GETVAR_const get stage Object" );
+
+            if( defined $stg_obj)
+            {
+                $self_ph->code("    { /* [".$i."] GETVAR : ".$stg_obj->getSigName." -> ".$stg_obj->getSpsName." -> ".$stg_obj->getDevChSeq." -> ". $stg_obj->getSense." -> ". $stg_obj->getStage." */" );
+                $self_ph->code("       &rba_IoExtFscSps_GetVarCurr,"                                                                 , "GetVar Function pointer" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_IDX,"                        , "Device index of involved device" );
+                $self_ph->code("        RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$stg_obj->getDevChSeq."_".$stg_obj->getSense."_IDX," , "Sense index of involved VSENSE" );
+                $self_ph->code("    },");
+            }
+            else
+            {
+                $self_ph->code("    { /* [".$i."] GETVAR index not used in this config set */");
+                $self_ph->code("        RBA_IOEXTFSCSPS_GETVAR_CONST_NULL"                    );
+                $self_ph->code("    },"                                                       );
+            }
+        }
+        $self_ph->{CODE} =~ s~,\n$~\n~; # Remove comma at the end
+
+        $self_ph->code("};");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+    }
+    else
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* PWM const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName." <- NO PWM         */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+    }
+}
+%]
+[%
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    if ( 0 < $cfg_obj->getNumDevices)
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* DEVICE const [P".$cfg_obj->getIdx."] ".$cfg_obj->getName."                */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+        $self_ph->code("const rba_IoExtFscSps_DevFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_Dev_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_MAXIDX_DEV+1u] = ");
+        $self_ph->code("{                                                                                                                                   ");
+        foreach my $dev_obj ( $cfg_obj->getDevices )
+        {
+            $self_ph->code("    { /* [".$dev_obj->getIdx." ".$dev_obj->getName."] */");
+            if ( 0 < $dev_obj->getNumStages )
+            {
+                $self_ph->code("       &rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Stg_cast[0]," , "ptr to const stage data"             );
+                $self_ph->code("       &rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Stg_ast[0]," ,  "ptr to var stage data"               );
+                $self_ph->code("        ".$dev_obj->getNumStages."," ,                                              "number of stages"                    );
+            }
+            else
+            {
+                $self_ph->code("        NULL_PTR,",                                                                 "NO ptr to const stage data"          );
+                $self_ph->code("        NULL_PTR,",                                                                 "NO ptr to var stage data"            );
+                $self_ph->code("        0," ,                                                                       "number of stages"                    );
+            }
+            if ( 0 < $dev_obj->getNumAdcs )
+            {
+                $self_ph->code("       &rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Adc_cast[0]," , "ptr to const adc data"               );
+                $self_ph->code("       &rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Adc_ast[0]," ,  "ptr to var adc data"                 );
+                $self_ph->code("        ".$dev_obj->getNumAdcs."," ,                                                "number of adcs"                      );
+            }
+            else
+            {
+                $self_ph->code("        NULL_PTR,",                                                                 "NO ptr to const adc data"            );
+                $self_ph->code("        NULL_PTR,",                                                                 "NO ptr to var adc data"              );
+                $self_ph->code("        0," ,                                                                       "number of adcs"                      );
+            }
+            $self_ph->code("        RBA_IOEXTFSCSRV_REGADDR_STATUS_REG_SEQ".$dev_obj->getSeq."_CH".$dev_obj->getCh. ","  ,"Status register address"             );
+            $self_ph->code("        RBA_IOEXTFSCSRV_METHODID_FscSps_RdStatus_".(lc $dev_obj->getName).              ","  ,"Method id to Read status register"   );
+            $self_ph->code("        RBA_IOEXTFSCSRV_REGADDR_CTRL_REG_SEQ".$dev_obj->getSeq."_CH".$dev_obj->getCh.   ","  ,"Control register address"            );
+            $self_ph->code("        RBA_IOEXTFSCSRV_METHODID_FscSps_WrCtrl_".(lc $dev_obj->getName).                ","  ,"Method Id to write control register" );
+            $self_ph->code("        ".sprintf("0x%04X",$dev_obj->getCtrlIniVal) ,                                         "init value for the control register" );
+            $self_ph->code("    },"                                                                                          );
+        }
+        $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+        $self_ph->code("};");
+        $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+        $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+    }
+    else
+    {
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+        $self_ph->code("/* NO Device                                                                 */");
+        $self_ph->code("/*---------------------------------------------------------------------------*/");
+    }
+};
+%]
+[%
+if ( defined $self_ph->getDb->getMaxDeviceIdx )
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* DEVICE var ( used for all config sets )                                   */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_VAR_CLEARED_UNSPECIFIED                      ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+    $self_ph->code("rba_IoExtFscSps_DevVar_tst rba_IoExtFscSps_Dev_ast[RBA_IOEXTFSCSPS_NUMIDX_DEV];");
+    $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_VAR_CLEARED_UNSPECIFIED ");
+    $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                 ");
+}
+else
+{
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+    $self_ph->code("/* NO DEVICE                                                                 */");
+    $self_ph->code("/*---------------------------------------------------------------------------*/");
+}
+%]
+[%
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    if ( 0 < $cfg_obj->getNumDevices)
+    {
+        foreach my $dev_obj ( $cfg_obj->getDevices )
+        {
+            if ( 0 < $dev_obj->getNumAdcs)
+            {
+                $self_ph->code("/*---------------------------------------------------------------------------*/");
+                $self_ph->code("/* ADC const [P".$cfg_obj->getIdx."D".$dev_obj->getIdx."] ".$cfg_obj->getName." ".$dev_obj->getName."  */");
+                $self_ph->code("/*---------------------------------------------------------------------------*/");
+                $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+                $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+                $self_ph->code("const rba_IoExtFscSps_AdcFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Adc_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$dev_obj->getName."_NUMIDX_ADC] = ");
+                $self_ph->code("{                                                                                                                                              ");
+
+                foreach my $adc_obj ( $dev_obj->getAdcs )
+                {
+                    $self_ph->code("    { /* [".$adc_obj->getIdx."] ".$adc_obj->getSense." (".join(' ',$adc_obj->getStgNames).") */");
+                    $self_ph->code("        ".$adc_obj->getSenseShunt."," , "milliOhm"          );
+                    $self_ph->code("        ".$adc_obj->getSenseGain.","  , "MilliGain"         );
+                    $self_ph->code("        RBA_IOEXTFSCSRV_DRAMWORD_ADDR_FscSps_Curr_".$adc_obj->getSenseId."_Current_DEV".$adc_obj->getDev."CH".$adc_obj->getCh.$cfg_obj->getExt.","   , "DRAM adress Curr data");
+                    $self_ph->code("    },"                                                );
+                }
+                $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+                $self_ph->code("};");
+                $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+                $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+
+
+                $self_ph->code("/*---------------------------------------------------------------------------*/");
+                $self_ph->code("/* ADC var [P".$cfg_obj->getIdx."D".$dev_obj->getIdx."] ".$cfg_obj->getName." ".$dev_obj->getName."  */");
+                $self_ph->code("/*---------------------------------------------------------------------------*/");
+                $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_VAR_CLEARED_UNSPECIFIED"                     );
+                $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\""                                         );
+                $self_ph->code("rba_IoExtFscSps_AdcVar_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Adc_ast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$dev_obj->getName."_NUMIDX_ADC];");
+                $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_VAR_CLEARED_UNSPECIFIED "                     );
+                $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\""                                         );
+                $self_ph->code("");
+            }
+        }
+    }
+}
+%]
+[%
+foreach my $cfg_obj ($self_ph->getCfgs)
+{
+    if ( 0 < $cfg_obj->getNumDevices)
+    {
+        foreach my $dev_obj ( $cfg_obj->getDevices )
+        {
+            $self_ph->code("/*---------------------------------------------------------------------------*/");
+            $self_ph->code("/* STAGE const [P".$cfg_obj->getIdx."D".$dev_obj->getIdx."] ".$cfg_obj->getName." ".$dev_obj->getName."  */");
+            $self_ph->code("/*---------------------------------------------------------------------------*/");
+            $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_CONST_UNSPECIFIED                            ");
+            $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"                                          ");
+
+            $self_ph->code("const rba_IoExtFscSps_StgFix_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Stg_cast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$dev_obj->getName."_NUMIDX_STG] = ");
+            $self_ph->code("{                                                                                                                                              ");
+
+            foreach my $stg_obj ( $dev_obj->getStages )
+            {
+                $self_ph->code("    { /* [".$stg_obj->getIdx."] ".$stg_obj->getSpsName." - ".$stg_obj->getStage." - ".$stg_obj->getSense." */");
+                $self_ph->code("         RBA_IOEXTFSCSRV_DRAMBASE_FscSps_".$stg_obj->getSpsName()."_DEV".$stg_obj->getDev."CH".$stg_obj->getCh.$cfg_obj->getExt.","   , "DRAM Base Address");
+                $self_ph->code("         {");
+                foreach my $dram_ph ( $stg_obj->getDram() )
+                {
+                    $self_ph->code("             " . sprintf( "0x%04X , //(%5s) [_%-12s] %s" , $dram_ph->{VALUE},$dram_ph->{VALUE}, $dram_ph->{NAME} , $dram_ph->{DESC} ) );
+                }
+                $self_ph->{CODE} =~ s~,([^,]*)$~ $1~; # Remove trailling comma
+                $self_ph->code("         }");
+                $self_ph->code("    },"                                                    );
+            }
+            $self_ph->{CODE} =~ s~,\n$~\n~; # Remove newline and comma at the end
+            $self_ph->code("};");
+            $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_CONST_UNSPECIFIED ");
+            $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\"              ");
+
+
+            $self_ph->code("/*---------------------------------------------------------------------------*/");
+            $self_ph->code("/* STAGE var [P".$cfg_obj->getIdx."D".$dev_obj->getIdx."] ".$cfg_obj->getName." ".$dev_obj->getName."  */");
+            $self_ph->code("/*---------------------------------------------------------------------------*/");
+            $self_ph->code("#define RBA_IOEXTFSCSPS_START_SEC_VAR_CLEARED_UNSPECIFIED"                     );
+            $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\""                                         );
+            $self_ph->code("rba_IoExtFscSps_StgVar_tst rba_IoExtFscSps_P".$cfg_obj->getIdx."_".$dev_obj->getName."_Stg_ast[RBA_IOEXTFSCSPS_P".$cfg_obj->getIdx."_".$dev_obj->getName."_NUMIDX_STG];");
+            $self_ph->code("#define RBA_IOEXTFSCSPS_STOP_SEC_VAR_CLEARED_UNSPECIFIED "                     );
+            $self_ph->code("#include \"rba_IoExtFscSps_MemMap.h\""                                         );
+            $self_ph->code("");
+        }
+    }
+}
+%]

@@ -1,0 +1,304 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanNm$
+* $Class_____:EXT$
+* $Name______:CanNm_GenerateId_Id$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+/* Import the following bsw modules */
+import bsw;
+import bsw::CanNmModule;
+import bsw::DemModule;
+import bsw::EcuCModule;
+import bsw::ComMModule;
+import emf;
+
+
+
+extension org::eclipse::xtend::util::stdlib::io;
+
+
+
+Void generate(Autosar this):
+    (ecu.canNm != null ? CanNm_generateCanNm() : null )
+;
+
+private Void CanNm_generateCanNm(Autosar this):
+    ecu.canNm.canNmGlobalConfig.CanNm_genCanNmNumOfChannels()->
+    CanNm_getChanConfig(ecu).CanNm_genPduIds(CanNm_getChanConfig(ecu))
+;
+
+/* Set size of canNmChannelConfig list to CanNmNumberOfChannels */
+private Void CanNm_genCanNmNumOfChannels(CanNmGlobalConfig this):
+    this.setCanNmNumberOfChannels(this.canNmChannelConfig.size)
+;
+
+/* Returns PDU Ids for the given CanNm Channel Configuration */
+private Void CanNm_genPduIds(CanNmChannelConfig this, List[CanNmChannelConfig] ChanList):
+    let setvalue = ChanList.indexOf(this) :
+    this.canNmRxPdu.setCanNmRxPduId(setvalue)->
+    this.canNmTxPdu.setCanNmTxConfirmationPduId(setvalue)->
+    if (this.canNmUserDataTxPdu != null) then  this.canNmUserDataTxPdu.setCanNmTxUserDataPduId(setvalue)
+;
+
+private List[CanNmChannelConfig] CanNm_getChanConfig(Ecu this):
+    canNm.canNmGlobalConfig.canNmChannelConfig.sortBy(e|e.canNmComMNetworkHandleRef.comMChannelId)
+;
+
+/* FC_VariationPoint_START */
+/*
+ * Root function to forward DEM information from CanNm to DEM
+ */
+Autosar CanNm_demforward(Autosar this):
+    (Autosar.getProperty("dem") != null) && (canNm!= null) && (dem != null) ? (
+        info("Starting DEM forwarding for each CanNmGlobalConfig:") ->
+        canNm.canNmGlobalConfig.forwardDemParameters()->
+        info("DEM forwarding finished.")
+    ) : info(">>> WARNING <<<: CanNm forwarding to DEM not executed because 'CanNm' or 'DEM' configuration is not available. Is this intended?") ->
+    this
+;
+
+/*
+ * CanNmGlobalConfig based execution of DEM parameter forwarding
+ */
+private CanNmGlobalConfig forwardDemParameters(CanNmGlobalConfig this):
+   ((canNmDemEventParameterRefs != null ) && (canNmDemEventParameterRefs.cANNM_E_CANIF_TRANSMIT_ERROR == null)) ?
+    (
+    (canNmDemEventParameterRefs.canNmRbDynCreate_CANNM_E_CANIF_TRANSMIT_ERROR.matches("Standard")) ? (
+
+        // Create a Dem event and push it to Dem
+        let demEvent = createDemEvent(this.parent.parent.dem ,this , "CANNM_E_CANIF_TRANSMIT_ERROR"):
+        this.parent.parent.dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+        // Also push a reference to this newly created DemEvent to my DemEventRef
+        this.canNmDemEventParameterRefs.fwdCANNM_E_CANIF_TRANSMIT_ERROR(demEvent)
+
+    ) : info("- No DEM configuration available for frame '" + shortName + "'. Is this intended? or Dem event creation is disabled "))
+        : info("- The DEM reference is manually configured. ensure that it is the right reference ") ->
+
+    ((canNmDemEventParameterRefs != null ) && (canNmDemEventParameterRefs.cANNM_E_INIT_FAILED == null)) ?
+    (
+     (canNmDemEventParameterRefs.canNmRbDynCreate_CANNM_E_INIT_FAILED.matches("Standard")) ? (
+
+        // Create a Dem event and push it to Dem
+        let demEvent = createDemEvent(this.parent.parent.dem ,this , "CANNM_E_INIT_FAILED" ):
+        this.parent.parent.dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+        // Also push a reference to this newly created DemEvent to my DemEventRef
+        this.canNmDemEventParameterRefs.fwdCANNM_E_INIT_FAILED(demEvent)
+
+    ) : info("- No DEM configuration available for frame '" + shortName + "'. Is this intended? or Dem event creation is disabled "))
+     : info("- The DEM reference is manually configured. ensure that it is the right reference ") ->
+
+    ((canNmDemEventParameterRefs != null ) && (canNmDemEventParameterRefs.cANNM_E_NETWORK_TIMEOUT == null)) ?
+    (
+    (canNmDemEventParameterRefs.canNmRbDynCreate_CANNM_E_NETWORK_TIMEOUT.matches("Standard")) ? (
+
+        // Create a Dem event and push it to Dem
+        let demEvent = createDemEvent(this.parent.parent.dem ,this,"CANNM_E_NETWORK_TIMEOUT"):
+        this.parent.parent.dem.demConfigSet.demEventParameter.fwd(demEvent) ->
+
+        // Also push a reference to this newly created DemEvent to my DemEventRef
+        this.canNmDemEventParameterRefs.fwdCANNM_E_NETWORK_TIMEOUT(demEvent)
+
+    ) : info("- No DEM configuration available for frame '" + shortName + "'. Is this intended? or Dem event creation is disabled "))
+    : info("- The DEM reference is manually configured. ensure that it is the right reference ") ->
+     this
+;
+
+private create DemEventParameter this createDemEvent(Dem dem , CanNmGlobalConfig config , String EventName):
+
+    fwdShortName(EventName)->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(createDemEventClass(EventName, dem))->
+    fwdDemEventClassRB(createDemEventClassRB(EventName))->
+    fwdDemRbDoc(createDemRbDoc(dem,EventName))->
+    switch (EventName)
+    {
+        case "CANNM_E_CANIF_TRANSMIT_ERROR" :
+            {
+
+               fwdDemEventDescription("Reference to the DemEventParameter which shall be issued when the error CanIf_Transmit has failed has occured.")
+            }
+        case "CANNM_E_INIT_FAILED" :
+            {
+
+               fwdDemEventDescription("Reference to the DemEventParameter which shall be issued when the error CanNm initialization has failed has occured.")
+            }
+        case "CANNM_E_NETWORK_TIMEOUT" :
+            {
+
+               fwdDemEventDescription("Reference to the DemEventParameter which shall be issued when the error NM-Timeout Timer has abnormally expired outside of the Ready Sleep State has occured.")
+            }
+        default :
+            {
+               throwError(EventName + " is not existing, aborted!")
+            }
+    }
+;
+
+private create DemEventClass this createDemEventClass(String EventName, Dem dem):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass(EventName))
+
+;
+
+private create DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass(String EventName):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceMonitorInternal(createDemDebounceMonitorInternal(EventName))
+
+ ;
+
+private create DemDebounceMonitorInternal this createDemDebounceMonitorInternal(String EventName):
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(createDemCallbackGetFDC(EventName))
+;
+
+private create DemCallbackGetFDC this createDemCallbackGetFDC(String EventName):
+    fwdShortName("DemCallbackGetFDC")->
+    fwdDemGeneralCallbackGetFDCFncUsed(true)
+;
+
+private create DemEventClassRB this createDemEventClassRB(String EventName):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("CanNm")
+;
+
+private create DemRbDoc this createDemRbDoc(Dem dem , String EventName):
+
+   switch (EventName)
+   {
+        case  "CANNM_E_CANIF_TRANSMIT_ERROR" :
+            {
+                 fwdShortName("DemRbDoc")->
+                 fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Reports an error when transmission failure occurs.</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Report DEM that the Transmission has passed.</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")
+            }
+         case  "CANNM_E_INIT_FAILED" :
+            {
+                 fwdShortName("DemRbDoc")->
+                 fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Initialisation has failed.</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">Initialization has passed.</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")
+            }
+         case  "CANNM_E_NETWORK_TIMEOUT" :
+            {
+                 fwdShortName("DemRbDoc")->
+                 fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">The Network Management Timer exceeds the configurable threshold time 1.92s</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">A network management message is received in the expected time 1.92s.</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")->
+                 fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">None</L-1></P></ADD-INFO-5>")
+            }
+            default :
+            {
+               throwError(EventName + " is not existing, aborted!")
+            }
+     }->
+    demRbFDoc.fwd(createDemRbFDoc(dem,EventName))
+;
+
+private create DemRbFDoc this createDemRbFDoc(Dem dem,String EventName):
+
+ switch (EventName)
+ {
+        case  "CANNM_E_CANIF_TRANSMIT_ERROR" :
+            {
+                fwdShortName("DemRbFDoc_CanNm")->
+                fwdDemRbFDocApplObdLaw("none")->
+                fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Reports an error when transmission failure occurs.</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringFrequency("multiple") ->
+                fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+                fwdDemRbFDocMonitoringStrategyOther("none")->
+                fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Report DEM that the Transmission has passed.</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component")) ->
+                fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+            }
+         case  "CANNM_E_INIT_FAILED" :
+            {
+                fwdShortName("DemRbFDoc_CanNm")->
+                fwdDemRbFDocApplObdLaw("none")->
+                fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Initialisation has failed.</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringFrequency("multiple") ->
+                fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+                fwdDemRbFDocMonitoringStrategyOther("none")->
+                fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Initialization has passed.</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component")) ->
+                fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+             }
+         case  "CANNM_E_NETWORK_TIMEOUT" :
+            {
+                fwdShortName("DemRbFDoc_CanNm")->
+                fwdDemRbFDocApplObdLaw("none")->
+                fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The Network Management Timer exceeds the configurable threshold time 1.92s.</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoringFrequency("multiple") ->
+                fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+                fwdDemRbFDocMonitoringStrategyOther("detected by internal timer")->
+                fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">A network management message is received in the expected time 1.92s</L-5></VERBATIM></COND-INFO>?>")->
+                fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">None</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Network Management is not in Ready Sleep State.</L-5></VERBATIM></COND-INFO>?>") ->
+                fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "other_component")) ->
+                fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy"))
+            }
+             default :
+            {
+               throwError(EventName + " is not existing, aborted!")
+            }
+     }
+;
+/* FC_VariationPoint_END */
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782244;CSCRM00881944;CSCRM00881975;CSCRM00882019;CSCRM00893937;CSCRM0
+*   0902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00855633;CSCRM00878621;CSCRM00874726;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00855712;CSCRM00874858;CSCRM00857403
+* 
+* AR40.16.2.0; 0     12.03.2015 BSH4KOR
+*   CSCRM00788994	[ComStd][CanNm] Porting of all the changes from AR40.16.0.1 to
+*    AR40.16.2.0
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

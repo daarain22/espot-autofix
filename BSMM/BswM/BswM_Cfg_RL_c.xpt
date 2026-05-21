@@ -1,0 +1,1790 @@
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\BswM$
+ * $Class_____:XPT$
+ * $Name______:BswM_Cfg_RL_c$
+ * $Variant___:AR40.8.0.0$
+ * $Revision__:1$
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::BswMModule»
+«REM» Import of EMF model required for polymorphic dispatching functions below «ENDREM»
+«IMPORT emf»
+
+
+«EXTENSION BSMM::BswM::BswM_Codefile_Constants»
+«EXTENSION BSMM::BswM::BswM_Genutils»
+«EXTENSION BSMM::BswM::BswM_Expressions»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«REM» Include the counter STDLIB to use counter options «ENDREM»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«EXTENSION org::eclipse::xtend::util::stdlib::globalvar»
+
+«DEFINE Generate FOR Autosar»
+
+«FILE "BswM_Cfg_RL.c"-»
+«Copyright_getComment()»
+
+«REM» Generate empty BswM_Cfg_RL.c file if BswM is not configured in the project «ENDREM»
+«IF ((bswM_IsModuleUsed(this, "BswM") == true) && (this.bswM.bswMConfig != null) && (this.bswM.bswMGeneral != null) && (this.bswM.bswMConfig.bswMArbitration != null ) && (this.bswM.bswMConfig.bswMModeControl != null ))-»
+
+/* includes*/
+#include "BswM.h"
+#include "Rte_BswM.h"
+#include "SchM_BswM.h"
+
+/******************************************************************************/
+
+/* DEFINITION OF LOCAL MACROS */
+
+/******************************************************************************/
+
+/* DEFINITION OF LOCAL TYPES */
+
+/******************************************************************************/
+
+/* DEFINITION OF LOCAL VARIABLES */
+
+/******************************************************************************/
+
+/* the following variables will be set when the corresponding rule is executed during deferred processing */
+
+#define BSWM_START_SEC_VAR_CLEARED_BOOLEAN
+#include "BswM_Cfg_MemMap.h"
+
+«FOREACH this.bswM.bswMConfig.bswMArbitration.bswMRule AS rule -»
+«IF rule.bswMNestedExecutionOnly != true -»
+static VAR(boolean, BSWM_VAR) BswM_Cfg_flgDrfdRuleExecuted_«rule.shortName -»;
+«ENDIF -»
+«ENDFOREACH-»
+
+#define BSWM_STOP_SEC_VAR_CLEARED_BOOLEAN
+#include "BswM_Cfg_MemMap.h"
+
+/******************************************************************************/
+
+/* DEFINITION OF LOCAL CONSTANTS */
+
+/******************************************************************************/
+
+/* DEFINITION OF LOCAL CONSTANT POINTER TABLES */
+
+/******************************************************************************/
+
+/* DECLARATION OF LOCAL FUNCTIONS */
+
+/******************************************************************************/
+
+
+«REM»Generate Code for BswM Module«ENDREM»
+«EXPAND xPandBswMRLSource FOR this.bswM»
+
+«ENDIF»
+
+«ENDFILE»
+«ENDDEFINE»
+
+«REM» xPandBswMRLSource «ENDREM»
+«DEFINE xPandBswMRLSource FOR BswM»
+        «EXPAND xPandBswMConfigRLSource FOR this.bswMConfig»
+«ENDDEFINE»
+
+«REM» xPandBswMConfigRLSource «ENDREM»
+«DEFINE xPandBswMConfigRLSource FOR BswMConfig»
+
+#define BSWM_START_SEC_VAR_INIT_8
+#include "BswM_Cfg_MemMap.h"
+
+/* Array to store the state of the rules */
+static VAR(BswM_RuleInitState_ten, AUTOMATIC) BswM_Prv_RuleState [BSWM_NO_OF_RULES] =
+{
+«FOREACH this.bswMArbitration.bswMRule AS Rule»
+ «Rule.bswMRuleInitState»,  /* «Rule.shortName» «"*/" -»
+«ENDFOREACH»
+};
+
+#define BSWM_STOP_SEC_VAR_INIT_8
+#include "BswM_Cfg_MemMap.h"
+
+
+
+/***********************************************************
+* Function name: BswM_Cfg_ClearFlgDrfdRuleExecuted
+* Description: Internal function to clear the Rule executed flags for Deferred requests
+* Parameter: none
+* Return value: none
+* Remarks:
+***********************************************************/
+#define BSWM_START_SEC_CODE
+#include "BswM_Cfg_MemMap.h"
+
+FUNC(void, BSWM_CODE) BswM_Cfg_ClearFlgDrfdRuleExecuted( void )
+{
+	«FOREACH this.bswMArbitration.bswMRule AS rule-»
+	«IF rule.bswMNestedExecutionOnly != true -»
+	BswM_Cfg_flgDrfdRuleExecuted_«rule.shortName» = FALSE;
+	«ENDIF -»
+	«ENDFOREACH-»
+}
+
+#define BSWM_STOP_SEC_CODE
+#include "BswM_Cfg_MemMap.h"
+
+
+«EXPAND xPandBswMArbitration    FOR this.bswMArbitration»
+«EXPAND xPandBswMRules          FOR this.bswMArbitration»
+
+«ENDDEFINE»
+
+«REM»xPandBswMTrueActionItems«ENDREM»
+«REM»Check if the Action list is of type triggered or conditional«ENDREM»
+«DEFINE xPandBswMTrueActionItems(BswMRule Rule,int RuleIndex) FOR BswMArbitration-»
+    «IF Rule.bswMRuleTrueActionList != null -»
+        /* True Action list */
+        «IF BswM_Genutils_CheckActionListType( BswM_Genutils_GetTrueAL(Rule) )-»
+        /* Triggered */
+        if(«BswM_Genutils_GetRuleState(RuleIndex)» != BSWM_TRUE)
+        {
+             /* Make a call to the corresponding action list item - «Rule.bswMRuleTrueActionList.shortName» */
+             BswM_ActionList_«Rule.bswMRuleTrueActionList.shortName»( );
+        }
+        «ELSE -»
+        /* Conditional */
+        /* Make a call to the corresponding action list item - «Rule.bswMRuleTrueActionList.shortName» */
+        BswM_ActionList_«Rule.bswMRuleTrueActionList.shortName»( );
+        «ENDIF -»
+    «ENDIF -»
+
+        /* Change the state of the rule - «Rule.shortName» */
+        «BswM_Genutils_GetRuleState(RuleIndex)» = BSWM_TRUE;
+«ENDDEFINE»
+
+
+«REM»xPandBswMFalseActionItems«ENDREM»
+«REM»Check if the Action list is of type triggered or conditional«ENDREM»
+«DEFINE xPandBswMFalseActionItems(BswMRule Rule,int RuleIndex) FOR BswMArbitration-»
+    «IF Rule.bswMRuleFalseActionList != null -»
+        /* False Action list */
+        «IF BswM_Genutils_CheckActionListType( BswM_Genutils_GetFalseAL(Rule) ) -»
+        /* Triggered */
+        if(«BswM_Genutils_GetRuleState(RuleIndex)» != BSWM_FALSE)
+        {
+           /* Make a call to the corresponding action list item - «Rule.bswMRuleFalseActionList.shortName» */
+           BswM_ActionList_«Rule.bswMRuleFalseActionList.shortName»( );
+        }
+        «ELSE -»
+        /* Conditional */
+        /* Make a call to the corresponding action list item - «Rule.bswMRuleFalseActionList.shortName» */
+        BswM_ActionList_«Rule.bswMRuleFalseActionList.shortName»( );
+        «ENDIF -»
+    «ENDIF -»
+
+        /* Change the state of the rule - «Rule.shortName» */
+        «BswM_Genutils_GetRuleState(RuleIndex)» = BSWM_FALSE;
+«ENDDEFINE»
+
+«REM»xPandBswMRuleEvaluate«ENDREM»
+«REM»The following function generates calling of Rule functions inside each CalcRule function.«ENDREM»
+«REM»The Rule function is only called if it is not called already.«ENDREM»
+«DEFINE xPandBswMRuleEvaluate FOR BswMRule»
+				/* In case of Deferred requests, evaluate the Rule only if it is not evaluated already */
+				if( (requestProcessing == BSWM_IMMEDIATE) || ((requestProcessing == BSWM_DEFERRED) && (!BswM_Cfg_flgDrfdRuleExecuted_«this.shortName»)) )
+				{
+					/* Evaluate the rule - «this.shortName» */
+					BswM_Rule_«this.shortName»();
+				}
+				if( requestProcessing == BSWM_DEFERRED )
+				{
+					BswM_Cfg_flgDrfdRuleExecuted_«this.shortName» = TRUE;
+				}
+«ENDDEFINE»
+
+«REM» xPandBswMRules «ENDREM»
+«DEFINE xPandBswMRules FOR BswMArbitration-»
+/***************************************************************************************************************/
+                                            /* BswM Rules */
+/***************************************************************************************************************/
+    «REM»Traverse through each rule and generate a function for each rule«ENDREM»
+
+#define BSWM_START_SEC_CODE
+#include "BswM_Cfg_MemMap.h"
+
+    «FOREACH this.bswMRule AS Rule ITERATOR RuleIndex»
+/* BswM rule function «RuleIndex.counter1» */
+     «REM»Generate the function name«ENDREM»
+«BswM_Generate_Rule_Function(Rule.shortName)»
+{
+«IF Rule.bswMRuleExpressionRef != null -»
+      «REM»Generate the logical expression«ENDREM»
+     if(BSWMLOGEXP_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+     {
+             «EXPAND xPandBswMTrueActionItems(Rule,RuleIndex.counter0) FOR this-»
+     }
+
+     else
+     {
+             «EXPAND xPandBswMFalseActionItems(Rule,RuleIndex.counter0) FOR this-»
+     }
+«ENDIF -»
+}
+    «ENDFOREACH»
+
+#define BSWM_STOP_SEC_CODE
+#include "BswM_Cfg_MemMap.h"
+
+«ENDDEFINE»
+
+
+«REM» xPandBswMArbitration «ENDREM»
+«REM»Generate Arbitration function for each Mode request port
+Uses Poly-morphic dispatching technique to expand each request port
+«ENDREM»
+«DEFINE xPandBswMArbitration FOR BswMArbitration-»
+    «REM»Reset the Counter for used for Mode request port type«ENDREM»
+    «REM»«BswM_BswMModeRequest_Dup_Cnt_Reset()»«ENDREM»
+/***************************************************************************************************************/
+                                            /* BswM Arbitration Functions */
+/***************************************************************************************************************/
+    «FOREACH this.bswMModeRequestPort AS ModeRequest-»
+    	«IF ModeRequest.bswMModeRequestSource != null -»
+        	«FOREACH ModeRequest.bswMModeRequestSource.eContents AS ModeSource-»
+	            «EXPAND xPandGenerateBswMArbitration(this) FOR ModeSource-»
+        	«ENDFOREACH-»
+        «ENDIF -»
+    «ENDFOREACH-»
+    «REM» Expand for Generic Requests, BswMSwcModeRequest, BswMSwcModeNotification and BswMBswModeNotification«ENDREM»
+    «EXPAND xPandGenerateBswMArbitrationforGenericRequests FOR this -»
+    «REM»This is only a temporary fix for Mode request ports which are not configured,
+        the implementation of the code generation for Calc_rule function will be changed «ENDREM»
+    «IF ( counterGet(BswM_BswMCanSMIndication()) == 0 ) -»
+
+#ifdef BSWM_CANSM_ENABLED
+#if (BSWM_CANSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - CANSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_CanSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMComMIndication()) == 0 ) -»
+
+#ifdef BSWM_COMM_ENABLED
+#if (BSWM_COMM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - ComMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_ComMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMComMPncRequest()) == 0 ) -»
+
+#ifdef BSWM_RB_COMMPNC_ENABLED
+#if (BSWM_RB_COMMPNC_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - ComMPncRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_ComMPncRequest( VAR(PNCHandleType, AUTOMATIC) PNC, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)PNC;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMDcmComModeRequest()) == 0 ) -»
+
+#ifdef BSWM_DCM_ENABLED
+#if (BSWM_DCM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - DcmComModeRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_DcmComModeRequest( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMDcmApplicationUpdatedindication()) == 0 ) -»
+
+#ifdef BSWM_DCM_ENABLED
+#if (BSWM_DCM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - DcmApplicationUpdatedindication */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_DcmApplicationUpdatedIndication( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+        /* To avoid "unused parameter" compiler warning */
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMEcuMIndication()) == 0 ) -»
+
+#ifdef BSWM_ECUM_ENABLED
+#if (BSWM_ECUM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - EcuMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EcuMIndication( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+        /* To avoid "unused parameter" compiler warning */
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMEcuMWakeupSource()) == 0 ) -»
+
+#ifdef BSWM_ECUM_ENABLED
+#if (BSWM_ECUM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - EcuMWakeupSource */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EcuMWakeupSource( VAR(uint8, AUTOMATIC) IdxEcuMAllWakSrc_u8, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)IdxEcuMAllWakSrc_u8;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMEthSMIndication()) == 0 ) -»
+
+#ifdef BSWM_ETHSM_ENABLED
+#if (BSWM_ETHSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - EthSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EthSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMFrSMIndication()) == 0 ) -»
+
+#ifdef BSWM_FRSM_ENABLED
+#if (BSWM_FRSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - FrSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_FrSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMGenericRequest()) == 0 ) -»
+
+#ifdef BSWM_GENERIC_REQUEST_ENABLED
+#if (BSWM_GENERIC_REQUEST_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - GenericRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_GenericRequest( VAR(BswM_UserType, AUTOMATIC) Requesting_user, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Requesting_user;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMLinSMIndication()) == 0 ) -»
+
+#ifdef BSWM_LINSM_ENABLED
+#if (BSWM_LINSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - LinSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMLinScheduleIndication()) == 0 ) -»
+
+#ifdef BSWM_LINSM_ENABLED
+#if (BSWM_LINSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - LinScheduleIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinScheduleIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMLinTpModeRequest()) == 0 ) -»
+
+#ifdef BSWM_LINTP_ENABLED
+#if (BSWM_LINTP_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - LinTpModeRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinTpModeRequest( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Network;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMNvMRequest()) == 0 ) -»
+
+#ifdef BSWM_NVM_ENABLED
+#if (BSWM_NVM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function NvMRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_NvMRequest( VAR(NvM_BlockIdType, AUTOMATIC) Block, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        (void)Block;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMNvMJobModeIndication()) == 0 ) -»
+
+#ifdef BSWM_NVM_ENABLED
+#if (BSWM_NVM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function NvMJobModeIndication */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_NvMJobModeIndication( VAR(uint8, AUTOMATIC) ServiceId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        /* To avoid "unused parameter" compiler warning */
+		(void)ServiceId;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+
+    «IF ( counterGet(BswM_BswMSdClientServiceCurrentState()) == 0 ) -»
+
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function SdClientServiceCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdClientServiceCurrentState( VAR(uint16, AUTOMATIC) SdClientServiceHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+		(void)SdClientServiceHandleId;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+
+    «IF ( counterGet(BswM_BswMSdConsumedEventGroupCurrentState()) == 0 ) -»
+
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function SdConsumedEventGroupCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdConsumedEventGroupCurrentState( VAR(uint16, AUTOMATIC) SdConsumedEventGroupHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+		(void)SdConsumedEventGroupHandleId;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+
+    «IF ( counterGet(BswM_BswMSdEventHandlerCurrentState()) == 0 ) -»
+
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function SdEventHandlerCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdEventHandlerCurrentState( VAR(uint16, AUTOMATIC) SdEventHandlerHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+		(void)SdEventHandlerHandleId;
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+    «IF ( counterGet(BswM_BswMWdgMRequestPartitionReset()) == 0 ) -»
+
+#ifdef BSWM_WDGM_ENABLED
+#if (BSWM_WDGM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function WdgMRequestPartitionReset */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_WdgMRequestPartitionReset( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+		(void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF -»
+
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR EObject«ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR EObject -»
+    «REM»Place holder for Expands not defined«ENDREM»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMCanSMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMCanSMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMCanSMIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMCanSMIndication()) <= 1 ) -»
+#ifdef BSWM_CANSM_ENABLED
+#if (BSWM_CANSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - CANSMIndication */
+    FUNC (void, BSWM_CODE) BswM_CalcRule_CanSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMCanSMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMCanSMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	        		«FOREACH list.union(listNested) AS ModeSource »
+	            		«IF ( ((BswMCanSMIndication)ModeSource).bswMCanSMChannelRef != null ) -»
+        /* Check for the CAN Channel number - «((BswMCanSMIndication)ModeSource).bswMCanSMChannelRef.shortName» */
+        if ( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if ( BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()» )
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH-»
+            	«ENDIF-»
+        		«ENDLET-»
+        		«ENDLET-»
+        	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMComMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMComMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMComMIndication-»
+    «REM»Execute only once for each Mode request port type «ENDREM»
+    «IF ( counterInc(BswM_BswMComMIndication()) <= 1 ) -»
+#ifdef BSWM_COMM_ENABLED
+#if (BSWM_COMM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - ComMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_ComMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMComMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMComMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+		            «FOREACH list.union( listNested ) AS ModeSource»
+		                «IF ( ((BswMComMIndication)ModeSource).bswMComMChannelRef != null ) -»
+        /* Check for the COMM Channel number - «((BswMComMIndication)ModeSource).bswMComMChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+            	«REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	    	            «ENDIF-»
+	        	    «ENDFOREACH-»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMComMPncRequest«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMComMPncRequest,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMComMPncRequest-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMComMPncRequest()) <= 1 ) -»
+#ifdef BSWM_RB_COMMPNC_ENABLED
+#if (BSWM_RB_COMMPNC_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - ComMPncRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_ComMPncRequest( VAR(PNCHandleType, AUTOMATIC) PNC, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMComMPncRequest()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMComMPncRequest()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+		            «FOREACH list.union( listNested ) AS ModeSource»
+		                «IF ( ((BswMComMPncRequest)ModeSource).bswMComMPncRef != null ) -»
+        /* Check for the COMM PNC handle number - «((BswMComMPncRequest)ModeSource).bswMComMPncRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	    	            «ENDIF-»
+	        	    «ENDFOREACH-»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)PNC;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMDcmComModeRequest«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMDcmComModeRequest,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMDcmComModeRequest-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMDcmComModeRequest()) <= 1 ) -»
+
+#ifdef BSWM_DCM_ENABLED
+#if (BSWM_DCM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - DcmComModeRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_DcmComModeRequest( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMDcmComModeRequest()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMDcmComModeRequest()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+		            «FOREACH list.union( listNested ) AS ModeSource»
+		                «IF ( ((BswMDcmComModeRequest)ModeSource).bswMDcmComMChannelRef != null ) -»
+        /* Check for the DCM COMM Channel number - «((BswMDcmComModeRequest)ModeSource).bswMDcmComMChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	    	            «ENDIF-»
+	        	    «ENDFOREACH-»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMDcmApplicationUpdatedindication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMDcmApplicationUpdatedindication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMDcmApplicationUpdatedIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMDcmApplicationUpdatedindication()) <= 1 ) -»
+#ifdef BSWM_DCM_ENABLED
+#if (BSWM_DCM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - DcmApplicationUpdatedindication */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_DcmApplicationUpdatedIndication( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMDcmApplicationUpdatedindication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMDcmApplicationUpdatedindication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+		            «FOREACH list.union( listNested ) AS ModeSource»
+        /* Check if the ModeValues are not undefined before Mode Arbitration */
+        if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+        {
+            «REM»evaluate the rule«ENDREM»
+            «EXPAND xPandBswMRuleEvaluate FOR Rule»
+        }
+	        	    «ENDFOREACH-»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMEcuMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMEcuMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMEcuMIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMEcuMIndication()) <= 1 ) -»
+#ifdef BSWM_ECUM_ENABLED
+#if (BSWM_ECUM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - EcuMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EcuMIndication( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMEcuMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMEcuMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+		            «FOREACH list.union( listNested ) AS ModeSource»
+        /* Check if the ModeValues are not undefined before Mode Arbitration */
+        if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+        {
+            «REM»evaluate the rule«ENDREM»
+            «EXPAND xPandBswMRuleEvaluate FOR Rule»
+        }
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+		/* To avoid "unused parameter" compiler warning */
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMEcuMWakeupSource«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMEcuMWakeupSource,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMEcuMWakeupSource-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMEcuMWakeupSource()) <= 1 ) -»
+#ifdef BSWM_ECUM_ENABLED
+#if (BSWM_ECUM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - EcuMWakeupSource */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EcuMWakeupSource( VAR(uint8, AUTOMATIC) IdxEcuMAllWakSrc_u8, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMEcuMWakeupSource()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMEcuMWakeupSource()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMEcuMWakeupSource)ModeSource).bswMEcuMWakeupSrcRef  !=  null ) -»
+        /* Check for the EcuM Wakeup Source ID - «((BswMEcuMWakeupSource)ModeSource).bswMEcuMWakeupSrcRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+                /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                «ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)IdxEcuMAllWakSrc_u8;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMEthSMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMEthSMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMEthSMIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMEthSMIndication()) <= 1 ) -»
+#ifdef BSWM_ETHSM_ENABLED
+#if (BSWM_ETHSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - EthSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_EthSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMEthSMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMEthSMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMEthSMIndication)ModeSource).bswMEthSMChannelRef != null ) -»
+        /* Check for the EthSM channel ID - «((BswMEthSMIndication)ModeSource).bswMEthSMChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	    	            «ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMFrSMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMFrSMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMFrSMIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMFrSMIndication()) <= 1 ) -»
+#ifdef BSWM_FRSM_ENABLED
+#if (BSWM_FRSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - FrSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_FrSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMFrSMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMFrSMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMFrSMIndication)ModeSource).bswMFrSMChannelRef != null ) -»
+        /* Check for the FlexRay Cluster ID - «((BswMFrSMIndication)ModeSource).bswMFrSMChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+            	«REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+		                «ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMLinSMIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMLinSMIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMLinSMIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMLinSMIndication()) <= 1 ) -»
+#ifdef BSWM_LINSM_ENABLED
+#if (BSWM_LINSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - LinSMIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinSMIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMLinSMIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMLinSMIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	               		«IF ( ((BswMLinSMIndication)ModeSource).bswMLinSMChannelRef != null ) -»
+        /* Check for the LIN State Manager Channel number - «((BswMLinSMIndication)ModeSource).bswMLinSMChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMLinScheduleIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMLinScheduleIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMLinScheduleIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMLinScheduleIndication()) <= 1 ) -»
+#ifdef BSWM_LINSM_ENABLED
+#if (BSWM_LINSM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function - LinScheduleIndication */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinScheduleIndication( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMLinScheduleIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMLinScheduleIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMLinScheduleIndication)ModeSource).bswMLinScheduleRef != null ) -»
+        /* Check for the LIN State Manager Channel number - «((BswMLinScheduleIndication)ModeSource).bswMLinScheduleRef.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMLinTpModeRequest«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMLinTpModeRequest,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMLinTpModeRequest-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMLinTpModeRequest()) <= 1 ) -»
+#ifdef BSWM_LINTP_ENABLED
+#if (BSWM_LINTP_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - LinTpModeRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_LinTpModeRequest( VAR(NetworkHandleType, AUTOMATIC) Network, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMLinTpModeRequest()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMLinTpModeRequest()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMLinTpModeRequest)ModeSource).bswMLinTpChannelRef != null ) -»
+        /* Check for the LIN Interface Channel number - «((BswMLinTpModeRequest)ModeSource).bswMLinTpChannelRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Network;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMNvMRequest«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMNvMRequest,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMNvMRequest-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMNvMRequest()) <= 1 ) -»
+#ifdef BSWM_NVM_ENABLED
+#if (BSWM_NVM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function NvMRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_NvMRequest( VAR(NvM_BlockIdType, AUTOMATIC) Block, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMNvMRequest()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMNvMRequest()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMNvMRequest)ModeSource).bswMNvMBlockRef != null ) -»
+        /* Check for the NvM Block ID - «((BswMNvMRequest)ModeSource).bswMNvMBlockRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Block;
+        (void)requestProcessing;
+    }
+
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitration FOR BswMNvMJobModeIndication«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matches with BswMNvMJobModeIndication,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMNvMJobModeIndication-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMNvMJobModeIndication()) <= 1 ) -»
+
+#ifdef BSWM_NVM_ENABLED
+#if (BSWM_NVM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+    /* Calculate Rule function NvMJobModeIndication */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_NvMJobModeIndication( VAR(uint8, AUTOMATIC) ServiceId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMNvMJobModeIndication()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMNvMJobModeIndication()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMNvMJobModeIndication)ModeSource).bswMNvmService != null ) -»
+        /* Check for the NvMJobMode Service ID - «ModeSource.parent.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+                «REM»evaluate the rule«ENDREM»
+                «EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)ServiceId;
+        (void)requestProcessing;
+    }
+
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMSdClientServiceCurrentState«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matches with BswMSdClientServiceCurrentState,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMSdClientServiceCurrentState-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMSdClientServiceCurrentState()) <= 1 ) -»
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - SdClientServiceCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdClientServiceCurrentState( VAR(uint16, AUTOMATIC) SdClientServiceHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMSdClientServiceCurrentState()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMSdClientServiceCurrentState()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMSdClientServiceCurrentState)ModeSource).bswMSdClientMethodsRef != null ) -»
+        /* Check for the Sd ClientService HandleId - «((BswMSdClientServiceCurrentState)ModeSource).bswMSdClientMethodsRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+              if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+              {
+                   «REM»evaluate the rule«ENDREM»
+                   «EXPAND xPandBswMRuleEvaluate FOR Rule»
+              }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)SdClientServiceHandleId;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMSdConsumedEventGroupCurrentState«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matches with BswMSdConsumedEventGroupCurrentState,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMSdConsumedEventGroupCurrentState-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMSdConsumedEventGroupCurrentState()) <= 1 ) -»
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - SdConsumedEventGroupCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdConsumedEventGroupCurrentState( VAR(uint16, AUTOMATIC) SdConsumedEventGroupHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMSdConsumedEventGroupCurrentState()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMSdConsumedEventGroupCurrentState()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMSdConsumedEventGroupCurrentState)ModeSource).bswMSdConsumedEventGroupRef != null ) -»
+        /* Check for the Sd ConsumedEventGroup HandleId - «((BswMSdConsumedEventGroupCurrentState)ModeSource).bswMSdConsumedEventGroupRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+              if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+              {
+                   «REM»evaluate the rule«ENDREM»
+                   «EXPAND xPandBswMRuleEvaluate FOR Rule»
+              }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+		    	«ENDIF-»
+		    	«ENDLET-»
+		    	«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)SdConsumedEventGroupHandleId;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMSdEventHandlerCurrentState«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matches with BswMSdEventHandlerCurrentState,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMSdEventHandlerCurrentState-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMSdEventHandlerCurrentState()) <= 1 ) -»
+#ifdef BSWM_SD_ENABLED
+#if (BSWM_SD_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - SdEventHandlerCurrentState */
+    FUNC(void, BSWM_CODE)  BswM_CalcRule_SdEventHandlerCurrentState( VAR(uint16, AUTOMATIC) SdEventHandlerHandleId, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMSdEventHandlerCurrentState()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMSdEventHandlerCurrentState()) AS listNested -»
+        		«IF (list != null) && (listNested != null) -»
+	            	«FOREACH list.union( listNested ) AS ModeSource »
+	                	«IF ( ((BswMSdEventHandlerCurrentState)ModeSource).bswMSdEventHandlerRef != null ) -»
+        /* Check for the Sd EventHandler HandleId - «((BswMSdEventHandlerCurrentState)ModeSource).bswMSdEventHandlerRef.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+              if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+              {
+                   «REM»evaluate the rule«ENDREM»
+                   «EXPAND xPandBswMRuleEvaluate FOR Rule»
+              }
+        }
+	                	«ENDIF-»
+	            	«ENDFOREACH -»
+            	«ENDIF-»
+	            «ENDLET -»
+	            «ENDLET -»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)SdEventHandlerHandleId;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»xPandGenerateBswMArbitration FOR BswMWdgMRequestPartitionReset«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMWdgMRequestPartitionReset,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitration(BswMArbitration Arbitration) FOR BswMWdgMRequestPartitionReset-»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMWdgMRequestPartitionReset()) <= 1 ) -»
+#ifdef BSWM_WDGM_ENABLED
+#if (BSWM_WDGM_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function WdgMRequestPartitionReset */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_WdgMRequestPartitionReset( VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing)
+    {
+        «FOREACH Arbitration.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule(Rule, BswM_BswMWdgMRequestPartitionReset()) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMWdgMRequestPartitionReset()) AS listNested -»
+        		  «IF (list != null) -»
+		            «FOREACH list.union(listNested) AS ModeSource »
+        /* Check if the ModeValues are not undefined before Mode Arbitration */
+          if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+          {
+               «REM»evaluate the rule«ENDREM»
+               «EXPAND xPandBswMRuleEvaluate FOR Rule»
+          }
+    	        	«ENDFOREACH -»
+    	        «ENDIF -»
+    	        «ENDLET -»
+    	        «ENDLET -»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+    «ENDIF-»
+«ENDDEFINE»
+
+«REM»xPandGenerateBswMArbitrationforGenericRequests FOR BswMArbitration«ENDREM»
+«REM»Traverse through each rule«ENDREM»
+«REM»In the logical expression of each rule,traverse through each Argument ref«ENDREM»
+«REM»If the Request Source of the Mode condition Matchs with BswMSwcModeRequest, BswMSwcModeNotification,
+BswMBswModeNotification and BswMGenericRequest,generate
+a code to call the respective rule function «ENDREM»
+«DEFINE xPandGenerateBswMArbitrationforGenericRequests FOR BswMArbitration -»
+    «REM»Execute only once for each Mode request port type«ENDREM»
+    «IF ( counterInc(BswM_BswMGenericRequest()) <= 1 ) -»
+#ifdef BSWM_GENERIC_REQUEST_ENABLED
+#if (BSWM_GENERIC_REQUEST_ENABLED == TRUE)
+
+    #define BSWM_START_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+    /* Calculate Rule function - GenericRequest */
+    FUNC(void, BSWM_CODE) BswM_CalcRule_GenericRequest( VAR(BswM_UserType, AUTOMATIC) Requesting_user, VAR(BswM_ReqProcessing_ten, AUTOMATIC) requestProcessing )
+    {
+
+        «FOREACH this.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule( Rule, BswM_BswMSwcModeRequest() ) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE( Rule, BswM_BswMSwcModeRequest() ) AS listNested -»
+	            	«IF (list != null) && (listNested != null) -»
+		            	«FOREACH list.union( listNested ) AS ModeSource »
+        /* Check for the Mode Requester ID - «ModeSource.parent.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+               /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+             	«REM»evaluate the rule«ENDREM»
+             	«EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+            			«ENDFOREACH -»
+			    	«ENDIF-»
+				«ENDLET-»
+				«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        «FOREACH this.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule( Rule, BswM_BswMSwcModeNotification() ) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMSwcModeNotification()) AS listNested »
+	            	«IF (list != null) && (listNested != null) -»
+		            	«FOREACH list.union( listNested ) AS ModeSource »
+        /* Check for the Mode Requester ID - «ModeSource.parent.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+             	«REM»evaluate the rule«ENDREM»
+             	«EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+            			«ENDFOREACH -»
+			    	«ENDIF-»
+				«ENDLET-»
+				«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        «FOREACH this.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule( Rule, BswM_BswMBswModeNotification() ) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMBswModeNotification()) AS listNested -»
+	            	«IF (list != null) && (listNested != null) -»
+		            	«FOREACH list.union( listNested ) AS ModeSource »
+        /* Check for the Mode Requester ID - «ModeSource.parent.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+             	«REM»evaluate the rule«ENDREM»
+             	«EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+            			«ENDFOREACH -»
+			    	«ENDIF-»
+				«ENDLET-»
+				«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        «FOREACH this.bswMRule AS Rule-»
+        	«IF Rule.bswMNestedExecutionOnly == false -»
+        		«LET bswM_GetListOfRequestSourcesForRule( Rule, BswM_BswMGenericRequest() ) AS list -»
+        		«LET bswM_GetListOfRequestSourcesForRule_Nested_LE(Rule, BswM_BswMGenericRequest()) AS listNested -»
+	            	«IF (list != null) && (listNested != null) -»
+		            	«FOREACH list.union(listNested) AS ModeSource »
+        			        «IF ( ((BswMGenericRequest)ModeSource).bswMModeRequesterId != null ) ||  ( ((BswMGenericRequest)ModeSource).bswMRbGenericReqUserRef != null ) -»
+        /* Check for the Mode Requester ID - «ModeSource.parent.parent.shortName» */
+        if( «BswM_Expressions_GetNetworkID(ModeSource)» )
+        {
+            /* Check if the ModeValues are not undefined before Mode Arbitration */
+            if(BSWMMODEVALUE_«Rule.bswMRuleExpressionRef.shortName.toUpperCase()»)
+            {
+            	«REM»evaluate the rule«ENDREM»
+            	«EXPAND xPandBswMRuleEvaluate FOR Rule»
+            }
+        }
+			                «ENDIF-»
+    		    		«ENDFOREACH -»
+			    	«ENDIF-»
+	    		«ENDLET -»
+				«ENDLET-»
+	    	«ENDIF-»
+        «ENDFOREACH-»
+
+        /* To avoid "unused parameter" compiler warning */
+        (void)Requesting_user;
+        (void)requestProcessing;
+    }
+    #define BSWM_STOP_SEC_CODE
+    #include "BswM_Cfg_MemMap.h"
+
+#endif
+#endif
+
+    «ENDIF-»
+«ENDDEFINE»
+
+
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.8.0.0; 1     20.07.2015 PMR1KOR
+ *   CSCRM00893001:Combined Request CSCRM00835549 + fix MISRA 2012 warnings
+ * 
+ * AR40.8.0.0; 0     05.03.2015 CRD5KOR
+ *   CSCRM00733239: Remove VARIANT-LINK-TIME for BswM configuration and MemMap 
+ *   changes
+ * 
+ * AR40.7.0.0; 2     12.12.2014 CRD5KOR
+ *   CSCRM00754872- [BSMM][BswM] Fix for nested logical expresion of Generic 
+ *   request MRP
+ * 
+ * AR40.7.0.0; 1     30.10.2014 PMR1KOR
+ *   CSCRM00709566- Generic Request user-id table
+ * 
+ * AR40.7.0.0; 0     17.10.2014 PMR1KOR
+ *   CSCRM00709553:Compilation for empty configuration
+ * 
+ * AR40.6.0.0; 0     18.07.2014 PMR1KOR
+ *   CSCRM00690938- Bugfix for Errata 4164
+ * 
+ * AR40.5.0.0; 10     09.01.2014 PMR1KOR
+ *   CSCRM00564146: ToDo Points
+ * 
+ * AR40.5.0.0; 9     25.11.2013 GJR1KOR
+ *   After review - CSCRM00572866 - Interrupt handling - Queue implementation
+ * 
+ * AR40.5.0.0; 8     25.10.2013 CMS2SI
+ *   CSCRM00567299: null pointer exceptions removed: implement review findings
+ * 
+ * AR40.5.0.0; 7     24.10.2013 CMS2SI
+ *   CSCRM00567299: null pointer exceptions removed, FS updated: Configuration 
+ *   hints on internal view only, HTML Report generator updated
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

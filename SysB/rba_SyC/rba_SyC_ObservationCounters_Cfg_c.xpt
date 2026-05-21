@@ -1,0 +1,293 @@
+«IMPORT bsw»
+«IMPORT bsw::rba_SyCModule»
+
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION rba_SyC_Genutils»
+«DEFINE rba_SyC_ObservationCounters_Cfg_c_Generator FOR Autosar»
+«IF rba_SyC != null»
+«FILE "rba_SyC_ObservationCounters_Cfg.c"-»
+«Copyright_getComment()-»
+
+
+/**
+ * \rba_comp rba_SyC_ObservationCounters
+ * \ingroup rba_SyC
+ * \brief Instances of system control's ObservationCounter
+ *  @{
+ */
+
+#include "Std_Types.h"
+
+#include "rba_SyC.h"
+#include "rba_SyC_ObservationCounters.h"
+#include "rba_SyC_Prv_ObservationCounter.h"
+
+#include "rba_SyC_Cbk.h"
+
+#include "rba_SyC_Cfg.h"
+#include "SchM_rba_SyC.h"
+/* check configuration */
+#ifndef RBA_SYC_DEVERRORDETECT
+    #error rba_SyC: configuration of RBA_SYC_DEVERRORDETECT is not available
+#endif
+
+#include "NvM.h"
+#include "Dem.h"
+
+#if (RBA_SYC_DEVERRORDETECT == 1)
+#include "Det.h"
+
+// error ids
+#define RBA_SYC_OBSERVATIONCOUNTERS_MAINFUNCTION_ERROR_NOT_INITIALIZED        (0)           /// Sub-Module is not initialized
+
+#endif
+
+
+/* Oberservation Counter Instances */
+#define RBA_SYC_START_SEC_VAR_POWER_ON_CLEARED_UNSPECIFIED
+#include "rba_SyC_Cfg_MemMap.h"
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+static VAR(rba_SyC_ObservationCounter_tst, AUTOMATIC) rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct;
+«ENDFOREACH-»
+#define RBA_SYC_STOP_SEC_VAR_POWER_ON_CLEARED_UNSPECIFIED
+#include "rba_SyC_Cfg_MemMap.h"
+
+
+/* NvM RAM blocks */
+#define RBA_SYC_START_SEC_VAR_POWER_ON_CLEARED_8
+#include "rba_SyC_Cfg_MemMap.h"
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+       VAR(uint8,                          AUTOMATIC) rba_SyC_ObservationCounters_«ObservationCounter.shortName»_NvM_RAM_Blk;
+«ENDFOREACH-»
+#define RBA_SYC_STOP_SEC_VAR_POWER_ON_CLEARED_8
+#include "rba_SyC_Cfg_MemMap.h"
+
+
+/* measurement points */
+#define RBA_SYC_START_SEC_MEASUREMENT_8
+#include "rba_SyC_Cfg_MemMap.h"
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+VAR(uint8,AUTOMATIC) rba_SyC_ObservationCounters_«ObservationCounter.shortName»_Value_MP;
+«ENDFOREACH-»
+#define RBA_SYC_STOP_SEC_MEASUREMENT_8
+#include "rba_SyC_Cfg_MemMap.h"
+
+
+#define RBA_SYC_START_SEC_CODE
+#include "rba_SyC_Cfg_MemMap.h"
+
+/* NvM single block callbacks */
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+FUNC(Std_ReturnType, AUTOMATIC) rba_SyC_ObservationCounters_«ObservationCounter.shortName»_NvM_SB_Cbk(uint8 ServiceId, NvM_RequestResultType JobResult)
+{
+    return rba_SyC_ObservationCounter_NvM_SB_Cbk(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct, &rba_SyC_ObservationCounters_«ObservationCounter.shortName»_NvM_RAM_Blk, ServiceId, JobResult);
+}
+«ENDFOREACH-»
+
+/* Dem Fault Detection Counter callbacks (for Debounce Algorithm Class "MonitorInternal") */
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+«IF ObservationCounter.rba_SyC_ObservationCounter_Diagnosis_Entry == true-»
+FUNC(Std_ReturnType, AUTOMATIC) rba_SyC_ObservationCounters_DemGetFaultDetectionCounter_«ObservationCounter.shortName»(sint8* FaultDetectionCounter_ps8)
+{
+    return rba_SyC_ObservationCounter_Dem_GetFdc_Cbk(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct, FaultDetectionCounter_ps8);
+}
+«ENDIF-»
+«ENDFOREACH-»
+
+/**
+ * \brief System control runnable for pre-initializing instances of the ObservationCounter.
+ *«setProperty("Service_Id" , 140)»
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \par Description:
+ * Initialization of the observation counte rinstances shipped with rba_SyC.
+ * Must be called once in the very early initialization.
+ */
+void rba_SyC_ObservationCounters_PreInit(void)
+{
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter»
+    /*
+     * «ObservationCounter.shortName»
+     *
+     * «ObservationCounter.rba_SyC_ObservationCounter_Desc»
+     */
+    {
+        rba_SyC_ObservationCounter_init_tst initvalues_st = {
+                NvMConf_NvMBlockDescriptor_rba_SyC_«ObservationCounter.shortName»_Blk,
+                «IF ObservationCounter.rba_SyC_ObservationCounter_Diagnosis_Entry == true»DemConf_DemEventParameter_rba_SyC_«ObservationCounter.shortName»_Event«ELSE»0«ENDIF»,
+	            «IF ObservationCounter.rba_SyC_ObservationCounter_Diagnosis_Entry == true»TRUE«ELSE»FALSE«ENDIF»,
+	            0,
+	            &rba_SyC_ObservationCounters_«ObservationCounter.shortName»_Value_MP   };
+	    initvalues_st.diagnosis_threshold = «IF ObservationCounter.rba_SyC_ObservationCounter_Diagnosis_Entry == true && ObservationCounter.rba_SyC_ObservationCounter_Use_Calibration == true»SchM_CData_rba_SyC_rba_SyC_ObservationCounters_«ObservationCounter.shortName»_Threshold_C()«ELSE»«ObservationCounter.rba_SyC_ObservationCounter_Threshold_Value»«ENDIF»;
+
+        rba_SyC_ObservationCounter_PreInit(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct, &initvalues_st);
+    }
+«ENDFOREACH-»
+}
+
+
+/**
+ * \brief System control runnable for initializing instances of the ObservationCounter.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \par Description:
+ * Initialization of the observation counte rinstances shipped with rba_SyC.
+ * Must be called once in the very early initialization.
+ */
+void rba_SyC_ObservationCounters_Init(void)
+{
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter»
+    rba_SyC_ObservationCounter_Init(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+«ENDFOREACH-»
+
+    rba_SyC_ObservationCounters_Prv_isInitialized_b = TRUE;
+}
+
+
+/**
+ * \brief System control runnable which processes instances of the ObservationCounter.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \par Description:
+ * Main process of all instances. Start conditions are evaluated and counters are started and processed.
+ * Must be scheduled every cyclically, e.g. every 10 miliseconds.
+ */
+void rba_SyC_ObservationCounters_MainFunction(void)
+{
+    /* check if sub-component is initialized */
+    if(rba_SyC_ObservationCounters_Prv_isInitialized_b != TRUE)
+    {
+        #if (RBA_SYC_DEVERRORDETECT == 1)
+        // An Det error is not reported because it can regularily happen to call this MainFunction before the
+        // Init function was called in state STARTUP2
+        #endif
+        return;
+    }
+    /* check conditions */
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter»
+«IF ObservationCounter.rba_SyC_ObservationCounter_Start_Condition == "disabled"-»
+    rba_SyC_ObservationCounter_Start(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+«ELSE-»
+    if(rba_SyC_ObservationCounter_Start_«ObservationCounter.shortName»() == TRUE)
+    {
+        rba_SyC_ObservationCounter_Start(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+    }
+«ENDIF»
+«ENDFOREACH-»
+    /* process counters */
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+    rba_SyC_ObservationCounter_MainFunction(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+«ENDFOREACH-»
+}
+
+
+/**
+ * \brief Shutdown runnable of the instances of ObservationCounter.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \par Description:
+ * Shutdown process of all instances.
+ * The integrator have to call this function at the end of Shutdown.
+ */
+void rba_SyC_ObservationCounters_Shutdown(void)
+{
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter»
+«IF ObservationCounter.rba_SyC_ObservationCounter_End_Condition != "EndOfShutdownWithCondition"-»
+    rba_SyC_ObservationCounter_Stop(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+«ELSE-»
+    if(rba_SyC_ObservationCounter_End_«ObservationCounter.shortName»() == TRUE)
+    {
+        rba_SyC_ObservationCounter_Stop(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+    }
+«ENDIF»
+«ENDFOREACH-»
+
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter-»
+    rba_SyC_ObservationCounter_Shutdown(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+«ENDFOREACH-»
+}
+
+/* --------- APIs --------- */
+«FOREACH rba_SyC.rba_SyC_CfgDataSet.rba_SyC_ObservationCounter AS ObservationCounter ITERATOR service_id»
+/* --- «ObservationCounter.shortName» --- */
+
+/**
+ * \brief API of «ObservationCounter.rba_SyC_ObservationCounter_Desc» to get the counter value.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \retval Counter value.
+ *
+ * \par Description:
+ * Do not use this interface if you want to know
+ * if the (last) observation was successful or not, use rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetLastEvent() instead.
+ * Always be sure there was no error by using rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetLastError() before!
+ */
+
+FUNC(uint16, AUTOMATIC) rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetValue(void)
+{
+    return rba_SyC_ObservationCounter_GetValue(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+}
+
+/**
+ * \brief API of «ObservationCounter.rba_SyC_ObservationCounter_Desc» to get the last error.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_ERROR_NO_ERROR
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_ERROR_STORAGE_READ
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_ERROR_STORAGE_WRITE
+ *
+ * \par Description:
+ * Interface to get the last occured error,
+ * e.g. if the counter could not be read from NvM there will be a read error displayed.
+ */
+
+FUNC(rba_SyC_ObservationCounter_Error_ten, AUTOMATIC) rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetLastError(void)
+{
+    return rba_SyC_ObservationCounter_GetLastError(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+}
+
+/**
+ * \brief API of «ObservationCounter.rba_SyC_ObservationCounter_Desc» to get the last event.
+ *
+ * \rba_service_id «getProperty("Service_Id")»«setProperty("Service_Id" , rba_SyC_Prv_GetNextIndex(getProperty("Service_Id").toString().asInteger(), 1))»
+ * \rba_reentrant
+ * \rba_sync
+ *
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_EVENT_UNKNOWN
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_EVENT_OK
+ * \retval RBA_SYC_OBSERVATIONCOUNTER_EVENT_NOT_OK
+ *
+ * \par Description:
+ * Interface to get the last occured event,
+ * e.g. if the counter value could be read and is zero the previous observation was sucessfully done.
+ * Always be sure there was no error by using rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetLastError() before!
+ */
+FUNC(rba_SyC_ObservationCounter_Event_ten, AUTOMATIC) rba_SyC_ObservationCounter_«ObservationCounter.shortName»_GetLastEvent(void)
+{
+    return rba_SyC_ObservationCounter_GetLastEvent(&rba_SyC_ObservationCounters_Prv_«ObservationCounter.shortName»_ct);
+}
+«ENDFOREACH»
+#define RBA_SYC_STOP_SEC_CODE
+#include "rba_SyC_Cfg_MemMap.h"
+
+«ENDFILE»
+«ENDIF»
+«ENDDEFINE»

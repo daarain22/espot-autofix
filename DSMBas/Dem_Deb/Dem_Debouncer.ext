@@ -1,0 +1,230 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dem$
+* $Class_____:EXT$
+* $Name______:Dem_Debouncer$
+* $Variant___:AR40.8.0.0$
+* $Revision__:2$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw::DemModule;
+
+
+extension templates::scripts::utilities::Dem_Basic;
+extension templates::mathlib;
+
+/**
+* Dem_Debouncer Monitor Internal
+*/
+List[DemEventParameter] Dem_getDemEventParameterListWithMonitorInternalDebouncing(Dem dem):
+	let events = Dem_getDemConfigSet(dem).demEventParameter.select(e|e.demEventClass.demDebounceAlgorithmClass != null)
+                                                       .select(e|e.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null):
+	events.sortBy(e|e.shortName)->
+	events
+;
+
+String Dem_getDemMonitorInternalDebCallBackFunc (DemEventParameter ev):
+(ev.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc != null )
+	? ev.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc
+	: "Rte_Call_CBFaultDetectCtr_"+ev.shortName+"_GetFaultDetectionCounter"
+;
+
+/**
+ * Dem_Debouncer ArCounter
+ */
+
+List[DemEventParameter] Dem_getDemEventParameterListWithDebCntr(Dem dem):
+	dem.Dem_getDemConfigSet().demEventParameter.select(e|e.demEventClass.demDebounceAlgorithmClass.demDebounceCounterBased != null).sortBy(e|e.shortName)
+;
+
+Integer Dem_getDebArCounterFDCThreshold (Dem dem, DemEventParameter ev):
+let maxthreshold = ev.demEventClass.demDebounceAlgorithmClass.demDebounceCounterBased.demDebounceCounterFailedThreshold :
+let FDCThreshold = ((ev.demEventClass.demEventMemoryEntryFdcThresholdStorageValue != null) ?
+(extractMantissaFrmFloatValue(((ev.demEventClass.demEventMemoryEntryFdcThresholdStorageValue * maxthreshold) / 127))) : maxthreshold) :
+FDCThreshold
+;
+
+
+/**
+ * Dem_Debouncer ArTime
+ */
+
+List[DemEventParameter] Dem_getDemEventParameterListWithTimeBase(Dem dem):
+	let events = Dem_getDemConfigSet(dem).demEventParameter.select(e|e.demEventClass.demDebounceAlgorithmClass != null)
+                                                       .select(e|e.demEventClass.demDebounceAlgorithmClass.demDebounceTimeBase != null):
+	events.sortBy(e|e.shortName)->
+	events
+;
+
+Integer Dem_getDebArTimeFailedThreshold (Dem dem, DemEventParameter ev):
+	let threshold = (ev.demEventClass.demDebounceAlgorithmClass.demDebounceTimeBase.demDebounceTimeFailedThreshold
+	 / dem.demGeneral.demTaskTime).toInteger():
+	// return at least 1
+	(threshold > 1) ? threshold : 1
+;
+
+Integer Dem_getDebArTimePassedThreshold (Dem dem, DemEventParameter ev):
+	let threshold = (ev.demEventClass.demDebounceAlgorithmClass.demDebounceTimeBase.demDebounceTimePassedThreshold
+	 / dem.demGeneral.demTaskTime).toInteger():
+	// return at least 1
+	(threshold > 1) ? threshold : 1
+;
+
+Integer Dem_getDebArTimeFDCThreshold (Dem dem, DemEventParameter ev):
+let maxthreshold = (ev.demEventClass.demDebounceAlgorithmClass.demDebounceTimeBase.demDebounceTimeFailedThreshold
+	 / dem.demGeneral.demTaskTime).toInteger():
+let FDCThreshold = (ev.demEventClass.demEventMemoryEntryFdcThresholdStorageValue != null) ?
+(extractMantissaFrmFloatValue(((ev.demEventClass.demEventMemoryEntryFdcThresholdStorageValue * maxthreshold) / 127))) : maxthreshold :
+FDCThreshold
+;
+
+
+/**
+ * Dem_Debouncer ArCounterBasedClass
+ */
+List[DemEventParameter] Dem_getDemEventParameterListWithDebCounterBasedClass(Dem dem):
+	dem.Dem_getDemConfigSet().demEventParameter.select(e|e.demEventClass.demDebounceAlgorithmClass.demDebounceClassCounterBased != null).sortBy(e|e.shortName)
+;
+
+List[DemDebounceCounterBasedClass] Dem_getDebouncerParameterListWithDebCounterBasedClass(Dem dem):
+	dem.demGeneral.demGeneralRB.demDebounceCounterBasedClass.sortBy(e|e.shortName)
+;
+
+String Dem_getDebCounterClassMinThreshold (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterPassedThreshold != null) ?
+debctr.demDebounceCounterPassedThreshold : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_MINLIMIT"
+;
+
+String Dem_getDebCounterClassMaxThreshold (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterFailedThreshold != null) ?
+debctr.demDebounceCounterFailedThreshold : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_MAXLIMIT"
+;
+cached List[DemEventParameter] Dem_getDemEvtPrmListWithMntrIntrnlForRTE(Dem dem):
+	dem.demConfigSet.demEventParameter.select(e| ( e.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null) && (e.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc == null) && (e.demEventKind.toString().compareTo("DEM_EVENT_KIND_SWC")==0) )
+;
+
+String Dem_getDebCounterClassJumpUpValue (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpUpValue != null) ?
+debctr.demDebounceCounterJumpUpValue : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_JUMPUP_VALUE"
+;
+
+String Dem_getDebCounterClassJumpDownValue (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpDownValue != null) ?
+debctr.demDebounceCounterJumpDownValue : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_JUMPDOWN_VALUE"
+;
+
+String Dem_getDebCounterClassIsJumpDown (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpDown != null) ?
+(debctr.demDebounceCounterJumpDown.toString().toUpperCase()) : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_JUMPDOWN_ENABLED"
+;
+
+String Dem_getDebCounterClassIsJumpUp (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpUp != null) ?
+(debctr.demDebounceCounterJumpUp.toString().toUpperCase()) : "DEM_CFG_DEFAULT_DEBCOUNTERCLASS_JUMPUP_ENABLED"
+;
+
+String Dem_getDebCounterClassAlternativeJumpUpValue (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpUpValueAlternative != null) ?
+debctr.demDebounceCounterJumpUpValueAlternative : Dem_getDebCounterClassJumpUpValue(debctr)
+;
+
+String Dem_getDebCounterClassJumpAlternativeDownValue (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpDownValueAlternative != null) ?
+debctr.demDebounceCounterJumpDownValueAlternative : Dem_getDebCounterClassJumpDownValue(debctr)
+;
+
+String Dem_getDebCounterClassIsAlternativeJumpDown (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpDownAlternative != null) ?
+(debctr.demDebounceCounterJumpDownAlternative.toString().toUpperCase()) : Dem_getDebCounterClassIsJumpDown(debctr)
+;
+
+String Dem_getDebCounterClassIsAlternativeJumpUp (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterJumpUpAlternative != null) ?
+(debctr.demDebounceCounterJumpUpAlternative.toString().toUpperCase()) : Dem_getDebCounterClassIsJumpUp(debctr)
+;
+
+String Dem_getDebCounterClassIncrementStepSizeAlternative (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterIncrementStepSizeAlternative != null) ?
+(debctr.demDebounceCounterIncrementStepSizeAlternative) : debctr.demDebounceCounterIncrementStepSize
+;
+
+String Dem_getDebCounterClassDecrementStepSizeAlternative (DemDebounceCounterBasedClass debctr):
+(debctr.demDebounceCounterDecrementStepSizeAlternative != null) ?
+(debctr.demDebounceCounterDecrementStepSizeAlternative) : debctr.demDebounceCounterDecrementStepSize
+;
+
+String Dem_getDebCounterClassJumpingAllowedLimit (DemGeneralRB c):
+   (c.demDebLimitRelevantForJumping) ?
+      "DEM_CFG_LIMIT_RELEVANTFOR_JUMPING_ON" :
+      "DEM_CFG_LIMIT_RELEVANTFOR_JUMPING_OFF"
+;
+
+private List[DemDebounceCounterBasedClass] Dem_getEventsReferedDebCounterClass(DemConfigSet c, DemDebounceCounterBasedClass d):
+	c.demEventParameter.select(e|e.demEventClass.demDebounceAlgorithmClass.demDebounceClassCounterBased != null).demEventClass.demDebounceAlgorithmClass.demDebounceClassCounterBased.select(e|e.demDebounceCounterBasedClassRef == d)
+;
+
+Boolean Dem_isDebounceCounterClassRef(DemConfigSet c, DemDebounceCounterBasedClass d):
+	(Dem_getEventsReferedDebCounterClass(c,d).size > 0)
+;
+
+boolean Dem_IsExistsDemEvtPrmListWithMntrIntrnlForRTE(Dem dem):
+	dem.demConfigSet.demEventParameter.select(e| ( e.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal != null) && (e.demEventClass.demDebounceAlgorithmClass.demDebounceMonitorInternal.demCallbackGetFDC.demCallbackGetFDCFnc == null) && (e.demEventKind.toString().compareTo("DEM_EVENT_KIND_SWC")==0) ).size > 0
+;
+
+/* FC_VariationPoint_START */
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.8.0.0; 2     17.07.2014 SAL2COB
+*   CSCRM00501728
+* 
+* AR40.8.0.0; 1     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 0     11.03.2014 VSA2COB
+*   CSCRM00619537_Comassochanges
+* 
+* AR40.7.0.0; 2     20.11.2013 CLH2SI
+*   CSCRM00575143
+* 
+* AR40.7.0.0; 1     20.08.2013 BRM2COB
+*   CSCRM00548906 : Fix review findings
+* 
+* AR40.7.0.0; 0     20.08.2013 BRM2COB
+*   CSCRM00458906 : Fix review findings
+* 
+* AR40.6.0.0; 2     27.06.2013 BRM2COB
+*   CSCRM00513119 : Debounce CounterClass Alg
+* 
+* AR40.6.0.0; 1     22.05.2013 CRA1COB
+*   CSCRM00508448
+* 
+* AR40.6.0.0; 0     18.02.2013 BRM2COB
+*   CSCRM00489922, CSCRM00484184, CSCRM00496074
+*   CSCRM00487984, CSCRM00488028, CSCRM00489927
+*   CSCRM00492148, CSCRM00496694, CSCRM00492144
+*   CSCRM00432122, CSCRM00493702, CSCRM00484179
+*   CSCRM00489947, Fix QAC-Warnings, 
+*   corrected comment as per Review Review13_079_COMP__Dem___AR40_5_0_0__5.xls
+* 
+* AR40.5.0.0; 3     22.01.2013 KAN1COB
+*   git transfer -> Commit:03ba9b4beb6ab853c12f8b3c32711045037c5c57
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+
+/* FC_VariationPoint_END */

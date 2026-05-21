@@ -1,0 +1,219 @@
+/*<BASDKey>
+ **********************************************************************************************************************
+ *
+ * COPYRIGHT RESERVED, 2010 Robert Bosch GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as the communication of its contents to
+ * others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $Domain____:BASD$
+ * $Namespace_:\Comp\EcuM$
+ * $Class_____:EXT$
+ * $Name______:EcuM_RbMonitoringMisc$
+ * $Variant___:AR40.7.0.0$
+ * $Revision__:0$
+ **********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::EcuMModule;
+extension ESM::EcuM::scripts::util::EcuM_Misc;
+
+/*Below inclusion 'io' is for debugging. Uncomment, If needed for debugging.*/
+/*
+
+extension org::eclipse::xtend::util::stdlib::io;
+*/
+/**********************************************************************************************************************
+Function Name: EcuM_IsRbMoItemsunique
+
+Parameter	 : this ->  EcuMRbMo container model
+
+Return Value : true -> If there are no duplicate entries. false -> If modules configured in EcuMRbMoRelevantItem is duplicated .
+
+Description  : This method will check if EcuMRbMoModuleID_EcuMRbMoService is unique in EcuMRbMoRelevantItem container.
+
+**********************************************************************************************************************/
+Boolean EcuM_IsRbMoItemsunique(EcuMRbMo this):
+	/*collect the  ecuMRbMoRelevantItemss in  "EcuMRbMoModuleID_EcuMRbMoService" format and store it to RbMoInitializations List*/
+	let RbMoInitializations = this.ecuMRbMoRelevantItem.collect(e|e.ecuMRbMoModuleID+"_"+e.ecuMRbMoService):
+	/*check for duplicate entries*/
+	(RbMoInitializations.size == RbMoInitializations.toSet().size)
+;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_RbMoGetExtraneousEntries
+
+Parameter	 : this ->  EcuM model
+
+Return Value : A List which contains the modules (EcuMRbMoModuleID) configured in EcuMRbMoRelevantItem container which are not present
+				in EcuMDriverInitListOne .
+
+Description  : This method will check whether the modules(EcuMRbMoModuleID) in EcuMRbMoRelevantItems is a subset of EcuMDriverInitListOne or not.
+				It will return the list of modules(EcuMRbMoModuleID) which are extraneous to EcuMDriverInitListOne.
+
+**********************************************************************************************************************/
+List EcuM_RbMoGetExtraneousEntries(EcuM this):
+
+    let IsPbvcUsed = EcuM_isPostBuildVariationCriterionUsed (this.parent):
+
+	/*collect the EcuMRbMoModuleID in ecuMRbMoRelevantItemss and store it to RbMoInitializations List*/
+	let RbMoInitializations = this.ecuMGeneral.ecuMRbMo.ecuMRbMoRelevantItem.ecuMRbMoModuleID:
+
+	/*collect the EcuMDriverInitListOneItems and store it to DriverInitOneItems List*/
+	let DriverInitOneItems = this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+								ecuMDriverInitListOne.ecuMDriverInitItem:
+    if (IsPbvcUsed) then
+    (
+         RbMoInitializations.without(DriverInitOneItems.collect(e|EcuM_getModuleName(e)))
+	)
+	else
+	(
+	      /*Collect EcuMRbMoModuleIDs which are not present in EcuMDriverInitListOne*/
+          RbMoInitializations.without(DriverInitOneItems.ecuMModuleID)
+	)
+;
+
+/**********************************************************************************************************************
+Function Name: EcuM_IsPbvcRbMoPbCapable
+
+Parameter    : this ->  EcuM model
+
+Return Value : A List which contains the EcuMRbMoModuleIDs without Post build support / modules without post build pointer
+                which are common to both EcuMRbMoRelevantItem and  EcuMDriverInitListOne container.
+
+Description  : This method will check whether the EcuMModuleRefs configured in EcuMRbMoRelevantItems are not Postbuild
+               capable or EcuMModuleParameter is VOID.
+
+**********************************************************************************************************************/
+List EcuM_IsPbvcRbMoPbCapable (EcuM this):
+
+let final = {}:
+    /*list which store EcuMRbMoRelevantItem container. This information is used in many places thats why
+    the container information is stored to a list */
+    let RbMoInitializations = this.ecuMGeneral.ecuMRbMo.ecuMRbMoRelevantItem:
+
+    /*List to store DriverInitOneItems with respect to EcuMRbMoRelevantItems. Only the EcuMModuleIds matching with
+    EcuMRbMoModuleIDs configuration will be stored here*/
+    let DriverInitOneItems = this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+        ecuMDriverInitListOne.ecuMDriverInitItem.select(e|RbMoInitializations.exists(f|(f.ecuMRbMoModuleID == EcuM_getModuleName(e)))):
+
+    /*list to store the modules which are not pb capable or modules without pb pointer referance */
+    let RbMoNonPbModules = {}:
+        /*list to store the modules which are not pb capable or modules without pb pointer referance */
+    let RbMoPbModules = {}:
+    DriverInitOneItems.select(e|(e.ecuMModuleParameter != null &&
+      e.ecuMModuleParameter != "POSTBUILD_PTR")?RbMoNonPbModules.add(EcuM_getModuleName(e)):RbMoPbModules.add(EcuM_getModuleName(e)))->
+
+      final.addAll(DriverInitOneItems.collect(e|e.EcuM_getModuleName()).without(RbMoPbModules))
+
+    ;
+
+
+/**********************************************************************************************************************
+Function Name: EcuM_IsMccRbMoPbCapable
+
+Parameter	 : this ->  EcuM model
+
+Return Value : A List which contains the EcuMRbMoModuleIDs without Post build support / modules without post build pointer
+				which are common to both EcuMRbMoRelevantItem and  EcuMDriverInitListOne container.
+
+Description  : This method will check whether the EcuMRbMoModuleIDs configured in EcuMRbMoRelevantItems are Post build capable
+				and have a valid post build pointer referance.It will return the list of EcuMRbMoModuleIDs which are not postbuild capable
+				 or  modules without post build point.
+
+**********************************************************************************************************************/
+List EcuM_IsMccRbMoPbCapable (EcuM this):
+
+	/*list which store EcuMRbMoRelevantItem container. This information is used in many places thats why
+	the container information is stored to a list */
+	let RbMoInitializations = this.ecuMGeneral.ecuMRbMo.ecuMRbMoRelevantItem:
+
+	/*List to store DriverInitOneItems with respect to EcuMRbMoRelevantItems. Only the EcuMModuleIds matching with
+	EcuMRbMoModuleIDs configuration	will be stored here*/
+	let DriverInitOneItems = this.eContents.typeSelect(EcuMConfiguration).first().ecuMCommonConfiguration.
+		ecuMDriverInitListOne.ecuMDriverInitItem.select(e|RbMoInitializations.exists(f|
+			(f.ecuMRbMoModuleID == e.ecuMModuleID))):
+
+	/*List to store DriverInitOneItems with respect to EcuMRbMoRelevantItems which are non autosar modules.
+	Only the EcuMModuleIds matching with EcuMRbMoModuleIDs configuration will be stored here.
+	This is a derived list from DriverInitOneItems List*/
+	let DriverInitOneItems_NonAutosar = DriverInitOneItems.select(e|(e.ecuMRbServiceIsNonAutosar == true)):
+
+	/*List to store DriverInitOneItems with respect to EcuMRbMoRelevantItems which are autosar supported modules.
+ 	Only the EcuMModuleIds matching with EcuMRbMoModuleIDs configuration will be stored here.
+ 		This is a derived list from DriverInitOneItems List and DriverInitOneItems_NonAutosar List*/
+	let DriverInitOneItems_Autosar = DriverInitOneItems.without(DriverInitOneItems_NonAutosar):
+
+	/*list to store the Non autosar modules which are pb capable and with pb pointer referance.
+	* This is an intermediate list used for the calculation and collection of Non Pb Capable EcuMRbMoModuleIDs*/
+	let Intermediate_List = {}:
+
+	    /*List to hold driverinit item which are configured as autosar and having a valid PB pointer ref.*/
+    let Intermediate_List2 = {}:
+
+	/*list to store the modules which are not pb capable or modules without pb pointer referance */
+	let Final_List = {}:
+
+	/*Iterate DriverInitOneItems_NonAutosar List  to collect the modules from EcuMDriverInitListOne with respect to
+	*RbMoInitializations for the following case
+	*	1. Modules which are Post Build capable and a valid post build pointer is configured
+	*The collected EcuMModuleIDs are added to Intermediate_List*/
+
+	DriverInitOneItems_NonAutosar.select(e|(e.ecuMRbModuleIsPbCapable == true && e.ecuMRbModuleConfigDataSetName != null)?
+				Intermediate_List.add(e.ecuMModuleID):true)->
+
+	/*For matching EcuMRbMoModuleID in EcuMRbMo Container and EcuMModuleId in EcuMDriverInitListOne some calculations
+	* need is done for Non Autosar Modules to prevent the false validation error based on the following concept
+		1. For a EcuMModuleId there may be more than one EcuMModuleService. Ex: Rba_Gtm_Init,Rba_Gtm_PreInit.
+		2. A Valid Post build pointer may not be available for all EcuMModuleServices with same EcuMModuleId
+		3. In that case If any one of above mentioned EcuMModuleId_EcuMModuleService combination is having a
+		    valid post build referance then the validation error will be thrown.
+	*Final List will collect EcuMModuleIDs for the following cases
+	*	1. Non Autosar Modules which are not Post build capable
+	*	2. Non Autosar Modules which are Post Build capable but a valid post build pointer is not configured
+	*/
+	Final_List.addAll(DriverInitOneItems_NonAutosar.ecuMModuleID.without(Intermediate_List))->
+
+	/*Iterate DriverInitOneItems_Autosar List  to collect the modules from EcuMDriverInitListOne with respect to
+	*RbMoInitializations for the following cases
+		1. Autosar  Modules which are Post Build capable but a valid post build pointer is not configured
+	The collected items will be  added to Final_List */
+	DriverInitOneItems_Autosar.select(e|(this.ecuMConfiguration.ecuMFlexConfiguration.ecuMFlexModuleConfigurationRef.
+		reject(i|i == null).exists(j|j.fullQualifiedName.split(",").split("/").withoutLast().last().toString().
+			matches(e.ecuMModuleID))) ? Intermediate_List2.add(e.ecuMModuleID) :Final_List.add(e.ecuMModuleID))->
+
+/*Return the Final_List after removing the modules which having non-pb pointer with different service and the same
+    module having postbuild pointer with some other service.*/
+    Final_List.without(Intermediate_List2)
+
+;
+
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+* 
+* AR40.7.0.0; 0     16.07.2015 KEL1COB
+*   PBVC enhancements and reworks
+* 
+* AR40.6.1.0; 0     30.04.2015 JNA5COB
+*   CSCRM00764579:Implementation of EcuMModuleID to PBVC environment
+* 
+* AR40.6.0.0; 1     09.01.2015 RRJ2COB
+*   CSCRM00614749 : Pbvc_Implementation
+* 
+* AR40.6.0.0; 0     25.11.2014 RMU9COB
+*   CSCRM00629567_OAW_Script_Optimization
+* 
+* AR40.5.1.0; 0     15.10.2014 RRJ2COB
+*    CSCRM00636797:EcuM Auto Id Generation
+* 
+* AR40.5.0.0; 0     20.07.2014 RRJ2COB
+*   CSCRM00669330: EcuM Support for Monitoring Apis
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>*/

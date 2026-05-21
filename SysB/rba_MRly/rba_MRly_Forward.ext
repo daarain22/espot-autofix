@@ -1,0 +1,311 @@
+/*<RBHead>
+ ***********************************************************************************************************************
+ *                                                                                                                     *
+ *                                                  ROBERT BOSCH GMBH                                                  *
+ *                                                      STUTTGART                                                      *
+ *                                                                                                                     *
+ *                                    Alle Rechte vorbehalten - All rights reserved                                    *
+ *                                                                                                                     *
+ ***********************************************************************************************************************
+
+ ***********************************************************************************************************************
+ * Administrative information (automatically filled in by eASEE)
+ ***********************************************************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ ***********************************************************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ ***********************************************************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_MRlyModule;
+
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension org::eclipse::xtend::util::stdlib::io;
+extension SysB::rba_MRly::scripts::rba_MRly_Genutils;
+
+/***********************************************************************************************
+Function Name : rba_MRly_Forward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for forwarding called from rba_MRly_Forward.oaw. This method will check whether the
+	            modules that need forwarding data is present in the Project or not.If available forwarding will happen ,if
+	            not forwarding will not happen to avoid null evaluation problem.
+***********************************************************************************************/
+Void rba_MRly_Forward(Autosar this):
+
+    // Create initial log entry
+    let nameAction = "rba_MRly_Forward":
+    info("Starting action \"" + nameAction + "\".")->
+
+	((this.isModuleExistent("Dem")) && ( this.rba_MRly.eContents.typeSelect(rba_MRlyConfig).
+	select(e|(e.rba_MRly_Diag_StkBehaviour != "Disabled")).size > 0))?rba_MRly_DemForward (this):info("DEM Information about Main Relay Stk Event is not forwarded")->
+
+	((this.isModuleExistent("NvM")) && ( this.rba_MRly.eContents.typeSelect(rba_MRlyConfig).
+    select(e|(e.rba_MRly_Diag_StkBehaviour != "Disabled")).size > 0))?rba_MRly_NvMForward (this):info("NvM Information about Main Relay Stk Event is not forwarded")->
+
+    // Create final log entry
+    info("Action \"" + nameAction + "\" finished.")
+;
+
+
+/***********************************************************************************************
+Function Name : rba_MRly_DemForward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for DEM forward. From here Creation Of new DEM event starts.
+***********************************************************************************************/
+private rba_MRly_DemForward (Autosar model):
+
+        // Create a Dem event and push it to Dem
+        let demEvent = createDemEvent(model.dem, "rba_MRly_Diag_Stk_Event"):
+        model.dem.demConfigSet.demEventParameter.fwd(demEvent)
+
+;
+
+private create bsw::DemModule::DemEventParameter this createDemEvent(bsw::DemModule::Dem dem, String EventName):
+    fwdShortName(EventName)->
+    fwdDemEventKind("DEM_EVENT_KIND_BSW")->
+    fwdDemEventClass(createDemEventClass(EventName))->
+    fwdDemEventClassRB(createDemEventClassRB(EventName))->
+    fwdDemRbDoc(createDemRbDoc(dem, EventName))->
+
+    switch (EventName)
+    {
+    case "rba_MRly_Diag_Stk_Event" :
+        {
+        fwdDemEventDescription("Sticky Main-Relay")
+        }
+    default :
+        {
+        (EventName + " not existing, abborted!").error()
+        }
+    }
+;
+
+private create bsw::DemModule::DemEventClass this createDemEventClass(String EventName):
+    fwdShortName("DemEventClass")->
+    fwdDemEventOBDReadinessGroup("DEM_OBD_RDY_NONE")->
+    fwdDemEventSignificance("DEM_EVENT_SIGNIFICANCE_FAULT")->
+    fwdDemFFPrestorageSupported(false)->
+    fwdDemDebounceAlgorithmClass(createDemDebounceAlgorithmClass(EventName))
+;
+
+private create bsw::DemModule::DemDebounceAlgorithmClass this createDemDebounceAlgorithmClass(String EventName):
+    fwdShortName("DemDebounceAlgorithmClass")->
+    fwdDemDebounceMonitorInternal(createDemDebounceMonitorInternal(EventName))
+;
+
+
+private create bsw::DemModule::DemDebounceMonitorInternal this createDemDebounceMonitorInternal(String EventName):
+    fwdShortName("DemDebounceMonitorInternal")->
+    fwdDemCallbackGetFDC(createDemCallbackGetFDC(EventName))
+;
+
+private create bsw::DemModule::DemCallbackGetFDC this createDemCallbackGetFDC(String EventName):
+    fwdShortName("DemCallbackGetFDC")
+;
+
+
+private create bsw::DemModule::DemEventClassRB this createDemEventClassRB(String EventName):
+    fwdShortName("DemEventClassRB")->
+    fwdDemShiftView("rba_MRly")
+;
+
+private create bsw::DemModule::DemRbDoc this createDemRbDoc(bsw::DemModule::Dem dem, String EventName):
+    fwdShortName("DemRbDoc")->
+    switch (EventName)
+    {
+    //
+    case "rba_MRly_Diag_Stk_Event" :
+        {
+        fwdDemRbDocFailedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">For NPSS: The ECU is switched on after the Main Relay was not opened and ECU was still powered after the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT> in ECU shutdown. For PSS: The ECU is switched on or reset after the Main Relay was not opened, detected by battery voltage, which was greater than or equal to <TT TYPE=\"SW-CALPRM\">rba_MRly_Sens_Measd_uBattClosedThr_C</TT> within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-1></P></ADD-INFO-5>")->
+        fwdDemRbDocFailedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\">For NPSS and for PSS: Time based debouncing for time <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-1></P></ADD-INFO-5>")->
+        fwdDemRbDocFaultReaction("<ADD-INFO-5><P><L-1 L=\"EN\">None for both NPSS and PSS.</L-1></P></ADD-INFO-5>")->
+        fwdDemRbDocPassedCriteria("<ADD-INFO-5><P><L-1 L=\"EN\">For NPSS: The ECU is switched on after the Main Relay was opened and ECU was powered off within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT> in ECU shutdown . For PSS: The ECU is switched on or reset after the Main Relay was opened detected by battery voltage is lower than <TT TYPE=\"SW-CALPRM\">rba_MRly_Sens_Measd_uBattClosedThr_C</TT> within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-1></P></ADD-INFO-5>")->
+        fwdDemRbDocPassedDebouncing("<ADD-INFO-5><P><L-1 L=\"EN\"></L-1></P></ADD-INFO-5>")->
+
+        if (rba_Mrly_isInhibitionEnabled(dem.parent) ==true) then
+        (
+            fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">For NPSS and PSS: The control state of Main Relay is set to open (The control state is visible in <TT TYPE=\"SW-VARIABLE\">rba_MRly_Ctrl_State_MP</TT>) and no SCG error is reported from electrical Main Relay diagnosis DemEvent MRlySCG observed via FiMFID_rba_MRly_Diag_Stk.</L-1></P></ADD-INFO-5>")
+        )
+        else
+        (
+            fwdDemRbDocTestPrecondition("<ADD-INFO-5><P><L-1 L=\"EN\">For NPSS and PSS: The control state of Main Relay is set to open (The control state is visible in <TT TYPE=\"SW-VARIABLE\">rba_MRly_Ctrl_State_MP</TT>).</L-1></P></ADD-INFO-5>")
+        )
+        }
+   //
+    default :
+        {
+        (EventName + " not existing, abborted!").error()
+        }
+    }->
+
+    demRbFDoc.fwd(createDemRbFDoc_NPSS(dem, EventName))->
+    demRbFDoc.fwd(createDemRbFDoc_PSS(dem, EventName))
+;
+
+private create bsw::DemModule::DemRbFDoc this createDemRbFDoc_NPSS(bsw::DemModule::Dem dem, String EventName):
+    fwdShortName("DemRbFDoc_NPSS")->
+    fwdDemRbFDocApplObdLaw("e13_CCR_P_1968_2")->
+    fwdDemRbFDocApplObdLawSection("(e)(15)")->
+    fwdDemRbFDocMonitoredComponentOther("") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\"></L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("multiple") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    (if (rba_Mrly_isInhibitionEnabled(dem.parent) == true) then
+    (
+        fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The control state of Main Relay is set to open and no SCG error is reported from electrical Main Relay diagnosis DemEvent MRlySCG observed via FiMFID_rba_MRly_Diag_Stk.</L-5></VERBATIM></COND-INFO>?>")
+    )
+    else
+    (
+       fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The control state of Main Relay is set to open.</L-5></VERBATIM></COND-INFO>?>")
+    ))->
+    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "Main_Relay")) ->
+    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy")) ->
+
+    switch (EventName)
+    {
+
+    case "rba_MRly_Diag_Stk_Event" :
+        {
+        fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The ECU is switched on after the Main Relay was not opened and ECU was still powered  after the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT> in ECU shutdown.</L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Time based debouncing for time <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The ECU is switched on after the Main Relay was opened and ECU was powered off within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT> in ECU shutdown.</L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\"></L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocMonitoringStrategyOther("functional_check_-_unable_to_open")
+        }
+
+    default :
+        {
+        (EventName + " not existing, abborted!").error()
+        }
+    }
+;
+
+private create bsw::DemModule::DemRbFDoc this createDemRbFDoc_PSS(bsw::DemModule::Dem dem, String EventName):
+    fwdShortName("DemRbFDoc_PSS")->
+    fwdDemRbFDocApplObdLaw("e13_CCR_P_1968_2")->
+    fwdDemRbFDocApplObdLawSection("(e)(15)")->
+    fwdDemRbFDocMonitoredComponentOther("") ->
+    fwdDemRbFDocMonitoringDeactivation("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\"></L-5></VERBATIM></COND-INFO>?>") ->
+    fwdDemRbFDocMonitoringFrequency("multiple") ->
+    fwdDemRbFDocMonitoringStrategyComprehensiveComp("none") ->
+    (if (rba_Mrly_isInhibitionEnabled(dem.parent) == true) then
+    (
+        fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The control state of Main Relay is set to open (The control state is visible in <TT TYPE=\"SW-VARIABLE\">rba_MRly_Ctrl_State_MP</TT>) and no SCG error is reported from electrical Main Relay diagnosis DemEvent MRlySCG observed via FiMFID_rba_MRly_Diag_Stk.</L-5></VERBATIM></COND-INFO>?>")
+    )
+    else
+    (
+       fwdDemRbFDocTestPrecondition("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The control state of Main Relay is set to open (The control state is visible in <TT TYPE=\"SW-VARIABLE\">rba_MRly_Ctrl_State_MP</TT>).</L-5></VERBATIM></COND-INFO>?>")
+    ))->
+    fwdDemRbFDocMonitoredComponent(dem.demGeneral.demRbGDoc.demRbGDocMonitoredComponent.selectFirst(e|e.shortName == "Main_Relay")) ->
+    fwdDemRbFDocMonitoringStrategy(dem.demGeneral.demRbGDoc.demRbGDocMonitoringStrategy.selectFirst(e|e.shortName == "other_strategy")) ->
+
+    switch (EventName)
+    {
+
+    case "rba_MRly_Diag_Stk_Event" :
+        {
+        fwdDemRbFDocFailedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The ECU is switched on or reset after the Main Relay was not opened, detected by battery voltage, which was greater than or equal to <TT TYPE=\"SW-CALPRM\">rba_MRly_Sens_Measd_uBattClosedThr_C</TT> within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocFailedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">Time based debouncing for time <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT></L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocPassedCriterion("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\">The ECU is switched on or reset after the Main Relay was opened detected by battery voltage is lower than <TT TYPE=\"SW-CALPRM\">rba_MRly_Sens_Measd_uBattClosedThr_C</TT> within the calibration time window of <TT TYPE=\"SW-CALPRM\">rba_MRly_Diag_Stk_tiOkError_C</TT>.</L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocPassedDebouncing("<?COND-INFO <COND-INFO><VERBATIM><L-5 L=\"EN\"></L-5></VERBATIM></COND-INFO>?>") ->
+        fwdDemRbFDocMonitoringStrategyOther("functional_check_-_unable_to_open")
+        }
+
+    default :
+        {
+        (EventName + " not existing, abborted!").error()
+        }
+    }
+;
+
+
+
+
+/***********************************************************************************************************************
+Function Name : rba_MRly_NvMForward
+
+Parameter     : Autosar ->  Autosar model
+
+Return Value  : None
+
+Description   : This is the main method for NvM forward. From here Creation Of new NvM Block Descriptor starts.
+**********************************************************************************************************************/
+private rba_MRly_NvMForward (Autosar auto):
+
+    /*Creation of New NvM Block Descriptor container rba_MRly_Diag_Stk_Event*/
+    auto.nvM.nvMBlockDescriptor.fwd(rba_MRly_createNewNvMBlockDescriptor(auto))
+;
+/**********************************************************************************************************************
+Function Name: rba_MRly_createNewNvMBlockDescriptor
+
+Parameter    : Autosar ->  Autosar model
+
+Return Value : None
+
+Description  : Creates the NvM Block Descriptor Container and forwards the values for NvM Block Descriptor
+**********************************************************************************************************************/
+private create bsw::NvMModule::NvMBlockDescriptor this rba_MRly_createNewNvMBlockDescriptor(Autosar auto):
+
+   this.fwdShortName("rba_MRly_Diag_StkNvMBlk")->
+   this.fwdNvMBlockCrcType("NVM_CRC16")->
+   this.fwdNvMBlockJobPriority(1)->
+   this.fwdNvMBlockManagementType("NVM_BLOCK_NATIVE")->
+   this.fwdNvMBlockUseCrc(true)->
+   this.fwdNvMBlockUseSyncMechanism(false)->
+   this.fwdNvMBlockWriteProt(false)->
+   this.fwdNvMCalcRamBlockCrc(false)->
+   this.fwdNvMMaxNumOfReadRetries(0)->
+   this.fwdNvMMaxNumOfWriteRetries(0)->
+   this.fwdNvMNvBlockNum(1)->
+   this.fwdNvMRamBlockDataAddress("rba_MRly_Diag_StkNvMRamBlk_st")->
+   this.fwdNvMRbGenRteServicePort(false)->
+   this.fwdNvMResistantToChangedSw(true)->
+   this.fwdNvMRomBlockDataAddress("rba_MRly_Diag_StkNvMRomBlk_cst")->
+   this.fwdNvMRomBlockNum(1)->
+   this.fwdNvMSelectBlockForReadAll(false)->
+   this.fwdNvMSelectBlockForWriteAll(false)->
+   this.fwdNvMStaticBlockIDCheck(false)->
+   this.fwdNvMWriteBlockOnce(false)->
+   this.fwdNvMWriteVerification(false)->
+   this.fwdNvMWriteVerificationDataSize(1)->
+   this.fwdNvMNvBlockLength(8)
+   ;
+
+/*<RBHead>
+ ***********************************************************************************************************************
+ * List of changes
+ *
+ * $History$
+ *
+ ***********************************************************************************************************************
+</RBHead>*/

@@ -1,0 +1,46 @@
+
+import system::cantopology;
+import fibexcore::corecommunication;
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Frame;
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+extension transformation::NDSUtils::NDSHelpers;
+
+
+/* add a new frame to NDS list of frames */
+create rba_Nds_Frame createrba_NDS_Frame(Frame canFrame_AR):
+
+    let PduToFrameMapping = canFrame_AR.pduToFrameMappings.toList():
+
+    /* given input of type "Frame" */
+	this.setShortName(getShortNamePreFix("Frame") + canFrame_AR.shortName) ->
+ 	this.setAttributeReference("rba_Nds_Description", "frame description of " + canFrame_AR.shortName)->
+	this.setAttributeReference("rba_Nds_Length", canFrame_AR.frameLength)->
+	this.setAttributeReference("rba_Nds_Name", canFrame_AR.shortName)->
+    this.rba_Nds_PduInstances.addAll(PduToFrameMapping.createRba_Nds_PduInstance4FrameMapping())->
+    null
+;
+
+create rba_Nds_PduInstance createRba_Nds_PduInstance4FrameMapping(system::fibexcore::corecommunication::PduToFrameMapping PduToFrameMapping_AR):
+
+   let MyRbaNdsRoot = (rba_Nds)getMap(rba_Nds, "MapRbaNdsRoot"):
+
+   this.setShortName(getShortNamePreFix("PduInst") + PduToFrameMapping_AR.pdu.shortName)->
+   this.setAttributeReference("rba_Nds_BitPosition", PduToFrameMapping_AR.startPosition)->
+   /* check for positve update bit position - currently set to -1 in case of unset value */
+   if (PduToFrameMapping_AR.updateIndicationBitPosition >= 0) then
+   (
+      this.setAttributeReference("rba_Nds_UpdateBitPosition", PduToFrameMapping_AR.updateIndicationBitPosition)
+   )->
+   /* root path of rba_NDS is given via global variable */
+   this.setContainerReference("rba_Nds_PduRef", getRbaNdsKeyRef(getRbaNdsRootPath().rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(PduToFrameMapping_AR.pdu.shortName)))->
+
+   (PduToFrameMapping_AR.packingByteOrder.toString() == "MOST-SIGNIFICANT-BYTE-FIRST") ? (this.setAttributeReference("rba_Nds_ByteOrder", "MOTOROLA")) : (this.setAttributeReference("rba_Nds_ByteOrder", "INTEL"))
+;

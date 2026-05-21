@@ -1,0 +1,954 @@
+/*<RBHead>
+ ***************************************************************************************************
+ *
+ * (C) All rights reserved by ROBERT BOSCH GMBH, STUTTGART
+ *
+ ***************************************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ ***************************************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ * $Generated_:$
+ *************************************************************************
+ *
+ * $UniqueName:$
+ * $Component_:$
+ *
+ * $FDEF______:$
+ *
+ ***************************************************************************************************
+ </RBHead>*/
+
+#include "delib_stdactrvdmonlib_inf.h"
+#define CODE_SECTION // to avoid error in macrodef.h
+#include "hesrv_macrodef.h"
+#undef CODE_SECTION
+#include "prfxxx_msg.h"
+#include "prfxxx_auto.h"
+#include "prfxxxvdmonbxxx_auto.h"
+
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+#include "prfxxx_delib_stdactrvdmonb1_dat.h"
+#endif //DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB1
+#include "delib_glbdefac_pub.h"
+#include "prfxxx_delib_stdactrvdmonbxxx_dat.h"
+
+#include "delib_stdactrvdmon.h"
+#include "delib_stdactrlib.h"
+#include "delib_stdactrvdmonlib.h"
+#if(ECU_GENR_SY == 6) /* MDGC1 */
+#include "rba_SyC_User_PrfXXX_stdactrvdmon.h"
+#endif
+
+
+/**************************************************************************************************/
+/*                                                                                                */
+/*    Static variables                                                                            */
+/*                                                                                                */
+/**************************************************************************************************/
+
+DELib_StdActr_VDMonstat PrfXXX_MonstatBXXX;
+
+#if (OBD_RHUSTD_FEAT == 1)
+static DELIB_OBDSTAT_IMPL PrfXXX_DeLibObd_staticBXXX; /*will be put in a OBD static structure*/
+#endif
+
+
+
+
+#if ((PWMOUTCAL_FEAT) == 1 || (DIGOUTCAL_FEAT) == 1)               
+SrvB_SWTmrS16 PrfXXXtmrDiaLimDtyCycBXXX;				
+#endif
+
+#if(HBROUTCAL_FEAT == 1)
+SrvB_SWTmrS16 PrfXXXtmrOpnLdBXXX;
+#endif
+
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 1)
+static SrvB_SWTmrS32 PrfXXX_tmrDiagGrdKeyBXXX;
+static SrvB_SWTmrS32 PrfXXX_tmrDebDGKBXXX;
+#endif
+#if (PWMOUTCAL_FEAT == 1)
+	/* Setting up static data for Power stage errors diagnosis
+	*  Name of diagnosis signal class of type DiaAcr_DiagSigClass_t : stdPsDiag  
+	*  Number of errors to be handled                               : NUM_STDACTR_PWRSTGERR_DIAG  */
+	DiaActr_DiagSig(PrfXXX_stdPwmPsDiagBXXX, NUM_STDACTR_PWRSTGERR_DIAG); 
+#endif
+#if (DIGOUTCAL_FEAT == 1)
+	/* Setting up static data for Power stage errors diagnosis
+	*  Name of diagnosis signal class of type DiaAcr_DiagSigClass_t : stdPsDiag  
+	*  Number of errors to be handled                               : NUM_STDACTR_PWRSTGERR_DIAG  */
+	DiaActr_DiagSig(PrfXXX_stdDigPsDiagBXXX, NUM_STDACTR_PWRSTGERR_DIAG); 
+#endif
+
+/**************************************************************************************************/
+
+#if(HBROUTCAL_FEAT == 1)
+/* MISRA RULE 8.7 VIOLATION: Possibility to reuse the static variables across other processes hence the variables are made static globally*/
+DiaActr_ElecHBrdgDiagDef(PrfXXX_DiaHbrSigBXXX,10)
+#endif
+
+#if((HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_STDACTR_MSERRCOM_FEAT == 1))
+/*Local array containing diagnostic fault paths in the Master Slave failure couple coordinator    */
+static const DSM_DFCType *DFC_PrfXXXMSErr_pcsBXXX[STDACTR_DFC_NUMDFC] =
+{ &DFC_PrfXXXSCBBXXX, &DFC_PrfXXXSCGBXXX, &DFC_PrfXXXOLBXXX, &DFC_PrfXXXOvrTempBXXX,
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 1)
+        &DFC_PrfXXXDiagGrdKey1BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 2)
+        &DFC_PrfXXXDiagGrdKey2BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 3)
+        &DFC_PrfXXXDiagGrdKey3BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 4)
+        &DFC_PrfXXXDiagGrdKey4BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 5)
+        &DFC_PrfXXXDiagGrdKey5BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 6)
+        &DFC_PrfXXXDiagGrdKey6BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 7)
+        &DFC_PrfXXXDiagGrdKey7BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 8)
+        &DFC_PrfXXXDiagGrdKey8BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 9)
+        &DFC_PrfXXXDiagGrdKey9BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 10)
+        &DFC_PrfXXXDiagGrdKey10BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 11)
+        &DFC_PrfXXXDiagGrdKey11BXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 12)
+        &DFC_PrfXXXDiagGrdKey12BXXX,
+#else
+        NULL,
+#endif
+#if (HBROUTCAL_FEAT == 1)
+        &DFC_PrfXXXHBrgOpnLdBXXX,
+        &DFC_PrfXXXHBrgOvrTempBXXX,
+        &DFC_PrfXXXHBrgOvrCurrBXXX,
+        &DFC_PrfXXXHBrgTempOvrCurrBXXX,
+        &DFC_PrfXXXHBrgUndrVltgBXXX,
+        &DFC_PrfXXXHBrgShCirOvrLdBXXX,
+        &DFC_PrfXXXHBrgShCirBatt1BXXX,
+        &DFC_PrfXXXHBrgShCirBatt2BXXX,
+        &DFC_PrfXXXHBrgShCirGnd1BXXX,
+        &DFC_PrfXXXHBrgShCirGnd2BXXX,
+#else
+        NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,
+#endif
+#if (STDACTRCLDSTRT_FEAT == 1) && (PWMOUTCAL_FEAT == 1) && (DELIB_STDACTR_DGKCAL_FEAT>= 1)
+        &DFC_PrfXXXCtrlDeCldBXXX,
+#else
+        NULL,
+#endif
+#if (STDACTRCLDSTRT_FEAT == 1) && (DELIB_STDACTR_DGKCAL_FEAT>0)
+        &DFC_PrfXXXJamVlvBXXX,
+#else
+        NULL,
+#endif
+#if (STDACTRCLDSTRT_FEAT == 1) && (DELIB_STDACTR_DGKCAL_FEAT>0) && (OBD_RHUSTD_FEAT == 1)
+        &DFC_PrfXXXJamVlvRHUBXXX,
+#else
+        NULL,
+#endif
+#if (STDACTRCLDSTRT_FEAT == 1) && (DELIB_STDACTR_DGKCAL_FEAT>0)
+        &DFC_PrfXXXJamVlvAltvBXXX,
+#else
+        NULL,
+#endif
+#if (DIAFADEOUT_FEAT==1)
+        &DFC_PrfXXXOLTmpBXXX,
+#else
+        NULL,
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT>0)
+        &DFC_PrfXXXDiagGrdKeyErrBXXX,
+#else
+        NULL,
+#endif
+#if (PLAUSIBILITY_FEAT==1)
+        &DFC_PrfXXXCtrlDeMaxBXXX,
+#else
+        NULL,
+#endif
+#if (PLAUSIBILITY_FEAT==1)
+        &DFC_PrfXXXCtrlDeMinBXXX,
+#else
+        NULL,
+#endif
+#if (PLAUSIBILITY_FEAT==1)
+        &DFC_PrfXXXPyFbSigErrBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>0) && OBD_RHUSTD_FEAT == 1)
+        &DFC_PrfXXXDiagGrdKeyErrRHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>0) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey1RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>1) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey2RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>2) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey3RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>3) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey4RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>4) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey5RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>5) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey6RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>6) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey7RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>7) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey8RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>8) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey9RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>9) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey10RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>10) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey11RHUBXXX,
+#else
+        NULL,
+#endif
+#if ((DELIB_STDACTR_DGKCAL_FEAT>11) && (OBD_RHUSTD_FEAT == 1))
+        &DFC_PrfXXXDiagGrdKey12RHUBXXX,
+#else
+        NULL,
+#endif
+        };
+#endif
+
+void PrfXXX_StdActrVDMonBXXX_Proc(void)
+{
+    /**************************************************************************************************/
+    /*                                                                                                */
+    /*    Locals declaration                                                                          */
+    /*                                                                                                */
+    /**************************************************************************************************/
+
+    DELib_StdActr_VDMonMsg VDMonMsg;
+	DELib_StdActr_VDMon_mp  PrfXXX_MonmpBXXX;
+
+	#if((HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_STDACTR_MSERRCOM_FEAT == 1))
+		int i;
+	#endif //(HESRV_HETYP_SY == HESRV_MASTERSLAVE) && DELIB_STDACTR_MSERRCOM_FEAT == 1)
+
+    /******************************************************************************************************/
+#if(DELIB_TWINFLOWBXXX == DELIB_TWINFLOWB2)
+    if ((HESrv_swtScndFlwActv_C != FALSE) || (HESRV_ENASCNDFLW_SY != 0))
+#endif
+    {/*For master slave*/
+        if (SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_ENABLE_31))
+        {
+
+#if ((HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_STDACTR_MSERRCOM_FEAT == 1))
+            VDMonMsg.stMSErr = &PrfXXX_stMSErrBXXX;
+#endif
+
+            /* Position sensor connected to this ECU */
+#if (((PWMOUTCAL_FEAT == 1) || (HBROUTCAL_FEAT == 1)) && (HESRV_HETYP_SY == HESRV_MASTERSLAVE))
+
+            if ((HESrv_stMSid == PrfXXXBXXX_O_P_MSLOC)||
+                    (PrfXXXBXXX_O_P_MSLOC == HESRV_LOCAL))
+
+#endif
+
+            /* Position sensor connected to this ECU */
+#if ((DIGOUTCAL_FEAT == 1) && (HESRV_HETYP_SY == HESRV_MASTERSLAVE))
+            if ((HESrv_stMSid == PrfXXXBXXX_O_D_MSLOC) ||
+                    (PrfXXXBXXX_O_D_MSLOC == HESRV_LOCAL))
+
+#endif
+            { /*MSLOC*/
+#if (PWMOUTCAL_FEAT == 1)
+                VDMonMsg.sig_O_P = PrfXXXBXXX_O_P;
+                		VDMonMsg.stdPwmOutPsDiag = &PrfXXX_psDiagPwmOut;
+				VDMonMsg.stdPwmPsDiag	= &PrfXXX_stdPwmPsDiagBXXX;
+				VDMonMsg.pwmout = &PrfXXX_PwmOut;
+				
+            	#if(DIAGCURRENA_FEAT == 1)
+		VDMonMsg.stDiagCurr = PrfXXX_stDiagCurrBXXX;
+		VDMonMsg.swtDiagCurrMsk_C = PrfXXX_swtDiagCurrMsk_C;
+            	#endif		
+#endif
+#if ((PWMOUTCAL_FEAT) == 1 || (DIGOUTCAL_FEAT) == 1) 
+                PrfXXX_MonstatBXXX.tmrDiaLimDtyCyc = &PrfXXXtmrDiaLimDtyCycBXXX;			
+				VDMonMsg.CoEng_st_loc = CoEng_st;
+				VDMonMsg.stPwrStgEnaCond  = &PrfXXX_stPwrStgEnaCondBXXX;	
+				VDMonMsg.stErrInfo =  &PrfXXX_stErrInfoBXXX;
+#endif
+
+#if (HBROUTCAL_FEAT == 1)
+                VDMonMsg.stHbrOLDiagExtReq = PrfXXX_stHbrOLDiagExtReqBXXX;
+                VDMonMsg.stHbrOLDiagStMac = &PrfXXX_stHbrOLDiagStMacBXXX;
+                VDMonMsg.StdHbrCal = &PrfXXX_StdHbrCal;
+                VDMonMsg.StdHbrDiaCal = &PrfXXX_StdHbrDiaCal;
+                VDMonMsg.hBrgOpnLd = DFC_PrfXXXHBrgOpnLdBXXX;
+                VDMonMsg.hBrgOvrCurr = DFC_PrfXXXHBrgOvrCurrBXXX;
+                VDMonMsg.hBrgTempOvrCurr = DFC_PrfXXXHBrgTempOvrCurrBXXX;
+                VDMonMsg.hBrgOvrTemp = DFC_PrfXXXHBrgOvrTempBXXX;
+                VDMonMsg.hBrgUndrVltg = DFC_PrfXXXHBrgUndrVltgBXXX;
+                VDMonMsg.hBrgShCirOvrLd = DFC_PrfXXXHBrgShCirOvrLdBXXX;
+                VDMonMsg.hBrgShCirBatt1 = DFC_PrfXXXHBrgShCirBatt1BXXX;
+                VDMonMsg.hBrgShCirBatt2 = DFC_PrfXXXHBrgShCirBatt2BXXX;
+                VDMonMsg.hBrgShCirGnd1 = DFC_PrfXXXHBrgShCirGnd1BXXX;
+                VDMonMsg.hBrgShCirGnd2 = DFC_PrfXXXHBrgShCirGnd2BXXX;
+                VDMonMsg.sig_O_HBR = PrfXXXBXXX_O_HBR;
+                PrfXXX_MonstatBXXX.StdHbrgSig = &PrfXXX_DiaHbrSigBXXX;
+                PrfXXX_MonstatBXXX.tmrOpnLd = &PrfXXXtmrOpnLdBXXX;
+#endif
+#if (STDACTRCLDSTRT_FEAT == 1)
+				
+				VDMonMsg.CldStrtCal = &PrfXXX_CldStrtCal;
+				VDMonMsg.tiAftStrt_CUR 	= PrfXXX_tiAftStrt_CUR; 
+	            VDMonMsg.tEngCld_CUR 	= PrfXXX_tEngCld_CUR;
+	#if (DELIB_STDACTR_DGKCAL_FEAT >= 1)
+	            VDMonMsg.vVehMax_C      = PrfXXX_vVehMax_C;
+				VDMonMsg.tEngHeat_CUR   = PrfXXX_tEngHeat_CUR;
+				VDMonMsg.VehV           = VehV_v;
+				VDMonMsg.stHotLmp       = Telltl_stHotLmp;
+				VDMonMsg.DFCJamVlv      = DFC_PrfXXXJamVlvBXXX;
+				#if (OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCJamVlvRHU   = DFC_PrfXXXJamVlvRHUBXXX;
+			    #endif
+				VDMonMsg.DFCJamVlvAltv  = DFC_PrfXXXJamVlvAltvBXXX;
+				VDMonMsg.FIdAdvDGKJam   = FId_PrfXXXDiagGrdKeyAdvJamBXXX;
+				VDMonMsg.CtrlDeCld 	= DFC_PrfXXXCtrlDeCldBXXX;
+	#endif
+#endif
+				VDMonMsg.EnvT_t_loc = EnvT_t;
+				VDMonMsg.CldStrtParam.CoEng_tiNormal_loc 	= CoEng_tiNormal;
+#if (STDACTRATSRLS_FEAT == 1)				
+				VDMonMsg.ATSCal         			= &PrfXXX_ATSCal;
+				VDMonMsg.ATSParam.Epm_nEng_loc  	= Epm_nEng;
+				VDMonMsg.ATSParam.EngDa_tEng_loc  	= EngDa_tEng;
+				VDMonMsg.ATSParam.VehV_v_loc  		= VehV_v;
+				VDMonMsg.ATSParam.BattU_u_loc  		= BattU_u;
+				VDMonMsg.TECU_t_loc  				= TECU_t;
+				VDMonMsg.ATSParam.OilP_p_loc  		= OilP_p;
+				VDMonMsg.ATSParam.FidATSRls      	= FId_PrfXXXATSRlsBXXX;
+#endif
+#if(TECU_TMSGFMT_SC == 2 && STDACTRATSRLS_FEAT == 1)
+				VDMonMsg.numECUTSel_C  	= PrfXXX_numECUTSel_C;
+#endif				
+				VDMonMsg.dsqactr = DSQ_PrfXXXActrActvBXXX;
+#if (DIGOUTCAL_FEAT == 1)
+                VDMonMsg.sigdig_O_D = PrfXXXBXXX_O_D;
+				VDMonMsg.stdDigOutPsDiag = &PrfXXX_psDiagDigOut;
+				VDMonMsg.stdDigPsDiag	= &PrfXXX_stdDigPsDiagBXXX;			
+#endif
+#if (DIAFADEOUT_FEAT == 1)
+                VDMonMsg.diafadeout = &PrfXXX_DiaFadOutBXXX;
+                VDMonMsg.diafadeoutcal = &PrfXXX_StdDiaCal;
+                VDMonMsg.FidDiaFadeOut = FId_PrfXXXDiaFadeOutBXXX;
+#endif
+                VDMonMsg.DevLib_stPwrStgEnaCond_loc = DevLib_stPwrStgEnaCond;
+                VDMonMsg.BattU_facCor_loc = BattU_facCor;
+#if ((PWMOUTCAL_FEAT == 1) || (DIGOUTCAL_FEAT == 1))
+                VDMonMsg.scb = DFC_PrfXXXSCBBXXX;
+                VDMonMsg.scg = DFC_PrfXXXSCGBXXX;
+                VDMonMsg.ol = DFC_PrfXXXOLBXXX;
+                VDMonMsg.ovrTemp = DFC_PrfXXXOvrTempBXXX;
+#if(SWSHARING_FEAT == 0)
+                VDMonMsg.dsqSens = DSQ_PrfXXXSensBXXX;
+#endif
+#endif
+#if(DELIB_RQONE00446098_SC == 1 && DELIB_STDACTR_DGKCAL_FEAT > 0)
+                VDMonMsg.FidQlyActrRed = FId_PrfXXXQlyActrRedBXXX;
+                VDMonMsg.FidQlyActrInvld = FId_PrfXXXQlyActrInvldBXXX;
+                VDMonMsg.stSensDSQ = PrfXXX_stSensDSQBXXX;
+#endif
+                VDMonMsg.dsq = DSQ_PrfXXXActrBXXX;
+                VDMonMsg.rPs = PrfXXX_rPsBXXX;
+                VDMonMsg.stMon = &PrfXXX_stMonBXXX;
+#if(COORDISBL_FEAT == 0)				
+                VDMonMsg.stMonCo = PrfXXX_stMonCoBXXX;
+#else
+				VDMonMsg.stMonCo = 0;
+#endif	/*#if(COORDISBL_FEAT == 0)*/			 
+                VDMonMsg.stMonDDSens = PrfXXX_stMonDDSensBXXX;
+                VDMonMsg.stPs = PrfXXX_stPsBXXX;
+#if(COORDISBL_FEAT == 0)				
+                VDMonMsg.o_s_Ats = PrfXXXBXXX_O_S_ATS;
+#endif				
+				VDMonMsg.o_dtycyc_s_Ats = PrfXXXBXXX_DTYCYC_O_S_ATS;
+                VDMonMsg.FidMon = FId_PrfXXXMonBXXX;
+                VDMonMsg.FidPwrStg = FId_PrfXXXPwrStgBXXX;
+
+#if (DIAFADEOUT_FEAT == 1)
+                VDMonMsg.olTmp = DFC_PrfXXXOLTmpBXXX;
+                VDMonMsg.StdActrDiag.ActrElec_OlTmp = DFC_PrfXXXOLTmpBXXX;
+                VDMonMsg.StdActrDiag.ActrElec_Ol = DFC_PrfXXXOLBXXX;
+                VDMonMsg.tiSwtOff = &PrfXXX_tiSwtOffBXXX;
+                VDMonMsg.ctOLCnf = &PrfXXX_ctOLCnfBXXX;
+                VDMonMsg.stOLCnf = &PrfXXX_stOLCnfBXXX;
+                VDMonMsg.stOLActv = &PrfXXX_stOLActvBXXX;
+                VDMonMsg.StdActrDiag.Fid_ActrElecOLActv = FId_PrfXXXOLActvBXXX;
+#endif
+
+#if (CODAVL_FEAT == 1)
+                VDMonMsg.bCodAvl = PrfXXX_bCodAvl;
+#endif
+
+#if (OBD_RHUSTD_FEAT == 1)
+    PrfXXX_DeLibObd_staticBXXX.DELibtmrMonRHU = 0;
+#endif
+
+#if (RHUSTGYPRS_SY == 1 && OBD_RHUSTD_FEAT == 1 )
+
+
+                PrfXXX_stOBDBXXX = OBD_ModeIMPL(&PrfXXX_DeLibObd_staticBXXX
+                        ,PrfXXX_stOBDBXXX
+                        ,PrfXXX_OBDStdCal.tiDebStOpModeRHU_C
+#if((CMBTYP_SY == CMBTYP_GS))
+                        ,EGSys_bCH
+#else
+                        ,0
+#endif
+                        ,PrfXXX_OBDStdCal.stOpModeMskExtRHU_C
+                        ,CSERS_stRlsMonRhu
+                );
+
+                VDMonMsg.stObd = PrfXXX_stOBDBXXX;
+
+
+#endif
+
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 1)
+				VDMonMsg.DGKSelf = &PrfXXX_DiagGrdKeyBXXX;
+				VDMonMsg.DGKDiagmsg.tmrDiagGrdKey = &PrfXXX_tmrDiagGrdKeyBXXX;
+				VDMonMsg.DGKDiagmsg.numDiagGrdKeyWin = DELIB_STDACTR_DGKCAL_FEAT;
+				VDMonMsg.DGKDiagmsg.stWinDiagGrdKey = &PrfXXX_stMonDiagGrdKeyBXXX;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKeyErr = DFC_PrfXXXDiagGrdKeyErrBXXX;
+				VDMonMsg.DGKDiagmsg.scg = DFC_PrfXXXSCGBXXX;
+				VDMonMsg.DGKDiagmsg.PsErr = FId_PrfXXXPsErrBXXX;
+				VDMonMsg.DGKDiagmsg.CircErr = FId_PrfXXXCircErrBXXX;
+				VDMonMsg.DGKDiagmsg.prmWin[0] = &PrfXXX_DiagGrdKeyWinCal1;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[0] = DFC_PrfXXXDiagGrdKey1BXXX;
+				VDMonMsg.DGKDiagmsg.prm = &PrfXXX_DiagGrdKeyCal;
+                VDMonMsg.DGKDiagmsg.tmrDebDGK = &PrfXXX_tmrDebDGKBXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[0] = DFC_PrfXXXDiagGrdKey1RHUBXXX;
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyErrRHU = DFC_PrfXXXDiagGrdKeyErrRHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 2)
+				VDMonMsg.DGKDiagmsg.prmWin[1] = &PrfXXX_DiagGrdKeyWinCal2;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[1] = DFC_PrfXXXDiagGrdKey2BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[1] = DFC_PrfXXXDiagGrdKey2RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 3)
+				VDMonMsg.DGKDiagmsg.prmWin[2] = &PrfXXX_DiagGrdKeyWinCal3;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[2] = DFC_PrfXXXDiagGrdKey3BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[2] = DFC_PrfXXXDiagGrdKey3RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 4)
+				VDMonMsg.DGKDiagmsg.prmWin[3] = &PrfXXX_DiagGrdKeyWinCal4;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[3] = DFC_PrfXXXDiagGrdKey4BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[3] = DFC_PrfXXXDiagGrdKey4RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 5)
+				VDMonMsg.DGKDiagmsg.prmWin[4] = &PrfXXX_DiagGrdKeyWinCal5;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[4] = DFC_PrfXXXDiagGrdKey5BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[4] = DFC_PrfXXXDiagGrdKey5RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 6)
+				VDMonMsg.DGKDiagmsg.prmWin[5] = &PrfXXX_DiagGrdKeyWinCal6;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[5] = DFC_PrfXXXDiagGrdKey6BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[5] = DFC_PrfXXXDiagGrdKey6RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 7)
+				VDMonMsg.DGKDiagmsg.prmWin[6] = &PrfXXX_DiagGrdKeyWinCal7;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[6] = DFC_PrfXXXDiagGrdKey7BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[6] = DFC_PrfXXXDiagGrdKey7RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 8)
+				VDMonMsg.DGKDiagmsg.prmWin[7] = &PrfXXX_DiagGrdKeyWinCal8;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[7] = DFC_PrfXXXDiagGrdKey8BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[7] = DFC_PrfXXXDiagGrdKey8RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 9)
+				VDMonMsg.DGKDiagmsg.prmWin[8] = &PrfXXX_DiagGrdKeyWinCal9;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[8] = DFC_PrfXXXDiagGrdKey9BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[8] = DFC_PrfXXXDiagGrdKey9RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 10)
+				VDMonMsg.DGKDiagmsg.prmWin[9] = &PrfXXX_DiagGrdKeyWinCal10;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[9] = DFC_PrfXXXDiagGrdKey10BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[9] = DFC_PrfXXXDiagGrdKey10RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 11)
+				VDMonMsg.DGKDiagmsg.prmWin[10] = &PrfXXX_DiagGrdKeyWinCal11;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[10] = DFC_PrfXXXDiagGrdKey11BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[10] = DFC_PrfXXXDiagGrdKey11RHUBXXX;
+				#endif
+#endif
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 12)
+				VDMonMsg.DGKDiagmsg.prmWin[11] = &PrfXXX_DiagGrdKeyWinCal12;
+				VDMonMsg.DGKDiagmsg.DFCDiagGrdKey[11] = DFC_PrfXXXDiagGrdKey12BXXX;
+				#if(OBD_RHUSTD_FEAT == 1)
+				VDMonMsg.DFCSelmsg.DFCDiagGrdKeyRHU[11] = DFC_PrfXXXDiagGrdKey12RHUBXXX;
+				#endif
+#endif
+
+#if (STDACTRPNP_FEAT == 1)
+                VDMonMsg.CodVarMsk = CODVAR_MSK_PRFXXX_BP;
+#endif
+
+#if (PLAUSIBILITY_FEAT == 1)
+                VDMonMsg.CtrlDeMax = DFC_PrfXXXCtrlDeMaxBXXX;
+                VDMonMsg.CtrlDeMin = DFC_PrfXXXCtrlDeMinBXXX;
+                VDMonMsg.PyFbSigErr = DFC_PrfXXXPyFbSigErrBXXX;
+                VDMonMsg.FidPy = FId_PrfXXXPyBXXX;
+                VDMonMsg.stPlaus = &PrfXXX_stPlausBXXX;
+                VDMonMsg.FidPy = FId_PrfXXXPyBXXX;
+#endif
+		VDMonMsg.BattU_u_loc	=	BattU_u;
+		VDMonMsg.stActrAvlDSQ_C	=	PrfXXX_stActrAvlDSQ_C;
+#if (DIGOUTCAL_FEAT == 1)
+		#if ((DIAGCURRENA_FEAT == 1) && (ECU_GEN_SY !=6))
+		if(SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_PWRSTGDIG_BP))
+            	{		
+                	if(SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DIAGCURR_BP))
+                	{
+                	    if(SrvB_GetBitU8_B(PrfXXX_stDiagCurrBXXX, DELIB_STDIAGCURR_SWT_BP) && SrvB_GetBitU8_B(PrfXXX_swtDiagCurrMsk_C, DELIB_STDIAGCURR_SWT_BP))
+                	    {
+			    	PrfXXX_MonstatBXXX.stOLcurrSwOn = 0xFF;	
+				if((PrfXXX_MonstatBXXX.stOLcurrSwOff != 0x00) && (PrfXXX_MonstatBXXX.stOLcurrSwOff != 0x02))
+				{
+					PrfXXX_MonstatBXXX.stOLcurrSwOff = Dio_OLcurr_SwOff(PrfXXXBXXX_O_D);		
+				}
+                	    }
+                	    else
+                	    {
+				PrfXXX_MonstatBXXX.stOLcurrSwOff = 0xFF;			    	
+				if((PrfXXX_MonstatBXXX.stOLcurrSwOn != 0x00) && (PrfXXX_MonstatBXXX.stOLcurrSwOn != 0x02))
+				{
+					PrfXXX_MonstatBXXX.stOLcurrSwOn = Dio_OLcurr_SwOn(PrfXXXBXXX_O_D);
+				}
+                	    }
+
+                	    if(SrvB_GetBitU8_B(PrfXXX_stDiagCurrBXXX, DELIB_STDIAGCURR_OLSCG_BP) && SrvB_GetBitU8_B(PrfXXX_swtDiagCurrMsk_C, DELIB_STDIAGCURR_OLSCG_BP))
+                	    {
+								DiaActr_ElecPsDiagErrorCfgOL(&PrfXXX_stdDigPsDiagBXXX,TRUE,TRUE);
+								DiaActr_ElecPsDiagErrorCfgSCG(&PrfXXX_stdDigPsDiagBXXX,TRUE,TRUE);
+               	 	    }
+               	 	    else
+               	 	    {
+								DiaActr_ElecPsDiagErrorCfgOL(&PrfXXX_stdDigPsDiagBXXX,FALSE,FALSE);
+								DiaActr_ElecPsDiagErrorCfgSCG(&PrfXXX_stdDigPsDiagBXXX,FALSE,FALSE);
+						}
+					
+               	 	}
+		}
+        #endif //(DIAGCURRENA_FEAT == 1) && (ECU_GEN_SY !=6)
+#endif
+                DELib_StdActrVDMon(&VDMonMsg,
+            #if ((HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (COL_DELIB_STDACTR_MSERRCOM_FEAT == 1))
+			#if (DELIB_STDACTR_MSERRCOM_FEAT == 1)
+                        &PrfXXX_MSErrCal,
+			#else
+			NULL,
+#endif
+#endif
+                        &PrfXXX_StdCal, PrfXXX_swtConfC, PrfXXX_swtConf2C,&PrfXXX_MonstatBXXX, &PrfXXX_MonmpBXXX, DT);
+
+
+            } /*MSLOC*/
+			
+	 PrfXXX_selfDiagPostDrvBXXX_mp = PrfXXX_MonmpBXXX.selfDiagPostDrv_mp;
+	 #if((DIAGCURRENA_FEAT == 1) && (ECU_GEN_SY == 6))
+	 PrfXXX_selfDiagPostDrvBXXX_mp = PrfXXX_MonmpBXXX.stOlCurrReq_mp;
+	 #endif //DIAGCURRENA_FEAT == 1 && ECU_GEN_SY == 6
+#if(ECU_GENR_SY == 6)
+	if (SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DTYLIMON_BP))
+	{
+		if(PrfXXX_MonmpBXXX.selfDiagPostDrv_mp) //part of local structure and not a measurement point. therefore it can be read
+		{
+			rba_SyC_User_PrfXXX_stdactrvdmon_RequestProlong_PostDrive();
+		}
+		else
+		{
+			rba_SyC_User_PrfXXX_stdactrvdmon_ReleaseProlong_PostDrive();
+		}
+	}
+#endif
+
+#if(HESRV_HETYP_SY == HESRV_MASTERSLAVE)
+#if ((DIGOUTCAL_FEAT == 1) )
+            if (!((HESrv_stMSid == PrfXXXBXXX_O_D_MSLOC) ||
+                            (PrfXXXBXXX_O_D_MSLOC == HESRV_LOCAL)))
+
+#endif
+            /* Position sensor connected to this ECU */
+#if ((PWMOUTCAL_FEAT == 1) || (HBROUTCAL_FEAT == 1))
+
+            if (!((HESrv_stMSid == PrfXXXBXXX_O_P_MSLOC)||
+                            (PrfXXXBXXX_O_P_MSLOC == HESRV_LOCAL)))
+
+#endif
+            {/*MSLOC*/
+
+			#if (DELIB_STDACTR_MSERRCOM_FEAT == 1)
+                /* No M/S CAN error exist */
+                if (DSM_GetDscPermission(FId_PrfXXXMSCANErrBXXX) != FALSE)
+                {
+                    /* write current state of DFC, depends on Com message */
+                    for (i = 0; i < STDACTR_DFC_NUMDFC; i++)
+                    {
+if                    (DFC_PrfXXXMSErr_pcsBXXX[i] != NULL)
+                    {
+                        (void)DSM_RepCheck(*DFC_PrfXXXMSErr_pcsBXXX[i],
+                        (SrvB_GetBit(Com_stMSErrPrfXXXBXXX,
+                                        ActrLib_MSErr(&PrfXXX_MSErrCal,i))) ?
+                        DSM_FAULT_PERCENT_100 : DSM_FAULT_PERCENT_00,
+                        DSM_TST_READY,
+                        (SrvB_GetBit(Com_stMSErrPrfXXXBXXX,
+                                        ActrLib_MSErr(&PrfXXX_MSErrCal,i))) ?
+                        DSM_DEBOUNCE_PERCENT_100 : DSM_DEBOUNCE_PERCENT_00,
+                        0);
+                    }
+                }
+            }
+			#endif //DELIB_STDACTR_MSERRCOM_FEAT == 1
+        }/*MSLOC*/
+#endif /*#if((HESRV_HETYP_SY == HESRV_MASTERSLAVE))*/
+
+    } //Swtconf
+}/*For MasterSlave*/
+
+} //Proc
+
+void PrfXXX_VDMonBXXX_Ini(void)
+{
+
+    /*******************************************************************************/
+//Local Variable Declaration
+    /*******************************************************************************/
+#ifdef B1_AND_SINGLE_CODE
+#if (DIAFADEOUT_FEAT == 1)
+    DELIB_DIAFADOUTMSG_IMPL DiaFadMsg;
+#endif
+#endif
+
+#if(HBROUTCAL_FEAT == 1)
+    uint8 temp; /*temperory variable to avoid misra warning of unused return value*/
+#endif
+
+    /**************************************************************************/
+//Message Initilizations
+    /**************************************************************************/
+#if (HESRV_HETYP_SY == HESRV_MASTERSLAVE) && (DELIB_STDACTR_MSERRCOM_FEAT == 1)
+    PrfXXX_stMSErrBXXX = 0;
+#endif
+
+#if (HBROUTCAL_FEAT == 1)
+    PrfXXX_stHbrOLDiagStMacBXXX = 0;
+#endif
+
+    PrfXXX_stMonBXXX = 0;
+
+#if (DIAFADEOUT_FEAT == 1)
+    PrfXXX_tiSwtOffBXXX = 0;
+    PrfXXX_ctOLCnfBXXX = 0;
+    PrfXXX_stOLCnfBXXX = 0;
+    PrfXXX_stOLActvBXXX = 0;
+#endif
+
+#if (PLAUSIBILITY_FEAT == 1)
+    PrfXXX_stPlausBXXX = 0;
+#endif
+#if ((PWMOUTCAL_FEAT) == 1 || (DIGOUTCAL_FEAT) == 1)
+    PrfXXX_stPwrStgEnaCondBXXX = 0;  
+	PrfXXX_stErrInfoBXXX = 0;
+#endif
+    /**************************************************************************************************/
+	/*                                     PWM power stage diagnosis                                  */
+    /**************************************************************************************************/
+#if (PWMOUTCAL_FEAT == 1)
+	/* Diagnosis signal initialisation */
+	DiaActr_ElecPsDiagInitSig(&PrfXXX_stdPwmPsDiagBXXX, PrfXXXBXXX_O_P, DIAACTR_SIGTYPE_PWMOUT); 
+	/* Diagnosis error initialisation - SCB*/
+	DiaActr_ElecPsDiag_InitSCB(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXSCBBXXX); 
+	/* Diagnosis error initialisation - SCG*/
+	DiaActr_ElecPsDiag_InitSCG(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXSCGBXXX); 
+	/* Diagnosis error initialisation - OT */
+	DiaActr_ElecPsDiag_InitOT(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXOvrTempBXXX); 	
+#if (DIAFADEOUT_FEAT == 1)
+	/* Diagnosis error initialisation - OT */
+	if ( SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DIAFADEOUT_BP)) /***** Initalisation for diagnosis-fadeout *****/
+    { 
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXOLTmpBXXX); 
+	}
+	else
+	{
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXOLBXXX); 
+	}
+#else 
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdPwmPsDiagBXXX, DFC_PrfXXXOLBXXX); 
+	#endif 
+#endif //#if (PWMOUTCAL_FEAT == 1)	
+#if (DIGOUTCAL_FEAT == 1)
+	/* Diagnosis signal initialisation */
+	DiaActr_ElecPsDiagInitSig(&PrfXXX_stdDigPsDiagBXXX, PrfXXXBXXX_O_D, DIAACTR_SIGTYPE_DIGOUT); 
+	/* Diagnosis error initialisation - SCB*/
+	DiaActr_ElecPsDiag_InitSCB(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXSCBBXXX); 
+	/* Diagnosis error initialisation - SCG*/
+	DiaActr_ElecPsDiag_InitSCG(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXSCGBXXX); 
+	/* Diagnosis error initialisation - OT */
+	DiaActr_ElecPsDiag_InitOT(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXOvrTempBXXX); 	
+	
+#if (DIAFADEOUT_FEAT == 1)
+	/* Diagnosis error initialisation - OT */
+	if ( SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DIAFADEOUT_BP)) /***** Initalisation for diagnosis-fadeout *****/
+    { 
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXOLTmpBXXX); 
+	}
+	else
+	{
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXOLBXXX); 
+	}
+#else
+	DiaActr_ElecPsDiag_InitOL(&PrfXXX_stdDigPsDiagBXXX, DFC_PrfXXXOLBXXX); 
+#endif
+#endif 
+    /**************************************************************************/
+//Static Variable Initilizations
+    /**************************************************************************/
+
+#if (DIAFADEOUT_FEAT == 1)
+    if ( SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DIAFADEOUT_BP)) /***** Initalisation for diagnosis-fadeout *****/
+    { /****/
+        DELIB_DIAFADOUT_IMPL_DiaFadOutRst(&PrfXXX_DiaFadOutBXXX);
+        DELIB_DIAFADOUT_IMPL_OlDiagRst(&PrfXXX_DiaFadOutBXXX);
+        DELIB_DIAFADOUT_IMPL_DiaFadOut_ini(&PrfXXX_DiaFadOutBXXX,
+                &DiaFadMsg);
+        PrfXXX_stOLCnfBXXX = DiaFadMsg.ActrElec_stOLCnf;
+        //Diafadeout ini required
+    }
+#endif
+
+#if (DELIB_STDACTR_DGKCAL_FEAT >= 1)
+    DELib_DiagGrdKey_Inin(&PrfXXX_DiagGrdKeyBXXX);
+#endif
+
+#if ((PWMOUTCAL_FEAT) == 1 || (DIGOUTCAL_FEAT) == 1)    
+    PrfXXXtmrDiaLimDtyCycBXXX.tiStrd = 0;
+    PrfXXX_MonstatBXXX.ststate = DELIB_STDACTRVDMON_DIGPWRSTGDIAG_START;
+	PrfXXX_MonstatBXXX.digDiagTry = 0;
+	PrfXXX_MonstatBXXX.stminruntimeactOld = 0;
+	PrfXXX_MonstatBXXX.stofftimeactOld = 0;	
+#endif
+
+#if((DIAGCURRENA_FEAT == 1) && ((PWMOUTCAL_FEAT == 1) || (DIGOUTCAL_FEAT == 1)) && (ECU_GEN_SY != 6))
+	PrfXXX_MonstatBXXX.stOLcurrSwOff = 0xFF;
+	PrfXXX_MonstatBXXX.stOLcurrSwOn = 0xFF;	
+#endif
+#if((DIAGCURRENA_FEAT == 1) && ((PWMOUTCAL_FEAT == 1) || (DIGOUTCAL_FEAT == 1)) && (ECU_GEN_SY == 6))
+	PrfXXX_MonstatBXXX.stOLcurrSwOff = E_NOT_OK ;
+	PrfXXX_MonstatBXXX.stOLcurrSwOn = E_NOT_OK ;
+#endif
+
+	PrfXXX_MonstatBXXX.stBattVoltDeb.XOld = TRUE;
+
+// Initilization of Electrical Hbridge Parameters
+
+#if(HBROUTCAL_FEAT == 1)
+
+    PrfXXXtmrOpnLdBXXX.tiStrd = 0;
+
+    /* Initialise H-Bridge Signal object */
+    PrfXXX_MonstatBXXX.StdHbrgSig = &PrfXXX_DiaHbrSigBXXX;
+
+    DiaActr_ElecHBrdgDiagSigIni(PrfXXX_MonstatBXXX.StdHbrgSig,
+            PrfXXXBXXX_O_HBR/* H-Bridge output signal name */
+    );
+
+    /* If switchoff mode diagnosis required for OL */
+    if ((Hbr_StSwtOffModeDiag (PrfXXXBXXX_O_HBR) & HBR_SWTOFFDIAG_OL_MSK) != FALSE)
+    {
+        /* Set OL diagnosis mode to Switchoff mode */
+        temp = DiaActr_ElecHBrdgDiag_SetOpenLoadMod(PrfXXX_MonstatBXXX.StdHbrgSig,
+                DIAACTR_ELECHBRDGDIAG_OLMODSWTOFF);
+    }
+
+    /* Initialise H-Bridge Error objects */
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgShCirBatt1BXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRSCB1);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgShCirBatt2BXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRSCB2);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgShCirGnd1BXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRSCG1);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgShCirGnd2BXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRSCG2);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgShCirOvrLdBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRSCOL);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgOvrTempBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERROVERT);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgOpnLdBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERROPENLOAD);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgUndrVltgBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRUNDRU);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgOvrCurrBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRCURRLIMN);
+    temp = DiaActr_ElecHBrdgDiagErrIni ( PrfXXX_MonstatBXXX.StdHbrgSig,
+            DFC_PrfXXXHBrgTempOvrCurrBXXX,
+            DIAACTR_ELECHBRDGDIAG_ERRCURRREDN);
+#endif //HBROUTCAL_FEAT
+    /**************************************************************************************************/
+//Ini Calculations
+    /**************************************************************************************************/
+#if ((DELIB_STDACTR_DGKCAL_FEAT >= 1) && (PWMOUTCAL_FEAT == 1))
+    if (SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_DIAGGRDKEY_BP))
+    {
+        DiaActr_ElecPsDiagErrorCfgSCG(&PrfXXX_stdPwmPsDiagBXXX,FALSE,TRUE);
+        /* To tell the ErrorHandler Function that DGK is used --> So the SCG error will be handled by the function for DGK (DevLib_DiaCtlLine) itself */
+        
+    }
+#endif
+
+    if (SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_ENABLE_31))
+    {
+        if (SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_PWRSTGDIG_BP)
+                || SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_PWRSTGPWM_BP)
+                || SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_PWRSTGHBR_BP))
+        {
+            SrvB_SetBitU32(&PrfXXX_stMonBXXX, DELIB_STDACTR_STMON_ACTRAVL_BP);
+        }
+#if (CODAVL_FEAT == 1)
+        if( (SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_FULLDEACTV_BP)
+		|| SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_OLDEACTV_BP)
+		|| SrvB_GetBitU32_B(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_PNPACTV_BP)
+		) 
+		&& (PrfXXX_bCodAvl == FALSE))
+        {
+            SrvB_ClrBitU32(&PrfXXX_stMonBXXX,DELIB_STDACTR_STMON_ACTRAVL_BP);
+        }
+#endif
+    }
+	if(SrvB_GetBitU32_B(PrfXXX_stMonBXXX,DELIB_STDACTR_STMON_ACTRAVL_BP))
+    {
+		DSM_RepSignalQuality(DSQ_PrfXXXActrActvBXXX, PrfXXX_StdCal.DSQActrPrs_C);
+	}
+	else
+	{
+		DSM_RepSignalQuality(DSQ_PrfXXXActrActvBXXX, PrfXXX_StdCal.DSQActrAbsnt_C);
+	}
+	
+	if(!(SrvB_GetBit(PrfXXX_swtConfC, DELIB_STDACTR_SWTCONF_ENABLE_31)))
+	{
+		/* Report the Signal Quality to the DSM */
+        DSM_RepSignalQuality(DSQ_PrfXXXActrBXXX, PrfXXX_stActrDSQ_C);
+	}
+	
+} //IniEnd

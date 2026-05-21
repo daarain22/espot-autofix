@@ -1,0 +1,117 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_UpIfToLo_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM» Import bsw modules «ENDREM»
+«IMPORT bsw::PduRModule»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION templates::PduR::common::PduR_GenUtils_If_PBcfg_c»
+«EXTENSION templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»«REM»
+Structure for PduR_comToLo.Includes Unicast routes involving -
+1. com - canif, 2. com- frif, 3. com - linif, 4. com - ipdumlo
+PduR_ComToLoList - This property contains list of APIs sorted acc to the com src handle ids for the structure
+«ENDREM»«REM»
+READABILITY OF CODE«ENDREM»
+«DEFINE upIf_To_Lo FOR PduR -»«
+LET PduR_getUpIfBswModulesName() AS BswModList -»
+    «IF BswModList.exists(e|e != null) -»
+        «FOREACH BswModList AS pdurbswmod ITERATOR i -»
+            «EXPAND printUpIfToLoTable(pdurbswmod.shortName) FOR this -»
+        «ENDFOREACH-»«
+    ENDIF-»«ENDLET»«
+ENDDEFINE»
+
+«DEFINE printUpIfToLoTable(String modulename) FOR PduR»«
+LET PduR_getAllSortedUpIfOwnedSrcPdus(modulename) AS RPList -»
+«IF RPList.exists(e|e != null) -»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+#if defined(PDUR_CONFIG_SINGLE_IFTX_LO)
+#define PduR_«modulename.toLowerCase()»ToLo   NULL_PTR
+#else
+static CONST(PduR_RT_UpToLo,PDUR_CONST ) PduR_«modulename.toLowerCase()»ToLo[] = {«
+	FOREACH RPList AS routingPath ITERATOR iter -»«
+		IF routingPath.PduR_calculateUpIfPadder(modulename) != null -»«
+			EXPAND addInvalidHandler(routingPath.PduR_calculateUpIfPadder(modulename),modulename.toLowerCase().toFirstUpper(),routingPath.shortName)»«
+		ENDIF»
+		«REM»If the route is Multicast«ENDREM»«
+		IF routingPath.PduR_isMulticastRouteExists() || routingPath.PduR_isRPathUnderAnyRPGroupDestRPathRef()-»
+		«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_MF_"+modulename+"_Transmit_Func")) -»«
+	IF this.pduRBswModules.exists(e|e.shortName == modulename && e.pduRCancelTransmit) -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_MF_"+modulename+"_CancelTransmit_Func")) -»
+	{ «routingPath.PduR_indexFromMcUpIfToLo(modulename)» , (PduR_loTransmitFP)PduR_MF_«modulename»_Transmit, (PduR_loCancelTransmitFP)PduR_MF_«modulename»_CancelTransmit }«
+	ELSE -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{ «routingPath.PduR_indexFromMcUpIfToLo(modulename)» , (PduR_loTransmitFP)PduR_MF_«modulename»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+	ENDIF -»«
+ 			ELSE -»«REM»CHECK FOR THE DESTINATION LOIF«ENDREM»«
+ 			LET PduR_getDestModuleName(routingPath.PduR_destPdu()) AS modname»«
+			IF modname != null -»
+			«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PduR_RF_"+modname+"_Transmit_Func")) -»«
+    IF this.pduRBswModules.exists(e|e.shortName == modname && e.PduR_checkCancelTxForLoMod()) -»
+    «element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_RF_"+modname+"_CancelTransmit_Func")) -»
+    { «PduR_getDestModuleId(routingPath.PduR_destPdu(),modname)», (PduR_loTransmitFP)PduR_RF_«modname»_Transmit, (PduR_loCancelTransmitFP)PduR_RF_«modname»_CancelTransmit }«
+    ELSE -»
+	«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{ «PduR_getDestModuleId(routingPath.PduR_destPdu(),modname)» , (PduR_loTransmitFP)PduR_RF_«modname»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit }«
+	ENDIF -»«
+			ENDIF»«
+			ENDLET»«
+		ENDIF»«
+		IF iter.lastIteration -»
+	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ELSE -»
+,	/*«routingPath.pduRSrcPdu.pduRSrcPduRef.shortName»*/«
+		ENDIF»«
+ENDFOREACH»
+
+};
+#endif /* PDUR_CONFIG_SINGLE_IFTX_LO */
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk -»«
+ENDIF»«
+ENDLET»
+«ENDDEFINE»«REM»
+This Define block is used to insert the Invalid Handlers. The number of IHs added is equal to
+Source handle Id of Current path - Src Handle Id of previous path«ENDREM»
+«DEFINE addInvalidHandler(Integer index,String modName,String rp) FOR Object»«IF index < 0 -»«ERROR "RP ->"+ rp +" PDUR_IH_"+ modName +"_Transmit_Func -> "+index»«ELSEIF index > 0»
+«element().setProperty(lo_transmit(), ((List[String])element().getProperty(lo_transmit())).add("PDUR_IH_"+modName+"_Transmit_Func")) -»
+«element().setProperty(lo_cancelTransmit(), ((List[String])element().getProperty(lo_cancelTransmit())).add("PduR_IH_CancelTransmit_Func")) -»
+	{  0,(PduR_loTransmitFP)PDUR_IH_«modName»_Transmit, (PduR_loCancelTransmitFP)PduR_IH_CancelTransmit },«
+	EXPAND addInvalidHandler(index-1,modName,rp) FOR this -»«
+ENDIF-»«
+ENDDEFINE»
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

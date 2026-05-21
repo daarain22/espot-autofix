@@ -1,0 +1,686 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ComScl$
+* $Class_____:XPT$
+* $Name______:rba_ComScl_Scl_Tx_C$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw::rba_NdsModule»
+
+«REM»END OF IMPORT BLOCK«ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_MathUtil»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalConvCalcUtil»
+«EXTENSION rba_Nds_SignalGroupConvCalcUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalGroupConvUtil»
+«EXTENSION rba_Nds_ReferencedUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+
+«REM»DEFINE BLOCK START«ENDREM»
+
+«REM»
+    FUNCTION     : PrintSclRx
+    DESCRIPTION  : generates Appl_<PDUName>_Tx.c
+«ENDREM»
+«DEFINE PrintSclTx FOR rba_Nds»
+    «IF rba_Nds_isTxSrcGenTypeCycleTimeBased()»
+        // NOT YET SUPPORTED
+    «ELSEIF rba_Nds_isTxSrcGenTypeNodeBased()»
+        // Get a Set of the existent Transmitters
+        «LET rba_Nds_getTransmitters(this.rba_Nds_Ecu) AS transmitterList»
+        «FOREACH transmitterList AS transmitter -»
+            // ... generate a file for each Transmitter
+            «IF transmitter != null && rba_Nds_getEcuTransmitPdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintTransmitFunctionFileNodeBased(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+        «ENDLET»
+    «ELSE»
+        // Get a list of the TransmitPdus
+        «FOREACH this.rba_Nds_getEcuTransmitPdusApp().select(e|
+            e.rba_Nds_TransmitSignalNetworkPort.rba_Nds_getTransmitSignalProcessings().exists(e|e!=null)) AS transmitPdu -»
+            // ... generate a file for each TransmitPdu
+            «EXPAND PrintTransmitFunctionFilePduBased(transmitPdu) FOR this»
+        «ENDFOREACH»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : PrintReceiveFunctionFileNodeBased
+    DESCRIPTION  : A file is generated for each Transmitter containing the SCL conversion functions (one per ReceivePdu).
+«ENDREM»
+«DEFINE PrintTransmitFunctionFileNodeBased(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+
+    #include "rba_ComScl_FixedPointArth.h"
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"MappingSignals_Tx.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"TxSignalCopy.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+    «IF this.rba_Nds_getEcuTransmitPdusApp().rba_Nds_TransmitSignalNetworkPort.rba_Nds_getTransmitSignalProcessings().exists(e|e.rba_Nds_TransmitApplicationPortBitfield != null)»
+    #include "Bfx.h"
+    «ENDIF»
+
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+    «FOREACH rba_Nds_getEcuTransmitPdusTransmitter(transmitter) AS transmitPdu -»
+        «REM» For each TransmitPdu generate the Xmt Function «ENDREM»
+        «EXPAND PrintSclTransmitPdu FOR transmitPdu»
+    «ENDFOREACH»
+
+    /* FUNCTION_DEFINITIONS_END:                                                 */
+    /****************************************************************************/
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : PrintReceiveFunctionFilePduBased
+    DESCRIPTION  : A file is generated for each ReceivePdu containing the SCL conversion function.
+«ENDREM»
+«DEFINE PrintTransmitFunctionFilePduBased(rba_Nds_TransmitPdu transmitPdu) FOR rba_Nds»
+    «REM» Print file header «ENDREM-»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_ComScl_FixedPointArth.h"
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(null,"MappingSignals_Tx.h")»"
+    #include "«rba_ComScl_getFileName(null,"TxSignalCopy.h")»"
+    #include "«rba_ComScl_getFileName(null,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(null,"Flags.h")»"
+
+    «IF transmitPdu.rba_Nds_TransmitSignalNetworkPort.rba_Nds_getTransmitSignalProcessings().exists(e|e.rba_Nds_TransmitApplicationPortBitfield != null)»
+    #include "Bfx.h"
+    «ENDIF»
+
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+    «EXPAND PrintSclTransmitPdu FOR transmitPdu»
+
+    /* FUNCTION_DEFINITIONS_END:                                                 */
+    /****************************************************************************/
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : PrintSclTransmitPdu
+    DESCRIPTION  : Print the transmit function for the Transmit Pdu.
+«ENDREM»
+«DEFINE PrintSclTransmitPdu FOR rba_Nds_TransmitPdu»
+    «LET "rba_ComScl_Scl_Tx_"+this.rba_Nds_PduRef.rba_Nds_Name+"_V" AS functionName»
+
+    /******************************************************************************/
+    /* PDU name: «this.rba_Nds_PduRef.rba_Nds_Name» */
+    /******************************************************************************/
+    void «functionName»(void)
+    {
+        if(Com_IsTxScheduled(ComConf_ComIPdu_«this.rba_Nds_PduRef.rba_Nds_Name-»_TX))
+        {
+        «REM» For each TransmitSignalNetworkPort (no matter the SignalType: APPLICATION, ALIVECOUNTER, CHECKSUM)«ENDREM»
+        «FOREACH this.rba_Nds_TransmitSignalNetworkPort.select(e|!e.rba_Nds_isGroupSignal()) AS txSignalNetworkPort»
+            «FOREACH txSignalNetworkPort.rba_Nds_getTransmitSignalProcessings() AS txSignalProcessing  ITERATOR txSigProcIt-»
+            /***************************************************************************/
+            /* SignalName  : «txSignalProcessing.rba_Nds_getSignal().rba_Nds_Name» */
+            /***************************************************************************/
+            {
+                «EXPAND PrintTransmitSignalProcessing(txSigProcIt.counter0) FOR txSignalProcessing-»
+            }
+            «ENDFOREACH -»
+        «ENDFOREACH -»
+        «LET this.rba_Nds_TransmitSignalNetworkPort.select(e|e.rba_Nds_isGroupSignal()) AS txSignalNetPortAsGroupSignalList»
+        «FOREACH this.rba_Nds_TransmitSignalGroupNetworkPort AS txSignalGroupNetworkPort»
+            «REM» List of the Signals referenced by the configured TransmitSignalGroupNetworkPort.«ENDREM»
+            «LET txSignalGroupNetworkPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_SignalRef AS signalList»
+            /***************************************************************************/
+            /* SignalGroup  : «txSignalGroupNetworkPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_Name» */
+            /***************************************************************************/
+            «FOREACH txSignalNetPortAsGroupSignalList.select(e|signalList.contains(e.rba_Nds_getSignal()))
+                AS txSignalNetPortAsGroupSignal»
+                «FOREACH txSignalNetPortAsGroupSignal.rba_Nds_getTransmitSignalProcessings() AS txSignalProcessing
+                    ITERATOR txSigProcIt-»
+                    /* GroupSignal - SignalName  : «txSignalProcessing.rba_Nds_getSignal().rba_Nds_Name» */
+                    {
+                        «EXPAND PrintTransmitSignalProcessing(txSigProcIt.counter0) FOR txSignalProcessing-»
+                    }
+                «ENDFOREACH -»
+            «ENDFOREACH -»
+            «ENDLET»
+            /* Send SignalGroup */
+            «rba_Nds_getFCPrefix()»_SendSignalGroup_«txSignalGroupNetworkPort.rba_Nds_SignalGroupInstanceRef.rba_Nds_SignalGroupRef.rba_Nds_Name»();
+
+        «ENDFOREACH -»
+        «ENDLET»
+        }
+    }
+    /* End of Process «functionName»    */
+
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE PrintTransmitSignalProcessing(Integer txSigProcCount) FOR rba_Nds_TransmitSignalProcessing»
+    «LET this.rba_Nds_getSclMessageName() AS txNetSignalName»
+    «LET this.rba_Nds_getReferencedTransmitApplicationPort() AS txAppPort»
+    «LET txAppPort.rba_Nds_getTransmitApplicationPortName() AS txAppSignalName»
+    «LET this.rba_Nds_getSignal() AS signal»
+    «REM»/* TransmitSignalProcessing «this.shortName» */«ENDREM»
+    {
+    «rba_Nds_getType(signal)» l_ValueCalculated = 0;
+
+    «LET this.rba_Nds_TransmitApplicationPortBitfield != null &&
+        this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitSize.toInteger() != 0 &&
+        this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitPosition != null AS isBitField»
+
+    «IF isBitField»
+        «REM» A TransmitApplicationPortBitfield is defined «ENDREM»
+        /****************************************************************************/
+        /* Get TransmitNetworkSignal «signal.rba_Nds_Name-»
+ in Bit«this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitPosition-»
+ from TransmitApplicationPort «txAppSignalName-»*/
+        /****************************************************************************/
+        «LET this.rba_Nds_getReferencedTransmitApplicationPort() AS txAppPort»
+        «LET txAppPort.rba_Nds_DataType == "BOOLEAN" ? (
+            "8"
+        ): (
+            txAppPort.rba_Nds_DataType.replaceFirst("UINT", "")
+        ) AS appBits»
+        «LET signal.rba_Nds_getType() AS netType»
+        «LET signal.rba_Nds_getTypeShort() AS netBits»
+        «IF txAppPort.rba_Nds_DataType == "SINT8" ||
+            txAppPort.rba_Nds_DataType == "SINT16" ||
+            txAppPort.rba_Nds_DataType == "SINT32"»
+            /* ERROR: The application port of a PortBitField can not be signed («txAppPort.rba_Nds_DataType») */
+        «ELSEIF netType == "sint8" ||
+            netType == "sint16" ||
+            netType == "sint32"»
+            /* ERROR: The Signal of a PortBitField can not be signed («netType») */
+        «ELSEIF this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitSize == 1»
+            boolean AppPortBits = Bfx_GetBit_u«appBits»u8_«netBits»(«txAppSignalName»,«this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitPosition»);
+        «ELSEIF this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitSize > 1»
+            uint«appBits» AppPortBits = Bfx_GetBits_u«appBits»u8u8_«netBits»(«txAppSignalName», «this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitPosition»,
+                «this.rba_Nds_TransmitApplicationPortBitfield.rba_Nds_BitSize»);
+        «ENDIF»
+        «ENDLET»«ENDLET»«ENDLET»«ENDLET»
+    «ENDIF»
+
+    «REM» If BitField is defined, the txAppSignalName is redefined to the temporal variable "AppPortBits" «ENDREM»
+    «LET isBitField ? (
+        "AppPortBits"
+    ): (
+        txAppSignalName
+    ) AS txAppSignalName»
+
+    «REM» Cc specific «ENDREM»
+    «EXPAND rba_ComScl_Scl_Cc_Tx_C::PrintCc_TransmitSignalProcessing(txSigProcCount) FOR this-»
+    «REM» DGS specific «ENDREM»
+    «EXPAND templates::Scl_Dgs::rba_ComScl_Scl_Dgs_Tx_C::PrintDGS_TransmitSignalProcessing(txSigProcCount) FOR this-»
+    /* SignalConversions */
+    «IF this.rba_Nds_TransmitSignalConversion != null &&
+        this.rba_Nds_TransmitSignalConversion.exists(e|e!=null)»
+        «FOREACH this.rba_Nds_TransmitSignalConversion AS txSignalConv ITERATOR txSigConvIt»
+            «LET this.rba_Nds_getSignalMappingName(txSigConvIt.counter0, txSigProcCount) + "_Tx" AS sigMappingKey»
+            «IF (txSignalConv.rba_Nds_InputType!= null) && (txSignalConv.rba_Nds_OutputType != null)»
+                «IF !txSigConvIt.firstIteration-»
+                    else
+                «ENDIF»
+                «EXPAND printXmtSigConv_InputTypeQuery(sigMappingKey, txAppSignalName) FOR txSignalConv»
+                {
+                    «IF txSignalConv.rba_Nds_InputType.rba_Nds_ValueInput != null &&
+                        txSignalConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueType != null»
+                        /*  «txSignalConv.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueType» */
+                    «ENDIF»
+                    /* «txSignalConv.shortName»; SigMappingKey «sigMappingKey»*/
+                    «LET txSignalConv.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput != null &&
+                         txSignalConv.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef != null ? (
+                        txSignalConv.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef
+                    ): (
+                        null
+                    ) AS appRepr»
+                    «IF appRepr != null »
+                        «EXPAND printTxSigConv_OutputStrategy(txAppSignalName, txNetSignalName, sigMappingKey, appRepr) FOR txSignalConv»
+                    «ELSE»
+                        «EXPAND printTxSigConv_OutputStrategy(txAppSignalName, txNetSignalName, sigMappingKey) FOR txSignalConv»
+                    «ENDIF»
+                    «ENDLET»
+                }
+            «ELSE»
+                // ERROR: InputType and OutputType are not defined
+            «ENDIF»
+            «ENDLET»
+        «ENDFOREACH»
+            else
+            {
+                /* the input value is not within valid ranges: should not happen */
+            }
+    «ELSE»  «REM» SignalConversion is empty, use ReceiveApplicationPortRef and ReceiveNetworkPortRef «ENDREM»
+        «IF (this.rba_Nds_TransmitApplicationPortRef != null) &&
+            (this.rba_Nds_TransmitNetworkPortRef != null)»
+            «FOREACH signal.rba_Nds_NetworkRepresentation.select(e| e != null) AS netRepr ITERATOR net_i»
+                «IF net_i.counter0 > 0»
+                    // WARNING: No SignalConversion is defined, but there are more than one NetworkRepresentations assigned to the TransmitNetworkPort
+                    //          Code will be generated although it will never be executed (the ApplicationRepresention min/max are the same)
+                «ENDIF»
+                «FOREACH this.rba_Nds_getReferencedTransmitApplicationPort().rba_Nds_ApplicationRepresentation.select(e| e != null)
+                    AS appRepr ITERATOR app_i»
+                    «IF app_i.counter0 > 0»
+                        // WARNING: No SignalConversion is defined, but there are more than one ApplicationRepresentations assigned to the TransmitApplicationPort
+                        //          If the minimum/maximum input values are not correctly configured this can lead to unexpected behaviours
+                    «ENDIF»
+                    «LET this.rba_Nds_getSignalMappingName(net_i.counter0*app_i.elements + app_i.counter0, txSigProcCount) + "_Tx" AS sigMappingKey»
+                    «LET netRepr.rba_Nds_getMinNetValue() AS minNet»
+                    «LET netRepr.rba_Nds_getMaxNetValue() AS maxNet»
+                    «LET appRepr.rba_Nds_getMinAppValue() AS minApp»
+                    «LET appRepr.rba_Nds_getMaxAppValue() AS maxApp»
+                    «IF !((net_i.firstIteration) && (app_i.firstIteration))-»
+                        else
+                    «ENDIF»
+                    if (
+                    «IF minApp == maxApp»
+                        «txAppSignalName» == S_Minimum_APP_«sigMappingKey»)
+                    «ELSE»
+                        («txAppSignalName» >= S_Minimum_APP_«sigMappingKey») &&
+                        («txAppSignalName» <= S_Maximum_APP_«sigMappingKey») )
+                    «ENDIF»
+                    {
+                    «EXPAND printSignalAssignment_Tx(sigMappingKey, txAppSignalName, txNetSignalName, appRepr, netRepr, null)
+                        FOR this»
+                    }
+                    «ENDLET» «ENDLET» «ENDLET» «ENDLET» «ENDLET»
+                «ENDFOREACH»
+            «ENDFOREACH»
+            else
+            {
+                /* the input value is not within valid ranges: should not happen */
+            }
+
+        «ELSE»
+            // ERROR: In a SignalProcessing without SignalConversions rba_Nds_TransmitNetworkPortRef or rba_Nds_TransmitApplicationPortRef were not defined
+        «ENDIF»
+
+    «ENDIF»
+        «IF this.rba_Nds_isNetworkGroupSignal()»
+            /* Update shadow buffer using local variable */
+            «rba_Nds_getFCPrefix()»_UpdateShadowSignal_«signal.rba_Nds_Name»(l_ValueCalculated);
+        «ELSE»
+            /* Update network signal using local variable */
+            «rba_Nds_getFCPrefix()»_SendSig_«signal.rba_Nds_Name»((«signal.rba_Nds_getType()»)l_ValueCalculated);
+        «ENDIF»
+    }
+    «ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»«ENDLET»
+«ENDDEFINE-»
+
+«REM»
+    FUNCTION     : printXmttxSignalName
+    DESCRIPTION  : this function will print the query minimum/maximum value check based
+                   on rba_Nds_TransmitSignalConversion
+«ENDREM»
+«DEFINE printXmtSigConv_InputTypeQuery(String sigMappingKey, String txSignalName) FOR rba_Nds_TransmitSignalConversion»
+    «IF this.rba_Nds_InputType.rba_Nds_ValueInput != null»
+        if (
+        «LET this.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValue AS inputValues»
+        «FOREACH inputValues AS value ITERATOR i»
+            «IF i.counter0 > 0»
+                ||
+            «ENDIF»
+            («txSignalName» == S_In_«i.counter0»_APP_«sigMappingKey»)
+        «ENDFOREACH»
+        «LET this.rba_Nds_InputType.rba_Nds_ValueInput.rba_Nds_InputValueRange AS inputValueRanges»
+        «FOREACH inputValueRanges AS valueRange ITERATOR i»
+            «LET valueRange.rba_Nds_MinimumInputValue.rba_Nds_getRealOrIntegerForCode() AS min»
+            «LET valueRange.rba_Nds_MaximumInputValue.rba_Nds_getRealOrIntegerForCode() AS max»
+            «IF (inputValues.size > 0) || (i.counter0 > 0)»
+                ||
+            «ENDIF»
+            «IF min == max-»
+                («txSignalName» == S_MinRange_«i.counter0»_APP_«sigMappingKey»)
+            «ELSE-»
+                ((«txSignalName» >= S_MinRange_«i.counter0»_APP_«sigMappingKey») &&
+                 («txSignalName» <= S_MaxRange_«i.counter0»_APP_«sigMappingKey»))
+            «ENDIF-»
+            «ENDLET» «ENDLET»
+        «ENDFOREACH»
+        «ENDLET» «ENDLET»
+    «ELSEIF this.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef != null»
+        if (
+        «LET this.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput.rba_Nds_getReferencedApplicationRepresentation().rba_Nds_getMinAppValue() AS min»
+        «LET this.rba_Nds_InputType.rba_Nds_ApplicationRepresentationInput.rba_Nds_getReferencedApplicationRepresentation().rba_Nds_getMaxAppValue() AS max»
+        «IF min == max»
+            («txSignalName» == S_Minimum_APP_«sigMappingKey»)
+        «ELSE»
+            ((«txSignalName» >= S_Minimum_APP_«sigMappingKey») &&
+             («txSignalName» <= S_Maximum_APP_«sigMappingKey»))
+        «ENDIF»
+        «ENDLET» «ENDLET»
+    «ELSE»
+        /* Error: ValueInput and ApplicationRepresentationInput are not defined */
+        if (false
+    «ENDIF»
+    )
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : printTxSigConv_OutputStrategy
+    DESCRIPTION  : this function will print the output strategy based
+                   on rba_Nds_TransmitSignalConversion
+«ENDREM»
+«DEFINE printTxSigConv_OutputStrategy(String txAppSignalName, String txNetSignalName, String sigMappingKey,
+    bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalApplicationPort::
+        rba_Nds_ApplicationRepresentation appRepr) FOR rba_Nds_TransmitSignalConversion»
+    «IF this.rba_Nds_OutputType.rba_Nds_ValueOutput != null»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValueStrategy AS outputStrategy»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValue AS outputValue»
+        «EXPAND Print_ValueOutput(outputStrategy, outputValue, sigMappingKey, null) FOR this.parent»
+        «ENDLET» «ENDLET»
+    «ELSEIF this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput != null»
+        «LET this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput.rba_Nds_NetworkRepresentationRef AS netRepr»
+        «EXPAND printSignalAssignment_Tx(sigMappingKey, txAppSignalName, txNetSignalName, appRepr, netRepr, this)
+            FOR this.parent»
+        «ENDLET»
+    «ELSE»
+        // ERROR: no ValueOutput and no ApplicationRepresentationOutput is assigned to this OutputStrategy
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : printTxSigConv_OutputStrategy
+    DESCRIPTION  : this function will print the output strategy based
+                   on rba_Nds_TransmitSignalConversion. If No ApplicationRepresentation has been defined
+«ENDREM»
+«DEFINE printTxSigConv_OutputStrategy(String txAppSignalName, String txNetSignalName, String sigMappingKey)
+    FOR rba_Nds_TransmitSignalConversion»
+    «IF this.rba_Nds_OutputType.rba_Nds_ValueOutput != null»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValueStrategy AS outputStrategy»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValue AS outputValue»
+        «EXPAND Print_ValueOutput(outputStrategy, outputValue, sigMappingKey, null) FOR this.parent»
+        «ENDLET» «ENDLET»
+    «ELSEIF this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput != null»
+        «LET this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput.rba_Nds_NetworkRepresentationRef AS netRepr»
+        «EXPAND printSignalAssignment_Tx(sigMappingKey, txAppSignalName, txNetSignalName, netRepr, this)
+            FOR this.parent»
+        «ENDLET»
+    «ELSE»
+        // ERROR: no ValueOutput and no ApplicationRepresentationOutput is assigned to this OutputStrategy
+    «ENDIF»
+«ENDDEFINE»
+
+«REM»
+    FUNCTION     : printXmtSigConv_OutputStrategy
+    DESCRIPTION  : this function will print the output strategy based
+                   on rba_Nds_TransmitSignalConversion
+«ENDREM»
+«DEFINE printTxSigConv_OutputStrategy(String txAppSignalName, String txNetSignalName, String sigMappingKey,
+    bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::
+        rba_Nds_TransmitGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr) FOR rba_Nds_TransmitSignalConversion»
+    «IF this.rba_Nds_OutputType.rba_Nds_ValueOutput != null»
+        «LET (this.parent.rba_Nds_TransmitNetworkPortRef != null &&
+              this.parent.rba_Nds_TransmitNetworkPortRef.rba_Nds_SignalInstanceRef != null &&
+              this.parent.rba_Nds_TransmitNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef != null &&
+              this.parent.rba_Nds_TransmitNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_NetworkRepresentation != null  ) ? (
+            this.parent.rba_Nds_TransmitNetworkPortRef.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_NetworkRepresentation
+        ): (
+            null
+        ) AS netRepr»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValueStrategy AS outputStrategy»
+        «LET this.rba_Nds_OutputType.rba_Nds_ValueOutput.rba_Nds_OutputValue AS outputValue»
+        «EXPAND Print_ValueOutput(outputStrategy, outputValue, sigMappingKey, null) FOR this.parent»
+        «ENDLET» «ENDLET»«ENDLET»
+    «ELSEIF this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput != null»
+        «LET this.rba_Nds_OutputType.rba_Nds_NetworkRepresentationOutput.rba_Nds_NetworkRepresentationRef AS netRepr»
+        «EXPAND printSignalAssignment_Tx(sigMappingKey, txAppSignalName, txNetSignalName, appRepr, netRepr, this)
+            FOR this.parent»
+        «ENDLET»
+    «ELSE»
+        // ERROR: no ValueOutput and no ApplicationRepresentationOutput is assigned to this OutputStrategy
+    «ENDIF»
+«ENDDEFINE»
+
+
+«DEFINE printSignalAssignment_Tx(String sigMappingKey, String txAppSignalName, String txNetSignalName,
+            bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalApplicationPort::
+            rba_Nds_ApplicationRepresentation appRepr, rba_Nds_NetworkRepresentation netRepr,
+            rba_Nds_TransmitSignalConversion txSigConv)
+        FOR rba_Nds_TransmitSignalProcessing»
+        «LET rba_Nds_getSignalClassTx(netRepr, appRepr, txSigConv) AS signalClass»
+        «LET sigMappingKey.subString(0, sigMappingKey.length-3) AS sigMappingKey_no_Tx»
+        // «signalClass»
+
+        «IF signalClass == "IN_TEXTUAL_OUT_TEXTUAL"»
+            // WARNING: the network configuration is a textual value, but since the application
+            //          configuration is textual ==> the application textual value is directly set.
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToTextualValue(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, appRepr, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_TEXTUAL_OUT_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToDirectValue(sigMappingKey,
+                txAppSignalName, "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_TEXTUAL_OUT_CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName,
+                rba_Nds_getRelevantFactors(netRepr, appRepr, txSigConv), "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_DIRECT_OUT_TEXTUAL"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToTextualValue(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, appRepr, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_DIRECT_OUT_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToDirectValue(sigMappingKey,
+                txAppSignalName, "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_CALCULATED_OUT_TEXTUAL"»
+            // WARNING: the input configuration indicates that calculations shall be performed, but since the output
+            //          configuration is textual ==> the output textual value is directly set.
+            «txNetSignalName» = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedToTextual(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, appRepr, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName, netRepr.rba_Nds_getRelevantFactors(appRepr, txSigConv), "APP", "NET")
+                FOR this.rba_Nds_getNdsRoot()»;
+        «ELSE»
+            // ERROR: the SignalClass could not be determined
+        «ENDIF»
+
+        «ENDLET»«ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE printSignalAssignment_Tx(String sigMappingKey, String txAppSignalName, String txNetSignalName,
+            rba_Nds_NetworkRepresentation netRepr, rba_Nds_TransmitSignalConversion txSigConv)
+        FOR rba_Nds_TransmitSignalProcessing»
+        «LET rba_Nds_getSignalClassTx(netRepr, null, txSigConv) AS signalClass»
+        «LET sigMappingKey.subString(0, sigMappingKey.length-3) AS sigMappingKey_no_Tx»
+        // «signalClass»
+
+        «IF signalClass == "IN_TEXTUAL_OUT_TEXTUAL"»
+            // WARNING: the network configuration is a textual value, but since the application
+            //          configuration is textual ==> the application textual value is directly set.
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToTextualValue(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, null, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_TEXTUAL_OUT_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToDirectValue(sigMappingKey,
+                txAppSignalName, "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_TEXTUAL_OUT_CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName,
+                rba_Nds_getRelevantFactors(netRepr, null, txSigConv), "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_DIRECT_OUT_TEXTUAL"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToTextualValue(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, null, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_DIRECT_OUT_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToDirectValue(sigMappingKey,
+                txAppSignalName, "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "IN_CALCULATED_OUT_TEXTUAL"»
+            // WARNING: the input configuration indicates that calculations shall be performed, but since the output
+            //          configuration is textual ==> the output textual value is directly set.
+            «txNetSignalName» = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedToTextual(sigMappingKey,
+                rba_Nds_getTextualApp(netRepr, null, txSigConv),
+                "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName, netRepr.rba_Nds_getRelevantFactors(null, txSigConv), "APP", "NET")
+                FOR this.rba_Nds_getNdsRoot()»;
+        «ELSE»
+            // ERROR: the SignalClass could not be determined
+        «ENDIF»
+
+        «ENDLET»«ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE printSignalAssignment_Tx(String sigMappingKey, String txAppSignalName, String txNetSignalName,
+            bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalGroupApplicationPort::
+            rba_Nds_TransmitGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr, rba_Nds_NetworkRepresentation netRepr,
+            rba_Nds_TransmitSignalConversion txSigConv)
+        FOR rba_Nds_TransmitSignalProcessing»
+        «LET rba_Nds_getSignalGroupClassTx(netRepr, appRepr, txSigConv) AS signalClass»
+        «LET sigMappingKey.subString(0, sigMappingKey.length-3) AS sigMappingKey_no_Tx»
+        // «signalClass»
+        «IF signalClass == "APP_TEXTUAL_NET_TEXTUAL"»
+            // WARNING: the network configuration is a textual value, but since the application
+            //          configuration is textual ==> the application textual value is directly set.
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToTextualValue(sigMappingKey,
+                rba_Nds_getGroupTextualApp(netRepr, appRepr, txSigConv), "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "APP_TEXTUAL_NET_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToDirectValue(sigMappingKey,
+                txAppSignalName, "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "APP_TEXTUAL_NET_CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintTextualToCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName,
+                rba_Nds_getGroupRelevantFactors(netRepr, appRepr, txSigConv), "APP", "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "APP_DIRECT_NET_TEXTUAL"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToTextualValue(sigMappingKey,
+                rba_Nds_getGroupTextualApp(netRepr, appRepr, txSigConv), "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "APP_DIRECT_NET_DIRECT"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintDirectToDirectValue(sigMappingKey,
+                txAppSignalName, "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "APP_CALCULATED_NET_TEXTUAL"»
+            // WARNING: the input configuration indicates that calculations shall be performed, but since the output
+            //          configuration is textual ==> the output textual value is directly set.
+            «txNetSignalName» = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedToTextual(sigMappingKey,
+                rba_Nds_getGroupTextualApp(netRepr, appRepr, txSigConv), "NET") FOR this.rba_Nds_getNdsRoot()»;
+        «ELSEIF signalClass == "CALCULATED"»
+            l_ValueCalculated = «EXPAND templates::Scl::rba_ComScl_Scl_Calculation::PrintCalculatedValue(sigMappingKey_no_Tx,
+                txAppSignalName, netRepr.rba_Nds_getGroupRelevantFactors(appRepr, txSigConv), "APP", "NET")
+                FOR this.rba_Nds_getNdsRoot()»;
+        «ELSE»
+            // ERROR: the SignalClass could not be determined Group
+        «ENDIF»
+        «ENDLET»«ENDLET»
+«ENDDEFINE»
+
+
+
+«DEFINE Print_ValueOutput(String outValStrat, String outValue, String sigMappingKey, String swCalprm) FOR rba_Nds_TransmitSignalProcessing»
+    «LET this.rba_Nds_TransmitNetworkPortRef AS netRepr»
+    «IF swCalprm != null»
+            /* SwCalprmOutput */
+            l_ValueCalculated = «swCalprm»;
+    «ELSEIF outValStrat == "SET_TO_VALUE"»
+        «IF outValue != null»
+            /* OutputStrategy SET_TO_VALUE */
+            l_ValueCalculated = «outValue»;
+        «ELSE»
+            l_ValueCalculated = 0; /* Error: OutputStrategy set to SET_TO_VALUE and OutputValue is not defined */
+        «ENDIF»
+    «ELSEIF outValStrat == "SET_TO_MINIMUM_VALUE"»
+        «IF netRepr != null»
+            «REM»Minimum value from the Network Representation --> obtained from the first item in the SignalProcessing --> TransmitNetworkPort «ENDREM»
+            /* Output strategy SET_TO_MINIMUM_VALUE */
+            l_ValueCalculated = S_Minimum_NET_«sigMappingKey»;
+        «ELSE»
+            l_ValueCalculated = 0; /* Error: OutputStrategy set to SET_TO_MINIMUM_VALUE and NetworkReference is not defined */
+        «ENDIF»
+    «ELSEIF outValStrat == "SET_TO_MAXIMUM_VALUE"»
+        «IF netRepr != null»
+            «REM»Maximum value from the Network Representation «ENDREM»
+            /* Output strategy SET_TO_MAXIMUM_VALUE */
+            l_ValueCalculated = S_Maximum_NET_«sigMappingKey»;
+        «ELSE»
+            l_ValueCalculated = 0; /* Error: OutputStrategy set to SET_TO_MAXIMUM_VALUE and NetworkReference is not defined */
+        «ENDIF»
+    «ELSEIF outValStrat == "FREEZE_VALUE"»
+        /* Output strategy FREEZE_VALUE: Value does not change */
+    «ELSEIF outValStrat == "Min NetworkRepresentation"»
+        «REM» Particular use case when for the Output a NetworkRepresentation is assigned «ENDREM»
+        /* «sigMappingKey»: set to the minimum value */
+        l_ValueCalculated = «outValue»;
+    «ELSE»
+        /* Error: OutputStrategy is set to an unexpected value */
+    «ENDIF»
+    «ENDLET»
+«ENDDEFINE»
+
+
+
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»

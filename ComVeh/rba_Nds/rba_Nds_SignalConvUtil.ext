@@ -1,0 +1,2203 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_Nds$
+* $Class_____:EXT$
+* $Name______:rba_Nds_SignalConvUtil$
+* $Variant___:AR40.16.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import emf;
+import bsw;
+import bsw::rba_NdsModule;
+
+
+extension templates::maputil;
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+extension rba_Nds_Util;
+extension rba_Nds_ReferencedUtil;
+extension rba_Nds_MathUtil;
+extension rba_Nds_SignalGroupConvUtil;
+extension rba_Nds_SignalCommUtil;
+extension rba_Nds_SignalEcuUtil;
+extension rba_Nds_SignalGroupCommUtil;
+
+
+/** Return the ReceiveSignalProcessings that reference to any of the ReceiveSignalNetworkPorts or
+/*  ReceiveSignalGroupNetworkPorts from the given ReceivePdu.
+*/
+cached List[rba_Nds_ReceiveSignalProcessing] rba_Nds_getReceiveSignalProcessings(rba_Nds_ReceivePdu this):
+    let receiveSignalProcessingList = {}:
+    receiveSignalProcessingList.addAll(this.rba_Nds_ReceiveSignalNetworkPort.
+        getReferrers().parent.typeSelect(rba_Nds_ReceiveSignalProcessing)) ->
+    receiveSignalProcessingList.addAll(this.rba_Nds_ReceiveSignalGroupNetworkPort.
+        getReferrers().parent.typeSelect(rba_Nds_ReceiveSignalProcessing)) ->
+    receiveSignalProcessingList.sortBy(e|((rba_Nds_ReceiveSignalProcessing)e).shortName)
+;
+
+/** Return the ReceiveSignalProcessings that reference to the given ReceiveSignalNetworkPort.
+*/
+cached List[rba_Nds_ReceiveSignalProcessing] rba_Nds_getReceiveSignalProcessings(rba_Nds_ReceiveSignalNetworkPort this):
+    let receiveSignalProcessingList = this.getReferrers().parent.typeSelect(rba_Nds_ReceiveSignalProcessing):
+    receiveSignalProcessingList.sortBy(e|e.shortName)
+;
+
+
+/** Return the TransmitSignalProcessings that reference to any of the TransmitSignalNetworkPorts or
+/*  TransmitSignalGroupNetworkPorts from the given TransmitPdu.
+*/
+cached List[rba_Nds_TransmitSignalProcessing] rba_Nds_getTransmitSignalProcessings(rba_Nds_TransmitPdu this):
+    let transmitSignalProcessingList = {}:
+    transmitSignalProcessingList.addAll(this.rba_Nds_TransmitSignalNetworkPort.
+        getReferrers().parent.typeSelect(rba_Nds_TransmitSignalProcessing)) ->
+    transmitSignalProcessingList.addAll(this.rba_Nds_TransmitSignalGroupNetworkPort.
+        getReferrers().parent.typeSelect(rba_Nds_TransmitSignalProcessing)) ->
+    transmitSignalProcessingList.sortBy(e|((rba_Nds_TransmitSignalProcessing)e).shortName)
+;
+
+/** Return the TransmitSignalProcessings that reference to the given TransmitSignalNetworkPort.
+*/
+cached List[rba_Nds_TransmitSignalProcessing] rba_Nds_getTransmitSignalProcessings(rba_Nds_TransmitSignalNetworkPort this):
+    let transmitSignalProcessingList = this.getReferrers().parent.typeSelect(rba_Nds_TransmitSignalProcessing):
+    transmitSignalProcessingList.sortBy(e|e.shortName)
+;
+
+/** Return the TransmitSignalProcessings that reference to the given TransmitSignalGroupNetworkPort.
+*/
+cached List[rba_Nds_TransmitSignalProcessing] rba_Nds_getTransmitSignalProcessings(rba_Nds_TransmitSignalGroupNetworkPort this):
+    let transmitSignalProcessingList = this.getReferrers().parent.typeSelect(rba_Nds_TransmitSignalProcessing):
+    transmitSignalProcessingList.sortBy(e|e.shortName)
+;
+
+/** Return the rawsignal variable for a given ReceiveSignalProcessing
+/*  a) if the reference is to a Signal which is NOT part of a configured SignalGroup
+/*      rba_ComScl_RawSignal_<SignalName>_<SignalSuffix> i.e. rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+/*  b) if the reference is to a Signal which IS part of a configured SignalGroup
+/*      rba_ComScl_RawSignal_<SignalGroupName>.rba_ComScl_RawSignal_<SignalName>_<SignalSuffix>
+/*      i.e. rba_ComScl_RawSignal_Msg20SigGroup01.rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+*/
+cached String rba_Nds_getSclMessageName(rba_Nds_ReceiveSignalProcessing sigProc):
+    rba_Nds_getSclMessageName(sigProc.rba_Nds_ReceiveNetworkPortRef)
+;
+
+/** Return the rawsignal variable for a given ReceiveSignalNetworkPort
+/*  a) if the reference is to a Signal which is NOT part of a configured SignalGroup
+/*      rba_ComScl_RawSignal_<SignalName>_<SignalSuffix> i.e. rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+/*  b) if the reference is to a Signal which IS part of a configured SignalGroup
+/*      rba_ComScl_RawSignal_<SignalGroupName>.rba_ComScl_RawSignal_<SignalName>_<SignalSuffix>
+/*      i.e. rba_ComScl_RawSignal_Msg20SigGroup01.rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+*/
+cached String rba_Nds_getSclMessageName(rba_Nds_ReceiveSignalNetworkPort rxSigNetPort):
+    let signal = rba_Nds_getSignal(rxSigNetPort):
+    (signal == null) ? (
+        "/* Error: ReceiveNetworkPortRef not defined */"
+    ): (
+        let rxSigGroupNetPort = rxSigNetPort.rba_Nds_getRxSignalGroupNetworkPort():
+        let signal = rxSigNetPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef:
+        rxSigGroupNetPort != null ? (
+            rxSigGroupNetPort.rba_Nds_getSignalGroup().rba_Nds_getSclMessageName() +
+                ".rba_ComScl_RawSignal_" + signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+        ): (
+            "rba_ComScl_RawSignal_" + signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+        )
+    )
+;
+
+/** Return the rawsignal variable for a given rba_Nds_Signal
+/*  rba_ComScl_RawSignal_<SignalName>_<SignalSuffix> i.e. rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+*/
+cached String rba_Nds_getSclMessageName(rba_Nds_Signal signal):
+    (signal == null) ? (
+        "/* Error: rba_Nds_Signal not defined */"
+    ): (
+        "rba_ComScl_RawSignal_" + signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+
+cached String rba_Nds_getSclMessageName(rba_Nds_SignalGroup rbaNdsSignalGroup):
+    (rbaNdsSignalGroup == null) ? (
+        "/* Error: rba_Nds_SignalGroup not defined */"
+    ): (
+        "rba_ComScl_RawSigGrp_" + rbaNdsSignalGroup.rba_Nds_Name
+    )
+;
+
+/** Return the rawsignal variable for a given TransmitSignalProcessing
+/*  rba_ComScl_RawSignal_<SignalName>_<SignalSuffix> i.e. rba_ComScl_RawSignal_Msg20Sig12Bit_u16
+*/
+cached String rba_Nds_getSclMessageName(rba_Nds_TransmitSignalProcessing sigProc):
+    let signal = sigProc.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: TransmitNetworkPortRef not defined */"
+    ): (
+        "rba_ComScl_RawSignal_" + signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given ReceiveSignalProcessing.
+/*  <SignalName>_<SignalSuffix> i.e. Msg20Sig12Bit_u16
+/*  Null check for rba_Nds_ReceiveNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_ReceiveSignalProcessing sigProc):
+    let signal = sigProc.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: ReceiveNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given ReceiveSignalProcessing.
+/*  rxSigConvCount: order within the SignalConversions from the ReceiveSignalProcessing
+/*  rxSigProcCount: order within the the ReceiveSignalProcessings from that NetworkPort
+/*  <SignalName>_SP<rxSigProcCount>_SC<rxSigConvCount>_<SignalSuffix> i.e. Msg20Sig12Bit_SP0_SC0_u16
+/*  Null check for rba_Nds_ReceiveNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_ReceiveSignalProcessing sigProc, Integer rxSigConvCount, Integer rxSigProcCount):
+    let signal = sigProc.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: ReceiveNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_SP" + rxSigProcCount + "_SC" + rxSigConvCount + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given ReceiveSignalConversion.
+/*  rxSigConvCount: order within the SignalConversions from the ReceiveSignalProcessing
+/*  rxSigProcCount: order within the the ReceiveSignalProcessings from that NetworkPort
+/*  <SignalName>_SP<rxSigProcCount>_SC<rxSigConvCount>_<SignalSuffix> i.e. Msg20Sig12Bit_SP0_SC0_u16
+/*  Null check for rba_Nds_ReceiveNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_ReceiveSignalConversion sigConv, Integer rxSigConvCount, Integer rxSigProcCount):
+    let signal = sigConv.parent.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: ReceiveNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_SP" + rxSigProcCount + "_SC" + rxSigConvCount + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given TransmitSignalProcessing.
+/*  txSigConvCount: order within the SignalConversions from the TransmitSignalProcessing
+/*  txSigProcCount: order within the the TransmitSignalProcessings from that NetworkPort
+/*  <SignalName>_SP<txSigProcCount>_SC<txSigConvCount>_<SignalSuffix> i.e. Msg20Sig12Bit_SP0_SC0_u16
+/*  Null check for rba_Nds_TransmitNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_TransmitSignalProcessing sigProc, Integer txSigConvCount, Integer txSigProcCount):
+    let signal = sigProc.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: TransmitNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_SP" + txSigProcCount + "_SC" + txSigConvCount + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given TransmitSignalProcessing.
+/*  <SignalName>_<SignalSuffix> i.e. Msg20Sig12Bit_u16
+/*  Null check for rba_Nds_TransmitNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_TransmitSignalProcessing sigProc):
+    let signal = sigProc.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: TransmitNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the basic String to create the macros for a given TransmitSignalConversion.
+/*  txSigConvCount: order within the SignalConversions from the TransmitSignalProcessing
+/*  txSigProcCount: order within the the TransmitSignalProcessings from that NetworkPort
+/*  <SignalName>_SP<txSigProcCount>_SC<txSigConvCount>_<SignalSuffix> i.e. Msg20Sig12Bit_SP0_SC0_u16
+/*  Null check for rba_Nds_TransmitNetworkPortRef, rba_Nds_SignalInstanceRef, rba_Nds_SignalRef.
+*/
+cached String rba_Nds_getSignalMappingName(rba_Nds_TransmitSignalConversion sigConv, Integer txSigConvCount, Integer txSigProcCount):
+    let signal = sigConv.parent.rba_Nds_getSignal():
+    (signal == null) ? (
+        "/* Error: TransmitNetworkPortRef not defined */"
+    ): (
+        signal.rba_Nds_Name + "_SP" + txSigProcCount + "_SC" + txSigConvCount + "_" + signal.rba_Nds_getSignalSuffix()
+    )
+;
+
+/** Return the signal suffix (u8, s16, etc.) depending on the Encoding and BitSize of the signal.
+*/
+cached String rba_Nds_getSignalSuffix(rba_Nds_Signal this):
+    let result = switch (this.rba_Nds_Encoding) {
+        case "SIGNED":  "s"
+        case "UNSIGNED": "u"
+        default : "u"
+    }:
+    let bitSize = this.rba_Nds_BitSize.toInteger():
+    bitSize <= 8 ? (
+        result + "8"
+    ): (
+        bitSize <= 16 ? (
+            result + "16"
+        ): (
+            bitSize <= 32 ? (
+                result + "32"
+            ): (
+                result + "64" /* not supported ==> error */
+            )
+        )
+    )
+;
+
+/** For a given physical value and Numerators and Denominators calculate the Application/NetworkValue
+/*  ApplicationValue = f(PhysicalValue)
+/*  Val --> application/Network value
+/*  PhyVal --> physical value
+/*      PhyVal = (N0 + N1 * Val) / (D0 + D1 * Val)
+/*  ==> Val = (PhyVal * D0 - N0) / (N1 - PhyVal * D1)
+*/
+cached String rba_Nds_Prv_getAppNetValueFromPhyValue(String phyValue, String N0, String N1, String D0, String D1):
+    let D0_r = D0.rba_Nds_asReal(1.0):
+    let D1_r = D1.rba_Nds_asReal(0.0):
+    let N0_r = N0.rba_Nds_asReal(0.0):
+    let N1_r = N1.rba_Nds_asReal(1.0):
+    let value_r = phyValue.rba_Nds_asReal(0.0):
+    rba_Nds_roundToNearest((value_r * D0_r - N0_r) / (N1_r - value_r * D1_r)).toString()
+;
+
+/** Return the minimal representable value for a rba_Nds_ApplicationRepresentation
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinApplicationValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the ReceiveSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached String rba_Nds_getMinAppValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let map = createMap():
+    let minValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MinValue != null ? (
+            map.put(appRepr, "")->
+            dirRepr.rba_Nds_MinValue
+        ): (
+            null // if MinValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MinApplicationValue != null ? (
+                // 1) if MinApplicationValue defined ==> use it
+                map.put(appRepr, "")->
+                ratFuncRepr.rba_Nds_MinApplicationValue
+            ): (
+                ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                    // 2) if MinPhysicalValue defined ==> use it
+                    map.put(appRepr, " /* MinPhysicalValue " + ratFuncRepr.rba_Nds_MinPhysicalValue + " */")->
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // 3) TextualRepresentation
+                map.put(appRepr, "")->
+                texRepr.rba_Nds_MinApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    minValue != null ? (
+        rba_Nds_getRealOrIntegerForCode(minValue) + map.get(appRepr)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the minimum value from the dataType of the ReceiveSignalApplicationPort
+            rba_Nds_getMinValueFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+/** Return the minimal representable value for a rba_Nds_ApplicationRepresentation
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinApplicationValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the ReceiveSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached String rba_Nds_getMinAppValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_ReceiveSignalGroupApplicationPort::
+                                     rba_Nds_ReceiveGroupSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let map = createMap():
+    let minValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MinValue != null ? (
+            map.put(appRepr, "")->
+            dirRepr.rba_Nds_MinValue
+        ): (
+            null // if MinValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MinApplicationValue != null ? (
+                // 1) if MinApplicationValue defined ==> use it
+                map.put(appRepr, "")->
+                ratFuncRepr.rba_Nds_MinApplicationValue
+            ): (
+                ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                    // 2) if MinPhysicalValue defined ==> use it
+                    map.put(appRepr, " /* MinPhysicalValue " + ratFuncRepr.rba_Nds_MinPhysicalValue + " */")->
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // 3) TextualRepresentation
+                map.put(appRepr, "")->
+                texRepr.rba_Nds_MinApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    minValue != null ? (
+        rba_Nds_getRealOrIntegerForCode(minValue) + map.get(appRepr)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the minimum value from the dataType of the ReceiveSignalApplicationPort
+            rba_Nds_getMinValueFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+/** Return the minimal representable value for a rba_Nds_ApplicationRepresentation as a Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinApplicationValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the ReceiveSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached Real rba_Nds_getMinimumReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let minValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MinValue != null ? (
+            dirRepr.rba_Nds_MinValue
+        ): (
+            null // if MinValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MinApplicationValue != null ? (
+                // 1) if MinApplicationValue defined ==> use it
+                ratFuncRepr.rba_Nds_MinApplicationValue
+            ): (
+                ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                    // 2) if MinPhysicalValue defined ==> use it
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                texRepr.rba_Nds_MinApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    minValue != null && (minValue.rba_Nds_asReal(null) != null) ? (
+        minValue.rba_Nds_asReal(null)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the minimum value from the dataType of the ReceiveSignalApplicationPort
+            rba_Nds_getMinimumRealFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** Return the minimal representable value for a rba_Nds_ApplicationRepresentation
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinApplicationValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the TransmitSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached String rba_Nds_getMinAppValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let map = createMap():
+    let minValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MinValue != null ? (
+            map.put(appRepr, "")->
+            dirRepr.rba_Nds_MinValue
+        ): (
+            null // if MinValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MinApplicationValue != null ? (
+                // 1) if MinApplicationValue defined ==> use it
+                map.put(appRepr, "")->
+                ratFuncRepr.rba_Nds_MinApplicationValue
+            ): (
+                ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                    // 2) if MinPhysicalValue defined ==> use it
+                    map.put(appRepr, " /* MinPhysicalValue " + ratFuncRepr.rba_Nds_MinPhysicalValue + " */")->
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                map.put(appRepr, "")->
+                texRepr.rba_Nds_MinApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    minValue != null ? (
+        rba_Nds_getRealOrIntegerForCode(minValue) + map.get(appRepr)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the minimum value from the dataType of the TransmitSignalApplicationPort
+            rba_Nds_getMinValueFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** Return the minimal representable value for a rba_Nds_ApplicationRepresentation as a Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinApplicationValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the TransmitSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached Real rba_Nds_getMinimumReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let minValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MinValue != null ? (
+            dirRepr.rba_Nds_MinValue
+        ): (
+            null // if MinValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MinApplicationValue != null ? (
+                // 1) if MinApplicationValue defined ==> use it
+                ratFuncRepr.rba_Nds_MinApplicationValue
+            ): (
+                ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                    // 2) if MinPhysicalValue defined ==> use it
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                texRepr.rba_Nds_MinApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    (minValue != null) && (minValue.rba_Nds_asReal(null) != null) ? (
+        minValue.rba_Nds_asReal(null)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the minimum value from the dataType of the TransmitSignalApplicationPort
+            rba_Nds_getMinimumRealFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** Return the MAXIMAL representable value for a rba_Nds_ApplicationRepresentation
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxApplicationValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the ReceiveSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached String rba_Nds_getMaxAppValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let map = createMap():
+    let maxValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MaxValue != null ? (
+            map.put(appRepr, "")->
+            dirRepr.rba_Nds_MaxValue
+        ): (
+            null // if MaxValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MaxApplicationValue != null ? (
+                // 1) if MaxApplicationValue defined ==> use it
+                map.put(appRepr, "")->
+                ratFuncRepr.rba_Nds_MaxApplicationValue // this value should be an integer --> shall we check it ?
+            ): (
+                ratFuncRepr.rba_Nds_MaxPhysicalValue != null ? (
+                    // 2) if MaxPhysicalValue defined ==> use it
+                    map.put(appRepr, " /* MaxPhysicalValue " + ratFuncRepr.rba_Nds_MaxPhysicalValue + " */")->
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                map.put(appRepr, "")->
+                texRepr.rba_Nds_MaxApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    maxValue != null ? (
+        rba_Nds_getRealOrIntegerForCode(maxValue) + map.get(appRepr)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the maximum value from the dataType of the ReceiveSignalApplicationPort
+            rba_Nds_getMaxValueFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** Return the MAXIMAL representable value for a rba_Nds_ApplicationRepresentation as Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxApplicationValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the ReceiveSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached Real rba_Nds_getMaximumReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let maxValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MaxValue != null ? (
+            dirRepr.rba_Nds_MaxValue
+        ): (
+            null // if MaxValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MaxApplicationValue != null ? (
+                // 1) if MaxApplicationValue defined ==> use it
+                ratFuncRepr.rba_Nds_MaxApplicationValue // this value should be an integer --> shall we check it ?
+            ): (
+                ratFuncRepr.rba_Nds_MaxPhysicalValue != null ? (
+                    // 2) if MaxPhysicalValue defined ==> use it
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                texRepr.rba_Nds_MaxApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    (maxValue != null) && (maxValue.rba_Nds_asReal(null) != null) ? (
+        maxValue.rba_Nds_asReal(null)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the maximum value from the dataType of the ReceiveSignalApplicationPort
+            rba_Nds_getMaximumRealFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+/** Return the MAXIMAL representable value for a rba_Nds_ApplicationRepresentation
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxApplicationValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the TransmitSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached String rba_Nds_getMaxAppValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let map = createMap():
+    let maxValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MaxValue != null ? (
+            map.put(appRepr, "")->
+            dirRepr.rba_Nds_MaxValue
+        ): (
+            null // if MaxValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MaxApplicationValue != null ? (
+                // 1) if MaxApplicationValue defined ==> use it
+                map.put(appRepr, "")->
+                ratFuncRepr.rba_Nds_MaxApplicationValue // this value should be an integer --> shall we check it ?
+            ): (
+                ratFuncRepr.rba_Nds_MaxPhysicalValue != null ? (
+                    // 2) if MaxPhysicalValue defined ==> use it
+                    map.put(appRepr, " /* MaxPhysicalValue " + ratFuncRepr.rba_Nds_MaxPhysicalValue + " */")->
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                map.put(appRepr, "")->
+                texRepr.rba_Nds_MaxApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    maxValue != null ? (
+        rba_Nds_getRealOrIntegerForCode(maxValue) + map.get(appRepr)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the maximum value from the dataType of the TransmitSignalApplicationPort
+            rba_Nds_getMaxValueFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** Return the MAXIMAL representable value for a rba_Nds_ApplicationRepresentation as Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxApplicationValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxApplicationValue
+/*      3.b) if DataType == BOOLEAN ==> calculated with rba_Nds_DataType
+/*      3.c) null
+/*  4) if the ApplicationRepresentation is the only one in the TransmitSignalApplicationPort
+/*      calculated with rba_Nds_DataType
+/*  5) null
+*/
+cached Real rba_Nds_getMaximumReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    let maxValue = dirRepr != null ? (
+        // process a DirectRepresentation
+        dirRepr.rba_Nds_MaxValue != null ? (
+            dirRepr.rba_Nds_MaxValue
+        ): (
+            null // if MaxValue is not defined, the DataType will be used
+        )
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            ratFuncRepr.rba_Nds_MaxApplicationValue != null ? (
+                // 1) if MaxApplicationValue defined ==> use it
+                ratFuncRepr.rba_Nds_MaxApplicationValue // this value should be an integer --> shall we check it ?
+            ): (
+                ratFuncRepr.rba_Nds_MaxPhysicalValue != null ? (
+                    // 2) if MaxPhysicalValue defined ==> use it
+                    rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                        ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                        ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                ): (
+                    null // the dataType will be used
+                )
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                texRepr.rba_Nds_MaxApplicationValue
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    ):
+    (maxValue != null) && (maxValue.rba_Nds_asReal(null) != null) ? (
+        maxValue.rba_Nds_asReal(null)
+    ): (
+        ((appRepr.parent.rba_Nds_ApplicationRepresentation.size <= 1) &&
+          // ... check for case 3.b
+         ((texRepr == null) || (appRepr.parent.rba_Nds_DataType == "BOOLEAN"))) ? (
+            // 4) get the maximum value from the dataType of the TransmitSignalApplicationPort
+            rba_Nds_getMaximumRealFromDataType(appRepr.parent.rba_Nds_DataType)
+        ): (
+            // 5) if several ApplicationRepresentations are available
+            null
+        )
+    )
+;
+
+
+/** For a give rba_Nds_DataType (String from rba_Nds_ReceiveSignalApplicationPort) return the MINIMUM value */
+/*  UINT8 -> 0
+/*  SINT16 -> -32768
+*/
+cached String rba_Nds_getMinValueFromDataType(String dataType):
+    dataType == null ? (
+        null
+    ): (
+        switch (dataType) {
+            case "UINT8": "0"
+            case "UINT16": "0"
+            case "UINT32": "0"
+            case "SINT8": "-" + powerOf(2,(8-1)).toString()
+            case "SINT16": "-" + powerOf(2,(16-1)).toString()
+            case "SINT32": "(sint32)0x80000000 /* using directly the value -2147483648 causes a compiler error*/"
+            case "BOOLEAN": "0"
+            default : "(sint32)0x80000000 /* using directly the value -2147483648 causes a compiler error*/"
+        }
+    )
+;
+
+/** For a give rba_Nds_DataType (String from rba_Nds_ReceiveSignalApplicationPort) return the MINIMUM value */
+/*  UINT8 -> 0
+/*  SINT16 -> -32768
+*/
+cached Real rba_Nds_getMinimumRealFromDataType(String dataType):
+    dataType == null ? (
+        null
+    ): (
+        switch (dataType) {
+            case "UINT8": 0.0
+            case "UINT16": 0.0
+            case "UINT32": 0.0
+            case "SINT8": - powerOf(2,(8-1))
+            case "SINT16": - powerOf(2,(16-1))
+            case "SINT32": - powerOf(2,(32-1))
+            case "BOOLEAN": 0.0
+            default : - powerOf(2,(32-1))
+        }
+    )
+;
+
+/** For a give rba_Nds_DataType (String from rba_Nds_ReceiveSignalApplicationPort) return the MAXIMUM value */
+/*  UINT8 -> 511
+/*  SINT16 -> 32767
+*/
+cached String rba_Nds_getMaxValueFromDataType(String dataType):
+    dataType == null ? (
+        null
+    ): (
+        switch (dataType) {
+            case "UINT8":  (powerOf(2,(8))-1).toString()
+            case "UINT16": (powerOf(2,(16))-1).toString()
+            case "UINT32": (powerOf(2,(32))-1).toString()
+            case "SINT8":  (powerOf(2,(8-1))-1).toString()
+            case "SINT16": (powerOf(2,(16-1))-1).toString()
+            case "SINT32": (powerOf(2,(32-1))-1).toString()
+            case "BOOLEAN": "1"
+            default : (powerOf(2,(32-1))-1).toString()
+        }
+    )
+;
+
+/** For a give rba_Nds_DataType (String from rba_Nds_ReceiveSignalApplicationPort) return the MAXIMUM value */
+/*  UINT8 -> 511
+/*  SINT16 -> 32767
+*/
+cached Real rba_Nds_getMaximumRealFromDataType(String dataType):
+    dataType == null ? (
+        null
+    ): (
+        switch (dataType) {
+            case "UINT8":  (powerOf(2,(8))-1)
+            case "UINT16": (powerOf(2,(16))-1)
+            case "UINT32": (powerOf(2,(32))-1)
+            case "SINT8":  (powerOf(2,(8-1))-1)
+            case "SINT16": (powerOf(2,(16-1))-1)
+            case "SINT32": (powerOf(2,(32-1))-1)
+            case "BOOLEAN": 1.0
+            default : (powerOf(2,(32-1))-1)
+        }
+    )
+;
+
+/** Return the MINIMAL network representable value for a rba_Nds_NetworkRepresentation,
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinNetworkValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinNetworkValue
+/*      3.b) if BitSize == 1==> calculated with BitSize and Encoding
+/*      3.c) null
+/*  4) if the NetworkRepresentation is the only one in the Signal calculate it with BitSize and Encoding
+/*  5) null
+*/
+cached String rba_Nds_getMinNetValue(rba_Nds_NetworkRepresentation netRepr):
+    netRepr == null ? (
+        null
+    ): (
+        let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+        let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+        let texRepr = netRepr.rba_Nds_TextualRepresentation:
+        let map = createMap():
+        let minValue = dirRepr != null ? (
+            // process a DirectRepresentation
+            dirRepr.rba_Nds_MinValue != null ? (
+                map.put(netRepr, "")->
+                dirRepr.rba_Nds_MinValue
+            ): (
+                null // if MinValue is not defined, the Signal will be used
+            )
+        ): (
+            ratFuncRepr != null ? (
+                // process a RationalFunctionalRepresentation
+                ((ratFuncRepr.rba_Nds_MinNetworkValue != null) && (rba_Nds_asReal(ratFuncRepr.rba_Nds_MinNetworkValue, null) != null))? (
+                    // 1) if MinNetworkValue defined ==> use it
+                    map.put(netRepr, "")->
+                    ratFuncRepr.rba_Nds_MinNetworkValue // this value should be an integer --> shall we check it ?
+                ): (
+                    ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                        // 2) if MinPhysicalValue defined ==> use it
+                        map.put(netRepr, " /* MinPhysicalValue " + ratFuncRepr.rba_Nds_MinPhysicalValue + " */")->
+                        rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                            ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                            ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                    ): (
+                        null // the Signal will be used
+                    )
+                )
+            ): (
+                texRepr != null ? (
+                    // process a TextualValue
+                    map.put(netRepr, "")->
+                    texRepr.rba_Nds_MinNetworkValue
+                ): (
+                    // this should never happen
+                    null
+                )
+            )
+        ):
+        (minValue != null) && (rba_Nds_asReal(minValue.toString(), null) != null)? (
+                rba_Nds_getRealOrIntegerForCode(minValue) + map.get(netRepr)
+        ): (
+            ((netRepr.parent.rba_Nds_NetworkRepresentation.size <= 1) &&
+              // ... check for case 3.b
+             ((texRepr == null) || (netRepr.parent.rba_Nds_BitSize == 1))) ? (
+                // 4) get the minimum value from the Signal (BitSize and Encoding)
+                rba_Nds_getMinValueFromSignal(netRepr.parent).rba_Nds_getRealOrIntegerForCode()
+            ): (
+                // 5) if several ApplicationRepresentations are available
+                null
+            )
+        )
+    )
+;
+
+
+/** Return the MINIMAL network representable value for a rba_Nds_NetworkRepresentation as Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MinValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MinNetworkValue
+/*      2.b) calculated with rba_Nds_MinPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MinNetworkValue
+/*      3.b) if BitSize == 1==> calculated with BitSize and Encoding
+/*      3.c) null
+/*  4) if the NetworkRepresentation is the only one in the Signal calculate it with BitSize and Encoding
+/*  5) null
+*/
+cached Real rba_Nds_getMinimumReal(rba_Nds_NetworkRepresentation netRepr):
+    netRepr == null ? (
+        null
+    ): (
+        let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+        let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+        let texRepr = netRepr.rba_Nds_TextualRepresentation:
+        let minValue = dirRepr != null ? (
+            // process a DirectRepresentation
+            dirRepr.rba_Nds_MinValue != null ? (
+                dirRepr.rba_Nds_MinValue
+            ): (
+                null // if MinValue is not defined, the Signal will be used
+            )
+        ): (
+            ratFuncRepr != null ? (
+                // process a RationalFunctionalRepresentation
+                ((ratFuncRepr.rba_Nds_MinNetworkValue != null) && (rba_Nds_asReal(ratFuncRepr.rba_Nds_MinNetworkValue, null) != null))? (
+                    // 1) if MinNetworkValue defined ==> use it
+                    ratFuncRepr.rba_Nds_MinNetworkValue // this value should be an integer --> shall we check it ?
+                ): (
+                    ratFuncRepr.rba_Nds_MinPhysicalValue != null ? (
+                        // 2) if MinPhysicalValue defined ==> use it
+                        rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MinPhysicalValue,
+                            ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                            ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                    ): (
+                        null // the Signal will be used
+                    )
+                )
+            ): (
+                texRepr != null ? (
+                    // process a TextualValue
+                    texRepr.rba_Nds_MinNetworkValue
+                ): (
+                    // this should never happen
+                    null
+                )
+            )
+        ):
+        (minValue != null) && (rba_Nds_asReal(minValue, null) != null)? (
+            rba_Nds_asReal(minValue, null)
+        ): (
+            ((netRepr.parent.rba_Nds_NetworkRepresentation.size <= 1) &&
+             // ... check for case 3.b
+             ((texRepr == null) || (netRepr.parent.rba_Nds_BitSize == 1))) ? (
+                // 4) get the minimum value from the Signal (BitSize and Encoding)
+                rba_Nds_getMinimumReal(netRepr.parent)
+            ): (
+                // 5) if several ApplicationRepresentations are available
+                null
+            )
+        )
+    )
+;
+
+/** Return the MAXIMAL network representable value for a rba_Nds_NetworkRepresentation,
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxNetworkValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxNetworkValue
+/*      3.b) if BitSize == 1==> calculated with BitSize and Encoding
+/*      3.c) null
+/*  4) if the NetworkRepresentation is the only one in the Signal calculate it with BitSize and Encoding
+/*  5) null
+*/
+cached String rba_Nds_getMaxNetValue(rba_Nds_NetworkRepresentation netRepr):
+    netRepr == null ? (
+        null
+    ): (
+        let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+        let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+        let texRepr = netRepr.rba_Nds_TextualRepresentation:
+        let map = createMap():
+        let maxValue = dirRepr != null ? (
+            // process a DirectRepresentation
+            dirRepr.rba_Nds_MaxValue != null ? (
+                map.put(netRepr, "")->
+                dirRepr.rba_Nds_MaxValue
+            ): (
+                null // if MaxValue is not defined, the Signal will be used
+            )
+        ): (
+            ratFuncRepr != null ? (
+                // process a RationalFunctionalRepresentation
+                map.put(netRepr, "")->
+                ((ratFuncRepr.rba_Nds_MaxNetworkValue != null) && (rba_Nds_asReal(ratFuncRepr.rba_Nds_MaxNetworkValue, null) != null))? (
+                    // 1) if MaxNetworkValue defined ==> use it
+                    ratFuncRepr.rba_Nds_MaxNetworkValue // this value should be an integer --> shall we check it ?
+                ): (
+                    ratFuncRepr.rba_Nds_MaxPhysicalValue != null? (
+                        // 2) if MaxPhysicalValue defined ==> use it
+                        map.put(netRepr, " /* MaxPhysicalValue " + ratFuncRepr.rba_Nds_MaxPhysicalValue + " */")->
+                        rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                                ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                                ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                    ): (
+                        null // the Signal will be used
+                    )
+                )
+            ): (
+                texRepr != null ? (
+                    // process a TextualValue
+                    map.put(netRepr, "")->
+                    texRepr.rba_Nds_MaxNetworkValue
+                ): (
+                    // this should never happen
+                    null
+                )
+            )
+        ):
+
+        (maxValue != null) && (rba_Nds_asReal(maxValue, null) != null)? (
+            rba_Nds_getRealOrIntegerForCode(maxValue) + map.get(netRepr)
+        ): (
+            ((netRepr.parent.rba_Nds_NetworkRepresentation.size <= 1) &&
+             // ... check for case 3.b
+             ((texRepr == null) || (netRepr.parent.rba_Nds_BitSize == 1))) ? (
+                // 4) get the maximum value from the Signal (BitSize and Encoding)
+                rba_Nds_getMaxValueFromSignal(netRepr.parent)
+            ): (
+                // 5) if several ApplicationRepresentations are available
+                null
+            )
+        )
+    )
+;
+
+
+/** Return the MAXIMAL network representable value for a rba_Nds_NetworkRepresentation as Real
+/*  1) DirectRepresentation
+/*      1.a) rba_Nds_MaxValue
+/*  2) RationalFunctionRepresentation
+/*      2.a) rba_Nds_MaxNetworkValue
+/*      2.b) calculated with rba_Nds_MaxPhysicalValue
+/*  3) TextualRepresentation
+/*      3.a) rba_Nds_MaxNetworkValue
+/*      3.b) if BitSize == 1==> calculated with BitSize and Encoding
+/*      3.c) null
+/*  4) if the NetworkRepresentation is the only one in the Signal calculate it with BitSize and Encoding
+/*  5) null
+*/
+cached Real rba_Nds_getMaximumReal(rba_Nds_NetworkRepresentation netRepr):
+    netRepr == null ? (
+        null
+    ): (
+        let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+        let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+        let texRepr = netRepr.rba_Nds_TextualRepresentation:
+        let maxValue = dirRepr != null ? (
+            // process a DirectRepresentation
+            dirRepr.rba_Nds_MaxValue != null ? (
+                dirRepr.rba_Nds_MaxValue
+            ): (
+                null // if MaxValue is not defined, the Signal will be used
+            )
+        ): (
+            ratFuncRepr != null ? (
+                // process a RationalFunctionalRepresentation
+                ((ratFuncRepr.rba_Nds_MaxNetworkValue != null) && (rba_Nds_asReal(ratFuncRepr.rba_Nds_MaxNetworkValue, null) != null))? (
+                    // 1) if MaxNetworkValue defined ==> use it
+                    ratFuncRepr.rba_Nds_MaxNetworkValue // this value should be an integer --> shall we check it ?
+                ): (
+                    ratFuncRepr.rba_Nds_MaxPhysicalValue != null? (
+                        // 2) if MaxPhysicalValue defined ==> use it
+                        rba_Nds_Prv_getAppNetValueFromPhyValue(ratFuncRepr.rba_Nds_MaxPhysicalValue,
+                                ratFuncRepr.rba_Nds_Numerator0, ratFuncRepr.rba_Nds_Numerator1,
+                                ratFuncRepr.rba_Nds_Denominator0, ratFuncRepr.rba_Nds_Denominator1)
+                    ): (
+                        null // the Signal will be used
+                    )
+                )
+            ): (
+                texRepr != null ? (
+                    // process a TextualValue
+                    texRepr.rba_Nds_MaxNetworkValue
+                ): (
+                    // this should never happen
+                    null
+                )
+            )
+        ):
+
+        (maxValue != null) && (rba_Nds_asReal(maxValue, null) != null)? (
+            rba_Nds_asReal(maxValue, null)
+        ): (
+            ((netRepr.parent.rba_Nds_NetworkRepresentation.size <= 1) &&
+             // ... check for case 3.b
+             ((texRepr == null) || (netRepr.parent.rba_Nds_BitSize == 1))) ? (
+                // 4) get the maximum value from the Signal (BitSize and Encoding)
+                rba_Nds_getMaximumReal(netRepr.parent)
+            ): (
+                // 5) if several ApplicationRepresentations are available
+                null
+            )
+        )
+    )
+;
+
+
+/** For a give rba_Nds_Signal return the MINIMUM value (using bitSize and Encoding)
+*/
+cached String rba_Nds_getMinValueFromSignal(rba_Nds_Signal signal):
+    signal == null ? (
+        null
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  "-" + powerOf(2,(bitSize-1)).toString()
+            case "UNSIGNED": "0"
+            default : "0"
+        }
+    )
+;
+
+/** For a give rba_Nds_Signal return the MINIMUM value (using bitSize and Encoding) as Real
+*/
+cached Real rba_Nds_getMinimumReal(rba_Nds_Signal signal):
+    signal == null ? (
+        null
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  1.0 * (- powerOf(2,(bitSize-1)))
+            case "UNSIGNED": 0.0
+            default : 0.0
+        }
+    )
+;
+
+/** For a give rba_Nds_Signal return a String with the type of variable needed (using bitSize and Encoding)
+/*  i.e. 5 UNSIGNED --> uint8; 18 SIGNED --> sint32; BOOLEAN --> boolean
+*/
+cached String rba_Nds_getType(rba_Nds_Signal signal):
+    signal == null ? (
+        "sint32"
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        let size = bitSize <= 8 ? (
+            "8"
+        ): (
+            bitSize <= 16 ? (
+                "16"
+            ): (
+                bitSize <= 32 ? (
+                    "32"
+                ): (
+                    "64"
+                )
+            )
+        ):
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  "sint" + size
+            case "UNSIGNED": (bitSize == 1 ? (
+                    "boolean"
+                ):(
+                    "uint" + size
+                ))
+            default : "sint32"
+        }
+    )
+;
+
+
+/** For a give rba_Nds_Signal return a String with the type of variable needed (using bitSize and Encoding)
+/*  i.e. 5 UNSIGNED --> u8; 18 SIGNED --> s32; BOOLEAN --> u8
+*/
+cached String rba_Nds_getTypeShort(rba_Nds_Signal signal):
+    signal == null ? (
+        "sint32"
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        let size = bitSize <= 8 ? (
+            "8"
+        ): (
+            bitSize <= 16 ? (
+                "16"
+            ): (
+                bitSize <= 32 ? (
+                    "32"
+                ): (
+                    "64"
+                )
+            )
+        ):
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  "s" + size
+            case "UNSIGNED": "u" + size
+            default : "s32"
+        }
+    )
+;
+
+/** For a give rba_Nds_Signal return the MAXIMUM value (using bitSize and Encoding)
+*/
+cached String rba_Nds_getMaxValueFromSignal(rba_Nds_Signal signal):
+    signal == null ? (
+        null
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  (powerOf(2,(bitSize-1))-1).toString()
+            case "UNSIGNED": (powerOf(2,bitSize)-1).toString()
+            default : "0"
+        }
+    )
+;
+
+
+/** For a give rba_Nds_Signal return the MAXIMUM value (using bitSize and Encoding) as Real
+*/
+cached Real rba_Nds_getMaximumReal(rba_Nds_Signal signal):
+    signal == null ? (
+        null
+    ): (
+        let bitSize = signal.rba_Nds_BitSize:
+        switch (signal.rba_Nds_Encoding) {
+            case "SIGNED":  1.0 * (powerOf(2,(bitSize-1))-1)
+            case "UNSIGNED": 1.0 * (powerOf(2,bitSize)-1)
+            default : 0.0
+        }
+    )
+;
+
+/** Return the minimum value from an InputType.
+/*  If it contains a ValueInput, the minimum defined input values will be checked.
+/*  If it contains a NetworkRepresentation, the minimum value of this NetworkRepresentation is checked.
+*/
+cached String rba_Nds_getMinimumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType this):
+    let listMinValues = {this.rba_Nds_ValueInput != null ? (
+        this.rba_Nds_ValueInput.rba_Nds_getMinimumValue()
+    ): (
+        "4294967295"
+    )}:
+    listMinValues.add(this.rba_Nds_NetworkRepresentationInput != null &&
+        this.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef != null ? (
+            this.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef.rba_Nds_getMinNetValue()
+        ): (
+            "4294967295"
+        ))->
+    listMinValues.sortBy(e|e.rba_Nds_asReal(0)).first()
+;
+
+/** Return the minimum value from an InputType.
+/*  If it contains a ValueInput, the minimum defined input values will be checked.
+/*  If it contains a ApplicationRepresentation, the minimum value of this ApplicationRepresentation is checked.
+*/
+cached String rba_Nds_getMinimumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_TransmitSignalProcessing::rba_Nds_TransmitSignalConversion::rba_Nds_InputType this):
+    let listMinValues = {this.rba_Nds_ValueInput != null ? (
+        this.rba_Nds_ValueInput.rba_Nds_getMinimumValue()
+    ): (
+        "4294967295"
+    )}:
+    listMinValues.add(this.rba_Nds_ApplicationRepresentationInput != null &&
+        this.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef != null ? (
+            let appRepr = this.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef:
+            ((bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::rba_Nds_TransmitSignalApplicationPort::
+              rba_Nds_ApplicationRepresentation)appRepr).rba_Nds_getMinAppValue()
+        ): (
+            "4294967295"
+        ))->
+    listMinValues.sortBy(e|e.rba_Nds_asReal(0)).first()
+;
+
+/** Return the maximum value from an InputType.
+/*  If it contains a ValueInput, the maximum defined input values will be checked.
+/*  If it contains a NetworkRepresentation, the maximum value of this NetworkRepresentation is checked.
+*/
+cached String rba_Nds_getMaximumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType this):
+    let listMaxValues = {this.rba_Nds_ValueInput != null ? (
+        this.rba_Nds_ValueInput.rba_Nds_getMaximumValue()
+    ): (
+        "-2147483647"
+    )}:
+    listMaxValues.add(this.rba_Nds_NetworkRepresentationInput != null &&
+        this.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef != null ? (
+            this.rba_Nds_NetworkRepresentationInput.rba_Nds_NetworkRepresentationRef.rba_Nds_getMaxNetValue()
+        ): (
+            "-2147483647"
+        ))->
+    listMaxValues.sortBy(e|e.rba_Nds_asReal(0)).last()
+;
+
+/** Return the maximum value from an InputType.
+/*  If it contains a ValueInput, the maximum defined input values will be checked.
+/*  If it contains a ApplicationRepresentation, the maximum value of this ApplicationRepresentation is checked.
+*/
+cached String rba_Nds_getMaximumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_TransmitSignalProcessing::rba_Nds_TransmitSignalConversion::rba_Nds_InputType this):
+    let listMaxValues = {this.rba_Nds_ValueInput != null ? (
+        this.rba_Nds_ValueInput.rba_Nds_getMaximumValue()
+    ): (
+        "-2147483647"
+    )}:
+    listMaxValues.add(this.rba_Nds_ApplicationRepresentationInput != null &&
+        this.rba_Nds_ApplicationRepresentationInput.rba_Nds_ApplicationRepresentationRef != null ? (
+            this.rba_Nds_ApplicationRepresentationInput.rba_Nds_getReferencedApplicationRepresentation().rba_Nds_getMaxAppValue()
+        ): (
+            "-2147483647"
+        ))->
+    listMaxValues.sortBy(e|e.rba_Nds_asReal(0)).last()
+;
+
+/** Return the minimum value from an ValueInput.
+/*  All the elements in the list of InputValue are checked.
+/*  All the elements in the list of InputValueRange are checked.
+*/
+cached String rba_Nds_getMinimumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput this):
+    let listMin = {}:
+    listMin.addAll(this.rba_Nds_InputValue.rba_Nds_asReal(4294967295.0))->
+    listMin.addAll(this.rba_Nds_InputValueRange.rba_Nds_MinimumInputValue.select(e| e != null).rba_Nds_asReal(4294967295.0))->
+    ((Real)listMin.sortBy(e|e).first()).rba_Nds_convertToIntOrString().toString()
+;
+
+/** Return the minimum value from an ValueInput.
+/*  All the elements in the list of InputValue are checked.
+/*  All the elements in the list of InputValueRange are checked.
+*/
+cached String rba_Nds_getMinimumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_TransmitSignalProcessing::rba_Nds_TransmitSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput this):
+    let listMin = {}:
+    listMin.addAll(this.rba_Nds_InputValue.rba_Nds_asReal(4294967295.0))->
+    listMin.addAll(this.rba_Nds_InputValueRange.rba_Nds_MinimumInputValue.select(e| e != null).rba_Nds_asReal(4294967295.0))->
+    ((Real)listMin.sortBy(e|e).first()).rba_Nds_convertToIntOrString().toString()
+;
+
+/** Return the maximum value from an ValueInput.
+/*  All the elements in the list of InputValue are checked.
+/*  All the elements in the list of InputValueRange are checked.
+*/
+cached String rba_Nds_getMaximumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_ReceiveSignalProcessing::rba_Nds_ReceiveSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput this):
+    let listMax = {}:
+    listMax.addAll(this.rba_Nds_InputValue.rba_Nds_asReal(-2147483647))->
+    listMax.addAll(this.rba_Nds_InputValueRange.rba_Nds_MaximumInputValue.select(e| e != null).rba_Nds_asReal(-2147483647))->
+    ((Real)listMax.sortBy(e|e).last()).toInt().toString()
+;
+
+/** Return the maximum value from an ValueInput.
+/*  All the elements in the list of InputValue are checked.
+/*  All the elements in the list of InputValueRange are checked.
+*/
+cached String rba_Nds_getMaximumValue(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_SignalProcessing::
+    rba_Nds_TransmitSignalProcessing::rba_Nds_TransmitSignalConversion::rba_Nds_InputType::rba_Nds_ValueInput this):
+    let listMax = {}:
+    listMax.addAll(this.rba_Nds_InputValue.rba_Nds_asReal(-2147483647))->
+    listMax.addAll(this.rba_Nds_InputValueRange.rba_Nds_MaximumInputValue.select(e| e != null).rba_Nds_asReal(-2147483647))->
+    ((Real)listMax.sortBy(e|e).last()).toInt().toString()
+;
+
+/** Return the minimum value from a List of ReceiveSignalApplicationPort .
+/*  The minimum of each ApplicationRepresentation is calculated, and the smaller value is chosen.
+/*  If no ApplicationRepresentation is configured, the Minimum from the DataType is provided.
+*/
+cached String rba_Nds_getMinimumValue(rba_Nds_ReceiveSignalApplicationPort rxSigAppPort):
+    let minAppReprList = rxSigAppPort.rba_Nds_ApplicationRepresentation.rba_Nds_getMinimumValue():
+    minAppReprList == null ? (
+        rxSigAppPort.rba_Nds_DataType.rba_Nds_getMinValueFromDataType()
+    ): (
+        minAppReprList
+    )
+;
+
+/** Return the maximum value from a List of ReceiveSignalApplicationPort .
+/*  The maximum of each ApplicationRepresentation is calculated, and the bigger value is chosen.
+/*  If no ApplicationRepresentation is configured, the Maximum from the DataType is provided.
+*/
+cached String rba_Nds_getMaximumValue(rba_Nds_ReceiveSignalApplicationPort rxSigAppPort):
+    let maxAppReprList = rxSigAppPort.rba_Nds_ApplicationRepresentation.rba_Nds_getMaximumValue():
+    maxAppReprList == null ? (
+        rxSigAppPort.rba_Nds_DataType.rba_Nds_getMaxValueFromDataType()
+    ): (
+        maxAppReprList
+    )
+;
+
+/** Return the minimum value from a List of TransmitSignalApplicationPort .
+/*  The minimum of each ApplicationRepresentation is calculated, and the smaller value is chosen.
+/*  If no ApplicationRepresentation is configured, the Minimum from the DataType is provided.
+*/
+cached String rba_Nds_getMinimumValue(rba_Nds_TransmitSignalApplicationPort txSigAppPort):
+    let minAppReprList = txSigAppPort.rba_Nds_ApplicationRepresentation.rba_Nds_getMinimumValue():
+    !txSigAppPort.rba_Nds_ApplicationRepresentation.exists(e|e != null) || (minAppReprList == null) ? (
+        txSigAppPort.rba_Nds_DataType.rba_Nds_getMinValueFromDataType()
+    ): (
+        minAppReprList
+    )
+;
+
+/** Return the maximum value from a List of TransmitSignalApplicationPort .
+/*  The maximum of each ApplicationRepresentation is calculated, and the bigger value is chosen.
+/*  If no ApplicationRepresentation is configured, the Maximum from the DataType is provided.
+*/
+cached String rba_Nds_getMaximumValue(rba_Nds_TransmitSignalApplicationPort txSigAppPort):
+    let maxAppReprList = txSigAppPort.rba_Nds_ApplicationRepresentation.rba_Nds_getMaximumValue():
+    !txSigAppPort.rba_Nds_ApplicationRepresentation.exists(e|e != null) || (maxAppReprList == null) ? (
+        txSigAppPort.rba_Nds_DataType.rba_Nds_getMaxValueFromDataType()
+    ): (
+        maxAppReprList
+    )
+;
+
+/** Return the minimum value from a List of ApplicationRepresentation.
+/*  The minimum of each ApplicationRepresentation is calculated, and the smaller value is chosen.
+/*  The same function can not be written for rba_Nds_TransmitSignalApplicationPort, otherwise an error is reported.
+*/
+cached String rba_Nds_getMinimumValue(List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation] appReprList):
+    let listMinValues = {}:
+    listMinValues.addAll(appReprList.rba_Nds_getMinimumReal())->
+    ((Real)listMinValues.sortBy(e|e).first()).rba_Nds_convertToIntOrString()
+;
+
+/** Return the maximum value from a List of ApplicationRepresentation.
+/*  The maximum of each ApplicationRepresentation is calculated, and the bigger value is chosen.
+/*  The same function can not be written for rba_Nds_TransmitSignalApplicationPort, otherwise an error is reported.
+*/
+cached String rba_Nds_getMaximumValue(List[bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation] appReprList):
+    let listMaxValues = appReprList.rba_Nds_getMaxAppValue().rba_Nds_asReal(-2147483647.0):
+    listMaxValues.sortBy(e|e).last().toInt().toString()
+;
+
+/** Return the minimum value from a List of NetworkRepresentation.
+/*  The minimum of each NetworkRepresentation is calculated, and the smaller value is chosen.
+/*  If the minimum value can not be calculated (no NetworkRepresentation or not valid number) null is returned.
+*/
+cached String rba_Nds_getMinimumValueNetReprList(List[rba_Nds_NetworkRepresentation] netReprList):
+    let listMinValues = netReprList.select(e|
+        e.rba_Nds_DirectRepresentation != null ||
+        e.rba_Nds_RationalFunctionRepresentation != null ||
+        e.rba_Nds_TextualRepresentation != null).rba_Nds_getMinNetValue().rba_Nds_asReal(4294967295.0):
+    let minValue = listMinValues.sortBy(e|e).first().toInt():
+    (netReprList.exists(e|e != null)) && (minValue != null) ? (
+        minValue.toString()
+    ): (
+        null
+    )
+;
+
+/** Return the maximum value from a List of NetworkRepresentation.
+/*  The maximum of each NetworkRepresentation is calculated, and the bigger value is chosen.
+/*  If the maximum value can not be calculated (no NetworkRepresentation or not valid number) null is returned.
+*/
+cached String rba_Nds_getMaximumValueNetReprList(List[rba_Nds_NetworkRepresentation] netReprList):
+    let listMaxValues = netReprList.select(e|
+        e.rba_Nds_DirectRepresentation != null ||
+        e.rba_Nds_RationalFunctionRepresentation != null ||
+        e.rba_Nds_TextualRepresentation != null).rba_Nds_getMaxNetValue().rba_Nds_asReal(-2147483647.0):
+    let maxValue = listMaxValues.sortBy(e|e).last().toInt():
+    (netReprList.exists(e|e != null)) && (maxValue != null) ? (
+        maxValue.toString()
+    ): (
+        null
+    )
+;
+
+/** Return the minimum value from a rba_Nds_ReceiveSignalNetworkPort
+/*  The minimum of each NetworkRepresentation is calculated, and the smaller value is chosen.
+/*  If no NetworkRepresentation is available, the minimum from the Signal is used.
+*/
+cached String rba_Nds_getMinimumValue(rba_Nds_ReceiveSignalNetworkPort rxSignalNetworkPort):
+    ((rxSignalNetworkPort.rba_Nds_SignalInstanceRef != null) &&
+     (rxSignalNetworkPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef != null)) ? (
+        rxSignalNetworkPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_getMinimumValue()
+    ): (
+        0 /* ERROR: rba_Nds_SignalInstanceRef and rba_Nds_SignalRef must be defined */
+    )
+;
+
+/** Return the maximum value from a rba_Nds_ReceiveSignalNetworkPort
+/*  The maximum of each NetworkRepresentation is calculated, and the bigger value is chosen.
+*/
+cached String rba_Nds_getMaximumValue(rba_Nds_ReceiveSignalNetworkPort rxSignalNetworkPort):
+    ((rxSignalNetworkPort.rba_Nds_SignalInstanceRef != null) &&
+     (rxSignalNetworkPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef != null)) ? (
+        rxSignalNetworkPort.rba_Nds_SignalInstanceRef.rba_Nds_SignalRef.rba_Nds_getMaximumValue()
+    ): (
+        0 /* ERROR: rba_Nds_SignalInstanceRef and rba_Nds_SignalRef must be defined */
+    )
+;
+
+/** Return the minimum value from a rba_Nds_Signal
+/*  The minimum of each NetworkRepresentation is calculated, and the smaller value is chosen.
+/*  If no NetworkRepresentation is available, the minimum from the Signal is used.
+*/
+cached String rba_Nds_getMinimumValue(rba_Nds_Signal signal):
+    (signal != null) ? (
+        let minList = signal.rba_Nds_NetworkRepresentation.rba_Nds_getMinimumValueNetReprList():
+        (minList == null) || (minList == "null") ? (
+            // it has not been possible to obtain a minimum value from the NetworkRepresentations
+            // the minimum value is taken from the rba_Nds_Signal
+            signal.rba_Nds_getMinValueFromSignal()
+        ): (
+            minList
+        )
+    ): (
+        0 /* ERROR: rba_Nds_SignalInstanceRef and rba_Nds_SignalRef must be defined */
+    )
+;
+
+
+/** Return the maximum value from a rba_Nds_Signal
+/*  The maximum of each NetworkRepresentation is calculated, and the bigger value is chosen.
+*/
+cached String rba_Nds_getMaximumValue(rba_Nds_Signal signal):
+    (signal != null) ? (
+        let maxList = signal.rba_Nds_NetworkRepresentation.rba_Nds_getMaximumValueNetReprList():
+        (maxList == null) || (maxList == "null") ? (
+            // it has not been possible to obtain a maximum value from the NetworkRepresentations
+            // the maximum value is taken from the rba_Nds_Signal
+            signal.rba_Nds_getMaxValueFromSignal()
+        ): (
+            maxList
+        )
+    ): (
+        0 /* ERROR: rba_Nds_SignalInstanceRef and rba_Nds_SignalRef must be defined */
+    )
+;
+
+cached Real rba_Nds_getResolutionReal(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        1
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N1 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_asReal(1):
+            rba_Nds_getRealOrIntegerForCode((D0/N1).toString()) != null ? (
+                D0/N1
+            ): (
+                1
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                1
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+
+
+/** Return in a String the resolution of a given Rx ApplicationRepresentation
+/*  PhyVal = (N0 + N1 * AppVal) / (D0 + D1 * AppVal)
+/*  assuming D1 == 0
+/*  AppVal = (PhyVal - (N0/D0)) * (D0/N1)
+/*  AppVal = (PhyVal + offset) * resolution
+/*  offset = -(N0/D0)
+/*  resolution = D0/N1
+/*  PhyVal = (N0/D0) + N1/D0 * AppVal = -offset + AppVal/resolution
+*/
+cached String rba_Nds_getResolution(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        "1"
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N1 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_asReal(1):
+            rba_Nds_getRealOrIntegerForCode((D0/N1).toString()) != null ? (
+                appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_addFloatPostfix()+"/"+
+                    appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_addFloatPostfix()+""
+            ): (
+                "1"
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                "1"
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+cached Real rba_Nds_getResolutionReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        1
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N1 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_asReal(1):
+            rba_Nds_getRealOrIntegerForCode((D0/N1).toString()) != null ? (
+                D0/N1
+            ): (
+                1
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                1
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+
+/** Return in a String the resolution of a given Tx ApplicationRepresentation
+/*  PhyVal = (N0 + N1 * AppVal) / (D0 + D1 * AppVal)
+/*  assuming D1 == 0
+/*  AppVal = (PhyVal - (N0/D0)) * (D0/N1)
+/*  AppVal = (PhyVal + offset) * resolution
+/*  offset = -(N0/D0)
+/*  resolution = D0/N1
+/*  PhyVal = (N0/D0) + N1/D0 * AppVal = -offset + AppVal/resolution
+*/
+cached String rba_Nds_getResolution(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        "1"
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N1 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_asReal(1):
+            rba_Nds_getRealOrIntegerForCode((D0/N1).toString()) != null ? (
+                appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_addFloatPostfix()+"/"+
+                    appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_addFloatPostfix()+""
+            ): (
+                "1"
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                "1"
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+cached Real rba_Nds_getResolutionReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        1
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N1 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator1.rba_Nds_asReal(1):
+            rba_Nds_getRealOrIntegerForCode((D0/N1).toString()) != null ? (
+                D0/N1
+            ): (
+                1
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                1
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+/** Return in a String the offset of a given NetworkRepresentation
+/*  PhyVal = (N0 + N1 * NetVal) / (D0 + D1 * NetVal)
+/*  assuming D1 == 0
+/*  NetVal = (PhyVal - (N0/D0)) * (D0/N1)
+/*  NetVal = (PhyVal + offset) * resolution
+/*  offset = -(N0/D0)
+/*  resolution = D0/N1
+/*  PhyVal = (N0/D0) + N1/D0 * NetVal = -offset + NetVAl/resolution
+*/
+cached String rba_Nds_getOffset(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        "0"
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                "-(" + netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_addFloatPostfix()+"/"+
+                    netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_addFloatPostfix()+")"
+            ): (
+                "0"
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                "0"
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+cached Real rba_Nds_getOffsetReal(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        0
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = netRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                -N0/D0
+            ): (
+                0
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                0
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+
+/** Return in a String the offset of a given Rx ApplicationRepresentation
+/*  PhyVal = (N0 + N1 * AppVal) / (D0 + D1 * AppVal)
+/*  assuming D1 == 0
+/*  AppVal = (PhyVal - (N0/D0)) * (D0/N1)
+/*  AppVal = (PhyVal + offset) * resolution
+/*  offset = -(N0/D0)
+/*  resolution = D0/N1
+/*  PhyVal = (N0/D0) + N1/D0 * AppVal = -offset + AppVal/resolution
+*/
+cached String rba_Nds_getOffset(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        "0"
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                "-(" + appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_addFloatPostfix()+"/"+
+                    appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_addFloatPostfix()+")"
+            ): (
+                "0"
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                "0"
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+cached Real rba_Nds_getOffsetReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        0
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                -N0/D0
+            ): (
+                0
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                0
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+
+/** Return in a String the offset of a given Tx ApplicationRepresentation
+/*  PhyVal = (N0 + N1 * AppVal) / (D0 + D1 * AppVal)
+/*  assuming D1 == 0
+/*  AppVal = (PhyVal - (N0/D0)) * (D0/N1)
+/*  AppVal = (PhyVal + offset) * resolution
+/*  offset = -(N0/D0)
+/*  resolution = D0/N1
+/*  PhyVal = (N0/D0) + N1/D0 * AppVal = -offset + AppVal/resolution
+*/
+cached String rba_Nds_getOffset(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        "0"
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                "-(" + appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_addFloatPostfix()+"/"+
+                    appRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_addFloatPostfix()+")"
+            ): (
+                "0"
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                "0"
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+cached Real rba_Nds_getOffsetReal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation applRepr):
+    let dirRepr = applRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = applRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = applRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? (
+        // process a DirectRepresentation
+        0
+    ): (
+        ratFuncRepr != null ? (
+            // process a RationalFunctionalRepresentation
+            let D0 = applRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Denominator0.rba_Nds_asReal(1):
+            let N0 = applRepr.rba_Nds_RationalFunctionRepresentation.rba_Nds_Numerator0.rba_Nds_asReal(0):
+            rba_Nds_getRealOrIntegerForCode((0-N0/D0).toString()) != null ? (
+                -N0/D0
+            ): (
+                0
+            )
+        ): (
+            texRepr != null ? (
+                // process a TextualValue
+                0
+            ): (
+                // this should never happen
+                null
+            )
+        )
+    )
+;
+
+
+cached String rba_Nds_getUnit(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_Unit :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_Unit:
+      (texRepr != null ? texRepr.rba_Nds_Unit: null ))
+;
+
+cached String rba_Nds_getUnit(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_Unit :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_Unit:
+      (texRepr != null ? texRepr.rba_Nds_Unit: null ))
+;
+
+
+cached String rba_Nds_getUnit(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_Unit :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_Unit:
+      (texRepr != null ? texRepr.rba_Nds_Unit: null ))
+;
+
+cached String rba_Nds_getMaxVal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MaxValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MaxApplicationValue:
+      (texRepr != null ? texRepr.rba_Nds_MaxApplicationValue: null ))
+;
+
+cached String rba_Nds_getMaxVal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MaxValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MaxApplicationValue:
+      (texRepr != null ? texRepr.rba_Nds_MaxApplicationValue: null ))
+;
+
+cached String rba_Nds_getMaxVal(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MaxValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MaxNetworkValue:
+      (texRepr != null ? texRepr.rba_Nds_MaxNetworkValue: null ))
+;
+
+
+
+cached String rba_Nds_getMinVal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_TransmitSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MinValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MinApplicationValue:
+      (texRepr != null ? texRepr.rba_Nds_MinApplicationValue: null ))
+;
+
+cached String rba_Nds_getMinVal(bsw::rba_Nds::rba_Nds_Ecu::rba_Nds_ApplicationPorts::
+        rba_Nds_ReceiveSignalApplicationPort::rba_Nds_ApplicationRepresentation appRepr):
+    let dirRepr = appRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = appRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = appRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MinValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MinApplicationValue:
+      (texRepr != null ? texRepr.rba_Nds_MinApplicationValue: null ))
+;
+
+cached String rba_Nds_getMinVal(rba_Nds_NetworkRepresentation netRepr):
+    let dirRepr = netRepr.rba_Nds_DirectRepresentation:
+    let ratFuncRepr = netRepr.rba_Nds_RationalFunctionRepresentation:
+    let texRepr = netRepr.rba_Nds_TextualRepresentation:
+    dirRepr != null ? dirRepr.rba_Nds_MinValue :
+     (ratFuncRepr != null ? ratFuncRepr.rba_Nds_MinNetworkValue:
+      (texRepr != null ? texRepr.rba_Nds_MinNetworkValue: null ))
+;
+/*<BASDKey>
+**********************************************************************************************************************
+* $History___:
+*
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00755955	[ComStd][rba_Nds]AEEE-Pro 2014.2.0 tool compatibility changes
+*   required in ComStd modules
+*   CSCRM00766259	[ComStd]Integrate rba_Nds and rba_ComScl components into
+*   PAC:ComStd AR40.16.0.0
+*   CSCRM00769996	[ComVeh] - Make BSW able to be processed with EcuWorX2014.2.1
+*
+* AR40.3.0.0; 0     03.12.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.3.0; 0     25.11.2014 BSH4KOR
+*   CSCRM00753081	[ComStd]Integration activities for AR40.15.10.0
+*
+* AR40.2.0.2; 0     07.10.2014 BSH4KOR
+*
+*
+* $
+**********************************************************************************************************************
+</BASDKey>*/

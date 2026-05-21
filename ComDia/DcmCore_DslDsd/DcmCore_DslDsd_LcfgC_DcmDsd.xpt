@@ -1,0 +1,410 @@
+«REM»
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmCore_DslDsd_LcfgC_DcmDsd$
+* $Variant___:AR40.10.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_GenUtils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_ValGen_Utils»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION templates::mathlib»
+«EXTENSION scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Model_Constants»
+«REM»Import and extension statements end«ENDREM»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+/**
+ * This definition calls the definition which expands the DcmDsp Subcontainers
+ * under the DCM module and generates the structures for the c file.
+ */
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+«DEFINE genDsldSidTable FOR DcmDsd»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«setProperty(Integer,"sertab_index",0)»
+«FOREACH dcmDsdServiceTable AS dcmDsdServiceTable ITERATOR  iter-»
+«setProperty(Integer,"service_index",0)»
+/* Service table for «
+IF ((DcmConfigSet)(dcmDsdServiceTable.parent.parent)).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolSIDTable != null && (e.dcmDslProtocolSIDTable.shortName==dcmDsdServiceTable.shortName)).size>0-»«
+((DcmConfigSet)(dcmDsdServiceTable.parent.parent)).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.selectFirst(e|e.dcmDslProtocolSIDTable != null && (e.dcmDslProtocolSIDTable.shortName==dcmDsdServiceTable.shortName)).dcmDslProtocolID-»  protocol  */
+«ELSE-» «dcmDsdServiceTable.shortName-»*/
+«ENDIF-»
+static CONST(Dcm_Dsld_ServiceType, DCM_CONST) Dcm_Dsld_sid_table«
+iter.counter0»_acs[]=
+{
+«FOREACH dcmDsdServiceTable.dcmDsdService AS dcmDsdService ITERATOR  iter SEPARATOR ",\r\n"-»
+«EXPAND xPandDcmDsdService FOR dcmDsdService-»
+«setProperty(Integer,"service_index",getProperty(Integer,"service_index").toString().asInteger()+1)-»
+«ENDFOREACH»
+};
+«setProperty(Integer,"sertab_index",getProperty(Integer,"sertab_index").toString().asInteger()+1)-»
+«ENDFOREACH»
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition calls the definition which expands the DcmDsp Sub containers
+ * under the DCM module and generates the structures for the c file.
+ */
+«ENDREM»
+«DEFINE xPandDcmDsdService FOR  DcmDsdService-»
+    {
+      «EXPAND genSessionLevel FOR this-»
+      «EXPAND genSecurityLevel FOR this-»
+	  «IF ((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSidTabModeRuleRef!=null).size>0-»
+	  «IF dcmDsdSidTabModeRuleRef != null-»
+	  &Dcm_«dcmDsdSidTabModeRuleRef.shortName-»,		/* Pointer to the Auto generated function within Dcm which shall test the ModeRule/Condition */
+	  «ELSE-»
+	  NULL_PTR,						/* No Mode Rule Reference has been configured for this Service, thus no function is referred here */
+	  «ENDIF-»
+	  «ENDIF-»
+	  &«appendSpace(GetServiceHandler(this)+",","30")»/* Service handler                        */
+	  «IF getInitFunctionPtr(this).compareTo("NULL_PTR")!=0-»
+	  &«appendSpace(getInitFunctionPtr(this)+",","30")»   /* Init function of service               */
+	  «ELSE-»
+	  «appendSpace(getInitFunctionPtr(this)+",","30")»   /* Init function of service               */
+	  «ENDIF-»
+	  «appendSpace(Hex(dcmDsdSidTabServiceId).toString()+",","30")»/* Service id              */
+	  «EXPAND  genDsdSidTabSubfuncAvial FOR  this-»
+	  «REM»/* FC_VariationPoint_START */«ENDREM»
+	  «REM»
+	  	removed txConfirmation and passing false always. We could have considered only
+	  	dcmDsdSidTabFnc to compute this but again in future if confirmition is required we pass
+	  	confirmition as argument to getServLocAndTxConf func which avoids uncessary effort.
+	  «ENDREM»
+	  «REM»/* FC_VariationPoint_END */«ENDREM»
+	  «IF isDcm_Dcm_InSidFunc(this)-»
+	  «appendSpace("TRUE,","30")»/* Info about location of service */
+	  «ELSE-»
+	  «appendSpace("FALSE,","30")»/* Info about location of service */
+	  «ENDIF-»
+«IF ((DcmDsd)(this.parent.parent)).getSchConfig()-»
+			  «IF this.dcmDsdSidTabScheduler.matches("DcmCooperativeScheduler")-»
+ 	  FALSE,					/* Is Main Scheduler used for this service? */
+		 	  «ELSE-»
+ 	  TRUE,					/* Is Main Scheduler used for this service? */
+		 	  «ENDIF-»
+«ELSE-»
+	  «appendSpace("0x00,","30")»/* Dummy (unused)                         */
+«ENDIF-»
+«REM» /* If the service configured is not Routine Control Service and subservice is configured  */«ENDREM»
+«IF (!this.dcmDsdSubService.isEmpty && this.dcmDsdSidTabServiceId!=49)  -»
+ 	  Dcm_SrvTab«getProperty(Integer,"sertab_index").toString()»_SubSrv«appendSpace(getProperty(Integer,"service_index").toString()+"_acs"+",","12")-»/* Pointer to subservice table            */
+«ELSE-»
+	  NULL_PTR,        				/* Pointer to subservice table            */
+«ENDIF-»
+«IF this.dcmDsdSubService.isEmpty || dcmDsdSidTabServiceId == 49 -»
+      0,                                                       /* Number of subservices */
+«ELSE-»
+      «this.dcmDsdSubService.size-»,                             /* Number of subservices */
+«ENDIF-»
+«IF this.dcmDsdSidTabUserModeRuleFnc!=null && this.dcmDsdSidTabUserModeRuleFnc.compareTo("NULL_PTR")!=0-»
+	  &«this.dcmDsdSidTabUserModeRuleFnc»   /* User specific mode rule function  */
+«ELSE-»
+	  NULL_PTR                      /* No User specific mode rule function configured */
+«ENDIF-»
+    }«ENDDEFINE»
+
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+/**
+ * This definition calls the definition which expands the DcmDsp Subcontainers
+ * under the DCM module and generates the DsldServiceTables for the c file.
+ */
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»
+«DEFINE genDsldServiceTables FOR DcmDsd»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/* Sid table configuration */
+static CONST(Dcm_Dsld_sid_tableType, DCM_CONST) Dcm_DsldServiceTables_cast[]=
+{
+«FOREACH dcmDsdServiceTable AS dcmDsdServiceTableObject ITERATOR
+iter SEPARATOR ",\r\n"-»
+    {
+	  Dcm_Dsld_sid_table«appendSpace(iter.counter0.
+	  toString()+"_acs"+",","12")»/* Pointer to service table               */
+	  «appendSpace(dcmDsdServiceTableObject.dcmDsdService.
+	  size.toString()+",","30")»/* No of services in the Service table    */
+	  «appendSpace(ConvertToHexDecimal(dcmDsdServiceTableObject.nRCForService.toString()) + ",","30")»/* NRC for service not supported for active session                        */
+	  «IF dcmDsdServiceTableObject.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmControlDTCSetting")).size!=0-»
+	  «setProperty("cdtc_index",0)-»
+	  «FOREACH dcmDsdServiceTableObject.dcmDsdService AS service-»
+	  «IF GetServiceHandler(service).contains("Dcm_DcmControlDTCSetting")-»
+	  «getProperty("cdtc_index").toString().asInteger()» /* Index of the Dcm_DcmControlDTCSetting service in the service table */
+	  «ELSE-»
+	  «setProperty("cdtc_index",getProperty("cdtc_index").toString().asInteger()+1)-»
+	  «ENDIF-»
+	  «ENDFOREACH-»
+	  «ELSE-»
+	  «appendSpace("0xFF","30")» /* Dcm_DcmControlDTCSetting is not present in the service list, and invalid index is printed */
+	  «ENDIF-»
+    }«
+ENDFOREACH»
+};
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the SessionLevel
+ * attribute in the DsldServiceTables
+ */
+«ENDREM»
+
+«DEFINE genSessionLevel FOR DcmDsdService-»
+      «setProperty(MODEL_PROPERTY(),0)-»
+«IF !this.dcmDsdSidTabSessionLevelRef.isEmpty && this.dcmDsdSidTabSessionLevelRef.size != 0»
+«IF this.dcmDsdSubService.isEmpty || this.dcmDsdSubService.select(e|e.dcmDsdSubServiceSessionLevelRef.isEmpty).size==0-»
+«LET ((List[DcmDspSessionRow])this.dcmDsdSidTabSessionLevelRef).toSet().toList() AS uniquesessionlist-»
+	  «FOREACH uniquesessionlist.addAll(((List[DcmDspSessionRow])this.dcmDsdSubService.dcmDsdSubServiceSessionLevelRef)).toSet().toList() AS element ITERATOR iter-»«
+	  setProperty(MODEL_PROPERTY(),addTwoNos((Integer)getProperty(MODEL_PROPERTY()),(((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.sortBy(e|e.dcmDspSessionLevel).indexOf(element))))-»
+	  «ENDFOREACH-»
+	  «appendSpace(ConvertToHexDecimal(getProperty(MODEL_PROPERTY()).toString().asInteger().toString())+"uL,","30")-»		/* Allowed sessions                */
+	  «ENDLET-»
+«ELSE-»
+	  «appendSpace("0xffffffffuL,","30")»			/* Allowed in all sessions                */
+«ENDIF-»
+«ELSE»
+	  «appendSpace("0xffffffffuL,","30")»			/* Allowed in all sessions                */
+«ENDIF»
+«ENDDEFINE»
+
+«DEFINE genSecurityLevel FOR DcmDsdService-»
+      «setProperty(MODEL_PROPERTY(),0)-»«
+      IF !this.dcmDsdSidTabSecurityLevelRef.isEmpty»«
+      IF this.dcmDsdSidTabSecurityLevelRef.size == 0-»«appendSpace("      0xffffffffuL,","30")-»		/* Allowed in all security levels                */«
+	  ELSE-»
+	  «IF this.dcmDsdSubService.isEmpty || this.dcmDsdSubService.select(e|e.dcmDsdSubServiceSecurityLevelRef.isEmpty).size == 0-»
+	  «LET ((List[DcmDspSecurityRow])this.dcmDsdSidTabSecurityLevelRef).toSet().toList() AS uniquesecuritylist-»
+	  «FOREACH uniquesecuritylist.addAll(((List[DcmDspSecurityRow])this.dcmDsdSubService.dcmDsdSubServiceSecurityLevelRef)).toSet().toList() AS element ITERATOR iter-»«
+	  setProperty(MODEL_PROPERTY(),addTwoNos((Integer)getProperty(MODEL_PROPERTY()),((Autosar)parent.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.sortBy(e|e.dcmDspSecurityLevel).indexOf(element)))-»
+	  «ENDFOREACH-»
+	  «setProperty(MODEL_PROPERTY(),addAgain((Integer)getProperty(MODEL_PROPERTY()),(Integer)getProperty(MODEL_PROPERTY())))-»
+	  «appendSpace(ConvertToHexDecimal(getProperty(MODEL_PROPERTY()).toString().asInteger().toString())+"uL,","30")»		/* Allowed security levels                */
+	  «ENDLET-»
+	  «ELSE-»
+	  «appendSpace("      0xffffffffuL,","30")»		/* Allowed in all security levels                */
+	  «ENDIF-»
+	  «ENDIF-»«
+	  ELSE-»«appendSpace("      0xffffffffuL,","30")»		/* Allowed in all security levels                */«
+	  ENDIF»
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the DsdSidTabSidInitFunction
+ * attribute in the DsldServiceTables
+ */
+«ENDREM»
+«DEFINE genDsdSidTabSidInitFunction FOR DcmDsdService-»
+      «appendSpace(getInitFunctionPtr(this)+",","30")»   /* Init function of service               */
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the DsdSidTabSubfuncAvial
+ * attribute in the DsldServiceTables
+ */
+«ENDREM»
+«DEFINE genDsdSidTabSubfuncAvial FOR DcmDsdService-»
+      «IF dcmDsdSidTabSubfuncAvail == true»«appendSpace("TRUE,","30")»«
+	  ELSE-»«appendSpace("      FALSE,","30")»«
+	  ENDIF-»/* Is sub function exist for this service?*/
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the subservice configuration for the services
+ */
+«ENDREM»
+«DEFINE genDsldSubserviceTable FOR DcmDsd»
+#define DCM_START_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«setProperty(Integer,"sertab_index",0)»
+«FOREACH dcmDsdServiceTable AS dcmDsdServiceTable ITERATOR  iter1-»
+«setProperty(Integer,"service_index",0)»
+«FOREACH dcmDsdServiceTable.dcmDsdService AS dcmDsdService -»
+«IF !dcmDsdService.dcmDsdSubService.isEmpty && dcmDsdService.dcmDsdSidTabServiceId !=49 »
+/* Subservice of SID «Hex(dcmDsdService.dcmDsdSidTabServiceId)-» of Service table «((DcmDsdServiceTable)dcmDsdService.parent).shortName.toString()»*/
+static CONST(Dcm_Dsld_SubServiceType, DCM_CONST) Dcm_SrvTab«getProperty(Integer,"sertab_index").toString()»_SubSrv«getProperty(Integer,"service_index").toString()»_acs[]=
+{
+«FOREACH dcmDsdService.dcmDsdSubService.sortBy(e|e.dcmDsdSubServiceId) AS dcmDsdSubService ITERATOR  iter2 SEPARATOR ",\r\n"»
+	{
+      «EXPAND genSubServiceSessionLevel FOR dcmDsdSubService-»
+      «EXPAND genSubServiceSecurityLevel FOR dcmDsdSubService-»
+	  «IF ((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|e.dcmDsdSubService.size>0).dcmDsdSubService.select(e|e.dcmDsdSubServiceModeRuleRef!=null).size>0-»
+   	  «IF dcmDsdSubService.dcmDsdSubServiceModeRuleRef != null-»
+	  &Dcm_«dcmDsdSubService.dcmDsdSubServiceModeRuleRef.shortName-»,		/* Pointer to the Auto generated function within Dcm which shall test the ModeRule/Condition */
+	  «ELSE-»
+	  NULL_PTR,									/* No Mode Rule Reference has been configured for this Sub-Service, thus no function is referred here */
+	  «ENDIF-»
+	  «ENDIF-»
+      «ConvertToHexDecimal(dcmDsdSubService.dcmDsdSubServiceId.toString())-»,                						/* Subservice Identifier */
+      «IF dcmDsdSubService.dcmDsdSubServiceUserModeRuleFnc!=null && dcmDsdSubService.dcmDsdSubServiceUserModeRuleFnc.compareTo("NULL_PTR")!=0-»
+	  &«dcmDsdSubService.dcmDsdSubServiceUserModeRuleFnc»   /* User specific mode rule function  */
+	  «ELSE-»
+	  NULL_PTR                      /* No User specific mode rule function configured */
+	  «ENDIF-»
+    }
+«ENDFOREACH-»
+};
+«ENDIF-»
+«setProperty(Integer,"service_index",getProperty(Integer,"service_index").toString().asInteger()+1)-»
+«ENDFOREACH-»
+«setProperty(Integer,"sertab_index",getProperty(Integer,"sertab_index").toString().asInteger()+1)-»
+«ENDFOREACH-»
+#define DCM_STOP_SEC_CONST_UNSPECIFIED /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the session configuration for subservice
+ */
+«ENDREM»
+«DEFINE genSubServiceSessionLevel FOR DcmDsdSubService-»
+      «setProperty("subser_sess",0)-»
+«IF !this.dcmDsdSubServiceSessionLevelRef.isEmpty && this.dcmDsdSubServiceSessionLevelRef.size != 0»
+	  «FOREACH this.dcmDsdSubServiceSessionLevelRef AS element ITERATOR iter-»«
+	  setProperty("subser_sess",addTwoNos((Integer)getProperty("subser_sess"),(((Autosar)eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.sortBy(e|e.dcmDspSessionLevel).indexOf(element))))-»
+  «IF iter.counter1 ==this.dcmDsdSubServiceSessionLevelRef.size -»
+	  «appendSpace(ConvertToHexDecimal(getProperty("subser_sess").toString().asInteger().toString())+"uL,","30")-»			/* Allowed sessions for the subservice  */«ENDIF-»
+	  «ENDFOREACH-»
+«ELSE-»
+	  «appendSpace("0xffffffffuL,","30")-»			/* Allowed in all sessions */
+	  «ENDIF»
+«ENDDEFINE»
+
+«REM»
+/**
+ * This definition is responsible for printing the security configuration for subservice
+ */
+«ENDREM»
+«DEFINE genSubServiceSecurityLevel FOR DcmDsdSubService-»
+      «setProperty("subser_sec",0)-»«
+      IF !this.dcmDsdSubServiceSecurityLevelRef.isEmpty»«
+      IF this.dcmDsdSubServiceSecurityLevelRef.size == 0»«appendSpace("      0xffffffffuL,","30")-»					/* Allowed in all security levels */«
+	  ELSE-»«
+	  FOREACH this.dcmDsdSubServiceSecurityLevelRef AS element ITERATOR iter-»«
+	  setProperty("subser_sec",addTwoNos((Integer)getProperty("subser_sec"),((Autosar)parent.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity.dcmDspSecurityRow.sortBy(e|e.dcmDspSecurityLevel).indexOf(element)))-»
+	  «IF iter.counter1 == this.dcmDsdSubServiceSecurityLevelRef.size-»
+	  «setProperty("subser_sec",addAgain((Integer)getProperty("subser_sec"),(Integer)getProperty("subser_sec")))-»
+	  «appendSpace(ConvertToHexDecimal(getProperty("subser_sec").toString().asInteger().toString())+"uL,","30")»		/* Allowed security levels for the subservice  */
+	  «ENDIF-»
+	  «ENDFOREACH-»«
+	  ENDIF-»«
+	  ELSE»«appendSpace("      0xffffffffuL,","30")-»		    						/* Allowed in all security levels */«
+	  ENDIF»
+«ENDDEFINE»
+
+«DEFINE genModeRules FOR DcmProcessingConditions»
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+/*Mode rule definitions*/
+«FOREACH dcmModeRule AS rule-»
+«setProperty("No_Of_Cond",0)-»
+FUNC(boolean,DCM_CODE) Dcm_«rule.shortName»(uint8 *Nrc_u8)
+{
+«FOREACH rule.dcmArgumentRef AS cond-»
+«setProperty("No_Of_Cond",getProperty("No_Of_Cond").toString().asInteger()+1)-»«ENDFOREACH-»
+	if(«FOREACH rule.dcmArgumentRef AS cond-»
+«IF cond.fullQualifiedName.toString().contains("DcmModeCondition")-»
+	(«IF ((DcmModeCondition)cond).dcmModeDeclarationGroupOwner.compareTo("BSWMD")==0 || ((DcmModeCondition)cond).dcmModeDeclarationGroupOwner.compareTo("SWCD")==0»RTE_MODE_«((DcmModeCondition)cond).dcmModeDeclarationGroup»_«ENDIF»«((DcmModeCondition)cond).dcmMode» «IF ((DcmModeCondition)cond).dcmConditionType.compareTo("DCM_EQUALS")==0»==«ELSE»!=«ENDIF» «IF ((DcmModeCondition)cond).dcmModeDeclarationGroupOwner.toString().compareTo("BSWMD")==0»SchM_Mode_Dcm_«ELSEIF ((DcmModeCondition)cond).dcmModeDeclarationGroupOwner.toString().compareTo("SWCD")==0»Rte_Mode_Rp_«((DcmModeCondition)cond).dcmModeDeclarationGroup»_MDGP_«ENDIF»«((DcmModeCondition)cond).dcmModeDeclarationGroup.toString()»())«ELSE-»
+	(Dcm_«cond.shortName»(Nrc_u8)!=FALSE)«ENDIF-»
+«IF getProperty("No_Of_Cond")>1»«IF (rule.dcmLogicalOperator!= null) && rule.dcmLogicalOperator.compareTo("DCM_AND")==0»&&«ELSE»||«ENDIF»«setProperty("No_Of_Cond",getProperty("No_Of_Cond").toString().asInteger()-1)»«ELSE»)«ENDIF-»
+«ENDFOREACH»
+	{
+		*Nrc_u8=0;
+		/*MR12 RULE VIOLATION: The is required for implementation*/
+		return(TRUE);
+	}
+	else
+	{
+		if (*Nrc_u8 == 0)
+		{
+			/* One of the ModeCondition or ModeRule referred by this ModeRule has failed but nrc is not yet set to a non-zero value */
+			«IF (rule.dcmModeRuleNrcValue == null) || (rule.dcmModeRuleNrcValue==0)-»
+			*Nrc_u8 = 0x22; /* Auto generated NR Code */
+			«ELSE-»
+			*Nrc_u8 = «rule.dcmModeRuleNrcValue»; /* User Specific NR Code */
+			«ENDIF-»
+
+		}
+		else
+		{
+			/* Nothing to be done here NRC is already set */
+		}
+		/*MR12 RULE VIOLATION: The is required for implementation*/
+		return(FALSE);
+	}
+}
+«ENDFOREACH»
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«ENDDEFINE»
+«REM»/* FC_VariationPoint_START */«ENDREM»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 1     14.07.2015 WUG3ABT
+*   Checkout by wug3abt
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.8.0.0; 4     15.07.2014 PJR4KOR
+*   CSCRM00675277
+* 
+* AR40.8.0.0; 3     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 2     19.05.2014 GET1COB
+*   CSCRM00653655
+* 
+* AR40.8.0.0; 1     15.04.2014 GET1COB
+*   CSCRM00656134
+* 
+* AR40.8.0.0; 0     13.02.2014 GET1COB
+*   CSCRM00600136
+* 
+* AR40.7.0.0; 6     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 5     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»/* FC_VariationPoint_END */«ENDREM»

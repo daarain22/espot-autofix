@@ -1,0 +1,86 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmDspUds_ODXGen_Utils$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::PduRModule;
+import bsw::EcuCModule;
+import bsw::DcmModule;
+import bsw::CanTpModule;
+
+extension templates::mathlib;
+
+/* PDURhelpers */
+/* Group all CanTp originating routes */
+List[PduRRoutingPath] getAllSortedCanTpOwnedSrcPdus( PduR this, CanTp canTp )  :
+	getAllCanTpOwnedSourcePdus(canTp).sortOnSrcHandleId()
+;
+
+cached List[PduRRoutingPath] getAllCanTpOwnedSourcePdus ( PduR this, CanTp canTp ) :
+	pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select(e|doesCanTpSrcInfo(e.pduRSrcPdu.pduRSrcPduRef,canTp))
+;
+
+
+List[PduRRoutingPath] getAllSortedDcmOwnedSrcPdus( PduR this, Dcm dcm )  :
+	getAllDcmOwnedSrcPdus(dcm).sortOnSrcHandleId()
+;
+
+/* sort list of srcPdus in increasing order of handle ids */
+cached List[PduRRoutingPath] sortOnSrcHandleId( List[PduRRoutingPath] this ) :
+    select(path | path.pduRSrcPdu != null).sortBy(path | path.pduRSrcPdu.pduRSourcePduHandleId )
+;
+
+cached boolean doesCanTpSrcInfo(Pdu pduReferred,CanTp canTp) :
+let rxNSduList = canTp.canTpConfig.canTpChannel.canTpRxNSdu.select(e|(e.canTpRxNSduRef != null && e.canTpRxNSduRef == pduReferred)) :
+				 rxNSduList.size > 0 ? true : false
+;
+
+cached List[PduRRoutingPath] getAllDcmOwnedSrcPdus( PduR this, Dcm dcm )  :
+    pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select( path | path.isOwnedByDcm( dcm ))
+;
+
+/* Returns true if the Pdu in pduRSrcPdu is referred by the Dcm */
+cached boolean isOwnedByDcm ( PduRRoutingPath this, Dcm dcm  ) :
+((dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select( row | row.dcmDslConnection.dcmDslMainConnection.size > 0 &&
+	row.doesDcmOwnPdu(pduRSrcPdu.pduRSrcPduRef)).size > 0) || doesDcmDslResponseOnEventHasPdu(dcm) == true
+	|| isDcmDslPeriodicTransmissionConfigured(dcm) == true )
+	? true : false
+;
+
+/* Returns true if the Pdu in pduRSrcPdu is referred by the DcmDslProtocolRow */
+private boolean doesDcmOwnPdu(  DcmDslProtocolRow this, Pdu ecuCPdu ) :
+   dcmDslConnection.dcmDslMainConnection.select(e|e!=null && e.dcmDslProtocolTx != null &&
+    e.dcmDslProtocolTx.dcmDslProtocolTxPduRef != null &&
+   e.dcmDslProtocolTx.dcmDslProtocolTxPduRef == ecuCPdu ).size > 0 ? true : false
+;
+
+boolean doesDcmDslResponseOnEventHasPdu(PduRRoutingPath this,Dcm dcm) :
+dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE") && e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.matches("TYPE2")).size >0 ?
+((dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslResponseOnEvent != null).dcmDslResponseOnEvent
+.select(e|e.dcmDslRoeTxPduRef != null && e.dcmDslRoeTxPduRef == pduRSrcPdu.pduRSrcPduRef).size>0)?true:false) :
+false
+;
+
+boolean isDcmDslPeriodicTransmissionConfigured(PduRRoutingPath this, Dcm dcm) :
+ (dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|((e.dcmDslProtocolID.contains("DCM_PERIODIC")) && (e.dcmDslProtocolTransType!=null && e.dcmDslProtocolTransType.matches("TYPE2")))).size > 0)?
+ ((dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.dcmDslConnection.select(e|e.dcmDslPeriodicTransmission!=null).dcmDslPeriodicTransmission.select(e|!e.dcmDslPeriodicConnection.isEmpty).
+ dcmDslPeriodicConnection.select(e|e.dcmDslPeriodicTxPduRef!=null && e.dcmDslPeriodicTxPduRef ==pduRSrcPdu.pduRSrcPduRef).size>0)):false
+;
+

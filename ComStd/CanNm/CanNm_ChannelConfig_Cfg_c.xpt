@@ -1,0 +1,177 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\CanNm$
+* $Class_____:XPT$
+* $Name______:CanNm_ChannelConfig_Cfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartools.bsw.codegen.cannm
+ *  Package/Class Name              :   templates/cannm/cannm_channelconfig_cfg_c.xpt
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sameer Kulkarni (RBEI/EAR1)
+ *  Date Created                    :   03-Feb-2009
+ *
+ *  Description: This is to print CanNmChannelConfig
+     container information in cannm_cfg.c
+ *
+ *****************************************
+ *  Templates  Hierarchy Structure       *
+ *****************************************
+ *   cannm_generate.oaw|
+ *       |
+ *       |
+ *       |
+ *         _ cannm_cfgc.xpt
+ *           |
+ *           |
+ *           |_ copyright.xpt
+ *           |
+ *           |_ templates::cannm::cannm_channelconfig_cfg_c    (current Template)
+ *
+ */
+«ENDREM»
+«REM»Import Block«ENDREM»
+«IMPORT bsw::CanNmModule»
+«REM» End of Import Block«ENDREM»
+«REM»Extension Block«ENDREM»
+«EXTENSION templates::mathlib»
+«EXTENSION templates::CanNm::common::CanNm_GenerateGenUtils»
+«EXTENSION templates::CanNm::common::CanNm_Validate_Val_GenUtils»
+«EXTENSION templates::CanNm::common::aspects::CanNm_AspectStubs»
+«REM»End of Extension Block«ENDREM»
+
+«REM»This method returns canNmChannelConfig table,
+which consists the following fields, Message cycle time ,
+Message cycle offset time,Message timeout time, Message reduced time,
+CanIf transmit PDU Id , canNmChannelActive
+and canNmBusLoadReductionActive «ENDREM»
+«DEFINE expandchannel FOR CanNmGlobalConfig -»
+«IF this.parent.CanNm_getCanNmChannels().size > 0 -»
+#if defined(BSWSIM)
+//Override the CONST definition -> change it to VAR, for testing purpose
+#define CONST(type, memclass) type
+#endif
+
+/* Configuration structure of CanNm channels*/
+#define CANNM_START_SEC_CONST_UNSPECIFIED
+#include "CanNm_MemMap.h"
+CONST(CanNm_ConfigType, CANNM_CONST) CanNm_ConfigData_cs[CANNM_NUMBER_OF_CHANNELS] =
+{
+«FOREACH this.parent.CanNm_getCanNmChannels() AS channel ITERATOR  it SEPARATOR  ",\n" -»
+/*«channel.shortName»*/
+    {
+        «extractMantissaFrmFloatValue(!canNmPassiveModeEnabled?((channel.canNmMsgCycleTime)*1000000):0)»,   /* Message cycle time         */
+        «extractMantissaFrmFloatValue(!canNmPassiveModeEnabled?((channel.canNmMsgCycleOffset)*1000000):0)», /* Message cycle offset time  */
+        «extractMantissaFrmFloatValue((channel.canNmMsgTimeoutTime)*1000000)»,  /* Message timeout time       */
+        «extractMantissaFrmFloatValue(channel.CanNm_isBusLoadReductionFeatureEnabled()?((channel.canNmMsgReducedTime)*1000000):0)»,    /* Message reduced time       */
+        «extractMantissaFrmFloatValue(((!canNmPassiveModeEnabled)&&(channel.canNmImmediateNmCycleTime != null))?((channel.canNmImmediateNmCycleTime)*1000000):0)»,   /* Immediate Nm transmission cycle time         */
+        «extractMantissaFrmFloatValue((channel.canNmTimeoutTime)*1000000)»,    /* Network Timeout for NM-Messages       */
+        «extractMantissaFrmFloatValue((channel.canNmRepeatMessageTime)*1000000)»,    /* Timeout for Repeat Message State       */
+        «extractMantissaFrmFloatValue(canNmRemoteSleepIndEnabled?((channel.canNmRemoteSleepIndTime)*1000000):0)»,    /* Timeout for Remote Sleep Indication       */
+        «extractMantissaFrmFloatValue((channel.canNmWaitBusSleepTime)*1000000)»,    /* Timeout for bus calm down phase       */
+        «(channel.canNmTxPdu != null)?channel.canNmTxPdu.CanNm_getTxPduId():0»,   /* CanIf transmit PDU Id      */
+#if (CANNM_COM_USER_DATA_SUPPORT != STD_OFF)
+        «channel.CanNm_CheckUserDataTxPdu() ? channel.PduR_Aspect_getPduRHandleId() : 0»,     /* PduR Handle Id for TxConfirmation   */
+#endif
+        «channel.CanNm_getComMHandle()»,   /* Handle of the ComM channel     */
+        «channel.CanNm_getPduLength() »,   /* Pdu Length   */
+        «channel.canNmPduNidPosition»,  /* Node Id Position     */
+        «channel.canNmPduCbvPosition»,  /* Control Bit Vector position      */
+        «Hex(channel.canNmNodeId)», /* CanNm Node Id              */
+        «channel.canNmUserDataLength»,  /* User Data Length     */
+        «channel.canNmImmediateNmTransmissions»,    /* number of Immediate Nm Pdus     */
+#if (CANNM_ERACALC_ENABLED != STD_OFF)
+        «channel.CanNm_CheckPnEraRxNSduRef() ? channel.PduR_Aspect_EraPduRefId() : 0»,                                    /* Pdu id of ERA referred pdu in Com */
+        «channel.CanNm_getChannelIndex_ERA()»,                                        /* channel index of the channel in ERA array */
+        «channel.CanNm_getEraEnabledStatus().toString().toUpperCase()»,                /* ERA status for each channel */
+#endif
+        TRUE,    /* Configure whether channel has to be initialized */
+        «(channel.canNmBusLoadReductionActive.toString()).toUpperCase()»,    /* Enable/Disable bus load reduction */
+#if (CANNM_PN_ENABLED != STD_OFF)
+        «channel.CanNm_getPnEnabledStatus().toString().toUpperCase()»,            /* PN enabled for the channel ? */
+        «channel.CanNm_getAllNmMessagesKeepAwake().toString().toUpperCase()»,        /* Keep awake on any message */
+        «channel.CanNm_getPnHandleMultipleNetworkRequests().toString().toUpperCase()»,        /* Enable/Disable pn multiple network request handle */
+#endif
+        «channel.CanNm_getActiveWakeupBitStatus().toString().toUpperCase()»         /* Enables/Disables the handling of the Active Wakeup Bit */
+    }«
+ENDFOREACH»
+};
+#define CANNM_STOP_SEC_CONST_UNSPECIFIED
+#include "CanNm_MemMap.h"
+
+#if defined(BSWSIM)
+/* Change the definition back to CONST */
+#define CONST(type, memclass) const type
+#endif
+«ENDIF -»
+
+«ENDDEFINE»
+
+«DEFINE CanNmHandleTable FOR CanNm»
+«IF  !CanNm_isCanNmComMLinear() -»
+/* Array to map the internal CanNmChannel structure index to the ComMChannelIds */
+#define CANNM_START_SEC_CONST_UNSPECIFIED
+#include "CanNm_MemMap.h"
+CONST(NetworkHandleType, CANNM_CONST) CanNm_HandleTable[CANNM_MAPPING_TABLE_SIZE] =
+{«FOREACH CanNm_getComMChannels().select(e|e.comMChannelId <= CanNm_getMaxCanNmChanId()) AS SortedChannels SEPARATOR "," -»
+«LET SortedChannels.CanNm_getCanNmChannelId() AS HandleId -»
+«HandleId != 255 ? HandleId : "CANNM_INVALID_HANDLE" -»
+«ENDLET»
+«ENDFOREACH -»
+};
+#define CANNM_STOP_SEC_CONST_UNSPECIFIED
+#include "CanNm_MemMap.h"
+«ENDIF -»
+«ENDDEFINE»
+
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.18.0.0; 1     16.07.2015 BSH4KOR
+*   CSCRM00782244;CSCRM00881944;CSCRM00881975;CSCRM00882019;CSCRM00893937;CSCRM0
+*   0902183;CSCRM00938201;CSCRM00956346
+* 
+* AR40.18.0.0; 0     01.07.2015 BSH4KOR
+*   CSCRM00782244;CSCRM00881944;CSCRM00881975;CSCRM00882019;CSCRM00893937;CSCRM0
+*   0902183;CSCRM00938201
+* 
+* AR40.17.2.0; 0     15.06.2015 BSH4KOR
+*   CSCRM00855633;CSCRM00878621;CSCRM00874726;CSCRM00874884;CSCRM00880573
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00855712;CSCRM00874858;CSCRM00857403
+* 
+* AR40.15.0.0; 0     15.10.2014 BSH4KOR
+*   
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+

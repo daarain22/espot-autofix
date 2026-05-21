@@ -1,0 +1,183 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:CHK$
+* $Name______:DcmDspUds_Dsc$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+extension scripts::utilities::dcmdspuds::dcmdspuds_dsc::DcmDspUds_Dsc_ValUtils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_dsc::DcmDspUds_Dsc_ValGen_Utils;
+extension scripts::utilities::dcmdspuds::dcmdspuds_dsc::DcmDspUds_Dsc_Val_Msgs;
+extension templates::mathlib;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_Model_Constants;
+extension scripts::utilities::dcmdspuds::dcmdspuds_uds::DcmDspUds_Uds_CodeFile_Constants;
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Lib;
+
+/*Check if Session is configured in DSP*/
+context DcmDsp ERROR noDspSessionInDsp():  this.dcmDspSession != null ?true:false
+;
+/*Check if Session Row is configured under DcmDspSession*/
+context DcmDsp ERROR "No Session levels are configured under DcmDspSession" : this.dcmDspSession != null && !this.dcmDspSession.dcmDspSessionRow.isEmpty? true:false
+;
+
+/* DcmDspUds_Val_100*/
+context DcmDspSession if ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("KWP")).size ==0 ERROR sessionLevelContain1(): isSessionContain1()
+;
+/* DcmDspUds_Val_123*/
+/* Check for SessionP2StarServerMax - TimStrP2StarServerAdjust > TaskTime*/
+context DcmDspSessionRow if (((DcmDsp)this.parent.parent).dcmDspSesSecUsedInProtocol.contains("UDS")) ERROR starMaxGrTastTime():
+((extractMantissaFrmFloatValue(this.dcmDspSessionP2StarServerMax *1000000) - ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000) > ((((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.sortBy(e|e.dcmTimStrP2StarServerAdjust).last().dcmTimStrP2StarServerAdjust*1000000))) ? true : false
+;
+
+/* DcmDspUds_Val_124*/
+/* Check for SessionP2StarServerMax - TimStrP2StarServerAdjust > TaskTime*/
+context DcmDspSessionRow if (((DcmDsp)this.parent.parent).dcmDspSesSecUsedInProtocol.contains("UDS")) ERROR serverMaxGrTastTime():
+((extractMantissaFrmFloatValue(this.dcmDspSessionP2ServerMax *1000) - ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000) > (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.sortBy(e|e.dcmTimStrP2ServerAdjust).last().dcmTimStrP2ServerAdjust*1000)) ? true : false
+;
+/* DcmDspUds_Val_131*/
+context DcmDspSession ERROR sessionShudNotBZero(shortName):
+  (dcmDspSessionRow.select(e1| (e1.dcmDspSessionLevel == 0) ).size < 1)
+;
+/* DcmDspUds_Val_125*/
+context DcmDspSessionRow ERROR sessionLevelUnique():
+  getdcmDspSessionLevelUniqueCheck(this)
+;
+/* DcmDspUds_Val_126*/
+context DcmDspSessionRow if isOstimerUsedAndTaskTimeNE0() ERROR
+			timingParamShudBMulOfTaskTime(getStarSerMaxConst(), shortName):
+												isP2StarServerMaxMulOfTaskTime()
+;
+/* DcmDspUds_Val_126*/
+context DcmDspSessionRow if (isOstimerUsedAndTaskTimeNE0()&& this.dcmDspSessionLevel!=2 ) ERROR
+			timingParamShudBMulOfTaskTime(getSerMaxConst(), shortName):
+													isP2ServerMaxMulOfTaskTime()
+;
+/* DcmDspUds_Val_127*/
+context DcmDspSessionRow ERROR timingParamExceededMax(getStarSerMaxConst(), shortName):
+		(this.dcmDspSessionP2ServerMax <= getmaxTimingLimit())
+;
+/* DcmDspUds_Val_128*/
+context DcmDspSessionRow ERROR timingParamExceededMax(getSerMaxConst(), shortName):
+		(this.dcmDspSessionP2ServerMax <= getmaxTimingLimit())
+;
+
+/* DcmDspUds_Val_02*/
+context DcmDsp if(isSessionFuncConfigInService())
+		ERROR sessionCantBConfigured() : dcmDspSession != null && dcmDspSession.dcmDspSessionRow.size > 0
+;
+
+/* FC_VariationPoint_START */
+/* Validation added for Release 2.1.0.*/
+/* FC_VariationPoint_END */
+/* DcmDspUds_Val_14*/
+context DcmDspSession if(this != null) ERROR numberOfsessionRowsConfigured() : this.dcmDspSessionRow.size > 0 && this.dcmDspSessionRow.size <= 32
+;
+
+
+/* DcmDspUds_Val_16*/
+context DcmDspSessionRow ERROR SessionOutofRange() : SessionOutofRangeCheck(this)
+;
+
+/* DcmDspUds_Val_43*/
+context DcmDspSessionRow if (((DcmDsp)this.parent.parent).dcmDspSesSecUsedInProtocol.contains("UDS") &&( this.dcmDspSessionLevel!=2 || (this.dcmDspSessionLevel == 2 && this.dcmDspSessionForBoot.compareTo("DCM_NO_BOOT")==0 ))) ERROR "Minimum P2 Max Time configured for the Sessions configured in session control service should be greater than or equal to (ThresholdP2Max + 2 * DcmTaskTime)" :
+((extractMantissaFrmFloatValue(this.dcmDspSessionP2ServerMax *1000000) - 2* ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000) >= (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.sortBy(e|e.dcmTimStrP2ServerAdjust).last().dcmTimStrP2ServerAdjust*1000000)) ? true : false ;
+context DcmDspSessionRow if (((DcmDsp)this.parent.parent).dcmDspSesSecUsedInProtocol.contains("UDS") && ((this.dcmDspSessionLevel==2)&&((this.dcmDspSessionForBoot.compareTo("DCM_OEM_BOOT")==0)|| (this.dcmDspSessionForBoot.compareTo("DCM_SYS_BOOT")==0))&& ((((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=null)&&(((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmGeneral.dcmStoringEnabled!=false)))) WARNING "Minimum P2 Max Time configured for the Sessions configured in session control service should be greater than or equal to (ThresholdP2Max + 2 * DcmTaskTime)" :
+((extractMantissaFrmFloatValue(this.dcmDspSessionP2ServerMax *1000000) - 2* ((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmGeneral.dcmTaskTime*1000000) >= (((Autosar)(this.eRootContainer)).ecu.dcm.dcmConfigSet.dcmDsl.dcmDslProtocol.dcmDslProtocolRow.sortBy(e|e.dcmTimStrP2ServerAdjust).last().dcmTimStrP2ServerAdjust*1000000)) ? true : false ;
+
+/* KWP Session Validations */
+/* DcmDspUds_Val_66*/
+context DcmDspSession if (dcmDspKWPDefaultSesRef != null) WARNING "Since the protocol using the DcmDsp Session and Security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol is not KWP, KWP protocol cannot use the DcmDsp Session feature. DcmDspKWPDefaultSesRef must be left empty":
+((!dcmDspSessionRow.isEmpty) &&
+ (((DcmDsp)this.parent).dcmDspSesSecUsedInProtocol.matches("UDS"))) ? false : true;
+
+/* DcmDspUds_Val_67*/
+context DcmDspSession if (dcmDspKWPDefaultSesRef == null) ERROR "Since the protocol using the DcmDsp session and security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol is KWP, the default KWP session has to be referenced in DcmDsp -> DcmDspSession -> DcmDspKWPDefaultSesRef":
+((!dcmDspSessionRow.isEmpty) &&
+ (((DcmDsp)this.parent).dcmDspSesSecUsedInProtocol.matches("KWP"))) ? false : true;
+
+/* DcmDspUds_Val_68*/
+context DcmDsp if (dcmDspSesSecUsedInProtocol.matches("UDS")) ERROR "Since the protocol using the DcmDsp Session and Security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol is UDS, at least one diagnostic session should have the session level as 0x01":
+(dcmDspSession.dcmDspSessionRow.select(e |e.dcmDspSessionLevel == 1).size == 0) ? false : true;
+
+ /* DcmDspUds_Val_69*/
+context DcmDsp if this.dcmDspSesSecUsedInProtocol.matches("UDS") WARNING "HINT: Only the protocol configured in DcmDsp -> DcmDspSesSecUsedInProtocol should use the session / security level reference configurations for RID, DID, subfunctions, etc. For all other protocols session / security level reference configurations must be left empty" :
+ChkSesSecRefUDS(this);
+context DcmDsp if this.dcmDspSesSecUsedInProtocol.matches("KWP") WARNING "HINT: Only the protocol configured in DcmDsp -> DcmDspSesSecUsedInProtocol should use the session / security level reference configurations for RID, DID, subfunctions, etc. For all other protocols session / security level reference configurations must be left empty" :
+ChkSesSecRefKWP(this);
+
+ /* DcmDspUds_Val_70*/
+context DcmDsp if (dcmDspSesSecUsedInProtocol.matches("KWP")) ERROR "The protocol configured in DcmDspSesSecUsedInProtocol is KWP. This protocol is not configured in DcmDsl > DcmDslProtocol. Please configure KWP protocol that needs to use the session and security features in DcmDsp.":
+(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("KWP")).size >0) ? true : false;
+
+ /* DcmDspUds_Val_71*/
+context DcmDsp if (dcmDspSesSecUsedInProtocol.matches("UDS")) ERROR "The protocol configured in DcmDspSesSecUsedInProtocol is UDS. This        protocol is not configured in DcmDsl > DcmDslProtocol. Please configure UDS"+
+      /* FC_VariationPoint_START */"/OBD"+
+    /* FC_VariationPoint_END */
+     "/ACEA protocol that needs to use the session and security features in DcmDsp.":
+
+((((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("UDS")).size >0) ||
+	/* FC_VariationPoint_START */
+(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("OBD")).size >0) ||
+	/* FC_VariationPoint_END */
+(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("ACEA")).size >0)) ? true : false;
+
+ /* DcmDspUds_Val_72*/
+context DcmDsp ERROR "The protocol using the DcmDsp session and security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol must be configured to UDS or KWP. ":
+(((((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("UDS")).size >0) ||
+(((DcmConfigSet)this.parent).dcmDsl.dcmDslProtocol.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("KWP")).size >0)) &&
+(dcmDspSesSecUsedInProtocol == null)) ? false : true;
+
+ /* DcmDspUds_Val_73*/
+context DcmDspSession if(dcmDspSessionParamRecordEnabled) ERROR "Since the protocol using the DcmDsp session and security feature in the container DcmDsp -> DcmDspSesSecUsedInProtocol is KWP, the record information will not be available in the Session Control service response for KWP. DcmDspSessionParamRecordEnabled must be configured to false, when KWP is configured in DcmDspSesSecUsedInProtocol.":
+(((DcmDsp)this.parent).dcmDspSesSecUsedInProtocol.matches("KWP")) ? false : true;
+
+context DcmDspSessionRow if(dcmDspSessionLevel > 127) ERROR "Session level value of "+this.shortName+" cannot exceed 0x7F (127)" :
+(((DcmDsp)this.parent.parent).dcmDspSesSecUsedInProtocol.matches("UDS")) ? false : true;
+
+/* Validations for short names of sessions 0x01-0x04 */
+context DcmDspSessionRow if(((DcmConfigSet)this.parent.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0) ERROR "The shortName of SubService 0x01 of DiagnosticSessionControl Service(0x10) should be DEFAULT_SESSION":this.dcmDspSessionLevel==1 && this.shortName.toString().compareTo("DEFAULT_SESSION")!=0 ? false:true;
+context DcmDspSessionRow if(((DcmConfigSet)this.parent.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0) ERROR "The shortName of SubService 0x02 of DiagnosticSessionControl Service(0x10) should be PROGRAMMING_SESSION":this.dcmDspSessionLevel==2 && this.shortName.toString().compareTo("PROGRAMMING_SESSION")!=0 ? false:true;
+context DcmDspSessionRow if(((DcmConfigSet)this.parent.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0)  ERROR "The shortName of SubService 0x03 of DiagnosticSessionControl Service(0x10) should be EXTENDED_DIAGNOSTIC_SESSION":this.dcmDspSessionLevel==3 && this.shortName.toString().compareTo("EXTENDED_DIAGNOSTIC_SESSION")!=0 ? false:true;
+context DcmDspSessionRow if(((DcmConfigSet)this.parent.parent.parent).dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmDiagnosticSessionControl") && e.dcmDsdSidTabServiceId==16).size>0) ERROR "The shortName of SubService 0x04 of DiagnosticSessionControl Service(0x10) should be SAFETY_SYSTEM_DIAGNOSTIC_SESSION":this.dcmDspSessionLevel==4 && this.shortName.toString().compareTo("SAFETY_SYSTEM_DIAGNOSTIC_SESSION")!=0 ? false:true;
+
+/* DcmDspSession container should be configured if DSC service (0x10) is configured */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 16) && (this.GetServiceHandler().contains("Dcm_DcmDiagnosticSessionControl"))) ERROR "Diagnostic Session Control(0x10) is configured.Please configure DcmDspSession container." : ((Autosar)this.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession.dcmDspSessionRow.size > 0 ? true :false;
+
+/* DSC Service(0x10) should be configured in all session levels */
+context DcmDsdService if((this.dcmDsdSidTabServiceId == 16) && (!(this.dcmDsdSidTabSessionLevelRef.isEmpty))) WARNING "INFO:ISO 14229-1 recommends configuring Diagnostic Session Control Service(0x10) in All session levels." : ChkAllSessionsinDSC();
+
+/* Validation to check if the short names are shared between DcmDspSessionRow and DcmDspSecurityRow */
+context DcmDspSession
+if (!((DcmDsp)this.parent).SessionSecurityShortNameCheck())
+ERROR "The shortnames entered for DcmDspSessionRow and DcmDspSecurityRow should be unique" :false;
+/* Validation to check if the short names are shared between DcmDspSessionRow and DcmDslProtocolRow */
+context DcmDspSession
+if (!((DcmDsp)this.parent).SessionProtTabShortNameCheck())
+ERROR "The shortnames entered for DcmDspSessionRow and DcmDslProtocolRow should be unique" :false;
+/*  Validation to check if the short names are shared between DcmDspSessionRow and DcmDsdServiceTable */
+context DcmDspSession
+if (!((DcmDsp)this.parent).SessionServiceTabShortNameCheck())
+ERROR "The shortnames entered for DcmDspSessionRow and DcmDsdServiceTable should be unique" :false;
+
+/* Validation to check if DcmDspSessionForBoot is configured */
+context DcmDspSessionRow ERROR"Please configure DcmDsp->DcmDspSession->DcmDspSessionRow->DcmDspSessionForBoot":this.dcmDspSessionForBoot.contains("DCM_")?true:false;
+
+
+
+

@@ -1,0 +1,281 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************/
+/* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\DcmCore_If$
+* $Class_____:EXT$
+* $Name______:dcmcore_docugen_fs_xml$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::DcmModule;
+import bsw::CanIfModule;
+import bsw::CanTpModule;
+import bsw::EcuCModule;
+
+/*
+   Function: FILENAME_XML
+
+	output XML file name
+
+   Parameters:
+
+   Returns:
+
+   See Also:
+
+*/
+String FILENAME_XML():
+"DcmDocuGen_DynamicPart_Fs.xml"
+;
+
+
+/*
+   Function: getDcm
+
+	get the Dcm Object from Autosar
+
+   Parameters:
+   Autosar a
+
+   Returns:
+   Dcm
+
+   See Also:
+
+*/
+Dcm getDcm(Autosar a):
+a.ecu.dcm
+;
+
+
+/*
+   Function: getDcmDsdServiceTable
+
+	get the list of Dcm Service Table from autosar configuration
+
+   Parameters:
+   Autosar a
+
+   Returns:
+   List of Dcm DSD Service Table
+
+   See Also:
+
+*/
+List[DcmDsdServiceTable] getDcmDsdServiceTable(Autosar a):
+a.ecu.dcm.dcmConfigSet.dcmDsd.dcmDsdServiceTable
+;
+
+/*
+   Function: getDcmDspSession
+
+	get the DcmDspSession from autosar configuration
+
+   Parameters:
+   Autosar a
+
+   Returns:
+   DcmDspSession
+
+   See Also:
+
+*/
+DcmDspSession getDcmDspSession(Autosar a):
+a.ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession
+;
+
+
+/*
+   Function: getCanIfRxPdu
+
+	get the CanIfRxPduConfig containier for the specified DCM Protocol row and path refernce
+
+   Parameters:
+   DcmDslProtocolRow row, Pdu ref
+
+   Returns:
+   CanIfRxPduConfig
+
+   See Also:
+   getCanIfTxPdu
+
+*/
+CanIfRxPduCfg getCanIfRxPdu(DcmDslProtocolRow row, Pdu ref):
+if ((Autosar)row.eRootContainer).ecu.canIf != null && ((Autosar)row.eRootContainer).ecu.canIf.canIfInitCfg.canIfRxPduCfg != null then
+((Autosar)row.eRootContainer).ecu.canIf.canIfInitCfg.canIfRxPduCfg.selectFirst(e|e.canIfRxPduRef != null && (e.canIfRxPduRef == ref))
+;
+
+/*
+   Function: getCanIfTxPdu
+
+	get the CanIfTxPduConfig containier for the specified DCM Protocol row and path refernce
+
+   Parameters:
+   DcmDslProtocolRow row, Pdu ref
+
+   Returns:
+   CanIfRxPduConfig
+
+   See Also:
+   getCanIfRxPdu
+
+*/
+CanIfTxPduCfg getCanIfTxPdu(DcmDslProtocolRow row, Pdu ref):
+if ((Autosar)row.eRootContainer).ecu.canIf != null && ((Autosar)row.eRootContainer).ecu.canIf.canIfInitCfg.canIfTxPduCfg != null then
+((Autosar)row.eRootContainer).ecu.canIf.canIfInitCfg.canIfTxPduCfg.selectFirst(e|e.canIfTxPduRef == ref)
+;
+
+/*
+   Function: getCanTpRxNSduList
+
+	get the list of CanTp Rx NSDu container for the specified DCM Protocol row
+
+   Parameters:
+   DcmDslProtocolRow row
+
+   Returns:
+   List[CanTpRxNSdu]
+
+   See Also:
+   getCanTpTxNSduList
+
+*/
+List[CanTpRxNSdu] getCanTpRxNSduList(DcmDslProtocolRow row):
+let list = {}:
+row.dcmDslConnection.select(e|e.dcmDslMainConnection != null).dcmDslMainConnection.dcmDslProtocolRx.forAll(e|e.dcmDslProtocolRxPduRef != null && addCanTpRxNSduToList(list,e))->
+list
+;
+
+private boolean addCanTpRxNSduToList(List list, DcmDslProtocolRx row):
+let canTpRxNSdu = getCanTpRxNSdu(row):
+canTpRxNSdu != null ? (list.add(canTpRxNSdu)-> true) : true
+;
+
+/*
+   Function: getCanTpRxNSdu
+
+	get the CanTp Rx NSDu container for the specified DCM Protocol row
+
+   Parameters:
+   DcmDslProtocolRow row
+
+   Returns:
+   CanTpRxNSdu
+
+   See Also:
+
+*/
+CanTpRxNSdu getCanTpRxNSdu(DcmDslProtocolRx conn):
+let PdurRoutingPath = ((Autosar)conn.eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select(e|e.pduRDestPdu.pduRDestPduRef.select(e|e.shortName == conn.dcmDslProtocolRxPduRef.shortName).size > 0).first():
+let canTpRxNSdu = ((Autosar)conn.eRootContainer).ecu.canTp.canTpConfig.canTpChannel.canTpRxNSdu.select(e| PdurRoutingPath!= null && (e.canTpRxNSduRef == PdurRoutingPath.pduRSrcPdu.pduRSrcPduRef)):
+canTpRxNSdu.size >0 ? canTpRxNSdu.first() : null
+;
+
+
+/*
+   Function: getCanTpTxNSduList
+
+	get the list of CanTp Tx NSDu container for the specified DCM Protocol row
+
+   Parameters:
+   DcmDslProtocolRow row
+
+   Returns:
+   List[CanTpTxNSdu]
+
+   See Also:
+   getCanTpRxNSduList
+
+*/
+List[CanTpTxNSdu] getCanTpTxNSduList(DcmDslProtocolRow row):
+let list = {}:
+row.dcmDslConnection.select(e|e.dcmDslMainConnection != null).dcmDslMainConnection.dcmDslProtocolTx.forAll(e|e.dcmDslProtocolTxPduRef != null && addCanTpTxNSduToList(list,e))->
+list
+;
+private boolean addCanTpTxNSduToList(List list, DcmDslProtocolTx row):
+let canTpTxNSdu = getCanTpTxNSdu(row):
+canTpTxNSdu != null ? (list.add(canTpTxNSdu)-> true): true
+;
+
+/*
+   Function: getCanTpTxNSdu
+
+	get the CanTp Tx NSDu container for the specified DCM Protocol row
+
+   Parameters:
+   DcmDslProtocolRow row
+
+   Returns:
+   CanTpRxNSdu
+
+   See Also:
+   getCanTpRxNSdu
+
+*/
+CanTpTxNSdu getCanTpTxNSdu(DcmDslProtocolTx conn):
+let PdurRoutingPath = ((Autosar)conn.eRootContainer).ecu.pduR.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.select(e|e.pduRSrcPdu.pduRSrcPduRef == conn.dcmDslProtocolTxPduRef).first():
+let canTpTxNSdu = ((Autosar)conn.eRootContainer).ecu.canTp.canTpConfig.canTpChannel.canTpTxNSdu.select(e| PdurRoutingPath != null && PdurRoutingPath.pduRDestPdu.pduRDestPduRef.select(f|f == e.canTpTxNSduRef).size > 0):
+canTpTxNSdu.size > 0 ? canTpTxNSdu.first() : null
+;
+
+
+List GetEmptyList():
+let list = {}:
+list;
+
+Boolean CheckUnique(List list, String Name):
+list.select(e|e.toString().matches(Name)).size>0 ? false : (list.add(Name) -> true)
+;
+
+
+
+/*
+   Function: getDcmConfiguredSessions
+
+	Return the list of Dcm Configured Sessions
+
+   Parameters:
+   DcmDsdServiceTable table
+
+   Returns:
+   List[DcmDspSessionRow]
+
+   See Also:
+
+*/
+cached List[DcmDspSessionRow] getDcmConfiguredSessions(DcmDsdServiceTable table):
+let session = ((Autosar)table.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSession:
+session != null && !session.dcmDspSessionRow.isEmpty ? session.dcmDspSessionRow : {}
+;
+
+/*
+   Function: getDcmConfiguredSecurity
+
+	Return the list of Dcm Configured Secutiry level
+
+   Parameters:
+   DcmDsdServiceTable table
+
+   Returns:
+   List[DcmDspSessionRow]
+
+   See Also:
+
+*/
+cached List[DcmDspSecurityRow] getDcmConfiguredSecurity(DcmDsdServiceTable table):
+let session = ((Autosar)table.eRootContainer).ecu.dcm.dcmConfigSet.dcmDsp.dcmDspSecurity:
+session != null && !session.dcmDspSecurityRow.isEmpty? session.dcmDspSecurityRow : {}
+;

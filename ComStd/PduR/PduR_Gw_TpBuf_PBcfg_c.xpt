@@ -1,0 +1,266 @@
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\PduR$
+* $Class_____:XPT$
+* $Name______:PduR_Gw_TpBuf_PBcfg_c$
+* $Variant___:AR40.18.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>*/
+«REM»
+/**
+ * <copyright>
+ *
+ * Copyright © 2007, Robert Bosch Engineering and Business Solutions Limited. All rights reserved.
+ *
+ * </copyright>
+ *
+ *
+ *  Plugin Name                     :   com.bosch.autosartool.bsw.codegen.pdur
+ *  Package/Class Name              :   templates/pdur/pdur_pbCfg_c_getpbuf.ext
+ *  Current Version                 :   1.0
+ *  Author(s)                       :   Sandeepthi (RBEI/EMT2)
+ *
+ *  Description: This Template is to generate the structures for Gateawy Tp Buffers for pdur_pbcfg.c file
+                 The buffers are printed only when there are Tp Gateway routes
+ *  --------------------------------------------------------------------------------
+ *  pdur_generate.oaw
+ *     |
+ *     |__ pdur_mainxpand.xpt
+ *         |
+ *         |__ pdur_Pbcfg_c.xpt
+ *                  |
+ *                  |__ pdur_gw_tpbuf_PbCfg_c.xpt (current template)
+ *
+ */
+«ENDREM»
+
+«REM»Import BSW Modules«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::CddModule»
+«IMPORT bsw::EcuCModule»
+«IMPORT bsw::PduRModule»
+
+«EXTENSION templates::PduR::common::PduR_Model_Constants»
+«EXTENSION templates::PduR::common::PduR_ModelUtils»
+«EXTENSION templates::PduR::aspects::PduR_AspectStubs»
+«EXTENSION templates::PduR::common::PduR_GenUtils»
+«EXTENSION org::eclipse::xtend::util::stdlib::elementprops»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION  templates::PduR::common::PduR_ValGenUtils_Var2_Var3»
+«EXTENSION templates::PduR::common::PduR_GenUtils_TP_PBcfg_c»
+
+
+«REM»Structure for PduR_bufferLocks for Gateway TP Routes «ENDREM»
+«DEFINE PduR_bufferLocks FOR PduR -»«
+REM»Get all the PduRRoutingPath for gwTp structure,«ENDREM»
+«LET PduR_getAllGwTpRPWithSingleEntryBuff() AS RPList»«
+IF RPList.exists(e|e != null) -»
+«REM»Calling the Start memory block sub-routine«ENDREM»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk_buf FOR this»
+#if defined(PDUR_MODE_DEPENDENT_ROUTING) && (PDUR_MODE_DEPENDENT_ROUTING != 0)
+static VAR(PduR_BuffLockType, PDUR_VAR) PduR_bufferLocks[«RPList.size»]={
+«REM»Iterate on all the PduRRoutingPath for gwTp«ENDREM»
+«FOREACH RPList AS rpg ITERATOR iter»
+    {0,«PduR_RPLowerLayersEnabled(rpg)»}«IF iter.lastIteration -»/*«rpg.shortName»*/«ELSE -», /*«rpg.shortName»*/«ENDIF»
+«ENDFOREACH»
+};
+#else
+static VAR(PduR_BuffLockType, PDUR_VAR) PduR_bufferLocks[«RPList.size»];
+#endif
+«REM»Call the stop memory block sub-routine«ENDREM»
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_buf FOR this »«
+ENDIF»«ENDLET»«
+ENDDEFINE»
+
+«REM»Structure for Gateway TP Buffer routes«ENDREM»
+«DEFINE PduR_gw_Buf_TP_structure FOR PduR -»«
+REM»Get the List of all the PduRDestPdu for the GwTp structure«ENDREM»«
+IF PduR_getAllGwTp().exists(e|e != null) -»«
+FOREACH PduR_getLoTpBswModulesName().shortName AS LoTpModName»«
+IF PduR_getAllSortedLoTpOwnedSrcPdus(LoTpModName).exists(e|e != null) -»
+«REM»GET ALL THE PduRDestPdus WITH CAN_TP AS DESTNATION«ENDREM»«
+    FOREACH PduR_getAllSortedLoTpOwnedSrcPdus(LoTpModName).PduR_sortOnSrcHandleId() AS path -»«
+    EXPAND PduR_gw_Buf_TP_structure_addGWList(path) FOR this -»«
+    ENDFOREACH»«
+ENDIF»«
+ENDFOREACH»«
+ENDIF»«
+ENDDEFINE»
+«REM»Structure for Gateway TP Buffer routes and adding to the list «ENDREM»
+«DEFINE PduR_gw_Buf_TP_structure_addGWList(PduRRoutingPath path) FOR PduR -»«
+    EXPAND PduR_gw_Buf_TP_structure_addGWTPList(path, path.pduRDestPdu.get(0)) FOR this -»«
+ENDDEFINE»
+«REM»Structure for Gateway TP Buffer routes and adding LoTp to list «ENDREM»
+«DEFINE PduR_gw_Buf_TP_structure_addGWTPList(PduRRoutingPath path, PduRDestPdu pduDest) FOR PduR -»«
+    FOREACH PduR_getLoTpBswModulesName() AS ModName -»«
+    LET ModName.shortName AS modname -»«REM»
+    First check for LoTp Module as destination«ENDREM»«
+    IF  PduR_doesLoTpDestInfoExists(pduDest.pduRDestPduRef,modname) && this.pduRRoutingTables.pduRTpBufferTable.pduRTpBuffer.contains(pduDest.pduRDestTpBufferRef)-»«
+    EXPAND PduR_gw_Buf_structure_common(path,pduDest,modname,PduR_getDestModuleId(pduDest,modname)) FOR this -»«REM»
+        «REM»FIFO ROUTE«ENDREM»«
+        IF pduDest.pduRDestPduRef.pduLength > pduDest.PduR_getPduRTpThreshold() -»«
+            EXPAND PduR_gw_Buf_TP_structure_Fifo(path,pduDest,modname,PduR_getDestModuleId(pduDest,modname)) FOR this -»«
+        ENDIF»«
+    ELSEIF  PduR_doesLoTpDestInfoExists(pduDest.pduRDestPduRef,modname) && this.pduRRoutingTables.pduRTpBufferTable.pduRTpBufferPool.contains(pduDest.pduRDestTpBufferRef) && pduDest.pduRDestPduRef.pduLength > pduDest.PduR_getPduRTpThreshold()-»«
+            EXPAND PduR_gw_Buf_TP_structure_Fifo_BuffPool(path,pduDest,modname,PduR_getDestModuleId(pduDest,modname)) FOR this -»«
+    ENDIF»«ENDLET»«ENDFOREACH»«REM»«ENDLET»«ENDREM»«
+ENDDEFINE»
+
+«REM»Structure For Tp Gateway Buffer common for all types«ENDREM»
+«DEFINE PduR_gw_Buf_structure_common(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName) FOR PduR -»
+«REM»Call the start memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk_uint8 FOR this -»«IF pduDest.PduR_nullCheckforPduRDestTpBufferRef() && pduRRoutingTables.pduRTpBufferTable.PduR_nullCheckforPduRTpBufferTable()-»
+static VAR(uint8, PDUR_VAR) PduR_gw_Tp_buf_data_«modName»_«dstnName»[«pduDest.PduR_printBufferLength()»] «ENDIF-»«
+IF pduDest.pduRDefaultValue != null -»= { «PduR_getDefaultValue(pduDest.pduRDefaultValue.PduR_getListOfDefValEleLst())» } «
+ENDIF»;«REM»Call the stop memory block subroutine«ENDREM»«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk_uint8 FOR this -»«
+ENDDEFINE»
+
+«REM»Structure For Tp Gateway Buffer for all FIFO type of destination«ENDREM»
+«DEFINE PduR_gw_Buf_TP_structure_Fifo(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName) FOR PduR -»«
+FOREACH path.PduR_getTpGwQueueDepth().PduR_getListAsPerInteger() AS QueueDepth ITERATOR iter»«
+EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryInit_buf FOR this -»
+static VAR(PduR_TpSession_Dynamic, PDUR_VAR) PduR_dynBuf_Session_«iter.counter0»_«dstnName» = {
+   NULL_PTR,                                /* bufferPtr */
+   NULL_PTR,                                /* readPtr */
+   NULL_PTR,                                /* writePtr */
+   0,                                       /* Number of bytes recieved */
+   0,                                       /* Number of bytes transmitted */
+   0,                                       /* contains the number of bytes valid in the read tp buffer  */
+   0,                                       /* buffer Length */
+   PDUR_SESSION_IDLE,                       /* Session Status variable  */
+   PDUR_TX_IDLE                             /* Tx Status variable   */
+};«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_buf FOR this -»«
+ENDFOREACH -»
+
+«EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryInit_buf FOR this -»
+static VAR(PduR_TpConnection_Dynamic, PDUR_VAR) PduR_gw_TpConnection_dyn_«modName»_«dstnName» = {
+   &PduR_dynBuf_Session_0_«dstnName»,      /* primarySession */
+    «REM» FC_VariationPoint_START «ENDREM-»
+   «IF PduR_isQueueingRequired() -»«
+    IF path.pduRTpGatewayQueueDepth == null || path.pduRTpGatewayQueueDepth < 2 -»
+   NULL_PTR,                                                /* secondarySession */
+   «ELSE -»
+   &PduR_dynBuf_Session_1_«dstnName»,      /* secondarySession */
+   «ENDIF -»
+   0                                                        /* activeSessionCount */
+   «ENDIF -»
+   «REM» FC_VariationPoint_END «ENDREM-»
+};«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_buf FOR this -»
+
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+static CONST( PduR_FIFO_Tp_fixed, PDUR_CONST )  PduR_gw_Tp_buf_«modName»_«dstnName» = {
+   PduR_gw_Tp_buf_data_«modName»_«dstnName», /* begin */
+   &PduR_gw_TpConnection_dyn_«modName»_«dstnName», /* connectionTable */
+   «pduDest.PduR_printBufferLength()»,         /* eltSize */
+   0xFFFF       /* buffer pool Id*/
+   };«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ENDDEFINE»
+
+«DEFINE PduR_gw_Buf_TP_structure_Fifo_BuffPool(PduRRoutingPath path,PduRDestPdu pduDest,String modName, String dstnName) FOR PduR -»«
+FOREACH path.PduR_getTpGwQueueDepth().PduR_getListAsPerInteger() AS QueueDepth ITERATOR iter»«
+EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryInit_buf FOR this -»
+static VAR(PduR_TpSession_Dynamic, PDUR_VAR) PduR_dynBuf_Session_«iter.counter0»_«dstnName» = {
+   NULL_PTR,                            /* bufferPtr */
+   NULL_PTR,                            /* readPtr */
+   NULL_PTR,                            /* writePtr */
+   0,                                   /* Number of bytes recieved */
+   0,                                   /* Number of bytes transmitted */
+   0,                                   /* contains the number of bytes valid in the read tp buffer  */
+   0,                                   /* buffer Length */
+   PDUR_SESSION_IDLE,                   /* Session Status variable   */
+   PDUR_TX_IDLE                         /* Tx Status variable   */
+};«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_buf FOR this -»«
+ENDFOREACH -»
+
+«EXPAND templates::PduR::pdur_PBcfg_c::xpandStartMemoryInit_buf FOR this -»
+static VAR(PduR_TpConnection_Dynamic, PDUR_VAR) PduR_gw_TpConnection_dyn_«modName»_«dstnName» = {
+   &PduR_dynBuf_Session_0_«dstnName»,      /* primarySession */
+   «REM» FC_VariationPoint_START «ENDREM-»
+   «IF PduR_isQueueingRequired() -»«
+   IF path.pduRTpGatewayQueueDepth == null || path.pduRTpGatewayQueueDepth < 2 -»
+   NULL_PTR,                                                /* secondarySession */
+   «ELSE -»
+   &PduR_dynBuf_Session_1_«dstnName»,      /* secondarySession */
+   «ENDIF -»
+   0                                                        /* activeSessionCount */
+   «ENDIF -»
+   «REM» FC_VariationPoint_END «ENDREM-»
+};«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryInit_buf FOR this -»
+
+«EXPAND templates::PduR::Pdur_PBcfg_c::xpandStartMemoryBlk FOR this -»
+  static CONST( PduR_FIFO_Tp_fixed, PDUR_CONST )  PduR_gw_Tp_buf_«modName»_«dstnName» = {
+   NULL_PTR, /* Not required for Buffer pool */
+   &PduR_gw_TpConnection_dyn_«modName»_«dstnName», /* connectionTable */
+   «pduDest.PduR_printBufferLength()»,         /* eltSize */
+   «pduDest.parent.PduR_getBuffPoolId()»       /* buffer pool Id*/
+   };«
+EXPAND templates::PduR::Pdur_PBcfg_c::xpandStopMemoryBlk FOR this -»«
+ENDDEFINE»
+
+
+/*<BASDKey>
+*********************************************************************************************************
+* $History___:
+* 
+* AR40.18.0.0; 1     15.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389;CSCRM00955859
+* 
+* AR40.18.0.0; 0     14.07.2015 BSH4KOR
+*   CSCRM00514069;CSCRM00514077;CSCRM00782242;CSCRM00881941;CSCRM00882016;CSCRM0
+*   0893798;CSCRM00895649;CSCRM00902183;CSCRM00911023;CSCRM00938201;CSCRM0095130
+*   3;CSCRM00881998;CSCRM00893937;CSCRM00909385;CSCRM00910120;CSCRM00930309;CSCR
+*   M00934389
+* 
+* AR40.17.2.0; 0     16.06.2015 BSH4KOR
+*   CSCRM00874884;CSCRM00880573;CSCRM00830296;CSCRM00850495;CSCRM00878616
+* 
+* AR40.17.1.0; 0     15.05.2015 BSH4KOR
+*   CSCRM00874858;CSCRM00857403;CSCRM00830296;CSCRM00856937
+* 
+* AR40.16.1.0; 0     02.02.2015 BSH4KOR
+*   CSCRM00779453	[AEEE-Pro] : *Cfg_BSWMD.arxml not getting registered to 
+*   MetaDataFramework in AEEE-Pro
+*   CSCRM00766318	[PduR] Support for Queueing in PduR
+* 
+* AR40.16.0.0; 0     13.01.2015 BSH4KOR
+*   CSCRM00759929	[CUBAS_Nm]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+*   CSCRM00756289	[PduR] Modify current design in PduR to support buffer pool 
+*   and queueing
+*   CSCRM00765399	[ComStd][ComSrv] Update doors specifications for Aspice 
+*   compliant - Part1
+*   CSCRM00754926	[PduR] Support for Buffer Pools in PduR
+*   CSCRM00768952	[PduR 4.0] Fix for the defect CSCRM00756928 (Err4473)
+*   CSCRM00759918	[CUBAS_PduR]All comstack components have to create the 
+*   EA-Artefacts for the provided Interfaces to be used in Architectural Design.
+* 
+* AR40.15.2.0; 0     08.12.2014 BSH4KOR
+*   CSCRM00755480	[PduR] Limitation of gateway multicast tp to upper layers(e.g 
+*   Dcm)
+*   CSCRM00708816	[PduR] Remove the Gateway multicast TP limitation
+* 
+* AR40.15.0.0; 0     16.10.2014 BSH4KOR
+*   
+* 
+* $
+*********************************************************************************************************
+</BASDKey>*/

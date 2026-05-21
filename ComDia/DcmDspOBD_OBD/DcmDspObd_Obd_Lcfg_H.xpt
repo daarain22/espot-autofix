@@ -1,0 +1,180 @@
+«REM»
+/*<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:XPT$
+* $Name______:DcmDspObd_Obd_Lcfg_H$
+* $Variant___:AR40.10.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+«ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::DcmModule»
+
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmDspObd_Obd_GenUtils»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_obd::DcmCore_DslDsd_Lib»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_mode6::DcmDspObd_Mode6_GenUtils»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_mode8::DcmDspObd_Mode8_GenUtils»
+«EXTENSION scripts::utilities::dcmdspobd::dcmdspobd_mode9::DcmDspObd_Mode9_GenUtils»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION templates::mathlib»
+«REM»Import and extension statements end«ENDREM»
+«REM»
+/**
+ * The root definition for this xpand template
+ */
+«ENDREM»
+«DEFINE Root FOR Autosar»
+«EXPAND expandEcu FOR ecu»
+«ENDDEFINE»
+
+«REM»
+/**
+ * The  definition for expanding the Ecu
+ */
+«ENDREM»
+«DEFINE expandEcu FOR Ecu-»
+	«EXPAND expandDcm FOR dcm-»
+«ENDDEFINE»
+«REM»
+/**
+ * The  definition for printing the hash defines from the DCM OBD module
+ */
+«ENDREM»
+
+«DEFINE expandDcm FOR Dcm-»
+«IF dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode01")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode02")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode37A")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode04")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode06")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode08")
+|| GetServiceHandler(e).contains("Dcm_DcmObdMode09")
+).size>0-»
+«FILE "Dcm_Lcfg_DspObd.h"»
+«Copyright_getComment()»
+
+«EXPAND printComments FOR this-»
+#define DCM_START_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode01")).size > 0)»
+«IF (dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).dcmDspPidData.select(e|e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0 && !e.dcmDspPidService01.dcmDspPidDataReadFnc.contains("Dem_")).size>0)»
+/*OBD MODE 1 PID Service Call back Function  */
+«FOREACH dcmConfigSet.dcmDsp.dcmDspPid.select(e|e.dcmDspPidService.compareTo("DCM_SERVICE_02")!=0 && e.dcmDspPidUsed==true).dcmDspPidData.select(e|e.dcmDspPidService01.dcmDspPidDataUsePortRB.compareTo("USE_DATA_SYNCH_FNC")==0 && !e.dcmDspPidService01.dcmDspPidDataReadFnc.contains("Dem_")).dcmDspPidService01.dcmDspPidDataReadFnc.toSet() AS PidFunc»
+extern FUNC(Std_ReturnType,DCM_APPL_CODE) «PidFunc»
+                            (P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) data_pu8);
+«ENDFOREACH-»
+«ENDIF»
+«ENDIF»
+
+«IF (!dcmConfigSet.dcmDsp.dcmDspRequestControl.isEmpty && dcmConfigSet.dcmDsp.dcmDspRequestControl.select(e|!e.dcmDspRequestControlUsePort && !e.dcmDspRequestControlFnc.toString().contains("Dem_")).size > 0)»
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode08")).size > 0)»
+/*OBD MODE 8 RequestControl Service Call back Function */
+«FOREACH dcmConfigSet.dcmDsp.dcmDspRequestControl.select(e|!e.dcmDspRequestControlFnc.toString().contains("Dem_") && !e.dcmDspRequestControlUsePort).dcmDspRequestControlFnc.toSet() AS RcFunc-»
+extern FUNC(Std_ReturnType,DCM_APPL_CODE) «RcFunc» (
+                                                    P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Outdata_pu8,
+                                                    P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) Indata_pu8
+                                                        );
+«ENDFOREACH-»
+«ENDIF»
+«ENDIF»
+
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode09")).size > 0)»
+«IF (dcmConfigSet.dcmDsp.dcmDspVehInfo.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort==false && !e.dcmDspVehInfoDataReadFnc.toString().contains("Dem_")).size>0)»
+/*OBD MODE 9 VehicleInfo Service Call back Function  */
+«FOREACH dcmConfigSet.dcmDsp.dcmDspVehInfo.dcmDspVehInfoData.select(e|e.dcmDspVehInfoDataUsePort==false && e.dcmDspVehInfoDataUsePort==false && !e.dcmDspVehInfoDataReadFnc.toString().contains("Dem_")).dcmDspVehInfoDataReadFnc.toSet() AS VehInfoDataFunc»
+extern FUNC(Std_ReturnType,DCM_APPL_CODE) «VehInfoDataFunc»(P2VAR(uint8,AUTOMATIC,DCM_INTERN_DATA) DataValueBuffer);
+«ENDFOREACH-»
+«ENDIF»
+«ENDIF»
+
+«IF (dcmConfigSet.dcmDsd.dcmDsdServiceTable.dcmDsdService.select(e|GetServiceHandler(e).contains("Dcm_DcmObdMode06")).size > 0)»
+«IF (dcmConfigSet.dcmDsp.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.dcmDspTestResultObdmidTids.select(e|!e.dcmDspTestResultObdmidUsePort && !e.dcmDspTestResultObdmidGetDTRValueFnc.toString().contains("Dem_")).size > 0)»
+/*OBD MODE 6 Request On Board Monitoring TestResults Service Call back Function  */
+«FOREACH dcmConfigSet.dcmDsp.dcmDspTestResultByObdmid.dcmDspTestResultObdmidTid.dcmDspTestResultObdmidTids.select(e|!e.dcmDspTestResultObdmidGetDTRValueFnc.toString().contains("Dem_") && !e.dcmDspTestResultObdmidUsePort).dcmDspTestResultObdmidGetDTRValueFnc.toSet() AS DTRFunc-»
+extern FUNC(Std_ReturnType,DCM_APPL_CODE) «DTRFunc» (
+                                                P2VAR(uint16,AUTOMATIC,DCM_INTERN_DATA) testval,
+                                                P2VAR(uint16,AUTOMATIC,DCM_INTERN_DATA) minval,
+                                                P2VAR(uint16,AUTOMATIC,DCM_INTERN_DATA) maxval,
+                                                P2VAR(DTRStatusType,AUTOMATIC,DCM_INTERN_DATA) status
+                                                            );
+«ENDFOREACH-»
+«ENDIF»
+«ENDIF»
+#define DCM_STOP_SEC_CODE /*Adding this for memory mapping*/
+#include "Dcm_Cfg_MemMap.h"
+#endif /* DCM_LCFG_DSPOBD_H_ */
+«ENDFILE-»
+«ENDIF-»
+«ENDDEFINE»
+«REM»
+/**
+ * Definition to print the comment
+ */
+«ENDREM»
+«DEFINE printComments FOR Object-»
+#ifndef DCM_LCFG_DSPOBD_H_
+#define DCM_LCFG_DSPOBD_H_
+
+#include "Dcm_Cfg_DspObd.h"
+/*
+ ***************************************************************************************************
+ *    DCM Appl API Prototyes generated from configuration
+ ***************************************************************************************************
+*/
+«ENDDEFINE»
+
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:
+* 
+* AR40.10.0.0; 0     15.06.2015 BSY5KOR
+*   CSCRM00657928
+* 
+* AR40.9.0.0; 0     25.11.2014 PJR4KOR
+*   CSCRM00742990
+* 
+* AR40.8.0.0; 1     03.06.2014 PJR4KOR
+*   Checkout by pjr4kor
+* 
+* AR40.8.0.0; 0     15.04.2014 GET1COB
+*   CSCRM00652504
+* 
+* AR40.7.0.0; 6     13.12.2013 GIN9COB
+*   CSCRM00601981
+* 
+* AR40.7.0.0; 5     26.11.2013 GET1COB
+*   CSIS102288_898006
+*   
+* 
+* AR40.7.0.0; 4     21.11.2013 GIN9COB
+*   CSCRM00598921
+* 
+* AR40.7.0.0; 3     21.11.2013 GIN9COB
+*   CSCRM00596919
+* 
+* AR40.7.0.0; 2     13.11.2013 GIN9COB
+*   CSCRM00588368
+* 
+* AR40.7.0.0; 1     10.10.2013 GET1COB
+*   CSCRM00568763: [Dcm]: Bugfix for Errata 3632 - Symbolic names for RxPdus are
+*    defined with incorrect RxPduId values leading to inconsistent Protocol 
+*   handling
+* 
+* $
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+

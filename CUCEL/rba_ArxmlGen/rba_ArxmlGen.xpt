@@ -1,0 +1,1037 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\rba_ArxmlGen$
+* $Class_____:XPT$
+* $Name______:rba_ArxmlGen$
+* $Variant___:AR40.4.0.0$
+* $Revision__:1$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::rba_ArxmlGenModule»
+
+«EXTENSION rba_ArxmlGen»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+
+«REM» Main entry point for this ARXML generator «ENDREM»
+«DEFINE Generate FOR Autosar»
+    «REM» Generate one BSWMD file per component «ENDREM»
+    «IF rba_ArxmlGen != null»
+        «EXPAND Bswmd FOREACH rba_ArxmlGen.rba_ArxmlGen_Comp»
+    «ENDIF»
+«ENDDEFINE»
+
+«REM» ========================= «ENDREM»
+«REM» Component-related methods «ENDREM»
+«REM» ========================= «ENDREM»
+
+«REM» Generate a BSWMD file for the given component «ENDREM»
+«DEFINE Bswmd FOR rba_ArxmlGen_Comp»
+«FILE shortName + "_Cfg_BSWMD.arxml" -»
+<?xml version="1.0" encoding="UTF-8"?>
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 autosar_4-0-3.xsd">
+  <ADMIN-DATA>
+    <LANGUAGE>EN</LANGUAGE>
+    <USED-LANGUAGES>
+      <L-10 L="EN" xml:space="default">English</L-10>
+    </USED-LANGUAGES>
+  </ADMIN-DATA>
+  <AR-PACKAGES>
+    «EXPAND ArPackageHierarchyOpen FOR this -»
+    «EXPAND ApplicationDataTypes FOR this -»
+    «EXPAND BswImplementation FOR this -»
+    «EXPAND BswModuleDescription FOR this -»
+    «EXPAND DataConstraints FOR this -»
+    «EXPAND DataTypeMappingSet FOR this -»
+    «EXPAND ComputationMethods FOR this -»
+    «EXPAND ImplementationDataTypes FOR this -»
+    «EXPAND ModeDeclarationGroups FOR this -»
+    «EXPAND ArPackageHierarchyClose FOR this -»
+  </AR-PACKAGES>
+</AUTOSAR>
+«ENDFILE -»
+«ENDDEFINE»
+
+«REM» Open the appropriate ArPackage hierarchy for the given component «ENDREM»
+«DEFINE ArPackageHierarchyOpen FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_CompIsStandardized -»
+<AR-PACKAGE>
+  <SHORT-NAME>AUTOSAR_«shortName»</SHORT-NAME>
+  <AR-PACKAGES>
+    «ELSE -»
+<AR-PACKAGE>
+  <SHORT-NAME>RB</SHORT-NAME>
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>RBA</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>«shortName»</SHORT-NAME>
+          <AR-PACKAGES>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Close the appropriate ArPackage hierarchy for the given component «ENDREM»
+«DEFINE ArPackageHierarchyClose FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_CompIsStandardized -»
+  </AR-PACKAGES>
+</AR-PACKAGE>
+    «ELSE -»
+          </AR-PACKAGES>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a BSW implementation section «ENDREM»
+«DEFINE BswImplementation FOR rba_ArxmlGen_Comp -»
+<AR-PACKAGE>
+  <SHORT-NAME>BswImplementations</SHORT-NAME>
+  <ELEMENTS>
+    <BSW-IMPLEMENTATION>
+      <SHORT-NAME>«shortName»</SHORT-NAME>
+      <CODE-DESCRIPTORS>
+        <CODE>
+          <SHORT-NAME>CodeDescriptor</SHORT-NAME>
+          <ARTIFACT-DESCRIPTORS>
+            <AUTOSAR-ENGINEERING-OBJECT>
+              <SHORT-LABEL>ArEngObj</SHORT-LABEL>
+              <CATEGORY>SWSRC</CATEGORY>
+            </AUTOSAR-ENGINEERING-OBJECT>
+          </ARTIFACT-DESCRIPTORS>
+        </CODE>
+      </CODE-DESCRIPTORS>
+      <PROGRAMMING-LANGUAGE>C</PROGRAMMING-LANGUAGE>
+      <SW-VERSION>«rba_ArxmlGen_CompVersionSw»</SW-VERSION>
+    «IF rba_ArxmlGen_CompSwcBswMappingRef != null -»
+      <SWC-BSW-MAPPING-REF DEST="SWC-BSW-MAPPING">«rba_ArxmlGen_CompSwcBswMappingRef»</SWC-BSW-MAPPING-REF>
+    «ENDIF -»
+      <AR-RELEASE-VERSION>«rba_ArxmlGen_CompVersionAr»</AR-RELEASE-VERSION>
+      <BEHAVIOR-REF DEST="BSW-INTERNAL-BEHAVIOR">«rba_ArxmlGen_ShortNamePathInternalBehavior(this)»</BEHAVIOR-REF>
+    «IF rba_ArxmlGen_CompIsConfigurable -»
+      <VENDOR-SPECIFIC-MODULE-DEF-REFS>
+        <VENDOR-SPECIFIC-MODULE-DEF-REF DEST="ECUC-MODULE-DEF">«rba_ArxmlGen_ShortNamePath(this)»/EcucModuleDefs/«shortName»</VENDOR-SPECIFIC-MODULE-DEF-REF>
+      </VENDOR-SPECIFIC-MODULE-DEF-REFS>
+    «ENDIF -»
+    </BSW-IMPLEMENTATION>
+  </ELEMENTS>
+</AR-PACKAGE>
+«ENDDEFINE»
+
+«REM» Generate a BSW module description section «ENDREM»
+«DEFINE BswModuleDescription FOR rba_ArxmlGen_Comp -»
+<AR-PACKAGE>
+  <SHORT-NAME>BswModuleDescriptions</SHORT-NAME>
+  <ELEMENTS>
+    <BSW-MODULE-DESCRIPTION>
+      <SHORT-NAME>«shortName»</SHORT-NAME>
+    «REM» Currently attribute rba_ArxmlGen_CompIsStandalone is optional thus checking for null; will be mandatory in future «ENDREM»
+    «IF (rba_ArxmlGen_CompIsStandalone!= null) && rba_ArxmlGen_CompIsStandalone -»
+      <LONG-NAME>
+        <L-4 L="EN">«rba_ArxmlGen_CompLongName»</L-4>
+      </LONG-NAME>
+      <CATEGORY>«rba_ArxmlGen_CompCategory(this)»</CATEGORY>
+      <MODULE-ID>«rba_ArxmlGen_CompId»</MODULE-ID>
+    «ENDIF -»
+    «REM» provided and required mode declaration group prototypes «ENDREM»
+    «IF rba_ArxmlGen_ModeDeclGroupPrototype.size > 0 -»
+        «LET rba_ArxmlGen_ProvidedModeGroups(rba_ArxmlGen_ModeDeclGroupPrototype) AS ModeGroupsListProv -»
+        «IF ModeGroupsListProv.size > 0 -»
+      <PROVIDED-MODE-GROUPS>
+        «EXPAND ModeDeclarationGroupPrototype FOREACH ModeGroupsListProv -»
+	  </PROVIDED-MODE-GROUPS>
+        «ENDIF -»
+        «ENDLET -»
+        «LET rba_ArxmlGen_RequiredModeGroups(rba_ArxmlGen_ModeDeclGroupPrototype) AS ModeGroupsListReq -»
+        «IF ModeGroupsListReq.size > 0 -»
+      <REQUIRED-MODE-GROUPS>
+        «EXPAND ModeDeclarationGroupPrototype FOREACH ModeGroupsListReq -»
+	  </REQUIRED-MODE-GROUPS>
+        «ENDIF -»
+        «ENDLET -»
+    «ENDIF -»
+    «REM» released and required triggers «ENDREM»
+     «IF rba_ArxmlGen_ExecEntity.size > 0 -»
+        «LET rba_ArxmlGen_ReleasedTriggers(rba_ArxmlGen_ExecEntity) AS TriggerList -»
+        «IF TriggerList.size > 0 -»
+      <RELEASED-TRIGGERS>
+            «EXPAND Trigger FOREACH TriggerList -»
+      </RELEASED-TRIGGERS>
+        «ENDIF -»
+        «ENDLET -»
+        «LET rba_ArxmlGen_RequiredTriggers(rba_ArxmlGen_ExecEntity) AS TriggerList -»
+        «IF TriggerList.size > 0 -»
+      <REQUIRED-TRIGGERS>
+            «EXPAND Trigger FOREACH TriggerList -»
+      </REQUIRED-TRIGGERS>
+        «ENDIF -»
+        «ENDLET -»
+     «ENDIF -»
+      <INTERNAL-BEHAVIORS>
+        <BSW-INTERNAL-BEHAVIOR>
+          <SHORT-NAME>«rba_ArxmlGen_CompInternalBehaviorName(this)»</SHORT-NAME>
+          <DATA-TYPE-MAPPING-REFS>
+    «IF rba_ArxmlGen_ApplDataType.size > 0 -»
+            <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">«rba_ArxmlGen_ShortNamePath(this)»/DataTypeMappingSets/DataTypeMappingSet</DATA-TYPE-MAPPING-REF>
+    «ENDIF -»
+    «REM» The data mapping reference is provided to avoid RTE generation error.The RTE seeks data mapping set for accessing the mode groups «ENDREM»
+    «FOREACH(this.rba_ArxmlGen_ModeDeclGroupPrototype.select(e|(e.rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef != null) )) AS listModeDeclGroupPrototype-»
+            <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">«rba_ArxmlGen_ShortNamePath(listModeDeclGroupPrototype.rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef.parent)»/ModeDeclarationGroups/«listModeDeclGroupPrototype.rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef.shortName»TypeMap</DATA-TYPE-MAPPING-REF>
+    «ENDFOREACH»
+    «FOREACH rba_ArxmlGen_CompMappingSetRef AS DataTypeMappingRef -»
+            <DATA-TYPE-MAPPING-REF DEST="DATA-TYPE-MAPPING-SET">«DataTypeMappingRef.toString()»</DATA-TYPE-MAPPING-REF>
+    «ENDFOREACH -»
+          </DATA-TYPE-MAPPING-REFS>
+    «IF rba_ArxmlGen_Measurement.size > 0 -»
+          <STATIC-MEMORYS>
+        «EXPAND VariableDataPrototype FOREACH rba_ArxmlGen_Measurement -»
+          </STATIC-MEMORYS>
+    «ENDIF -»
+    «IF rba_ArxmlGen_ExecEntity.size > 0 -»
+    «REM» internal triggering points «ENDREM»
+        «LET rba_ArxmlGen_SchedulableEntitiesWithInternalTrigger(rba_ArxmlGen_ExecEntity) AS ActivationPointsList -»
+            «IF ActivationPointsList.size > 0 -»
+          <INTERNAL-TRIGGERING-POINTS>
+                «EXPAND BswInternalTriggeringPoint FOREACH ActivationPointsList -»
+          </INTERNAL-TRIGGERING-POINTS>
+            «ENDIF -»
+        «ENDLET -»
+        «REM» ========================================================== «ENDREM»
+        «LET rba_ArxmlGen_SchedulableEntities(rba_ArxmlGen_ExecEntity) AS SchedulableEntityList -»
+            «LET rba_ArxmlGen_CalledEntities(rba_ArxmlGen_ExecEntity) AS CalledEntityList -»
+          <ENTITYS>
+                «IF CalledEntityList.size > 0 -»
+                    «EXPAND BswCalledEntity FOREACH CalledEntityList -»
+                «ENDIF -»
+                «IF ((this.parent.rba_ArxmlGen_BswControl != null)) -»
+                     «IF ((this.parent.rba_ArxmlGen_BswControl.rba_ArxmlGen_BswControlStatus != true)&&(SchedulableEntityList.size > 0 )) -»
+                          «IF((rba_ArxmlGen_ControlSchdEntity(this.parent.rba_ArxmlGen_BswControl.rba_ArxmlGen_BswControlStatus_Comp.collect(e|e.shortName),this.shortName)))-»
+                           «REM»
+                           Do not call method for generating schedulable entity.
+                           «ENDREM»
+                          «ELSE»
+                                «EXPAND BswSchedulableEntity FOREACH SchedulableEntityList -»
+                          «ENDIF -»
+                     «ENDIF -»
+                 «ELSEIF (SchedulableEntityList.size > 0 ) -»
+                          «EXPAND BswSchedulableEntity FOREACH SchedulableEntityList -»
+                 «ELSE -»
+                 «ENDIF -»
+          </ENTITYS>
+          <EVENTS>
+          «IF ((this.parent.rba_ArxmlGen_BswControl != null)) -»
+               «IF ((this.parent.rba_ArxmlGen_BswControl.rba_ArxmlGen_BswControlStatus != true)&&(SchedulableEntityList.size > 0 )) -»
+                    «IF((rba_ArxmlGen_ControlSchdEntity(this.parent.rba_ArxmlGen_BswControl.rba_ArxmlGen_BswControlStatus_Comp.collect(e|e.shortName),this.shortName)))-»
+                        «REM»
+                        Do not call method for generating events.
+                        «ENDREM»
+                    «ELSE»
+                         «EXPAND BswEvent FOREACH SchedulableEntityList -»
+                    «ENDIF -»
+               «ENDIF -»
+           «ELSEIF (SchedulableEntityList.size > 0 ) -»
+                   «EXPAND BswEvent FOREACH SchedulableEntityList -»
+           «ELSE -»
+           «ENDIF -»
+          </EVENTS>
+            «ENDLET -»
+        «ENDLET -»
+    «ENDIF -»
+    «IF rba_ArxmlGen_ModeSenderPolicy.size > 0 -»
+          <MODE-SENDER-POLICYS>
+        «EXPAND ModeSenderPolicy FOREACH rba_ArxmlGen_ModeSenderPolicy -»
+          </MODE-SENDER-POLICYS>
+    «ENDIF -»
+    «IF rba_ArxmlGen_ModeReceiverPolicy.size > 0 -»
+          <MODE-RECEIVER-POLICYS>
+        «EXPAND ModeReceiverPolicy FOREACH rba_ArxmlGen_ModeReceiverPolicy -»
+          </MODE-RECEIVER-POLICYS>
+    «ENDIF -»
+    «IF rba_ArxmlGen_CalParam.size > 0 -»
+          <PER-INSTANCE-PARAMETERS>
+        «EXPAND ParameterDataPrototype FOREACH rba_ArxmlGen_CalParam -»
+          </PER-INSTANCE-PARAMETERS>
+    «ENDIF -»
+        </BSW-INTERNAL-BEHAVIOR>
+      </INTERNAL-BEHAVIORS>
+    </BSW-MODULE-DESCRIPTION>
+  </ELEMENTS>
+</AR-PACKAGE>
+«ENDDEFINE»
+
+«REM» ========================================================== «ENDREM»
+«REM» Methods related to measurements and calibration parameters «ENDREM»
+«REM» ========================================================== «ENDREM»
+
+«REM» Generate a single variable data prototype «ENDREM»
+«DEFINE VariableDataPrototype FOR rba_ArxmlGen_Measurement -»
+<VARIABLE-DATA-PROTOTYPE>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <LONG-NAME>
+    <L-4 L="EN">«rba_ArxmlGen_MeasLongName»</L-4>
+  </LONG-NAME>
+  <CATEGORY>«rba_ArxmlGen_MeasCategory(this)»</CATEGORY>
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+        <SW-ADDR-METHOD-REF DEST="SW-ADDR-METHOD">«rba_ArxmlGen_MeasAddrMethodRef»</SW-ADDR-METHOD-REF>
+        <SW-CALIBRATION-ACCESS>READ-ONLY</SW-CALIBRATION-ACCESS>
+    «REM» HINT: cubec compatiblity automatically creates an empty string «ENDREM»
+    «IF (rba_ArxmlGen_MeasDispFormat != null) && (rba_ArxmlGen_MeasDispFormat.length > 0) -»
+        <DISPLAY-FORMAT>«rba_ArxmlGen_MeasDispFormat»</DISPLAY-FORMAT>
+    «ENDIF -»
+        <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+    «IF rba_ArxmlGen_MeasApplDataTypeOwnRef != null -»
+  <TYPE-TREF DEST="«rba_ArxmlGen_ApplDataTypeElementName(rba_ArxmlGen_MeasApplDataTypeOwnRef)»">«rba_ArxmlGen_ShortNamePath(parent)»/ApplicationDataTypes/«rba_ArxmlGen_MeasApplDataTypeOwnRef.shortName»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_MeasApplDataTypeXArrayRef != null -»
+  <TYPE-TREF DEST="APPLICATION-ARRAY-DATA-TYPE">«rba_ArxmlGen_MeasApplDataTypeXArrayRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_MeasApplDataTypeXPrimitiveRef != null -»
+  <TYPE-TREF DEST="APPLICATION-PRIMITIVE-DATA-TYPE">«rba_ArxmlGen_MeasApplDataTypeXPrimitiveRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_MeasApplDataTypeXRecordRef != null -»
+  <TYPE-TREF DEST="APPLICATION-RECORD-DATA-TYPE">«rba_ArxmlGen_MeasApplDataTypeXRecordRef»</TYPE-TREF>
+    «ENDIF -»
+</VARIABLE-DATA-PROTOTYPE>
+«ENDDEFINE»
+
+«REM» Generate a single parameter data prototype «ENDREM»
+«DEFINE ParameterDataPrototype FOR rba_ArxmlGen_CalParam -»
+<PARAMETER-DATA-PROTOTYPE>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <LONG-NAME>
+    <L-4 L="EN">«rba_ArxmlGen_CalParamLongName»</L-4>
+  </LONG-NAME>
+  <CATEGORY>«rba_ArxmlGen_CalParamCategory(this)»</CATEGORY>
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+        <SW-ADDR-METHOD-REF DEST="SW-ADDR-METHOD">«rba_ArxmlGen_CalParamAddrMethodRef»</SW-ADDR-METHOD-REF>
+        <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+    «IF (rba_ArxmlGen_CalParamCategory == "ValBlock") -»
+        «IF (rba_ArxmlGen_CalParamApplDataTypeOwnRef != null) -»
+        <SW-VALUE-BLOCK-SIZE>«rba_ArxmlGen_CalParamApplDataTypeOwnRef.rba_ArxmlGen_ApplDataTypeNumElements»</SW-VALUE-BLOCK-SIZE>
+        «ELSE -»
+        «REM» HINT: access AR data model from BCT to extract array size from external reference (not yet possible) «ENDREM»
+        <SW-VALUE-BLOCK-SIZE>«rba_ArxmlGen_CalParamNumElements»</SW-VALUE-BLOCK-SIZE>
+        «ENDIF -»
+    «ENDIF -»
+    «REM» HINT: cubec compatibility automatically creates an empty string «ENDREM»
+    «IF (rba_ArxmlGen_CalParamDispFormat != null) && (rba_ArxmlGen_CalParamDispFormat.length > 0) -»
+        <DISPLAY-FORMAT>«rba_ArxmlGen_CalParamDispFormat»</DISPLAY-FORMAT>
+    «ENDIF -»
+        <SW-IMPL-POLICY>STANDARD</SW-IMPL-POLICY>
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+    «IF rba_ArxmlGen_CalParamApplDataTypeOwnRef != null -»
+  <TYPE-TREF DEST="«rba_ArxmlGen_ApplDataTypeElementName(rba_ArxmlGen_CalParamApplDataTypeOwnRef)»">«rba_ArxmlGen_ShortNamePath(parent)»/ApplicationDataTypes/«rba_ArxmlGen_CalParamApplDataTypeOwnRef.shortName»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_CalParamApplDataTypeXArrayRef != null -»
+  <TYPE-TREF DEST="APPLICATION-ARRAY-DATA-TYPE">«rba_ArxmlGen_CalParamApplDataTypeXArrayRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_CalParamApplDataTypeXPrimitiveRef != null -»
+  <TYPE-TREF DEST="APPLICATION-PRIMITIVE-DATA-TYPE">«rba_ArxmlGen_CalParamApplDataTypeXPrimitiveRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_CalParamApplDataTypeXRecordRef != null -»
+  <TYPE-TREF DEST="APPLICATION-RECORD-DATA-TYPE">«rba_ArxmlGen_CalParamApplDataTypeXRecordRef»</TYPE-TREF>
+    «ENDIF -»
+  <INIT-VALUE>
+    «IF rba_ArxmlGen_CalParamCategory == "Simple" -»
+    <NUMERICAL-VALUE-SPECIFICATION>
+      <VALUE>«rba_ArxmlGen_CalParamInitValue»</VALUE>
+    </NUMERICAL-VALUE-SPECIFICATION>
+    «ELSEIF ((rba_ArxmlGen_CalParamCategory == "Array") || (rba_ArxmlGen_CalParamCategory == "ValBlock") ||  (rba_ArxmlGen_CalParamCategory == "Struct")) -»
+        «IF rba_ArxmlGen_CalParamDataInitSubOwnRef != null -»
+            «EXPAND ValueSpecification FOR rba_ArxmlGen_CalParamDataInitSubOwnRef -»
+        «ELSEIF ((rba_ArxmlGen_CalParamInit != null) && (rba_ArxmlGen_CalParamInit.size != 0)) -»
+         «REM» old calibration parameter intialisation «ENDREM»
+            «IF (rba_ArxmlGen_CalParamCategory == "Array") || (rba_ArxmlGen_CalParamCategory == "ValBlock") -»
+    <ARRAY-VALUE-SPECIFICATION>
+      <ELEMENTS>
+                «FOREACH rba_ArxmlGen_CalParamInit AS e »
+                    «IF (e.rba_ArxmlGen_CalParamInitArrayBlock != null) && (e.rba_ArxmlGen_CalParamInitArrayBlock.size >= 1) -»
+                          «EXPAND ArrayValueSpecification FOR e -»
+        	        «ELSEIF (e.rba_ArxmlGen_CalParamInitRecordBlock != null) && (e.rba_ArxmlGen_CalParamInitRecordBlock.size >= 1) -»
+                          «EXPAND RecordValueSpecification FOR e -»
+                    «ELSE -»
+                          «EXPAND NumericalValueSpecification FOR e -»
+                    «ENDIF»
+                «ENDFOREACH»
+      </ELEMENTS>
+    </ARRAY-VALUE-SPECIFICATION>
+            «ELSEIF rba_ArxmlGen_CalParamCategory == "Struct" -»
+    <RECORD-VALUE-SPECIFICATION>
+      <FIELDS>
+                «FOREACH rba_ArxmlGen_CalParamInit AS e »
+                    «IF (e.rba_ArxmlGen_CalParamInitArrayBlock != null) && (e.rba_ArxmlGen_CalParamInitArrayBlock.size >= 1) -»
+                        «EXPAND ArrayValueSpecification FOR e -»
+                    «ELSEIF (e.rba_ArxmlGen_CalParamInitRecordBlock != null) && (e.rba_ArxmlGen_CalParamInitRecordBlock.size >= 1) -»
+                        «EXPAND RecordValueSpecification FOR e -»
+                    «ELSE -»
+                        «EXPAND NumericalValueSpecification FOR e -»
+                    «ENDIF»
+                «ENDFOREACH»
+      </FIELDS>
+    </RECORD-VALUE-SPECIFICATION>
+            «ENDIF -»
+        «ENDIF -»
+    «ENDIF -»
+  </INIT-VALUE>
+</PARAMETER-DATA-PROTOTYPE>
+«ENDDEFINE»
+
+
+«REM» Generate a single numerical value specification «ENDREM»
+«DEFINE NumericalValueSpecification FOR rba_ArxmlGen_CalParamInit -»
+<NUMERICAL-VALUE-SPECIFICATION>
+  <VALUE>«rba_ArxmlGen_CalParamInitValue»</VALUE>
+</NUMERICAL-VALUE-SPECIFICATION>
+«ENDDEFINE»
+
+«REM» Generate a single numerical block value specification «ENDREM»
+«DEFINE NumericalValueSpecification FOR rba_ArxmlGen_CalParamInitArrayBlock -»
+<NUMERICAL-VALUE-SPECIFICATION>
+  <VALUE>«rba_ArxmlGen_CalParamInitArrayBlockInitValue»</VALUE>
+</NUMERICAL-VALUE-SPECIFICATION>
+«ENDDEFINE»
+
+«REM» Generate an array numerical value specification «ENDREM»
+«DEFINE ArrayValueSpecification FOR rba_ArxmlGen_CalParamInit -»
+<ARRAY-VALUE-SPECIFICATION>
+  <ELEMENTS>
+  	«EXPAND NumericalValueSpecification FOREACH rba_ArxmlGen_CalParamInitArrayBlock -»
+  </ELEMENTS>
+</ARRAY-VALUE-SPECIFICATION>
+«ENDDEFINE»
+
+«REM» Generate a single numerical block value specification «ENDREM»
+«DEFINE NumericalValueSpecification FOR rba_ArxmlGen_CalParamInitRecordBlock -»
+<NUMERICAL-VALUE-SPECIFICATION>
+  <VALUE>«rba_ArxmlGen_CalParamInitRecordBlockInitValue»</VALUE>
+</NUMERICAL-VALUE-SPECIFICATION>
+«ENDDEFINE»
+
+«REM» Generate a record numerical value specification «ENDREM»
+«DEFINE RecordValueSpecification FOR rba_ArxmlGen_CalParamInit -»
+<RECORD-VALUE-SPECIFICATION>
+  <FIELDS>
+  	«EXPAND NumericalValueSpecification FOREACH rba_ArxmlGen_CalParamInitRecordBlock -»
+  </FIELDS>
+</RECORD-VALUE-SPECIFICATION>
+«ENDDEFINE»
+
+
+«REM» Generate the data initialisation for complex data structures «ENDREM»
+«DEFINE ValueSpecification FOR rba_ArxmlGen_DataInit -»
+    «IF rba_ArxmlGen_DataInitCategory == "Array" -»
+<ARRAY-VALUE-SPECIFICATION>
+  <ELEMENTS>
+        «IF rba_ArxmlGen_DataInitValue.size > 0-»
+            «FOREACH rba_ArxmlGen_DataInitValue AS value»
+    <NUMERICAL-VALUE-SPECIFICATION>
+      <VALUE>«value»</VALUE>
+    </NUMERICAL-VALUE-SPECIFICATION>
+            «ENDFOREACH»
+        «ELSEIF rba_ArxmlGen_DataInitSubOwnRef.size > 0 -»
+            «EXPAND ValueSpecification FOREACH rba_ArxmlGen_DataInitSubOwnRef -»
+        «ENDIF»
+  </ELEMENTS>
+</ARRAY-VALUE-SPECIFICATION>
+    «ELSEIF rba_ArxmlGen_DataInitCategory == "Struct" -»
+<RECORD-VALUE-SPECIFICATION>
+  <FIELDS>
+        «IF rba_ArxmlGen_DataInitValue.size > 0-»
+            «FOREACH rba_ArxmlGen_DataInitValue AS value»
+    <NUMERICAL-VALUE-SPECIFICATION>
+      <VALUE>«value»</VALUE>
+    </NUMERICAL-VALUE-SPECIFICATION>
+            «ENDFOREACH»
+        «ELSEIF rba_ArxmlGen_DataInitSubOwnRef.size > 0 -»
+            «EXPAND ValueSpecification FOREACH rba_ArxmlGen_DataInitSubOwnRef -»
+        «ENDIF»
+  </FIELDS>
+</RECORD-VALUE-SPECIFICATION>
+    «ELSEIF rba_ArxmlGen_DataInitCategory == "Simple" -»
+<NUMERICAL-VALUE-SPECIFICATION>
+  <VALUE>«rba_ArxmlGen_DataInitValue.first()»</VALUE>
+</NUMERICAL-VALUE-SPECIFICATION>
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM» ============================= «ENDREM»
+«REM» Methods related to data types «ENDREM»
+«REM» ============================= «ENDREM»
+
+«REM» Generate an application data type section «ENDREM»
+«DEFINE ApplicationDataTypes FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_ApplDataType.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>ApplicationDataTypes</SHORT-NAME>
+  <ELEMENTS>
+        «EXPAND ApplicationDataType FOREACH rba_ArxmlGen_ApplDataType -»
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a single application data type «ENDREM»
+«DEFINE ApplicationDataType FOR rba_ArxmlGen_ApplDataType -»
+<«rba_ArxmlGen_ApplDataTypeElementName(this)»>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <LONG-NAME>
+    <L-4 L="EN">«rba_ArxmlGen_ApplDataTypeLongName»</L-4>
+  </LONG-NAME>
+  <CATEGORY>«rba_ArxmlGen_ApplDataTypeCategory(this)»</CATEGORY>
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+        <SW-CALIBRATION-ACCESS>READ-WRITE</SW-CALIBRATION-ACCESS>
+    «IF rba_ArxmlGen_ApplDataTypeCategory == "ValBlock" -»
+        <SW-VALUE-BLOCK-SIZE>«rba_ArxmlGen_ApplDataTypeNumElements»</SW-VALUE-BLOCK-SIZE>
+    «ENDIF -»
+    «IF ((rba_ArxmlGen_ApplDataTypeCategory == "Simple") || (rba_ArxmlGen_ApplDataTypeCategory == "ValBlock") ) -»
+        «IF rba_ArxmlGen_ApplDataTypeCompuMethodOwnRef != null -»
+        <COMPU-METHOD-REF DEST="COMPU-METHOD">«rba_ArxmlGen_ShortNamePath(parent)»/CompuMethods/«rba_ArxmlGen_ApplDataTypeCompuMethodOwnRef.shortName»</COMPU-METHOD-REF>
+        «ELSEIF rba_ArxmlGen_ApplDataTypeCompuMethodRef != null -»
+        <COMPU-METHOD-REF DEST="COMPU-METHOD">«rba_ArxmlGen_ApplDataTypeCompuMethodRef»</COMPU-METHOD-REF>
+        «ENDIF -»
+        «REM» Data Constraint Reference «ENDREM»
+        «IF rba_ArxmlGen_ApplDataTypeDataConstrOwnRef != null -»
+        <DATA-CONSTR-REF DEST="DATA-CONSTR">«rba_ArxmlGen_ShortNamePath(parent)»/DataConstraints/«rba_ArxmlGen_ApplDataTypeDataConstrOwnRef.shortName»</DATA-CONSTR-REF>
+        «ELSEIF rba_ArxmlGen_ApplDataTypeDataConstrRef != null -»
+        <DATA-CONSTR-REF DEST="DATA-CONSTR">«rba_ArxmlGen_ApplDataTypeDataConstrRef»</DATA-CONSTR-REF>
+        «ENDIF -»
+        «REM» Display Format «ENDREM»
+        «IF (rba_ArxmlGen_ApplDataTypeDispFormat != null) && (rba_ArxmlGen_ApplDataTypeDispFormat.length > 0) && (rba_ArxmlGen_ApplDataTypeCategory != "Array")  -»
+        <DISPLAY-FORMAT>«rba_ArxmlGen_ApplDataTypeDispFormat»</DISPLAY-FORMAT>
+        «ENDIF -»
+    «ENDIF -»
+    «REM» Refresh frequency for update of application data «ENDREM»
+    «IF rba_ArxmlGen_ApplDataTypeRefreshing != null -»
+        <SW-REFRESH-TIMING>
+        «IF rba_ArxmlGen_ApplDataTypeRefreshing.rba_ArxmlGen_ApplDataTypeRefreshCode != null -»
+          <CSE-CODE>«rba_ArxmlGen_ApplDataTypeRefreshing.rba_ArxmlGen_ApplDataTypeRefreshCode»</CSE-CODE>
+        «ELSE -»
+          <CSE-CODE>3</CSE-CODE>
+        «ENDIF -»
+        «IF rba_ArxmlGen_ApplDataTypeRefreshing.rba_ArxmlGen_ApplDataTypeRefreshFactor != null -»
+          <CSE-CODE-FACTOR>«rba_ArxmlGen_ApplDataTypeRefreshing.rba_ArxmlGen_ApplDataTypeRefreshFactor»</CSE-CODE-FACTOR>
+        «ELSE -»
+          <CSE-CODE-FACTOR>200</CSE-CODE-FACTOR>
+        «ENDIF -»
+        </SW-REFRESH-TIMING>
+    «ENDIF -»
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+    «IF rba_ArxmlGen_ApplDataTypeCategory == "Array" -»
+  <ELEMENT>
+        «EXPAND ApplicationDataTypeElement FOREACH rba_ArxmlGen_ApplDataTypeSub -»
+  </ELEMENT>
+    «ELSEIF rba_ArxmlGen_ApplDataTypeCategory == "Struct" -»
+  <ELEMENTS>
+        «EXPAND ApplicationDataTypeElement FOREACH rba_ArxmlGen_ApplDataTypeSub -»
+  </ELEMENTS>
+    «ENDIF -»
+</«rba_ArxmlGen_ApplDataTypeElementName(this)»>
+«ENDDEFINE»
+
+«REM» Generate a single sub element of an application data type «ENDREM»
+«DEFINE ApplicationDataTypeElement FOR rba_ArxmlGen_ApplDataTypeSub -»
+    «IF parent.rba_ArxmlGen_ApplDataTypeCategory == "Struct" -»
+<APPLICATION-RECORD-ELEMENT>
+    «ENDIF -»
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+    «IF rba_ArxmlGen_ApplDataTypeSubOwnRef != null -»
+  <CATEGORY>«rba_ArxmlGen_ApplDataTypeCategory(rba_ArxmlGen_ApplDataTypeSubOwnRef)»</CATEGORY>
+          «IF rba_ArxmlGen_ApplDataTypeSubOwnRef.rba_ArxmlGen_ApplDataTypeCategory == "ValBlock" -»
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+        <SW-VALUE-BLOCK-SIZE>«rba_ArxmlGen_ApplDataTypeSubOwnRef.rba_ArxmlGen_ApplDataTypeNumElements»</SW-VALUE-BLOCK-SIZE>
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+        «ENDIF -»
+  <TYPE-TREF DEST="«rba_ArxmlGen_ApplDataTypeElementName(rba_ArxmlGen_ApplDataTypeSubOwnRef)»">«rba_ArxmlGen_ShortNamePath(parent.parent)»/ApplicationDataTypes/«rba_ArxmlGen_ApplDataTypeSubOwnRef.shortName»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_ApplDataTypeSubXArrayRef != null -»
+  <CATEGORY>ARRAY</CATEGORY>
+  <TYPE-TREF DEST="APPLICATION-ARRAY-DATA-TYPE">«rba_ArxmlGen_ApplDataTypeSubXArrayRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_ApplDataTypeSubXPrimitiveRef != null -»
+  <CATEGORY>VALUE</CATEGORY>
+  <TYPE-TREF DEST="APPLICATION-PRIMITIVE-DATA-TYPE">«rba_ArxmlGen_ApplDataTypeSubXPrimitiveRef»</TYPE-TREF>
+    «ELSEIF rba_ArxmlGen_ApplDataTypeSubXRecordRef != null -»
+  <CATEGORY>STRUCTURE</CATEGORY>
+  <TYPE-TREF DEST="APPLICATION-RECORD-DATA-TYPE">«rba_ArxmlGen_ApplDataTypeSubXRecordRef»</TYPE-TREF>
+    «ENDIF -»
+    «IF parent.rba_ArxmlGen_ApplDataTypeCategory == "Array" -»
+  <MAX-NUMBER-OF-ELEMENTS>«parent.rba_ArxmlGen_ApplDataTypeNumElements»</MAX-NUMBER-OF-ELEMENTS>
+    «ENDIF -»
+    «IF parent.rba_ArxmlGen_ApplDataTypeCategory == "Struct" -»
+</APPLICATION-RECORD-ELEMENT>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate an implementation data type section «ENDREM»
+«DEFINE ImplementationDataTypes FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_ImplDataType.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>ImplementationDataTypes</SHORT-NAME>
+  <ELEMENTS>
+        «EXPAND ImplementationDataType FOREACH rba_ArxmlGen_ImplDataType -»
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a single implementation data type «ENDREM»
+«DEFINE ImplementationDataType FOR rba_ArxmlGen_ImplDataType -»
+<IMPLEMENTATION-DATA-TYPE>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <LONG-NAME>
+    <L-4 L="EN">«rba_ArxmlGen_ImplDataTypeLongName»</L-4>
+  </LONG-NAME>
+  <CATEGORY>«rba_ArxmlGen_ImplDataTypeCategory(this)»</CATEGORY>
+    «IF rba_ArxmlGen_ImplDataTypeCategory == "Simple" -»
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+        <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ImplDataTypeBaseRef»</IMPLEMENTATION-DATA-TYPE-REF>
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+    «ELSE -»
+  <SUB-ELEMENTS>
+        «EXPAND ImplementationDataTypeElement FOREACH rba_ArxmlGen_ImplDataTypeSub -»
+  </SUB-ELEMENTS>
+    «ENDIF -»
+</IMPLEMENTATION-DATA-TYPE>
+«ENDDEFINE»
+
+«REM» Generate a single sub element of an application data type «ENDREM»
+«DEFINE ImplementationDataTypeElement FOR rba_ArxmlGen_ImplDataTypeSub -»
+<IMPLEMENTATION-DATA-TYPE-ELEMENT>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <CATEGORY>TYPE_REFERENCE</CATEGORY>
+    «IF parent.rba_ArxmlGen_ImplDataTypeCategory == "Array" -»
+  <ARRAY-SIZE>«parent.rba_ArxmlGen_ImplDataTypeNumElements»</ARRAY-SIZE>
+  <ARRAY-SIZE-SEMANTICS>FIXED-SIZE</ARRAY-SIZE-SEMANTICS>
+    «ENDIF -»
+  <SW-DATA-DEF-PROPS>
+    <SW-DATA-DEF-PROPS-VARIANTS>
+      <SW-DATA-DEF-PROPS-CONDITIONAL>
+    «IF rba_ArxmlGen_ImplDataTypeSubOwnRef != null -»
+        <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ShortNamePath(parent.parent)»/ImplementationDataTypes/«rba_ArxmlGen_ImplDataTypeSubOwnRef.shortName»</IMPLEMENTATION-DATA-TYPE-REF>
+    «ELSEIF rba_ArxmlGen_ImplDataTypeSubRef != null -»
+        <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ImplDataTypeSubRef»</IMPLEMENTATION-DATA-TYPE-REF>
+    «ENDIF -»
+      </SW-DATA-DEF-PROPS-CONDITIONAL>
+    </SW-DATA-DEF-PROPS-VARIANTS>
+  </SW-DATA-DEF-PROPS>
+</IMPLEMENTATION-DATA-TYPE-ELEMENT>
+«ENDDEFINE»
+
+
+«REM» Generate DataConstraints «ENDREM»
+«DEFINE DataConstraints FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_DataConstraint.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>DataConstraints</SHORT-NAME>
+  <ELEMENTS>
+        «LET rba_ArxmlGen_PhysicalConstrs(rba_ArxmlGen_DataConstraint) AS PhysConstrsList -»
+            «IF PhysConstrsList.size > 0 -»
+                «EXPAND PhysicalConstraint FOREACH PhysConstrsList -»
+            «ENDIF -»
+        «ENDLET -»
+        «LET rba_ArxmlGen_InternalConstrs(rba_ArxmlGen_DataConstraint) AS InternalConstrsList -»
+            «IF InternalConstrsList.size > 0 -»
+                «EXPAND InternalConstraint FOREACH InternalConstrsList -»
+            «ENDIF -»
+        «ENDLET -»
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate an internal data constraint «ENDREM»
+«DEFINE InternalConstraint FOR rba_ArxmlGen_DataConstraint -»
+<DATA-CONSTR>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <DATA-CONSTR-RULES>
+    <DATA-CONSTR-RULE>
+      <INTERNAL-CONSTRS>
+        <LOWER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_DataConstraintLower»</LOWER-LIMIT>
+        <UPPER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_DataConstraintUpper»</UPPER-LIMIT>
+      </INTERNAL-CONSTRS>
+    </DATA-CONSTR-RULE>
+  </DATA-CONSTR-RULES>
+</DATA-CONSTR>
+«ENDDEFINE»
+
+«REM» Generate a physical data constraint «ENDREM»
+«DEFINE PhysicalConstraint FOR rba_ArxmlGen_DataConstraint -»
+<DATA-CONSTR>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <DATA-CONSTR-RULES>
+    <DATA-CONSTR-RULE>
+      <PHYS-CONSTRS>
+        <LOWER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_DataConstraintLower»</LOWER-LIMIT>
+        <UPPER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_DataConstraintUpper»</UPPER-LIMIT>
+        <UNIT-REF DEST="UNIT">«rba_ArxmlGen_DataConstraintUnitRef»</UNIT-REF>
+      </PHYS-CONSTRS>
+    </DATA-CONSTR-RULE>
+  </DATA-CONSTR-RULES>
+</DATA-CONSTR>
+«ENDDEFINE»
+
+«REM» Generate a data type mapping set «ENDREM»
+«DEFINE DataTypeMappingSet FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_ApplDataType.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>DataTypeMappingSets</SHORT-NAME>
+  <ELEMENTS>
+    <DATA-TYPE-MAPPING-SET>
+      <SHORT-NAME>DataTypeMappingSet</SHORT-NAME>
+      <DATA-TYPE-MAPS>
+        «EXPAND DataTypeMapping FOREACH rba_ArxmlGen_ApplDataType -»
+      </DATA-TYPE-MAPS>
+    </DATA-TYPE-MAPPING-SET>
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a single data type mapping «ENDREM»
+«DEFINE DataTypeMapping FOR rba_ArxmlGen_ApplDataType -»
+<DATA-TYPE-MAP>
+  <APPLICATION-DATA-TYPE-REF DEST="«rba_ArxmlGen_ApplDataTypeElementName(this)»">«rba_ArxmlGen_ShortNamePath(parent)»/ApplicationDataTypes/«shortName»</APPLICATION-DATA-TYPE-REF>
+    «IF rba_ArxmlGen_ApplDataTypeImplOwnRef != null -»
+  <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ShortNamePath(parent)»/ImplementationDataTypes/«rba_ArxmlGen_ApplDataTypeImplOwnRef.shortName»</IMPLEMENTATION-DATA-TYPE-REF>
+    «ELSEIF rba_ArxmlGen_ApplDataTypeImplRef != null -»
+  <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ApplDataTypeImplRef»</IMPLEMENTATION-DATA-TYPE-REF>
+    «ENDIF -»
+</DATA-TYPE-MAP>
+«ENDDEFINE»
+
+
+«REM» Reference to one or two Modes that initiate the ModeSwitchEvent «ENDREM»
+«DEFINE ModeIRef FOR rba_ArxmlGen_ExecEntityModeIRefs -»
+<MODE-IREF>
+    «IF rba_ArxmlGen_ExecEntityModeIRefsTargetRef != null -»
+  <CONTEXT-MODE-DECLARATION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(parent.parent)»/«parent.rba_ArxmlGen_ExecEntityModeGroupOwnRef.shortName»</CONTEXT-MODE-DECLARATION-GROUP-REF>
+  <TARGET-MODE-REF DEST="MODE-DECLARATION">«rba_ArxmlGen_ShortNamePath(this.rba_ArxmlGen_ExecEntityModeIRefsTargetRef.parent.parent)»/ModeDeclarationGroups/«rba_ArxmlGen_ExecEntityModeIRefsTargetRef.parent.shortName»/«rba_ArxmlGen_ExecEntityModeIRefsTargetRef.shortName»</TARGET-MODE-REF>
+    «ELSE-»
+  <CONTEXT-MODE-DECLARATION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ExecEntityModeIRefsXMPTargetRef»</CONTEXT-MODE-DECLARATION-GROUP-REF>
+  <TARGET-MODE-REF DEST="MODE-DECLARATION">«rba_ArxmlGen_ExecEntityModeIRefsXMGTargetRef»</TARGET-MODE-REF>
+    «ENDIF -»
+</MODE-IREF>
+«ENDDEFINE»
+
+«REM» Generate the single mode declaration groups «ENDREM»
+«DEFINE ModeDeclarationGroups FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_ModeDeclGroup.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>ModeDeclarationGroups</SHORT-NAME>
+  <ELEMENTS>
+        «EXPAND ModeDeclarationGroup FOREACH rba_ArxmlGen_ModeDeclGroup -»
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a single mode declaration group section «ENDREM»
+«DEFINE ModeDeclarationGroup FOR rba_ArxmlGen_ModeDeclGroup -»
+<MODE-DECLARATION-GROUP>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <CATEGORY>ALPHABETIC_ORDER</CATEGORY>
+  <INITIAL-MODE-REF DEST="MODE-DECLARATION">«rba_ArxmlGen_ShortNamePath(parent)»/ModeDeclarationGroups/«shortName»/«rba_ArxmlGen_ModeDeclGroupInitialModeRef.shortName»</INITIAL-MODE-REF>
+  <MODE-DECLARATIONS>
+    «EXPAND ModeDeclaration FOREACH rba_ArxmlGen_ModeDeclGroupModeDecls -»
+  </MODE-DECLARATIONS>
+</MODE-DECLARATION-GROUP>
+<DATA-TYPE-MAPPING-SET>
+  <SHORT-NAME>«shortName»TypeMap</SHORT-NAME>
+  <MODE-REQUEST-TYPE-MAPS>
+    <MODE-REQUEST-TYPE-MAP>
+      <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">«rba_ArxmlGen_ModeDeclGroupImplDataType»</IMPLEMENTATION-DATA-TYPE-REF>
+      <MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP">«rba_ArxmlGen_ShortNamePath(parent)»/ModeDeclarationGroups/«shortName»</MODE-GROUP-REF>
+    </MODE-REQUEST-TYPE-MAP>
+  </MODE-REQUEST-TYPE-MAPS>
+</DATA-TYPE-MAPPING-SET>
+«ENDDEFINE»
+
+
+«REM» Generate a single mode declaration «ENDREM»
+«DEFINE ModeDeclaration FOR rba_ArxmlGen_ModeDeclGroupModeDecls -»
+<MODE-DECLARATION>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+    «IF ((rba_ArxmlGen_ModeDeclGroupModeDeclsLongName != null) && (rba_ArxmlGen_ModeDeclGroupModeDeclsLongName.length > 0)) -»
+  <LONG-NAME>«rba_ArxmlGen_ModeDeclGroupModeDeclsLongName»</LONG-NAME>
+    «ENDIF -»
+</MODE-DECLARATION>
+«ENDDEFINE»
+
+«REM» Generate a mode declaration group prototype section for provided mode groups «ENDREM»
+«DEFINE ModeDeclarationGroupPrototype FOR rba_ArxmlGen_ModeDeclGroupPrototype -»
+<MODE-DECLARATION-GROUP-PROTOTYPE>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  «IF (rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef != null) -»
+  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">«rba_ArxmlGen_ShortNamePath(this.rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef.parent)»/ModeDeclarationGroups/«rba_ArxmlGen_ModeDeclGroupPrototypeOwnRef.shortName»</TYPE-TREF>
+  «ELSE -»
+  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">«rba_ArxmlGen_ModeDeclGroupPrototypeExtRef»</TYPE-TREF>
+  «ENDIF -»
+</MODE-DECLARATION-GROUP-PROTOTYPE>
+«ENDDEFINE»
+
+«REM» Generate a mode sender policy «ENDREM»
+«DEFINE ModeSenderPolicy FOR rba_ArxmlGen_ModeSenderPolicy -»
+<BSW-MODE-SENDER-POLICY>
+  <PROVIDED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(parent)»/«rba_ArxmlGen_ModeSenderPolicyPMGOwnRef.shortName»</PROVIDED-MODE-GROUP-REF>
+  <QUEUE-LENGTH>«rba_ArxmlGen_ModeSenderPolicyQueue»</QUEUE-LENGTH>
+</BSW-MODE-SENDER-POLICY>
+«ENDDEFINE»
+
+«REM» Generate a mode receiver policy «ENDREM»
+«DEFINE ModeReceiverPolicy FOR rba_ArxmlGen_ModeReceiverPolicy -»
+<BSW-MODE-RECEIVER-POLICY>
+  <REQUIRED-MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(parent)»/«rba_ArxmlGen_ModeReceiverPolicyRMGOwnRef.shortName»</REQUIRED-MODE-GROUP-REF>
+  <SUPPORTS-ASYNCHRONOUS-MODE-SWITCH>«rba_ArxmlGen_ModeReceiverPolicyAsyncModeSwitch»</SUPPORTS-ASYNCHRONOUS-MODE-SWITCH>
+</BSW-MODE-RECEIVER-POLICY>
+«ENDDEFINE»
+
+«REM» ====================================== «ENDREM»
+«REM» Methods related to computation methods «ENDREM»
+«REM» ====================================== «ENDREM»
+
+«REM» Generate a computation method section «ENDREM»
+«DEFINE ComputationMethods FOR rba_ArxmlGen_Comp -»
+    «IF rba_ArxmlGen_CompuMethod.size > 0 -»
+<AR-PACKAGE>
+  <SHORT-NAME>CompuMethods</SHORT-NAME>
+  <ELEMENTS>
+        «EXPAND ComputationMethod FOREACH rba_ArxmlGen_CompuMethod -»
+  </ELEMENTS>
+</AR-PACKAGE>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a CompuMethod (of either category LINEAR or TEXTTABLE) «ENDREM»
+«DEFINE ComputationMethod FOR rba_ArxmlGen_CompuMethod -»
+<COMPU-METHOD>
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+  <LONG-NAME>
+    <L-4 L="EN">«rba_ArxmlGen_CompuMethodLongName»</L-4>
+  </LONG-NAME>
+  <CATEGORY>«rba_ArxmlGen_CompuMethodCategory(this)»</CATEGORY>
+  	«IF rba_ArxmlGen_CompuMethodCategory == "Linear" -»
+  <UNIT-REF DEST="UNIT">«rba_ArxmlGen_CompuMethodUnitRef»</UNIT-REF>
+  	«ENDIF -»
+  <COMPU-INTERNAL-TO-PHYS>
+    <COMPU-SCALES>
+ 	«IF rba_ArxmlGen_CompuMethodCategory == "Linear" -»
+      <COMPU-SCALE>
+        <COMPU-RATIONAL-COEFFS>
+          <COMPU-NUMERATOR>
+            <V>0.0</V>
+            <V>«rba_ArxmlGen_CompuMethodFactor»</V>
+          </COMPU-NUMERATOR>
+          <COMPU-DENOMINATOR>
+            <V>1.0</V>
+          </COMPU-DENOMINATOR>
+        </COMPU-RATIONAL-COEFFS>
+      </COMPU-SCALE>
+ 	«ELSEIF rba_ArxmlGen_CompuMethodCategory == "TextTable" -»
+        «EXPAND CompuScaleTextTable FOREACH rba_ArxmlGen_CompuMethodTextEntry -»
+	«ENDIF -»
+    </COMPU-SCALES>
+  </COMPU-INTERNAL-TO-PHYS>
+</COMPU-METHOD>
+«ENDDEFINE»
+
+«REM» Generate a text table entry «ENDREM»
+«DEFINE CompuScaleTextTable FOR rba_ArxmlGen_CompuMethodTextEntry -»
+<COMPU-SCALE>
+    «IF ( (rba_ArxmlGen_CompuMethodTESymbol != null) && (rba_ArxmlGen_CompuMethodTESymbol.length > 0 ) ) -»
+  <SYMBOL>«rba_ArxmlGen_CompuMethodTESymbol»</SYMBOL>
+    «ENDIF -»
+  <LOWER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_CompuMethodTEIntVal»</LOWER-LIMIT>
+	«IF rba_ArxmlGen_CompuMethodTENumVals == null -»
+  <UPPER-LIMIT INTERVAL-TYPE="CLOSED">«rba_ArxmlGen_CompuMethodTEIntVal»</UPPER-LIMIT>
+	«ELSE -»
+  <UPPER-LIMIT INTERVAL-TYPE="CLOSED">«(rba_ArxmlGen_CompuMethodTEIntVal + rba_ArxmlGen_CompuMethodTENumVals - 1)»</UPPER-LIMIT>
+	«ENDIF -»
+  <COMPU-CONST>
+    <VT>«rba_ArxmlGen_CompuMethodTEText»</VT>
+  </COMPU-CONST>
+</COMPU-SCALE>
+«ENDDEFINE»
+
+«REM» ============================ «ENDREM»
+«REM» Methods related to execution «ENDREM»
+«REM» ============================ «ENDREM»
+
+
+«DEFINE EntityContent FOR rba_ArxmlGen_ExecEntity -»
+  <SHORT-NAME>«shortName»</SHORT-NAME>
+    «REM» accessed mode-group must refer to a respective required mode group «ENDREM»
+    «IF  ( (rba_ArxmlGen_ExecEntityModeGroupOwnRef != null) && (rba_ArxmlGen_ExecEntityModeGroupOwnRef.rba_ArxmlGen_ModeDeclGroupPrototypeCategory == "Required"))-»
+  <ACCESSED-MODE-GROUPS>
+    <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+      <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(this.parent)»/«rba_ArxmlGen_ExecEntityModeGroupOwnRef.shortName»</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+    </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+  </ACCESSED-MODE-GROUPS>
+    «ENDIF -»
+   «IF ((rba_ArxmlGen_ExecEntityCategory == "SchedulableWithExternalTrigger") && (rba_ArxmlGen_ExecEntityITPRef != null)) -»
+  <ACTIVATION-POINTS>
+    <BSW-INTERNAL-TRIGGERING-POINT-REF-CONDITIONAL>
+      <BSW-INTERNAL-TRIGGERING-POINT-REF DEST="BSW-INTERNAL-TRIGGERING-POINT">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/ITP_«rba_ArxmlGen_ExecEntityITPRef.shortName»</BSW-INTERNAL-TRIGGERING-POINT-REF>
+    </BSW-INTERNAL-TRIGGERING-POINT-REF-CONDITIONAL>
+  </ACTIVATION-POINTS>
+    «ENDIF -»
+  <IMPLEMENTED-ENTRY-REF DEST="BSW-MODULE-ENTRY">«rba_ArxmlGen_ExecEntityImplEntryRef»</IMPLEMENTED-ENTRY-REF>
+    «IF ((rba_ArxmlGen_ExecEntityCategory == "Schedulable") && ((rba_ArxmlGen_ExecEntityTrigger != null) && (rba_ArxmlGen_ExecEntityTrigger.length > 0) ))-»
+  <ISSUED-TRIGGERS>
+    <TRIGGER-REF-CONDITIONAL>
+      <TRIGGER-REF DEST="TRIGGER">«rba_ArxmlGen_ShortNamePathModuleDescription(this.parent)»/«rba_ArxmlGen_ExecEntityTrigger»</TRIGGER-REF>
+    </TRIGGER-REF-CONDITIONAL>
+  </ISSUED-TRIGGERS>
+    «ENDIF -»
+    «REM» managed mode-group must refer to a respective provided mode group «ENDREM»
+    «IF  ((rba_ArxmlGen_ExecEntityModeGroupOwnRef != null) && (rba_ArxmlGen_ExecEntityModeGroupOwnRef.rba_ArxmlGen_ModeDeclGroupPrototypeCategory == "Provided"))-»
+  <MANAGED-MODE-GROUPS>
+    <MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+      <MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(this.parent)»/«rba_ArxmlGen_ExecEntityModeGroupOwnRef.shortName»</MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+    </MODE-DECLARATION-GROUP-PROTOTYPE-REF-CONDITIONAL>
+  </MANAGED-MODE-GROUPS>
+    «ENDIF -»
+«ENDDEFINE»
+
+«REM» Generate a single schedulable entity «ENDREM»
+«DEFINE BswSchedulableEntity FOR rba_ArxmlGen_ExecEntity -»
+<BSW-SCHEDULABLE-ENTITY>
+    «EXPAND EntityContent FOR this -»
+</BSW-SCHEDULABLE-ENTITY>
+«ENDDEFINE»
+
+«REM» Generate a single called entity «ENDREM»
+«DEFINE BswCalledEntity FOR rba_ArxmlGen_ExecEntity -»
+<BSW-CALLED-ENTITY>
+    «EXPAND EntityContent FOR this -»
+</BSW-CALLED-ENTITY>
+«ENDDEFINE»
+
+«REM» Generate a single BSW event for a schedulable entity «ENDREM»
+«DEFINE BswEvent FOR rba_ArxmlGen_ExecEntity -»
+    «IF rba_ArxmlGen_ExecEntityCategory == "SchedulableWithExternalTrigger" -»
+<BSW-EXTERNAL-TRIGGER-OCCURRED-EVENT>
+  <SHORT-NAME>ETOE_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+  <TRIGGER-REF DEST="TRIGGER">«rba_ArxmlGen_ShortNamePathModuleDescription(this.parent)»/«rba_ArxmlGen_ExecEntityTrigger»</TRIGGER-REF>
+</BSW-EXTERNAL-TRIGGER-OCCURRED-EVENT>
+    «ELSEIF rba_ArxmlGen_ExecEntityCategory == "SchedulableWithInternalTrigger" -»
+<BSW-INTERNAL-TRIGGER-OCCURRED-EVENT>
+  <SHORT-NAME>ITOE_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+  <EVENT-SOURCE-REF DEST="BSW-INTERNAL-TRIGGERING-POINT">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/ITP_«shortName»</EVENT-SOURCE-REF>
+</BSW-INTERNAL-TRIGGER-OCCURRED-EVENT>
+    «ELSEIF rba_ArxmlGen_ExecEntityCategory == "SchedulableWithModeSwitch" -»
+<BSW-MODE-SWITCH-EVENT>
+  <SHORT-NAME>MSE_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+  <ACTIVATION>«rba_ArxmlGen_ExecEntityModeActivation(rba_ArxmlGen_ExecEntityModeActivation)»</ACTIVATION>
+  <MODE-IREFS>
+        «EXPAND ModeIRef FOREACH rba_ArxmlGen_ExecEntityModeIRefs -»
+  </MODE-IREFS>
+</BSW-MODE-SWITCH-EVENT>
+    «ELSEIF rba_ArxmlGen_ExecEntityCategory == "SchedulableWithModeSwitchedAck" -»
+<BSW-MODE-SWITCHED-ACK-EVENT>
+  <SHORT-NAME>MSAE_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+  <MODE-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">«rba_ArxmlGen_ShortNamePathModuleDescription(parent)»/«rba_ArxmlGen_ExecEntityModeGroupOwnRef.shortName»</MODE-GROUP-REF>
+</BSW-MODE-SWITCHED-ACK-EVENT>
+    «ELSE -»
+        «IF rba_ArxmlGen_ExecEntityPeriod == 0 -»
+<BSW-BACKGROUND-EVENT>
+  <SHORT-NAME>EV_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+</BSW-BACKGROUND-EVENT>
+        «ELSE -»
+<BSW-TIMING-EVENT>
+  <SHORT-NAME>EV_«shortName»</SHORT-NAME>
+  <STARTS-ON-EVENT-REF DEST="BSW-SCHEDULABLE-ENTITY">«rba_ArxmlGen_ShortNamePathInternalBehavior(this.parent)»/«shortName»</STARTS-ON-EVENT-REF>
+  <PERIOD>«rba_ArxmlGen_ExecEntityPeriod»</PERIOD>
+</BSW-TIMING-EVENT>
+        «ENDIF -»
+    «ENDIF -»
+«ENDDEFINE»
+
+
+«DEFINE BswInternalTriggeringPoint FOR rba_ArxmlGen_ExecEntity -»
+<BSW-INTERNAL-TRIGGERING-POINT>
+  <SHORT-NAME>ITP_«shortName»</SHORT-NAME>
+</BSW-INTERNAL-TRIGGERING-POINT>
+«ENDDEFINE»
+
+«DEFINE Trigger FOR rba_ArxmlGen_ExecEntity -»
+<TRIGGER>
+  <SHORT-NAME>«rba_ArxmlGen_ExecEntityTrigger»</SHORT-NAME>
+</TRIGGER>
+«ENDDEFINE»
+«REM»
+<BASDKey>
+ **********************************************************************************************************************
+ * Administrative Information (automatically filled in)
+ * $History___:
+ * 
+ * AR40.4.0.0; 1     08.07.2015 KHA4KOR
+ *   Null check addition for newly added configuration parameter to make it 
+ *   backward compatible
+ * 
+ * AR40.4.0.0; 0     01.07.2015 KHA4KOR
+ *   Scheduling of runnables without RTE.
+ * 
+ * AR40.3.1.0; 0     28.04.2015 KHA4KOR
+ *   External mode group reference update
+ * 
+ * AR40.3.0.0; 1     23.01.2015 KHA4KOR
+ *   The sw-calibration-access value is changed from not accessible to 
+ *   Read-write
+ * 
+ * AR40.3.0.0; 0     07.01.2015 KHA4KOR
+ *   Implemntation of symbol parameter
+ * 
+ * AR40.2.3.0; 0     02.11.2014 KHA4KOR
+ *   The category of mode declaration group is provided
+ * 
+ * AR40.2.2.0; 1     02.07.2014 AFL8FE
+ *   udpate w.r.t. mode management
+ * 
+ * AR40.2.2.0; 0     30.06.2014 AFL8FE
+ *   standalone flag
+ * 
+ * AR40.2.1.0; 6     30.04.2014 AFL8FE
+ *   support of old calibration parameter intialisation
+ * 
+ * AR40.2.1.0; 5     16.04.2014 AFL8FE
+ *   merge of calibartion initialisation and support 
+ *   of schedulable and called entities
+ * 
+ * $
+ **********************************************************************************************************************
+</BASDKey>
+«ENDREM»

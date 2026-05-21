@@ -1,0 +1,113 @@
+import system::cancommunication;
+import fibexcore::corecommunication;
+import fibexcore::coretopology;
+import system::cantopology;
+import system::flexraytopology;
+import system::flexraycommunication;
+
+
+import RB::RBA::rba_Nds::EcucModuleDefs;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_CanNetwork;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_CanNetwork::rba_Nds_CanFrameTriggering;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_CanNetwork::rba_Nds_CanPduTriggering;
+import RB::RBA::rba_Nds::EcucModuleDefs::rba_Nds::rba_Nds_Communication::rba_Nds_Networks::rba_Nds_CanNetwork::rba_Nds_CanPduTriggering::rba_Nds_TransmissionModeTrueTiming;
+
+
+extension org::eclipse::xtend::util::stdlib::elementprops;
+extension templates::EcuExtractor;
+extension transformation::NDSUtils::NDSHelpers;
+extension transformation::Frame::CreateFrame;
+extension transformation::Networks::CreateNetwork;
+extension org::eclipse::xtend::util::stdlib::io;
+extension org::eclipse::xtend::util::stdlib::globalvar;
+
+/* -------------------------------------------------------------------------------------- */
+/*                               CAN Network schedule                                     */
+/* -------------------------------------------------------------------------------------- */
+
+create rba_Nds_CanNetwork createRbaNdsCanNetwork(CanPhysicalChannel PhysicalChannel_AR):
+
+    /* get frame triggering list from ARTOP model */
+    let MyCanFrameTriggerings = PhysicalChannel_AR.frameTriggerings.typeSelect(CanFrameTriggering):
+	/* Testzweck: based on the assumption that for CAN a CAN frame is mapped to a PDU 1:1 */
+	/* add all the CAN PDU triggerings to existing model */
+    let MyCanPduTriggerings = PhysicalChannel_AR.frameTriggerings.typeSelect(CanFrameTriggering):
+
+    this.setShortName(getShortNamePreFix("CanNetwork") + PhysicalChannel_AR.shortName)->
+    this.setAttributeReference("rba_Nds_Name", PhysicalChannel_AR.shortName)->
+
+    /* add all the CAN Frame triggerings to existing model */
+	this.rba_Nds_CanFrameTriggerings.addAll(MyCanFrameTriggerings.createRbaNdsFrameTriggering4Can())->
+
+	/* Testzweck: based on the assumption that for CAN a CAN frame is mapped to a PDU 1:1 */
+	/* add all the CAN PDU triggerings to existing model */
+	this.rba_Nds_CanPduTriggerings.addAll(MyCanPduTriggerings.createRbaNdsPduTriggering4Can())->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                                  Frame triggering                                      */
+/* -------------------------------------------------------------------------------------- */
+// createRbaNdsFrameTriggering4Can
+create rba_Nds_CanFrameTriggering createRbaNdsFrameTriggering4Can(CanFrameTriggering CanFrameTriggering_AR):
+
+    let MyRbaNdsRoot = getRbaNdsRootPath():
+    /* get assigned frame from frame triggering */
+    let MyReferencedFrame = CanFrameTriggering_AR.frame:
+    /* and build the reference inside rba_Nds model */
+    let MyFrameReference = getRbaNdsKeyRef(MyRbaNdsRoot.rba_Nds_Communication.rba_Nds_Frames, "Frame", (String)(MyReferencedFrame.shortName)):
+
+    this.setShortName(getShortNamePreFix("CanFrameTriggering") + CanFrameTriggering_AR.shortName)->
+    this.setAttributeReference("rba_Nds_CanIdentifierType", "CAN_" + CanFrameTriggering_AR.canAddressingMode.toString())->
+    this.setAttributeReference("rba_Nds_IdentifierValue", CanFrameTriggering_AR.identifier)->
+    this.setContainerReference("rba_Nds_FrameRef", MyFrameReference)->
+    null
+;
+
+/* -------------------------------------------------------------------------------------- */
+/*                                  Pdu triggering                                        */
+/* -------------------------------------------------------------------------------------- */
+// createRbaNdsPduTriggering4Can                              CanPduTriggering
+create rba_Nds_CanPduTriggering createRbaNdsPduTriggering4Can(CanFrameTriggering FrameTriggering_AR):
+
+    let MyRbaNdsRoot = getRbaNdsRootPath():
+    /* get assigned Pdu from Pdu triggering */
+    let MyReferencedPdu = FrameTriggering_AR.frame:                                                                                              // change wherever used
+    /* and build the reference inside rba_Nds model */
+    let MyPduReference = getRbaNdsKeyRef(MyRbaNdsRoot.rba_Nds_Communication.rba_Nds_Pdus, "Pdu", (String)(MyReferencedPdu.shortName)):
+    /* Testzweck mrz2si: Alternative name to be us in case of multiplexed IPDU til Frame -> Pdu triggering link completed*/
+    let MyPduReferenceAlternative = getRbaNdsKeyRef(MyRbaNdsRoot.rba_Nds_Communication.rba_Nds_Pdus, "Pdu", ((String)MyReferencedPdu.shortName) + "_Multiplexed_IPDU"):
+    /* get assigned ISignalIPdu from frame list */
+	let MyISignalIPduList = getISignalIPduList_Frame(FrameTriggering_AR.frame):
+
+	this.setShortName(getShortNamePreFix("CanPduTriggering") + FrameTriggering_AR.shortName)->
+    this.setContainerReference("rba_Nds_PduRef", (MyPduReference == null ? MyPduReferenceAlternative : MyPduReference))->
+
+
+	((MyISignalIPduList.isEmpty) ? ( /* do nothing */ null ) : (this.setRba_Nds_TransmissionModeTrueTiming(createRbaNdsCyclicTiming(MyISignalIPduList.first()))))->
+	null
+;
+
+
+/* -------------------------------------------------------------------------------------- */
+/*                            CAN Cyclic timings                                          */
+/* -------------------------------------------------------------------------------------- */
+
+// createCyclicTiming
+private create rba_Nds_TransmissionModeTrueTiming createRbaNdsCyclicTiming(ISignalIPdu ISignalIPdu_AR):
+    let MyIPduCyclicTiming = ISignalIPdu_AR.iPduTimingSpecifications.first().transmissionModeDeclaration.transmissionModeTrueTiming.cyclicTiming:
+
+    this.setShortName("rba_Nds_TransmissionModeTrueTiming")->
+    /* calculate cycle time of system template [s] to NDS approach [ms] */
+
+    if ( MyIPduCyclicTiming != null ) then
+    (
+      ((MyIPduCyclicTiming.timePeriod == null) || (MyIPduCyclicTiming.timePeriod.value == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_CycleTime", (Real)MyIPduCyclicTiming.timePeriod.value)))->
+      ((MyIPduCyclicTiming.timeOffset == null) || (MyIPduCyclicTiming.timeOffset.value == null) ? ( /* do nothing */ null ) : (this.setAttributeReference("rba_Nds_StartDelay", (Real)MyIPduCyclicTiming.timeOffset.value)))
+    )->
+    null
+;
+

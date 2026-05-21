@@ -1,0 +1,199 @@
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+*
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2014. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+*
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $Domain____:$
+* $Namespace_:$
+* $Class_____:$
+* $Name______:$
+* $Variant___:$
+* $Revision__:$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»
+
+«REM»IMPORT BLOCK «ENDREM»
+«IMPORT bsw»
+«IMPORT bsw::rba_NdsModule»
+«REM»END OF IMPORT BLOCK «ENDREM»
+
+«REM»EXTENSION BLOCK«ENDREM»
+«EXTENSION rba_ComScl_PduProtectionUtil»
+«EXTENSION rba_ComScl_RxSignalCopy_C»
+«EXTENSION rba_ComScl_Util»
+«EXTENSION rba_Nds_SignalCommUtil»
+«EXTENSION rba_Nds_SignalGroupCommUtil»
+«EXTENSION rba_Nds_SignalConvUtil»
+«EXTENSION rba_Nds_SignalEcuUtil»
+«EXTENSION rba_Nds_PduEcuUtil»
+«EXTENSION rba_Nds_Util»
+«EXTENSION rba_Nds_CcUtil»
+«REM»END OF EXTENSION BLOCK«ENDREM»
+
+«REM»
+    FUNCTION     : PrintPduRxSigGrpCopy
+    DESCRIPTION  : Prints the RxSigGrpCopy source file(s).
+                   If nodebased, print a file for every transmitter, else one file.
+«ENDREM»
+«DEFINE PrintPduRxSigGrpCopy FOR rba_Nds»
+    «IF rba_Nds_isRxSrcGenTypeNodeBased() »
+        «REM» if node based, print a file for each transmitter«ENDREM-»
+        «FOREACH this.rba_Nds_getTransmitters() AS transmitter»
+            «IF transmitter != null && rba_Nds_getEcuReceivePdusTransmitter(transmitter).size > 0»
+                «EXPAND PrintPduRxSigGrpCopyfile(transmitter) FOR this»
+            «ENDIF»
+        «ENDFOREACH»
+    «ELSE»
+        «REM»Else print only one RxSigGrpCopy source file.«ENDREM»
+        «EXPAND PrintPduRxSigGrpCopyfile(null) FOR this»
+    «ENDIF»
+«ENDDEFINE»
+
+
+«REM»
+    FUNCTION     : PrintPduRxSigGrpCopyfile
+    DESCRIPTION  : prints the RxSigGrpCopy.c. The file name and the content depends on the transmitter's name.
+    PARAMETERS   : transmitter
+«ENDREM»
+«DEFINE PrintPduRxSigGrpCopyfile(String transmitter) FOR rba_Nds»
+    «REM» Print file header «ENDREM»
+    «rba_ComScl_getHeader()»
+    /* MANDATORY_INTERFACES:      */
+    #include "rba_Nds_CommonSettings.h"
+    #include "«rba_ComScl_getFileName(transmitter,"Macros.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"Flags.h")»"
+    #include "«rba_ComScl_getFileName(transmitter,"RawSignals.h")»"
+    /* MANDATORY_INTERFACES_END:  */
+
+    /* USED_INTERFACES:     */
+    #include "Com.h"
+    «IF this.rba_Nds_ExistsRbaNdsCc()»
+        #include "Dem.h"
+        #include "Dem_EventId_Cfg.h"
+    «ENDIF»
+    /* USED_INTERFACES_END: */
+
+    /* REALIZED_INTERFACES:     */
+    /* REALIZED_INTERFACES_END: */
+
+    /* SUPPORTED_SWITCH_SETTINGS:     */
+    /* SUPPORTED_SWITCH_SETTINGS_END: */
+
+
+    /******************************************************************************/
+    /******************************************************************************/
+    /******************************************************************************/
+
+    «FOREACH this.rba_Nds_Ecu.rba_Nds_EcuProcesses.rba_Nds_EcuReceiveProcess AS ecuRxProcess»
+        «LET this.rba_ComScl_getAllReceivePdusTransmitter(transmitter).
+                rba_Nds_filterReceivePdusByProcess(ecuRxProcess).rba_Nds_ReceiveSignalGroupNetworkPort
+                AS rxSigGrpNetPortList»
+        «IF rxSigGrpNetPortList.exists(e|e!=null)»
+            void «ecuRxProcess.rba_Nds_Name»_RxSigGrpCpy(void)
+            {
+            «IF rxSigGrpNetPortList.exists(e|e!=null)»
+                uint32 l_TransferDataSigGrp_Producer;
+            «ENDIF-»
+            «FOREACH rxSigGrpNetPortList AS rxSigGrpNetPort»
+                «EXPAND PrintRxSigGrpCopyProcess(rxSigGrpNetPort, transmitter) FOR this»
+            «ENDFOREACH»
+            }
+        «ENDIF»
+        «ENDLET»
+    «ENDFOREACH»
+«ENDDEFINE»
+
+«REM»Prints the CAN ReceivePdu SigGrp copy process with all rba_Nds_SignalGroups.«ENDREM»
+«DEFINE PrintRxSigGrpCopyProcess(rba_Nds_ReceiveSignalGroupNetworkPort rxSigGrpNetPort, String transmitter) FOR rba_Nds-»
+    «LET rxSigGrpNetPort.rba_Nds_getSignalGroup().rba_Nds_Name AS sigGrpName»
+    /*-----------------------------------------------------------------------*/
+    /* SignalGroup name: «sigGrpName» */
+    /*-----------------------------------------------------------------------*/
+    /* Get producer data */
+    l_TransferDataSigGrp_Producer = g_TransferDataSigGrp_Producer«transmitter»[RxSigGrpFlagsId_«sigGrpName»];
+    /* New SignalGroup due to different data? */
+    if (l_TransferDataSigGrp_Producer != g_TransferDataSigGrp_Consumer«transmitter»[RxSigGrpFlagsId_«sigGrpName»])
+    {
+    «REM»
+    «IF rbaNdsRxPdu.rba_ComScl_ExistsTimeoutProtection()»
+        /* Report 'no timeout error' */
+        «EXPAND rba_ComScl_ErrorReport::rba_ComScl_Dem_ErrorReport_NoError(rbaNdsRxPdu, "TIMEOUT") FOR this-»
+    «ENDIF»
+    «ENDREM»
+        /* Copy COM signals to state messages */
+        «EXPAND rba_ComScl_PrintReceiveSigGrps(rxSigGrpNetPort) FOR this»
+        «EXPAND PrintUpdateSigGrpFlags(transmitter, rxSigGrpNetPort) FOR this»
+        /* Save transfer data */
+        g_TransferDataSigGrp_Consumer«transmitter»[RxSigGrpFlagsId_«sigGrpName»] =(uint8)l_TransferDataSigGrp_Producer;
+    }
+    else
+    {
+        /* Reset RxIndication flag for use in SCL */
+        ComScl_ResRxSigGrpIndication_«sigGrpName»;
+    }
+    «ENDLET»
+«ENDDEFINE»
+
+«REM»
+Created a new Define so that this can be overridden from the Aspect file based on the domain needs
+
+rba_ComScl_PrintReceiveSigGrps: this function prints the com_receivesignal function calls and it take a variable input as second paramter
+This variable input will differ for other domain and hence it has to be taken care in the code generation itself.
+«ENDREM»
+«DEFINE rba_ComScl_PrintReceiveSigGrps(rba_Nds_ReceiveSignalGroupNetworkPort rxSigGrpNetPort) FOR rba_Nds»
+    «LET rxSigGrpNetPort.parent.rba_Nds_ReceiveSignalNetworkPort AS rxSigNetworkPort»
+    «LET rxSigGrpNetPort.rba_Nds_getSignals() AS signalFromSignalGroup»
+    /* copy I-PDU to shadow buffer */
+    Com_ReceiveSignalGroup (ComSignalGroup_«rxSigGrpNetPort.rba_Nds_getSignalGroup().rba_Nds_Name»);
+    «FOREACH rxSigNetworkPort.select(e|e.rba_Nds_isGroupSignal() && signalFromSignalGroup.contains(e.rba_Nds_getSignal())) AS rxSignalNetPort-»
+        «LET rxSignalNetPort.rba_Nds_getSignal() AS signal-»
+        /* copy from shadow buffer */
+        Com_ReceiveShadowSignal(ComGroupSignal_«signal.rba_Nds_getReceiveNetworkPortName()-»,
+        (void*)(&«rxSignalNetPort.rba_Nds_getSclMessageName()»));
+        «ENDLET»
+    «ENDFOREACH»
+    «ENDLET»«ENDLET»
+«ENDDEFINE»
+
+«REM»
+Function Name: PrintUpdateSigGrpFlags
+Description  : The function prints the code fragment and inserts transmitter and SignalGroup name passed as arguments
+Parameters   : 1.  transmitter
+               2.  rba_Nds_ReceiveSignalGroupNetworkPort
+Returns      : String
+«ENDREM»
+«DEFINE PrintUpdateSigGrpFlags(String transmitter, rba_Nds_ReceiveSignalGroupNetworkPort rxSigGrpNetPort) FOR rba_Nds»
+    /* Update SignalGroup flags */
+    {
+        uint32 l_Flags;
+        /* Init local flags variable */
+        l_Flags = g_ComScl_RxSigGrpFlags«(transmitter == null ? "" : transmitter)»[RxSigGrpFlagsId_«rxSigGrpNetPort.rba_Nds_getSignalGroup().rba_Nds_Name»];
+        /* Reset flags: NotUpdated, CHK, AC, Indication */
+        ComScl_ResBit(l_Flags, (C_ComSclFlag_TO | C_ComSclFlag_CHK | C_ComSclFlag_AC | C_ComSclFlag_Indication));
+        /* No data corruption? */
+        if ((l_TransferDataSigGrp_Producer & (C_ComSclFlag_TransferCHK|C_ComSclFlag_TransferAC)) == 0)
+        {
+            /* Set Indication and RxOnceEval flag for use in SCL */
+            ComScl_SetBit(l_Flags, (C_ComSclFlag_Indication|C_ComSclFlag_RxOnceEval));
+        }
+        /* Transfer error flags and set RxOnceUnEval flag */
+        ComScl_SetBit(l_Flags, ((l_TransferDataSigGrp_Producer & (C_ComSclFlag_TransferCHK | C_ComSclFlag_TransferAC)) | C_ComSclFlag_RxOnceUnEval));
+        /* Write PDU flags */
+        g_ComScl_RxSigGrpFlags«(transmitter == null ? "" : transmitter)»[RxSigGrpFlagsId_«rxSigGrpNetPort.rba_Nds_getSignalGroup().rba_Nds_Name»] = (uint8)l_Flags;
+    }
+«ENDDEFINE»
+«REM»
+<BASDKey>
+**********************************************************************************************************************
+* Administrative Information (automatically filled in)
+* $History___:$
+**********************************************************************************************************************
+</BASDKey>
+«ENDREM»

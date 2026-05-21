@@ -1,0 +1,146 @@
+/* BASDKey_start */
+/*<BASDKey>
+**********************************************************************************************************************
+ *
+* COPYRIGHT RESERVED, Robert Bosch GmbH, 2012. All rights reserved.
+* The reproduction, distribution and utilization of this document as well as the communication of its contents to
+* others without explicit authorization is prohibited. Offenders will be held liable for the payment of damages.
+* All rights reserved in the event of the grant of a patent, utility model or design.
+ *
+**********************************************************************************************************************/
+ /* BASDKey_end */
+/* Administrative Information (automatically filled in)
+* $Domain____:BASD$
+* $Namespace_:\Comp\Dcm$
+* $Class_____:EXT$
+* $Name______:DcmCore_DslDsd_ValGen_Utils$
+* $Variant___:AR40.9.0.0$
+* $Revision__:0$
+**********************************************************************************************************************
+</BASDKey>*/
+
+import bsw;
+import bsw::PduRModule;
+import bsw::DcmModule;
+import bsw::EcuCModule;
+
+extension scripts::utilities::dcmcore_dsldsd::DcmCore_DslDsd_Model_Constants;
+extension org::eclipse::xtend::util::stdlib::io;
+
+String MODEL_PROPERTY() :
+    "value"
+;
+
+String getNULL_PTR() :
+    "NULL_PTR"
+;
+
+String getTrue():
+	"TRUE"
+;
+
+String getFalse():
+	"FALSE"
+;
+
+String getRoeTye2String():
+	"ROEType2"
+;
+
+String getRoeTye1String():
+	"ROEType1"
+;
+
+String getEmptyString():
+	""
+;
+
+String getPhyTypeConst():
+	"DCM_PHYSICAL_TYPE"
+;
+
+String getFuncTypeConst():
+	"DCM_FUNCTIONAL_TYPE"
+;
+
+String getSerMaxConst():
+	"DcmDspP2ServerMax"
+;
+
+
+String getMaxThrsholdConst():
+	"DcmTimStrP2ServerAdjust"
+;
+
+String getMaxStarThrsholdConst():
+	"DcmTimStrP2StarServerAdjust"
+;
+
+/* Protocol ID Enumerators */
+String getProtocol_UDS_CAN(): "DCM_UDS_ON_CAN" ;
+String getProtocol_UDS_FLEX(): "DCM_UDS_ON_FLEXRAY" ;
+/* FC_VariationPoint_START */
+String getProtocol_OBD_CAN(): "DCM_OBD_ON_CAN" ;
+/* FC_VariationPoint_END */
+String getProtocol_ACEA_CAN(): "DCM_ACEA_ON_CAN" ;
+String getProtocol_ACEA_FLEXRAY(): "DCM_ACEA_ON_FLEXRAY" ;
+String getProtocol_KWP_KLINE(): "DCM_KWP_ON_KLINE" ;
+String getProtocol_KWP_CAN(): "DCM_KWP_ON_CAN" ;
+
+cached Boolean isPduConfigured(Pdu pdu):
+	pdu != null ? isPduConfiguredInPdur(pdu,((Autosar)pdu.eRootContainer).ecu.pduR) : false
+;
+
+cached Boolean isPduConfiguredInPdur(Pdu pdu, PduR pdur):
+	pdur.pduRRoutingTables.pduRRoutingTable.pduRRoutingPath.pduRSrcPdu.pduRSrcPduRef.select(e|e == pdu).size == 0 ? false : true
+
+;
+
+isEmpty(String str):
+	str ==null || str.compareTo("")==0
+;
+
+Boolean isProtocolKwpPresent(DcmDsl this):
+	dcmDslProtocol.dcmDslProtocolRow.select(e|e.isProtocolKWP()).size > 0
+;
+
+Boolean isProtocolKWP(DcmDslProtocolRow this):
+	switch (dcmDslProtocolID){
+		case getProtocol_UDS_CAN(): false
+		case getProtocol_UDS_FLEX(): false
+		/* FC_VariationPoint_START */
+		case getProtocol_OBD_CAN(): false
+		/* FC_VariationPoint_END */
+		case getProtocol_ACEA_CAN(): false
+		case getProtocol_ACEA_FLEXRAY(): false
+		case getProtocol_KWP_KLINE(): true
+		case getProtocol_KWP_CAN(): true
+		default : false
+	}
+;
+
+cached Integer NoOfTxPdu(DcmDslProtocol this):
+	dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.
+	addAll(dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")).dcmDslConnection.dcmDslResponseOnEvent.select(e|e.dcmDslRoeTxPduRef!=null).dcmDslRoeTxPduRef).
+	addAll(dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.select(e|e.dcmDslPeriodicTxPduRef!=null).dcmDslPeriodicTxPduRef).toSet().toList().size
+;
+
+cached List[Pdu] ListOfTxPdu(DcmDslProtocol this):
+	dcmDslProtocolRow.select(e|!e.dcmDslProtocolIsParallelExecutab).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolTx.dcmDslProtocolTxPduRef.
+	addAll(dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_ROE")).dcmDslConnection.dcmDslResponseOnEvent.select(e|e.dcmDslRoeTxPduRef!=null).dcmDslRoeTxPduRef).
+	addAll(dcmDslProtocolRow.select(e|e.dcmDslProtocolID.contains("DCM_PERIODIC")).dcmDslConnection.dcmDslPeriodicTransmission.dcmDslPeriodicConnection.select(e|e.dcmDslPeriodicTxPduRef!=null).dcmDslPeriodicTxPduRef).toSet().toList()
+;
+
+Integer IndexOfTxConfId(DcmDslProtocol prot, Pdu pdu):
+	ListOfTxPdu(prot).indexOf(pdu)
+;
+/* FC_VariationPoint_START */
+/* Sharing of functional RX between UDS_ON_CAN and OBD_ON_CAN active? */
+Boolean CheckSharingUDSOBDFunc(DcmDslProtocol this):
+	((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).size!=0) && (this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).size!=0) &&
+	 ((this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_UDS_ON_CAN")==0).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size +
+	  this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).size) !=
+	  this.dcmDslProtocolRow.select(e|e.dcmDslProtocolID.compareTo("DCM_OBD_ON_CAN")==0 || e.dcmDslProtocolID.
+	  compareTo("DCM_UDS_ON_CAN")==0).dcmDslConnection.dcmDslMainConnection.dcmDslProtocolRx.select(e|e.dcmDslProtocolRxAddrType.matches("DCM_FUNCTIONAL_TYPE")).dcmDslProtocolRxPduRef.toSet().size))
+;
+/* FC_VariationPoint_END */

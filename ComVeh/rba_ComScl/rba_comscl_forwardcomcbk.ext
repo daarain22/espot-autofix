@@ -1,0 +1,118 @@
+import bsw;
+import bsw::ComModule;
+import bsw::rba_NdsModule;
+
+extension rba_Nds_ForwardCom;
+extension rba_Nds_FrameEcuUtil;
+extension rba_Nds_PduCommUtil;
+extension rba_Nds_ReferencedUtil;
+extension rba_Nds_SignalGroupCommUtil;
+
+/** Forward Com callback functions which are needed **/
+Autosar rba_ComScl_ForwardComCbk(Autosar model):
+    // get rx and tx pdus
+    let rbaNdsRxPdus = model.rba_Nds.rba_Nds_getPdusRxApp():
+    let rbaNdsTxPdus = model.rba_Nds.rba_Nds_getPdusTxApp():
+    // get can receive/transmit frames
+    let rbaNdsCanReceiveFrame = model.rba_Nds.rba_Nds_getCanReceiveFrames():
+    let rbaNdsCanTransmitFrame = model.rba_Nds.rba_Nds_getCanTransmitFrames():
+    // get fr receive/transmit frames
+    let rbaNdsFrReceiveFrame = model.rba_Nds.rba_Nds_getFlexRayReceiveFrames():
+    let rbaNdsFrTransmitFrame = model.rba_Nds.rba_Nds_getFlexRayTransmitFrames():
+    // get SignalGroups
+    let rbaNdsFrRxSigGroups = model.rba_Nds.rba_Nds_getSignalGroupsRx():
+    let rbaNdsFrTxSigGroups = model.rba_Nds.rba_Nds_getSignalGroupsTx():
+    // forward ComRx/TxCbk
+    rbaNdsRxPdus.forwardComRxCbk(model) ->
+    rbaNdsTxPdus.forwardComTxCbk(model) ->
+    // forward ComTxConfirmation
+    rbaNdsTxPdus.forwardComTxConfirmCbk(model) ->
+    // forward TimeoutCbk for CAN
+    rbaNdsCanReceiveFrame.rba_Nds_CanReceivePduLinkage.forwardComTimeoutRxCbk(model) ->
+    rbaNdsCanTransmitFrame.rba_Nds_CanTransmitPduLinkage.forwardComTimeoutTxCbk(model) ->
+    // forward TimeoutCbk for FlexRay
+    rbaNdsFrReceiveFrame.rba_Nds_FlexRayReceivePduLinkage.forwardComTimeoutRxCbk(model) ->
+    rbaNdsFrTransmitFrame.rba_Nds_FlexRayTransmitPduLinkage.forwardComTimeoutTxCbk(model) ->
+    // forward TimeoutCbk for SignalGroup
+    rbaNdsFrRxSigGroups.forwardComTimeoutRxCbkSigGrp(model) ->
+    model
+;
+
+/** Forward ComRxCbk for ComIPdus **/
+Void forwardComRxCbk(rba_Nds_Pdu rbaNdsPdu, Autosar model):
+    let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_RX")):
+    if(comIPdu != null) then (
+        comIPdu.fwdComIPduCallout("Com_RxCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+    )
+;
+
+/** Forward ComTxCbk for ComIPdus **/
+Void forwardComTxCbk(rba_Nds_Pdu rbaNdsPdu, Autosar model):
+    let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_TX")):
+    if(comIPdu != null) then (
+        comIPdu.fwdComIPduCallout("Com_TxCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+    )
+;
+
+/** Forward ComTxConfirmationCbk for ComIPdus **/
+Void forwardComTxConfirmCbk(rba_Nds_Pdu rbaNdsPdu, Autosar model):
+    let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_TX")):
+    if(comIPdu != null) then (
+        comIPdu.fwdComIpduNotificationCallback("Com_TxConfirmCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+    )
+;
+
+/** Forward ComTimeoutRxCbk for CAN ComIPdus **/
+Void forwardComTimeoutRxCbk(rba_Nds_CanReceivePduLinkage rbaNdsPduLinkage, Autosar model):
+    let rbaNdsPdu = rbaNdsPduLinkage.rba_Nds_ReceivePduRef.rba_Nds_PduRef:
+    let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_RX")):
+    let cyclicTimings = rbaNdsPduLinkage.rba_Nds_CanPduTriggeringRef.rba_Nds_getCyclicTimings():
+    if(cyclicTimings != null && comIPdu != null) then (
+        comIPdu.fwdComIPduErrorNotification("Com_RxTimeoutCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+    )
+;
+
+/** Forward ComTimeoutTxCbk for CAN ComIPdus **/
+Void forwardComTimeoutTxCbk(rba_Nds_CanTransmitPduLinkage rbaNdsPduLinkage, Autosar model):
+    let rbaNdsPdu = rbaNdsPduLinkage.rba_Nds_TransmitPduRef.rba_Nds_PduRef:
+    let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_TX")):
+    let cyclicTimings = rbaNdsPduLinkage.rba_Nds_CanPduTriggeringRef.rba_Nds_getCyclicTimings():
+    if(cyclicTimings != null && comIPdu != null) then (
+        comIPdu.fwdComIPduErrorNotification("Com_TxTimeoutCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+    )
+;
+/** Forward ComTimeoutRxCbk for FlexRay ComIPdus **/
+Void forwardComTimeoutRxCbk(rba_Nds_FlexRayReceivePduLinkage rbaNdsPduLinkage, Autosar model):
+    let rbaNdsPdu = rbaNdsPduLinkage.rba_Nds_getEcuPdu():
+    (rbaNdsPdu != null && rbaNdsPduLinkage != null)? (
+        let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_RX")):
+    let cyclicTimings = rbaNdsPduLinkage.rba_Nds_getReferencedFlexRayPduTriggering().rba_Nds_getCyclicTimings():
+        if(cyclicTimings != null && comIPdu != null) then (
+            comIPdu.fwdComIPduErrorNotification("Com_RxTimeoutCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+        )
+    ):(
+        null
+    )
+;
+
+/** Forward ComTimeoutTxCbk for FlexRay ComIPdus **/
+Void forwardComTimeoutTxCbk(rba_Nds_FlexRayTransmitPduLinkage rbaNdsPduLinkage, Autosar model):
+    let rbaNdsPdu = rbaNdsPduLinkage.rba_Nds_getEcuPdu():
+    rbaNdsPdu != null ? (
+        let comIPdu = model.com.comConfig.comIPdu.selectFirst(e|e.shortName == (rbaNdsPdu.rba_Nds_Name + "_TX")):
+        let cyclicTimings = rbaNdsPduLinkage.rba_Nds_getReferencedFlexRayPduTriggering().rba_Nds_getCyclicTimings():
+        if(cyclicTimings != null && comIPdu != null) then (
+            comIPdu.fwdComIPduErrorNotification("Com_TxTimeoutCbk_" + rbaNdsPdu.rba_Nds_Name)// DEFAULT_SETTING
+        )
+    ):(
+        null
+    )
+;
+
+/** Forward ComTimeoutRxCbk for ComSignalGroup **/
+Void forwardComTimeoutRxCbkSigGrp(rba_Nds_SignalGroup rbaNdsSigGrp, Autosar model):
+    let sigGrp = model.com.comConfig.comSignalGroup.selectFirst(e|e.shortName == rbaNdsSigGrp.rba_Nds_Name):
+    if(sigGrp != null) then (
+        sigGrp.fwdComTimeoutNotification("Com_RxTimeoutCbk_" + rbaNdsSigGrp.rba_Nds_Name)
+    )
+;
