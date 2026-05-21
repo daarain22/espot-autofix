@@ -1,0 +1,121 @@
+name CI Workflow
+run-name: ${{ github.event.pull_request.title || inputs.ref_build_payload!= '' && format('Ref-Build from{0} {1}/pull/{2}', ':', fromJson(inputs.ref_build_payload || '{}').pr_repo_details, fromJson(inputs.ref_build_payload || '{}').parent_pr_no) || github.workflow.name }}
+on:
+  pull_request:
+    branches:
+    - main
+  workflow_dispatch:
+    inputs:
+      ref_build_payload:
+        description: 'Payload for Cascaded workflow, sample: {"parent_commit_id":"parent_commit_id"}'
+        required: false
+        type: string
+
+jobs:
+  Init:
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/initialize_workflow.yml@v10
+    with:
+      ref_build_payload: ${{ inputs.ref_build_payload }}
+    secrets: inherit
+
+  Init_CT:
+    name: 'Init Checks'
+    if: ${{ inputs.ref_build_payload == '' }}
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/init_tests.yml@v2
+    secrets: inherit
+    with:
+      caller_inputs: ${{ toJSON(inputs) }}
+
+  SWBuild:
+    needs: Init
+    if: needs.Init.outputs.run_swb_check != 'false'
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/build_deploy_workflow.yml@v10
+    secrets: inherit
+    with:
+      workflow-type: 'CI'
+      trigger-pmb: false
+      ref_build_payload: ${{ inputs.ref_build_payload }}
+      initialize_payload: '${{ toJSON(needs.Init.outputs) }}'
+
+  DaC_Build:
+    needs: Init
+    if: ${{ needs.Init.outputs.run_dac_build == 'true' && inputs.ref_build_payload == '' }}
+    uses:
+      SW-PMT-ToolsDevelopment/Docs-As-Code-Workflows/.github/workflows/DocsAsCode_consistency_check.yml@v6
+    secrets: inherit
+
+  Consolidate:
+    needs: [Init, SWBuild, DaC_Build]
+    if: ${{ !cancelled() }}
+    uses: SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/consolidated_check.yml@v10
+    with:
+      statuses: '${{ needs.Init.result }}, ${{ needs.SWBuild.result }}, ${{ needs.DaC_Build.result }}'
+      ref_build_payload: ${{ inputs.ref_build_payload }}
+      initialize_payload: '${{ toJSON(needs.Init.outputs) }}'
+    secrets: inherit
+
+  SCA:
+    needs: [Init, Consolidate]
+    if: ${{ !cancelled() && !failure() && inputs.ref_build_payload == '' }}
+    uses:
+      SW-PMT-ToolsDevelopment/SCA_Automation/.github/workflows/sca_execution.yml@v8
+    secrets: inherit
+    with:
+      head-sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      ci-build-id: ${{ github.run_id }}
+      swa-ghapp-install-id: ${{ vars.SWA_GHAPP_INSTALL_ID }}
+      initialize_payload: '${{ toJSON(needs.Init.outputs) }}'
+
+  CT_After_Commit:
+    needs: Init_CT
+    if: ${{ fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_commit }}
+    name: 'Checks after Commit'
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/tests_execute_matrix.yml@v2
+    secrets: inherit
+    with:
+      pr_context: ${{ needs.Init_CT.outputs.pr_context }}
+      test_matrix: ${{ toJSON(fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_commit) }}
+
+  CT_After_DaC:
+    needs: [Init_CT, DaC_Build]
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_dac_build }}
+    name: 'Checks after DaC Build'
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/tests_after_cx_build.yml@v2
+    secrets: inherit
+    with:
+      pr_context: ${{ needs.Init_CT.outputs.pr_context }}
+      test_matrix: ${{ toJSON(fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_dac_build) }}
+      cx_build_details: '{"DaC":[{"workflow":"cx_ci_workflow.yml","event":"pull_request","job":"DaC_Build / build"},{"workflow":"cx_cd_workflow.yml","event":"push","job":"DaC_Build / html_build / build"}]}'
+
+  CT_After_CI:
+    needs: [Init_CT, Consolidate]
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_ci_build }}
+    name: 'Checks after SW Build'
+    uses:
+      BoschTestForge/cx-github-devcore-sw/.github/workflows/tests_after_cx_build.yml@v2
+    secrets: inherit
+    with:
+      pr_context: ${{ needs.Init_CT.outputs.pr_context }}
+      test_matrix: ${{ toJSON(fromJSON(needs.Init_CT.outputs.event_to_matrices).pr_ci_build) }}
+      cx_build_details: '{"DaC":[{"workflow":"cx_ci_workflow.yml","event":"pull_request","job":"DaC_Build / build"},{"workflow":"cx_cd_workflow.yml","event":"push","job":"DaC_Build / html_build / build"}],"CI":[{"workflow":"cx_ci_workflow.yml","event":"pull_request","job":"SWBuild / trigger_ref_project"},{"status":"CI Workflow link"}]}'
+
+  UT:
+    needs: CT_After_CI
+    name: 'Self Assessment Check'
+    if: ${{ !cancelled() }}
+    uses:
+      SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/test_guide_check.yml@v10
+    secrets: inherit
+
+  Finish:
+    needs: [Consolidate, SCA, CT_After_CI]
+    if: ${{ !cancelled() }}
+    uses: SW-PMT-ToolsDevelopment/cxWorkflows/.github/workflows/finish.yml@v10
+    with:
+      statuses: '${{ toJSON(needs) }}'
+    secrets: inherit

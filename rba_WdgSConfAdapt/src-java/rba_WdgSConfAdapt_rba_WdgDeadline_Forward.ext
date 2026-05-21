@@ -1,0 +1,312 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_WdgSConfAdaptModule;
+
+/* Enable the below extension only for development/debugging purpose */
+//extension org::eclipse::xtend::util::stdlib::io;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgDeadline_Forward
+Description: This is the main function for forwarding configuration to rba_WdgDeadline
+Arguments : Autosar auto
+***********************************************************************************************/
+Void rba_WdgSConfAdapt_rba_WdgDeadline_Forward(Autosar auto):
+    
+	   rba_WdgSConfAdapt_rba_WdgDeadline_FixedConfig_Forward(auto)->
+	   rba_WdgSConfAdapt_rba_WdgDeadline_VariableConfig_Forward(auto)
+	
+;
+
+/*****************************  Fixed part Implementation *************************************/
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgDeadline_FixedConfig_Forward
+Description: This is the main function for forwarding static configuration to rba_WdgDeadline
+Arguments : Autosar auto
+***********************************************************************************************/
+rba_WdgSConfAdapt_rba_WdgDeadline_FixedConfig_Forward(Autosar auto):
+    auto.fwdRba_WdgDeadline(rba_WdgSConfAdapt_createRba_WdgDeadline())->
+    auto.rba_WdgDeadline.fwdRba_WdgDeadlineGeneral(rba_WdgSConfAdapt_createRba_WdgDeadlineGeneral(auto))->
+    rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetFixed_Fwd(auto)
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgDeadline
+Description: Create only rba_WdgDeadline container
+Arguments : None
+***********************************************************************************************/
+create bsw::rba_WdgDeadlineModule::rba_WdgDeadline this rba_WdgSConfAdapt_createRba_WdgDeadline():
+    this.fwdShortName("rba_WdgDeadline")
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgDeadlineGeneral
+Description: Create rba_WdgDeadlineGeneral container with static value
+Arguments : Autosar auto
+***********************************************************************************************/
+create bsw::rba_WdgDeadlineModule::rba_WdgDeadlineGeneral this rba_WdgSConfAdapt_createRba_WdgDeadlineGeneral(Autosar auto):
+/* Read the periodicity of WdgM_MainFunction() and store it in 'mainfun' */
+let mainfun = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgMMainFunctionPeriod:
+
+/* Read the number of tasks configured for Deadline monitoring and store it in 'deadCont' */
+let deadCont = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.size:
+
+/* Read the number of 1ms tasks configured for Deadline monitoring and store it in 'deadline_1ms_count' */
+let deadline_1ms_count = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.
+                         select(e|e.rba_WdgSConfAdapt_TaskPeriod == "Task_1ms").size:
+
+	this.fwdShortName("rba_WdgDeadlineGeneral")->	
+	this.fwdRba_WdgDeadlineVersionInfoApi(true)->
+    
+   /* Deadline module should perform the mode switching of WdgM only in either of the following cases :
+      1. If WdgM_MainFunction() period >= 10ms and at least one task is configured for Deadline monitoring
+                                            OR
+      2. If WdgM_MainFunction() period < 10ms and 1ms task is configured for Deadline monitoring   */
+   if( (mainfun.split("main_").last().asInteger() >= 10 && deadCont > 0) || 
+       (mainfun.split("main_").last().asInteger() < 10 && deadline_1ms_count > 0) ) then
+   {
+       /* Deadline will perform mode switching to "Run" mode of WdgM */
+       this.fwdRba_WdgDeadlineWdgMModeRef(auto.wdgM.wdgMConfigSet.wdgMMode.selectFirst(e|e.shortName == "Run"))->
+       this.fwdRba_WdgDeadlineEnableModeSwitch(true)
+   }
+   
+   else
+   {
+       this.fwdRba_WdgDeadlineEnableModeSwitch(false)
+   }
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetFixed_Fwd
+Description: Create rba_WdgDeadlineConfigSet with static values
+Arguments : Autosar auto
+***********************************************************************************************/
+rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetFixed_Fwd(Autosar auto):
+	auto.rba_WdgDeadline.fwdRba_WdgDeadlineConfigSet(rba_WdgSConfAdapt_createRba_WdgDeadlineConfigurationSet())->
+    auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.fwdRba_WdgDeadlineBswPartition(rba_WdgSConfAdapt_createRba_WdgDeadlineBswPartition())
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgDeadlineConfigurationSet
+Description: Create rba_WdgDeadline Configuration Set container
+Arguments : Autosar auto
+***********************************************************************************************/
+create bsw::rba_WdgDeadlineModule::rba_WdgDeadlineConfigSet this rba_WdgSConfAdapt_createRba_WdgDeadlineConfigurationSet():
+    this.fwdShortName("rba_WdgDeadlineConfigSet")
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgDeadlineBswPartition
+Description: Create rba_WdgDeadline BswPartition container
+Arguments : Autosar auto
+***********************************************************************************************/
+create bsw::rba_WdgDeadlineModule::rba_WdgDeadlineBswPartition this rba_WdgSConfAdapt_createRba_WdgDeadlineBswPartition():
+    this.fwdShortName("rba_WdgDeadlineBswPartition")
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring
+Description: Create rba_WdgDeadline  Monitoring Task container with user defined arguments
+Arguments : Autosar auto,
+		String containerName - Short Name of the rba_WdgDeadline Task Monitoring container,
+		String seName - Name of the WdgM Supervised entity to match for selecting a Checkpoint Reference,
+		String checkpointName -  Name of WdgM checkpoint to match for Checkpoint Reference,
+		Real taskPeriod - The task period value to be assigned
+***********************************************************************************************/
+create bsw::rba_WdgDeadlineModule::rba_WdgDeadlineMonitoringTask this
+    rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(Autosar auto,String containerName,String seName, String checkpointName, Real taskPeriod):
+	    let checkpointSelect = auto.wdgM.wdgMGeneral.wdgMSupervisedEntity.select(e|e.shortName == seName).
+	        wdgMCheckpoint.selectFirst(e|e.shortName  == checkpointName):
+        this.fwdShortName(containerName)->
+        this.fwdRba_WdgDeadlineTaskPeriod(taskPeriod)->
+        this.fwdRba_WdgDeadlineCpRef(checkpointSelect)
+;
+
+/*****************************  Variable part Implementation *************************************/
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgDeadline_VariableConfig_Forward
+Description : Read configufuration from rba_WdgSConfAdapt and forward value to rba_WdgDeadline
+Arguments : Autosar auto
+***********************************************************************************************/
+rba_WdgSConfAdapt_rba_WdgDeadline_VariableConfig_Forward(Autosar auto):
+let deadCont = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.size:
+    auto.rba_WdgDeadline.rba_WdgDeadlineGeneral.fwdRba_WdgDeadlineDevErrorDetect(auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DevErrorDetect)->
+   if ( deadCont !=0 ) then 
+    {
+    rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetVariable_Fwd(auto)
+    }
+    else
+    {
+     /* Do nothing */    
+    }
+;
+
+/***********************************************************************************************
+Function Name: rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetVariable_Fwd
+Description : Forward variable values to "rba_WdgDeadlineConfigSet"
+Arguments : Autosar auto
+***********************************************************************************************/
+rba_WdgSConfAdapt_rba_WdgDeadlineConfigurationSetVariable_Fwd(Autosar auto):
+
+    // Read the periodicity of WdgM_MainFunction() and store it in 'WdgM_MF_Period'
+    let WdgM_MF_Period = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgMMainFunctionPeriod:
+    
+    // List all the configured Task periods and their corresponding configured Associated cores in 'allcorewithtaskperiod'
+    let allcorewithtaskperiod = auto.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.collect(e|
+                                {e.rba_WdgSConfAdapt_DeadlineAssociatedCore}.add(e.rba_WdgSConfAdapt_TaskPeriod)):
+
+    // Select the first configured Bg task and its associated core from 'allcorewithtaskperiod' and store it in 'bgtaskwithcore'
+    let bgtaskwithcore = allcorewithtaskperiod.selectFirst(e|e.contains("Task_Bg")):
+    // Select the first configured 1ms task and its associated core from 'allcorewithtaskperiod' and store it in 'onemstaskwithcore'
+    let onemstaskwithcore = allcorewithtaskperiod.selectFirst(e|e.contains("Task_1ms")):
+    // Select the first configured 10ms task and its associated core from 'allcorewithtaskperiod' and store it in 'tenmstaskwithcore'
+    let tenmstaskwithcore = allcorewithtaskperiod.selectFirst(e|e.contains("Task_10ms")):
+    // List out all the remaining tasks configured (if any) in 'remainingtasklist' (by excluding the three tasks mentioned above from the actual list)
+    let remainingtasklist = allcorewithtaskperiod.reject(e|(e == bgtaskwithcore)||(e == onemstaskwithcore)||(e == tenmstaskwithcore)):
+
+    // Forward the tasks configured in Adapter to the Task monitoring container. Forward the tasks in the order : Bg --> 1ms --> 10ms --> Remaining tasks
+
+    /*   Forward the 1st configured Bg task (if any) to the Task monitoring container.
+       bgtaskwithcore.first() = Corename for the first Bg task inside bgtaskwithcore */
+   if (bgtaskwithcore != null) then
+   (
+      auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+        fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(bgtaskwithcore.first()+("_Bg")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(bgtaskwithcore.first()+("_Bg")),0.0))->
+          /* Forward the Bg task container reference (for the first Bg task) to the Task monitoring container.
+             bgtaskwithcore = Corename for the first Bg task inside bgtaskwithcore */
+      auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineBgTaskRef.
+            fwd(auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            selectFirst(e|e.shortName == "rba_WdgDeadlineMonitoringTask_Bsw_"+(bgtaskwithcore.first()+("_Bg"))))
+   )->
+    /* Forward the first configured 1ms task (if any) to the Task monitoring container.
+       onemstaskwithcore.first() = Corename for the first 1ms task inside onemstaskwithcore */
+    if (onemstaskwithcore!= null) then
+    (
+       auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+        fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(onemstaskwithcore.first()+("_1ms")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(onemstaskwithcore.first()+("_1ms")),0.001))->
+        
+        /* If WdgM_MainFunction() period < 10ms and 1ms task is configured for Deadline monitoring,
+           forward the main task container reference as the first 1ms task. */
+         
+        if (WdgM_MF_Period.split("main_").last().asInteger() < 10) then
+        (
+           auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.
+           fwdRba_WdgDeadlineMainTaskRef(auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            selectFirst(e|e.shortName == "rba_WdgDeadlineMonitoringTask_Bsw_"+onemstaskwithcore.first()+("_1ms")))
+        )
+        
+    ) ->
+    {
+    /* Forward the first configured 10ms task to the Task monitoring container.
+       tenmstaskwithcore.first() = Corename for the first 10ms task inside tenmstaskwithcore */
+    if (tenmstaskwithcore!= null) then
+    (
+      auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+        fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(tenmstaskwithcore.first()+("_10ms")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(tenmstaskwithcore.first()+("_10ms")),0.01))->
+    
+       /* Forward the main task container reference as the first 10ms task if: 
+          1. 10ms task is configured for Deadline monitoring AND WdgM_MainFunction() period >= 10ms
+                                                    OR
+          2. 10ms task is configured for Deadline monitoring AND there is no 1ms task configured for Deadline monitoring
+       */
+        if (WdgM_MF_Period.split("main_").last().asInteger() >= 10 || onemstaskwithcore == null) then
+        (
+            auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.
+            fwdRba_WdgDeadlineMainTaskRef(auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            selectFirst(e|e.shortName == "rba_WdgDeadlineMonitoringTask_Bsw_"+tenmstaskwithcore.first()+("_10ms")))
+        )
+    
+    )
+    
+     /* Forward the main task container reference as the first 1ms task if: 
+             10ms task is NOT configured for Deadline monitoring AND 1ms task is configured for Deadline monitoring 
+             AND WdgM_MainFunction() period >= 10ms   */
+    else if (onemstaskwithcore!= null && WdgM_MF_Period.split("main_").last().asInteger() >= 10) then
+    (
+        auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.
+        fwdRba_WdgDeadlineMainTaskRef(auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            selectFirst(e|e.shortName == "rba_WdgDeadlineMonitoringTask_Bsw_"+onemstaskwithcore.first()+("_1ms")))
+    )
+    
+    else
+    {
+       /* Main task container reference is not configured */
+    }
+    }->
+    
+    // If there are any other configured tasks then forward those remaining tasks to the Task monitoring container.
+    if (remainingtasklist.size != 0) then
+    {
+        remainingtasklist.select(e|
+        if(e.contains("Task_Bg")) then
+        {
+            // e.contains() = Corename for the corresponding Bg tasks inside remainingtasklist
+            auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(e.first()+("_Bg")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(e.first()+("_Bg")),0.0))->
+
+            // Forward the additional Bg task container references (for the remaining Bg tasks configured) to the Task monitoring container.
+            auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineBgTaskRef.
+            fwd(auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.selectFirst(a|a.shortName == "rba_WdgDeadlineMonitoringTask_Bsw_"+(e.first()+("_Bg"))))
+        }
+        else if (e.contains("Task_1ms")) then
+        {
+            // e.contains() = Corename for the corresponding 1ms tasks inside remainingtasklist
+            auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(e.first()+("_1ms")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(e.first()+("_1ms")),0.001))
+        }
+        else
+        {
+             // e.contains() = Corename for the corresponding 10ms tasks inside remainingtasklist
+            auto.rba_WdgDeadline.rba_WdgDeadlineConfigSet.rba_WdgDeadlineBswPartition.rba_WdgDeadlineMonitoringTask.
+            fwd(rba_WdgSConfAdapt_createRba_WdgDeadlineTaskMonitoring(auto,"rba_WdgDeadlineMonitoringTask_Bsw_"+(e.first()+("_10ms")),"WdgMSupervisedEntity_Bsw","SE_WdgMCheckpoint_"+(e.first()+("_10ms")),0.01))
+        }
+        )
+     }
+     else
+     {
+        /* Do nothing */
+     }
+;

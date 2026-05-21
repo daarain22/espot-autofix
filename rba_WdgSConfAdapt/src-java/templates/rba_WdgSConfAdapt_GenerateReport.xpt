@@ -1,0 +1,340 @@
+«REM»
+<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>
+«ENDREM»
+
+«IMPORT bsw»
+«IMPORT bsw::rba_WdgSConfAdaptModule»
+«EXTENSION rba_WdgSConfAdapt_Genutils»
+«EXTENSION templates::mathlib»
+«EXTENSION __ConfigFrameWork::oAW::Copyright»
+«EXTENSION org::eclipse::xtend::util::stdlib::counter»
+«REM» Enable the below EXTENSION for debug purpose by removing it's REM block. «ENDREM-»
+«REM» «EXTENSION org::eclipse::xtend::util::stdlib::io» «ENDREM-»
+
+«DEFINE Root FOR Autosar-»
+
+«FILE "rba_WdgSConfAdapt_Report.txt"-»
+«REM» The below library function prints the COPYRIGHT comment as the header of the generated report «ENDREM-»
+«Copyright_getPlainComment()-»
+
+«REM» Get the long names of the configured internal watchdogs and store the longnames in 'internal_Wdg' «ENDREM-»
+«LET rba_WdgSConfAdapt_Prv_ErrorMsgRepeatedWatchDog (this.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General) AS internal_Wdg-»
+«REM» List all the configured Task periods, their configured Max Timeout values and their corresponding configured Associated cores in 'allcorewithtaskperiod' «ENDREM-»
+«LET this.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_DeadlineSupContainer.collect(e|
+          {e.rba_WdgSConfAdapt_DeadlineAssociatedCore}.add(e.rba_WdgSConfAdapt_TimeoutMaxValue).add(e.rba_WdgSConfAdapt_TaskPeriod)) AS allcorewithtaskperiod-»
+«REM» Select the first configured Bg task, its max. timeout value and its associated core from 'allcorewithtaskperiod' and store it in 'bgtaskwithcore' «ENDREM-»
+«LET allcorewithtaskperiod.selectFirst(e|e.contains("Task_Bg")) AS bgtaskwithcore-»
+«REM» Select the first configured 1ms task, its max. timeout value and its associated core from 'allcorewithtaskperiod' and store it in 'onemstaskwithcore' «ENDREM-»
+«LET allcorewithtaskperiod.selectFirst(e|e.contains("Task_1ms")) AS onemstaskwithcore-»
+«REM» Select the first configured 10ms task, its max. timeout value and its associated core from 'allcorewithtaskperiod' and store it in 'tenmstaskwithcore' «ENDREM-»
+«LET allcorewithtaskperiod.selectFirst(e|e.contains("Task_10ms")) AS tenmstaskwithcore-»
+«REM» List out all the remaining tasks configured (if any) in 'remainingtasklist' (by excluding the three tasks mentioned above from 'allcorewithtaskperiod') «ENDREM-»
+«LET allcorewithtaskperiod.reject(e|(e == bgtaskwithcore)||(e == onemstaskwithcore)||(e == tenmstaskwithcore)) AS remainingtasklist-»
+«REM» Sort the tasks configured in the order : 1st Bg task -> 1st 1ms Task -> 1st 10ms Task -> Other tasks (if any) in 'sortedlist' «ENDREM-»
+«LET {}.add(bgtaskwithcore).add(onemstaskwithcore).add(tenmstaskwithcore).addAll(remainingtasklist).reject(e|e == null) AS sortedlist-»
+«REM» Store the configured Internal watchdog Initial timeout value in 'initial_timeout' «ENDREM-»
+«LET this.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgInitialTimeout AS initial_timeout-»
+
+Note: This report was generated for the AR4.2 or AR4.5 based on configurations..
+
+The Details of the configurations done in rba_WdgSConfAdapt are given below.
+
+
+STATUS OF RTE:
+-------------
+
+When the module rba_WdgSConfAdapt is used in WdgS package, RTE will be always ENABLED (RTE switch = ON).
+
+
+DETAILS OF GENERAL CONFIGURATION DONE:
+-------------------------------------
+«REM» Generate the information for the Internal Wdg initial timeout value «ENDREM-»
+The Initial timeout value configured for the Internal Watchdog is : «initial_timeout» seconds.«
+ENDLET»
+
+«IF sortedlist.size != 0 -»
+DETAILS OF THE CONFIGURED TASKS FOR DEADLINE MONITORING AND THE SCHEDULING HINTS FOR THE CORRESPONDING PROCESSES:
+----------------------------------------------------------------------------------------------------------------
+«REM» Create a table with the following headers for the configurations done in the Deadline supervision containers of the Adapter:
+
+1. TaskPeriod to be monitored : These are the task periods which are configured in Adapter
+2. Proc generated for Deadline monitoring : These are the procs which are generated by the Deadline module for monitoring the configured task periods in Adapter
+3. RTE Wrapper Proc which has to be scheduled : These are the procs which need to be scheduled in respective cores for Deadline monitoring (since RTE is enabled)
+4. Logical Core in which the RTE proc has to be scheduled : These are the logical cores in which the RTE procs need to be scheduled
+5. Timeout value : This specifies the maximum timeout value configured for the respective task periods.
+
+NOTE: The library function 'appendSpace("xxx", "n")' appends 'n' number of spaces after the element "xxx".
+
+«ENDREM-»
+
+ +======================================================================================================================================================================================================+
+«appendSpace(" | TaskPeriod to be monitored", "30")»  | «
+appendSpace("Proc generated for Deadline monitoring", "41")»  | «
+appendSpace("RTE Wrapper Proc which has to be scheduled", "42")»  | «
+appendSpace("Logical Core in which the RTE proc has to be scheduled", "34")» | «
+appendSpace("Timeout value", "15")» |
+ +======================================================================================================================================================================================================+
+«FOREACH sortedlist AS Obj ITERATOR TaskItr-»
+«REM» ***********************************FOR BACKGROUND TASKS CONFIGURED************************************** «ENDREM-»
+«REM»
+For Bg tasks:
+------------
+1. TaskPeriod to be monitored = "Background Task"
+2. Proc generated for Deadline monitoring = "rba_WdgDeadline_Application0_TaskY_Proc()",
+   where Y = 0,3,4,5,6.
+
+NOTE: The Proc generated for Deadline monitoring for the 1st configured Bg task will be always rba_WdgDeadline_Application0_Task0_Proc().
+      For additional Bg tasks, the value of 'Y' is the corresponding index of 'sortedlist'.
+
+3. Based on the Associated Core configured, the name of the RTE wrapper procs will be as follows:
+   i) For Core 0 (Peripheral Core), Core 1 (Locked Core) and Core 2 (Performance Core): "Rte_task_OS_WdgM_xxxCore_BG_Task"
+   ii)For Core 3, Core 4 and Core 5: "Rte_task_OS_WdgM_xxx_BG_Task"
+      where, "xxx" -> is the shortname of the corresponding Associated Core
+   For ST Preliminary Centauri machine type:
+   i)For Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21:"Rte_task_OS_WdgM_xxx_BG_Task"
+      where, "xxx" -> is the shortname of the corresponding Associated Core
+
+   For e.g., for Core 1, the name of the RTE proc will be : "Rte_task_OS_WdgM_LockedCore_BG_Task"
+          whereas for Core3, the name of the RTE proc will be : "Rte_task_OS_WdgM_Core3_BG_Task"
+          for Core 00, the name of the RTE proc will be : "Rte_task_OS_WdgM_Core00_BG_Task"
+          for Core 21, the name of the RTE proc will be : "Rte_task_OS_WdgM_Core21_BG_Task"
+
+4. The logical core names for scheduling the RTE procs are generated as follows:
+   i) For Core 0, Core 1 and Core 2, since the shortnames are Peripheral, Locked and Performance respectively,
+      the Logical core names are generated as (by the function rba_WdgSConfAdapt_Prv_CoreLongNameList()) :
+      Peripheral Core : Core0
+      Locked Core : Core1
+      Performance Core: Core2
+   ii)For Core 3, Core 4 and Core 5, directly the shortnames can be used.
+   For ST Preliminary Centauri machine type:
+   i)For Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21, directly the shortnames can be used.
+
+5. The Timeout value for each task period depends on whether the tag "Maximum Timeout value" is configured as "Legacy" or
+   "Extended".
+
+«ENDREM-»«
+IF (Obj != null) && (Obj.last() == "Task_Bg")-»
+«REM» Generate the name of the TaskPeriod to be monitored «ENDREM-» «
+appendSpace("| Background Task", "30")-»
+«REM» Generate the name of the Proc for Deadline monitoring «ENDREM-» «
+appendSpace("| rba_WdgDeadline_Application0_Task"+ TaskItr.counter0 +"_Proc()", "27")-»
+«REM» Generate the name of RTE wrapper proc and the name of the Logical Core for scheduling the RTE proc,
+      if the Associated Core is either of Core 3, Core 4 and Core 5(For ST Preliminary Centauri machine type:Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21) «ENDREM-»«
+IF Obj.first().contains("Core")» «
+appendSpace("| Rte_task_OS_WdgM_"+ Obj.first()+"_BG_Task" , "46")» «
+appendSpace("| "+Obj.first() , "55")-»
+«REM» Generate the name of RTE wrapper proc and the name of the Logical Core for scheduling the RTE proc,
+      if the Associated Core is either of Core 0, Core 1 and Core 2 «ENDREM-» «
+ELSE» «
+appendSpace("| Rte_task_OS_WdgM_"+ Obj.first()+"Core_BG_Task" , "45")» «
+appendSpace(" | "+ rba_WdgSConfAdapt_Prv_CoreLongNameList(Obj.first()), "56")» «
+ENDIF-»
+«REM» Generate the Timeout value based on the configuration of the corresponding tag "Maximum Timeout value" «ENDREM-» «
+IF(Obj.get(1) == "Legacy")» «appendSpace("| 300ms", "18")»|«
+ELSE» «appendSpace("| 450ms", "18")»|«
+ENDIF-»
+«REM» ************************************FOR 1MS TASKS CONFIGURED******************************************** «ENDREM-»
+«REM»
+For 1ms tasks:
+-------------
+1. TaskPeriod to be monitored = "1ms Task"
+2. Proc generated for Deadline monitoring = "rba_WdgDeadline_Application0_TaskY_Proc()",
+   where Y = 1,3,4,5,6.
+
+NOTE: The Proc generated for Deadline monitoring for the 1st configured 1ms task will be always rba_WdgDeadline_Application0_Task1_Proc().
+      For additional 1ms tasks, the value of 'Y' is the corresponding index of 'sortedlist'.
+
+3. Based on the Associated Core configured, the name of the RTE wrapper procs will be as follows:
+   i) For the 1st 1ms Task configured: "Rte_task_OS_WdgM_1ms_Task"
+   ii)If there are additional 1ms tasks configured : The projects need to use the correct RTE procs corresponding to
+                                                     each generated rba_WdgDeadline_Application0_TaskY_Proc() for
+                                                     the additional 1ms tasks.
+
+4. The logical core names for scheduling the RTE procs are generated as follows:
+   i) For Core 0, Core 1 and Core 2, since the shortnames are Peripheral, Locked and Performance respectively,
+      the Logical core names are generated as (by the function rba_WdgSConfAdapt_Prv_CoreLongNameList()) :
+      Peripheral Core : Core0
+      Locked Core : Core1
+      Performance Core: Core2
+   ii)For Core 3, Core 4 and Core 5, directly the shortnames can be used.
+   For ST Preliminary Centauri machine type:
+   i)For Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21, directly the shortnames can be used.
+
+5. The Timeout value for each task period depends on whether the tag "Maximum Timeout value" is configured as "Legacy" or
+   "Extended".
+
+«ENDREM-»«
+ELSEIF (Obj != null) && (Obj.last() == "Task_1ms") -»
+«REM» Generate the TaskPeriod to be monitored «ENDREM-» «
+appendSpace("| 1ms Task", "30")-»
+«REM» Generate the Proc for Deadline monitoring «ENDREM-» «
+appendSpace("| rba_WdgDeadline_Application0_Task"+ TaskItr.counter0 +"_Proc()", "29")-»
+«REM» Generate the RTE proc name for the 1st configured 1ms task (TaskItr.counter0 = 1) «ENDREM-»«
+IF TaskItr.counter0 == 1-» «
+appendSpace("| Rte_task_OS_WdgM_1ms_Task" , "45")-»
+«REM» If there are additional 1ms tasks configured (TaskItr.counter0 > 1), provide a hint that the projects need to use
+      the corresponding RTE procs as mentioned in the comment above. «ENDREM-»«
+ELSE» «
+appendSpace("|                    X*", "45")»«
+ENDIF-»
+«REM» Generate the Logical Core name for scheduling if the Associated Core is either of Core 3, Core 4 and Core 5(For ST Preliminary Centauri machine type:Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21) «ENDREM-» «
+IF Obj.first().contains("Core")» «
+appendSpace("| "+Obj.first() , "55")-»
+«REM» Generate the Logical Core name for scheduling if the Associated Core is either of Core 0, Core 1 and Core 2 «ENDREM-» «
+ELSE» «
+appendSpace("| "+ rba_WdgSConfAdapt_Prv_CoreLongNameList(Obj.first()), "55")» «
+ENDIF-»
+«REM» Generate the Timeout value based on the configuration of the tag "Maximum Timeout value" «ENDREM-» «
+IF(Obj.get(1) == "Legacy")» «appendSpace("| 1.9ms", "18")»|«
+ELSE» «appendSpace("| 2.8ms", "18")»|«
+ENDIF-»
+«REM» *************************************FOR 10MS TASKS CONFIGURED****************************************** «ENDREM-»
+«REM»
+For 10ms tasks:
+--------------
+1. TaskPeriod to be monitored = "10ms Task"
+2. Proc generated for Deadline monitoring = "rba_WdgDeadline_MainFunction()" for the 1st configured 10ms task.
+   If there are additional 10ms tasks configured, then the procs generated for the additional tasks will be :
+   "rba_WdgDeadline_Application0_TaskY_Proc()",
+   where Y = 3,4,5,6.
+
+3. Based on the Associated Core configured, the name of the RTE wrapper procs will be as follows:
+   i) For the 1st 10ms Task configured: "Rte_task_OS_WdgM_10ms_Task"
+   ii)If there are additional 10ms tasks configured : The projects need to use the correct RTE procs corresponding to
+                                                      each generated rba_WdgDeadline_Application0_TaskY_Proc() for
+                                                      the additional 10ms tasks.
+
+4. The logical core names for scheduling the RTE procs are generated as follows:
+   i) For Core 0, Core 1 and Core 2, since the shortnames are Peripheral, Locked and Performance respectively,
+      the Logical core names are generated as (by the function rba_WdgSConfAdapt_Prv_CoreLongNameList()) :
+      Peripheral Core : Core0
+      Locked Core : Core1
+      Performance Core: Core2
+   ii)For Core 3, Core 4 and Core 5, directly the shortnames are used.
+    For ST Preliminary Centauri machine type:
+   i)For Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21, directly the shortnames can be used.
+
+5. The Timeout value for each task period depends on whether the tag "Maximum Timeout value" is configured as "Legacy" or
+   "Extended".
+
+«ENDREM-»«
+ELSEIF (Obj != null) && (Obj.last() == "Task_10ms") -»
+«REM» Generate the name of the TaskPeriod to be monitored «ENDREM-» «
+appendSpace("| 10ms Task", "30")-»
+«REM» For the 1st configured 10ms task (TaskItr.counter0 = 2), generate the name of the proc for Deadline monitoring and
+      the name of the corresponding RTE task to be scheduled «ENDREM-»«
+IF TaskItr.counter0 == 2» «
+appendSpace("| rba_WdgDeadline_MainFunction()", "44")» «
+appendSpace("| Rte_task_OS_WdgM_10ms_Task" , "44")-»
+«REM» If there are any additional 10ms tasks configured (TaskItr.counter0 > 2), generate the names of the procs for
+      Deadline monitoring and provide a hint that the projects need to use the corresponding RTE procs as mentioned in
+      the comment above. «ENDREM-» «
+ELSE» «
+appendSpace("| rba_WdgDeadline_Application0_Task"+ TaskItr.counter0 +"_Proc()", "44")» «
+appendSpace("|                    X*", "45")»«
+ENDIF-»
+«REM» Generate the names of the Logical Cores for scheduling if the Associated Core is either of Core 3, Core 4 and
+      Core 5(For ST Preliminary Centauri machine type:Core 00, Core 01, Core 10 ,Core 11, Core 20, Core 21) «ENDREM-» «
+IF (Obj.first().contains("Core"))» «
+appendSpace("| "+Obj.first() , "55")-»
+«REM» Generate the names of the Logical Cores for scheduling if the Associated Core is either of Core 0, Core 1 and
+      Core 2 «ENDREM-» «
+ELSE» «
+appendSpace("| "+ rba_WdgSConfAdapt_Prv_CoreLongNameList(Obj.first()), "55")» «
+ENDIF-»
+«REM» Generate the Timeout value based on the configuration of the tag "Maximum Timeout value" «ENDREM-» «
+IF (Obj.get(1) == "Legacy")» «appendSpace("| 19ms", "18")»|«
+ELSE» «appendSpace("| 28ms", "18")»|«
+ENDIF-» «
+ELSE-»
+«
+ENDIF»
+ +------------------------------+--------------------------------------------+----------------------------------------------+---------------------------------------------------------+-----------------+
+«ENDFOREACH-»
+«REM» If there are more than one configured 1ms task and 10ms task, provide a hint that the projects need to use the
+      correct RTE procs corresponding to each generated rba_WdgDeadline_Application0_TaskY_Proc() for the additional 1ms
+      and 10ms tasks «ENDREM-»«
+IF (remainingtasklist.select(e|(e.contains("Task_1ms") || e.contains("Task_10ms"))).size != 0)»
+ X* --> Refer the corresponding RTE processes generated «
+ENDIF-» 
+
+ NOTE:
+ ----
+ The names of the RTE wrapper procs which are mentioned in the above table are generated as per the platform naming conventions.
+
+«ENDIF-»
+«
+ENDLET» «
+ENDLET» «
+ENDLET» «
+ENDLET» «
+ENDLET» «
+ENDLET-»
+
+DETAILS OF THE CONFIGURED INTERNAL WATCHDOGS:
+--------------------------------------------
+«REM» Create a table with the following headers for the configuration done in the Internal Wdg containers of the Adapter:
+
+1. Configured Internal watchdog : These are the Long names of the internal watchdogs which are configured in Adapter
+2. Wdg Servicing mechanism : This refers to the Wdg Serviving mechanism configured for the respective internal watchdog
+
+NOTE: The library function 'appendSpace("xxx", "n")' appends 'n' number of spaces after the element "xxx".
+
+«ENDREM-»
+ +==================================================================+
+«appendSpace(" | Configured Internal watchdog", "37")»  | «
+appendSpace("Wdg Servicing mechanism", "25")»  |
+ +==================================================================+
+«FOREACH this.rba_WdgSConfAdapt.rba_WdgSConfAdapt_General.rba_WdgSConfAdapt_WdgContainer AS Obj ITERATOR TaskItr-»
+«REM» Generate the Long names of the internal watchdogs which are configured in Adapter «ENDREM-» «
+appendSpace("| "+internal_Wdg.get(TaskItr.counter0), "37")-»
+«REM» Generate the Wdg Serviving mechanism configured for the respective internal watchdog «ENDREM-» «
+appendSpace("| "+Obj.rba_WdgSConfAdapt_WdgService, "29")»|
+ +-------------------------------------+----------------------------+
+«ENDFOREACH» «
+ENDLET»
+«ENDFILE»
+«ENDDEFINE»

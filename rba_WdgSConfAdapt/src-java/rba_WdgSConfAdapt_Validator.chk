@@ -1,0 +1,261 @@
+/*<RBHead>
+ *************************************************************************
+ *                                                                       *
+ *                      ROBERT BOSCH GMBH                                *
+ *                          STUTTGART                                    *
+ *                                                                       *
+ *          Alle Rechte vorbehalten - All rights reserved                *
+ *                                                                       *
+ *************************************************************************
+ *
+ *    __   __   ___  ___
+ *   /_ / /  / /__  /    /__/
+ *  /__/ /__/ __ / /__  /  /
+ *
+ *
+ *************************************************************************
+ *    Administrative Information (automatically filled in by eASEE)      *
+ *************************************************************************
+ *
+ * $Filename__:$
+ *
+ * $Author____:$
+ *
+ * $Function__:$
+ *
+ *************************************************************************
+ * $Domain____:$
+ * $User______:$
+ * $Date______:$
+ * $Class_____:$
+ * $Name______:$
+ * $Variant___:$
+ * $Revision__:$
+ * $Type______:$
+ * $State_____:$
+ *
+ *************************************************************************
+ * List Of Changes
+ *
+ * $History$
+ *
+ *
+ ***************************************************************************************************
+</RBHead>*/
+
+import bsw;
+import bsw::rba_WdgSConfAdaptModule;
+
+extension WdgS::rba_WdgSConfAdapt::scripts::rba_WdgSConfAdapt_Genutils;
+
+/* enable the below extension during debug or development */
+//extension org::eclipse::xtend::util::stdlib::io;
+
+
+/*********************************************************************************************************************/
+
+// Check whether COMP: rba_WdgSConfAdapt has been configured in the project....
+context Autosar ERROR "Module rba_WdgSConfAdapt is not configured. It is mandatory to configure this module if it is integrated in the project.":
+isModuleExistent("rba_WdgSConfAdapt")
+;
+
+/*****************************Initial Check on the dependency modules ***********************************************/
+
+// Check whether COMP: Mcu has been configured in the project....
+context rba_WdgSConfAdapt if(this!= null)
+ERROR "Module Mcu is not configured. rba_WdgSConfAdapt refers to Mcu for Cpu Type information.":
+this.parent.isModuleExistent("Mcu")
+;
+
+// Check whether COMP: Os has been configured in the project....
+context rba_WdgSConfAdapt if(this!= null)
+ERROR "Module Autosar Os is not configured. rba_WdgSConfAdapt refers to Os for configured number of cores.":
+this.parent.isModuleExistent("Os")
+;
+
+// Check if tag 'Cpu Type' is configured in Mcu......
+context rba_WdgSConfAdapt if(this.parent.mcu != null)
+ERROR "Cpu Type is not configured in Mcu. rba_WdgSConfAdapt requires Cpu Type information.":
+this.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType != null
+;
+
+//Check the Cpu Type configured. Only IFX ,JDP & ST devices are supported.Refer design document...
+context rba_WdgSConfAdapt ERROR "Cpu Type: " +this.parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType + " is not supported by rba_WdgSConfAdapt.":
+rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent)
+;
+
+/************************** Deadline Container checks ****************************************************************/
+
+/*Based on the active number of cores, validate the tag "Associated Core" configured in the Deadline Supervision containers.
+valid values of Associated Cores (as listed below):
+  |Active Number of Cores   | Allowed values of Associated Core                      |
+  |      1                  | Peripheral                                             |
+  |      2                  | Peripheral, Locked                                     |
+  |      3                  | Peripheral, Locked, Performance                        |
+  |      4 (IFX only)       | Peripheral, Locked, Performance, Core3                 |
+  |      5 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4          |
+  |      6 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4, Core5   |
+  
+For ST Preliminary Centauri machine type:
+  |Active Number of Cores   | Allowed values of Associated Core                      |
+  |      1                  | Core 00                                                |
+  |      2                  | Core 00, Core 01                                       |
+  |      3                  | Core 00, Core 01, Core 10                              |
+  |      4                  | Core 00, Core 01, Core 10, Core 11                     |
+  |      5                  | Core 00, Core 01, Core 10, Core 11, Core 20            |
+  |      6                  | Core 00, Core 01, Core 10, Core 11, Core 20, Core 21   |
+  
+For an IFX machine family, all the six cores are supported by Adapter.
+For a JDP/ST machine family, Adapter supports only upto 3 cores.
+This check is to ensure that for all the active cores, at least once the "Associated Core" should be configured for each of the cores */
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent) && (this.rba_WdgSConfAdapt_DeadlineSupContainer.size != 0))
+ERROR rba_WdgSConfAdapt_Prv_ErrorMsgInvalidAssociatedCore(this)+"." :
+
+rba_WdgSConfAdapt_Prv_AssociatedCoreCheck(this.parent.parent)
+;
+
+/* Check if the combination of [task periods, associated cores] configured are repeated.
+Consider only valid values of {Task period :Task_Bg,Task_1ms,Task_10ms} and
+valid values of Associated Cores (as listed below):
+  |Number of Cores          | Associated Core                                        |
+  |      1                  | Peripheral                                             |
+  |      2                  | Peripheral, Locked                                     |
+  |      3                  | Peripheral, Locked, Performance                        |
+  |      4 (IFX only)       | Peripheral, Locked, Performance, Core3                 |
+  |      5 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4          |
+  |      6 (IFX only)       | Peripheral, Locked, Performance, Core3, Core4, Core5   |
+  
+ For ST Preliminary Centauri machine type:
+  |Number of Cores          | Associated Core                                        |
+  |      1                  | Core 00                                                |
+  |      2                  | Core 00, Core 01                                       |
+  |      3                  | Core 00, Core 01, Core 10                              |
+  |      4                  | Core 00, Core 01, Core 10, Core 11                     |
+  |      5                  | Core 00, Core 01, Core 10, Core 11, Core 20            |
+  |      6                  | Core 00, Core 01, Core 10, Core 11, Core 20, Core 21   |
+  
+
+The second arguement passed to the API rba_WdgSConfAdapt_Prv_CoreTaskCombinationCheck() should be either
+"list" (will list the configured associated cores and task periods)
+or "check" (to evaluate whether the configured associated cores & task periods have any repetition).  */
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent) && rba_WdgSConfAdapt_Prv_AssociatedCoreCheck(this.parent.parent)
+&& (this.rba_WdgSConfAdapt_DeadlineSupContainer.size != 0))
+ERROR "The combination of Associated Core and Task Period configured under Deadline supervision container
+should not be repeated("+rba_WdgSConfAdapt_Prv_CoreTaskCombinationMsg(this) +
+" not allowed). Please configure unique [Associated Cores, Task periods].":
+rba_WdgSConfAdapt_Prv_CoreTaskCombinationCheck(this)
+;
+
+/********************************* Mandatory Task period checks for Alive and Deadline ************************************************/
+
+
+// Check if the Deadline or Alive Supervision is configured for 1ms Task
+context rba_WdgSConfAdapt_General
+if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent))
+ERROR "It is mandatory to configure Deadline or Alive Supervision for '1ms Task'.":
+rba_WdgSConfAdapt_Prv_TaskConfigured(this,"Task_1ms")
+;
+
+// Check if the Deadline or Alive Supervision is configured for 10ms Task
+context rba_WdgSConfAdapt_General
+if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent))
+ERROR "It is mandatory to configure Deadline or Alive Supervision for '10ms Task'.":
+rba_WdgSConfAdapt_Prv_TaskConfigured(this,"Task_10ms")
+;
+
+// Check if the Deadline or Alive Supervision is configured for Bg Task
+context rba_WdgSConfAdapt_General
+if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent))
+ERROR "It is mandatory to configure Deadline or Alive Supervision for 'Background Task'.":
+rba_WdgSConfAdapt_Prv_TaskConfigured(this,"Task_Bg")
+;
+
+// Check if the same task period is configured for Alive and Deadline supervision
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent))
+ERROR "Configure"+
+this.rba_WdgSConfAdapt_AliveSupContainer.rba_WdgSConfAdapt_AlivePeriod.toSet().
+intersect(this.rba_WdgSConfAdapt_DeadlineSupContainer.rba_WdgSConfAdapt_TaskPeriod.toSet())
++" either as Alive or Deadline monitoring. Both of the monitoring algorithms cannot be applied on the same task.":
+
+// Read the task periods of ALive and Deadline containers
+let wdgsAlive = this.rba_WdgSConfAdapt_AliveSupContainer.rba_WdgSConfAdapt_AlivePeriod.toSet():
+let wdgsDead = this.rba_WdgSConfAdapt_DeadlineSupContainer.rba_WdgSConfAdapt_TaskPeriod.toSet():
+//Check is there any intersect (common period configured)
+wdgsAlive.intersect(wdgsDead).isEmpty
+;
+
+
+/********************************* Task period checks for Alive ************************************************/
+
+// Check if repetetive task period are configured for Alive 
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent) && (this.rba_WdgSConfAdapt_AliveSupContainer.size !=0))
+ERROR "Alive supervision container has repetitive tasks. Please check the configuration.":
+
+//Read the task period of all the Alive tasks configured under Alive supervision container
+let wdgalivetask = this.rba_WdgSConfAdapt_AliveSupContainer.rba_WdgSConfAdapt_AlivePeriod:
+//compare the size after the list has unique entries (unique entries are obtained using .toSet())
+(wdgalivetask.size == wdgalivetask.toSet().size)
+;
+
+// Check if 'Allowed lower tolerance' is greater than the expecetd count
+context rba_WdgSConfAdapt_AliveSupContainer if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent.parent))
+ERROR " Configured 'Allowed lower tolerance' is wrong. It should be less than or equal to '"+rba_WdgSConfAdapt_Prv_WdgMAliveExpectedCount
+(this.rba_WdgSConfAdapt_AliveSupPeriod.split("period_").last(),this.rba_WdgSConfAdapt_AlivePeriod.split("Task_").last())+" ' in "+this.shortName+"." :
+
+// Compare the configured low tolerance with the expected count (by calling a func 'rba_WdgSConfAdapt_Prv_WdgMAliveExpectedCount')
+( this.rba_WdgSConfAdapt_AliveToleranceLow <= 
+rba_WdgSConfAdapt_Prv_WdgMAliveExpectedCount(this.rba_WdgSConfAdapt_AliveSupPeriod.split("period_").last(),
+                                             this.rba_WdgSConfAdapt_AlivePeriod .split("Task_").last())     )
+;
+
+
+
+/********************************* Internal Watchdog Container checks ************************************************/
+
+//For JDP/ST devices Peripheral Safety Wdg is not allowed. Check for this condition
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent))
+ERROR "Internal watchdog 'Core0 Safety Wdg' configured under container "+this.rba_WdgSConfAdapt_WdgContainer.
+collect(e|(e.rba_WdgSConfAdapt_InternalWdg == "Peripheral_Safety_Wdg" ? e.shortName : null)).reject(e|e==null)+" is not supported for Cpu Type: " + this.parent.
+parent.mcu.mcuRbCpuConfiguration.mcuRbCpuType + ".":
+
+rba_WdgSConfAdapt_Prv_SafetyWdgCheck(this)
+;
+
+/*Based on the number of cores, validate Wdg container:
+  |Number of cores          | Allowed valid internal Wdg                                                     |
+  |      1                  | Peripheral_Wdg                                                                 |
+  |      2                  | Peripheral_Wdg, Locked_Wdg                                                     |
+  |      3                  | Peripheral_Wdg, Locked_Wdg, Performance_Wdg                                    |
+  |      4 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg                         |
+  |      5 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg              |
+  |      6 (IFX only)       | Peripheral_Wdg, Locked_Wdg, Performance_Wdg, Core3_Wdg, Core4_Wdg, Core5_Wdg   |
+  
+  For a ST Preliminary Centauri machine family:
+     | Number of cores                   | Allowed valid internal Wdg                                                                       |
+     |      1                            | Cl0_Core0_Swt1                                                                                   |
+     |      2                            | Cl0_Core0_Swt1, Cl0_Core1_Swt1                                                                   |
+     |      3                            | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1                                                   |
+     |      4                            | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1                                   |
+     |      5                            | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1                   |
+     |      6                            | Cl0_Core0_Swt1, Cl0_Core1_Swt1, Cl1_Core0_Swt1, Cl1_Core1_Swt1, Cl2_Core0_Swt1, Cl2_Core1_Swt1   |     
+
+For an IFX machine family, Peripheral_Safety_Wdg must be added irrespective of number of cores in the above table.
+For a JDP/ST machine family, internal watchdog should not contain Peripheral_Safety_Wdg.
+For a ST Preliminary Centauri machine family, internal watchdog should not contain Peripheral_Safety_Wdg. ST Preliminary Centauri machine supports upto six core. Each core can supports two internal watchdogs.*/
+
+context rba_WdgSConfAdapt_General if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent)&& rba_WdgSConfAdapt_Prv_SafetyWdgCheck(this))
+ERROR " Configured Internal Watchdogs are wrong. "+ rba_WdgSConfAdapt_Prv_ErrorMsgInvalidWatchDog(this)+"." :
+
+rba_WdgSConfAdapt_Prv_InternalWdgCheck(this.parent.parent)
+;
+
+// Check if the valid internal watchdogs configured are repetitive
+context rba_WdgSConfAdapt_General
+if(rba_WdgSConfAdapt_Prv_CpuTypeCheck(this.parent.parent) && rba_WdgSConfAdapt_Prv_InternalWdgCheck(this.parent.parent)&& rba_WdgSConfAdapt_Prv_SafetyWdgCheck(this))
+ERROR "Internal Watchdog configured are repeated " + rba_WdgSConfAdapt_Prv_ErrorMsgRepeatedWatchDog(this) +
+". Please configure unique internal watchdogs.":
+let internal_wdg = this.rba_WdgSConfAdapt_WdgContainer.rba_WdgSConfAdapt_InternalWdg:
+
+//check the size of the container by converting it to set. toSet() will remove repetative items in the list
+internal_wdg.size == internal_wdg.toSet().size
+;
